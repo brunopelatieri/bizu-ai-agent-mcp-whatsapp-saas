@@ -211,7 +211,7 @@
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 - **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC
-  **aprovados** em 2026-12-24, **nenhum código**): item 4 do programa de IA, escrito antes da
+  **aprovados** em 2026-12-24, **só a fase CT1 feita**): item 4 do programa de IA, escrito antes da
   implementação dos itens 1 a 3 por decisão do proprietário. Orçamento em bytes com tetos e
   motivo, um dono por informação, formato de rule e de skill `ctx-*`, rules do Cursor geradas
   de `.claude/rules/` e medidor em script com etapa no CI. Linha de base medida em `9fd57c4`:
@@ -223,8 +223,12 @@
   única de 3,5 bytes por token; rule de conduta do Cursor encolhida; `AGENTS.md` adiado para a
   CT-F; sete rules por dono nos itens 1 a 3; prova de roteamento com 14 de 15).
   O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24 (CT0 feita).
-  **Pendente:** as fases CT1 a CT6 (sem depender dos outros itens, e antes do código deles),
-  CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
+  **CT1 (medidor) feita** em 2026-12-24: `scripts/context-budget.mjs` (`context:budget` e
+  `context:check`, este no CI), tetos em `docs/context/orcamento.json` (só T2 e T8 em `falha`),
+  skill `context-budget` e registro em `docs/context/contexto-medicoes.md`. A calibração com o
+  `/context` deu 2,08 bytes por token, fora da folga de 20% da régua de 3,5: a CT-F corrige.
+  **Pendente:** as fases CT3, CT2, CT4, CT5 e CT6, nesta ordem (sem depender dos outros itens,
+  e antes do código deles), CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
   `docs/specs/otimizacao-contexto/spec-plano.md`.
 
 ## Estado atual do código
