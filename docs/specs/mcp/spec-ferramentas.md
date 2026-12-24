@@ -423,8 +423,8 @@ rota daqui faz o sistema não subir.
 | `/api/portal/*` | Portal (D23) |
 | `/api/auth/*`, `/api/auth-ext/*`, `/api/webhooks/*`, `/api/assistants/*`, `/api/me/assistants/*` (inclusive as aprovações), `/api/admin/assistants/*`, `/api/mcp` | Autenticação, webhooks, a configuração do próprio MCP e a aprovação de exclusão |
 
-Segunda barreira, sem lista: `blockWhileImpersonating` e `requirePlatform` negam o principal
-(`spec.md`, "Pontos de contato").
+Segunda barreira, sem lista: `blockWhileImpersonating` nega o principal, e `requirePlatform` só o
+aceita em `GET`, na conexão da plataforma (`spec.md`, "Pontos de contato").
 
 O teste de registro escreve **à mão** os nomes de todas as ferramentas, por conjunto e por trava:
 ferramenta nova sem tocar no teste falha, e o diff do teste é o que o revisor lê.

@@ -131,8 +131,8 @@
   migração de dados. Dúvidas resolvidas seguindo o `zap-crm-br-client` (teto de 20 instâncias,
   mídia em S3 privado com URL pré-assinada). O S3 de produção é o SeaweedFS externo. Nenhuma
   pergunta em aberto.
-- **MCP, servidor para assistentes de IA** (`docs/specs/mcp/`, PRD e SPEC em **rascunho** desde
-  2026-12-24, **nenhum código**): servidor MCP remoto em `/api/mcp`, no processo do Hono, para
+- **MCP, servidor para assistentes de IA** (`docs/specs/mcp/`, PRD e SPEC **aguardando
+  aprovação** desde 2026-12-24, **nenhum código**): servidor MCP remoto em `/api/mcp`, no processo do Hono, para
   conectar Claude, ChatGPT e Grok à conta da pessoa por OAuth 2.1 (plugins do Better Auth na
   instância `auth`), como módulo opcional e desligado por padrão. A ferramenta chama a rota da API
   em processo, com o tenant e as permissões da pessoa da conexão; o registro de ferramentas
