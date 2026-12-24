@@ -227,10 +227,11 @@ pendente, continuação sem e com o bloco de raciocínio, imagem e PDF. Só mand
 imprime chave nem corpo de erro, e pula quem não tem chave. **Cobra na sua conta**: são cerca de
 dez pedidos curtos por provedor. Ele já rodou até o fim com o provedor de mentira.
 
-1. Ponha as chaves que tiver em `E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env`:
+1. Ponha as chaves que tiver em `E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env.local`:
    `AI_OPENROUTER_API_KEY`, `AI_ANTHROPIC_API_KEY`, `AI_OPENAI_API_KEY`, `AI_XAI_API_KEY`,
-   `AI_GOOGLE_API_KEY`. Hoje esse arquivo não existe na pasta.
-2. Abra o protótipo em uma pasta à parte e instale:
+   `AI_GOOGLE_API_KEY`. As linhas já estão no arquivo, vazias.
+2. Abra o protótipo em uma pasta à parte e instale (já feito nesta máquina em 2026-12-24; pule para
+   o passo 3):
 
 ```powershell
 git -C E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas worktree add E:\Documentos\0004_GitHub\bizu-proto-ac0 proto/ac0
@@ -243,17 +244,17 @@ Set-Location E:\Documentos\0004_GitHub\bizu-proto-ac0; npm ci
 3. Rode um provedor por vez (troque o último nome por `anthropic`, `openai`, `xai` ou `google`):
 
 ```powershell
-npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env proto/turno-real.ts openrouter
+npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env.local proto/turno-real.ts openrouter
 ```
 
 4. Repita com os modelos em que o bloco de raciocínio importa mais:
 
 ```powershell
-$env:AC0_MODELO_ANTHROPIC = "claude-sonnet-5-6"; npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env proto/turno-real.ts anthropic
+$env:AC0_MODELO_ANTHROPIC = "claude-sonnet-5-6"; npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env.local proto/turno-real.ts anthropic
 ```
 
 ```powershell
-$env:AC0_MODELO_OPENROUTER = "anthropic/claude-sonnet-5.6"; npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env proto/turno-real.ts openrouter
+$env:AC0_MODELO_OPENROUTER = "anthropic/claude-sonnet-5.6"; npx tsx --env-file=E:\Documentos\0004_GitHub\bizu-ai-agent-mcp-whatsapp-saas\.env.local proto/turno-real.ts openrouter
 ```
 
 | Linha da saída | Fecha |
