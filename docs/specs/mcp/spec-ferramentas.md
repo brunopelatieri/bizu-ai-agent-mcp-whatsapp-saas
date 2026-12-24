@@ -5,7 +5,9 @@
   `despachante.ts`, `confirmacao.ts`, `desfecho.ts`), movido para fora do módulo MCP e com a
   origem da chamada no contexto, para servir também o assistente e os agentes (D21).
 - **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
-  "Impacto no MCP"). Os trechos novos estão marcados com **(assistente de chat)**.
+  "Impacto no MCP"). Os trechos novos estão marcados com **(assistente de chat)**. A revisão de
+  segurança daquela spec acrescentou os registros com desfecho, a `budgetKey` e a decisão amarrada
+  à origem (itens 6 a 8 de lá).
 
 ## Arquivos de `src/lib/tools/`
 
@@ -50,6 +52,8 @@ export type DeclaredRoute = {
 export type ToolPrincipal = {
   via: ToolOrigin;
   viaId: string;              // conexão MCP; conversa do assistente; execução do agente
+  /** Chave dos limites do núcleo e do `clientKey`. No MCP é a conexão; no assistente de chat, a pessoa mais a organização. */
+  budgetKey: string;
   userId: string | null;      // `null` só com `scope: "portal"`
   /** Só com `scope: "portal"` (assistente de chat): a pessoa do portal e a ficha dela no tenant. */
   portal?: { portalUserId: string; customerId: string };
@@ -131,8 +135,10 @@ Cada uma é um `throw new Error("Ferramenta <nome>: …")` no import, antes de o
 - **`scope: "platform"`:** só `category: "read"`, só `GET`, só o conjunto `plataforma`, e toda rota
   está na lista nominal `PLATFORM_READABLE`. `scope: "tenant"` nunca declara rota `/api/admin/*`.
 - **`scope: "portal"` (assistente de chat):** só `category: "read"`, só `GET`, só o conjunto
-  `portal`, e toda rota está na lista nominal `PORTAL_READABLE` (`/api/portal/me` e
-  `/api/portal/customer`). Nenhuma rota recebe id: a ficha sai sempre da sessão. Só o adaptador do
+  `portal`, e toda rota está na lista nominal `PORTAL_READABLE` (hoje só
+  `/api/portal/customer`). Regra da lista: a rota passa por `requirePortalTenant`, não escreve e
+  não recebe id; a ficha sai sempre da sessão. `/api/portal/me` fica fora: devolve todas as
+  organizações da pessoa e escreve em um `GET`. Só o adaptador do
   assistente monta principal de portal; o servidor MCP nunca (D23).
 - `permission` existe no catálogo `statements` (`src/lib/auth/permissions.ts`); em
   `scope: "platform"` e em `scope: "portal"` é sempre `null` (quem decide é `requirePlatform` ou
@@ -236,11 +242,17 @@ pontos, todos no núcleo (`confirmation.ts`):
   e guardado em hash, e ninguém o conhece.
 - `confirmacao` nos argumentos é sempre `confirmacao_invalida` nessa origem (o adaptador do chat
   nem expõe o campo ao modelo).
-- `confirmByClick({ confirmationId, userId, viaId, tool, args })` é o único consumo: atômico
-  (pendente, dentro de `TOOL_CONFIRMATION_TTL_MIN`, da mesma pessoa e da mesma conversa), e em
-  seguida roda a ferramenta com o portão aberto. A ferramenta relê o alvo, e o hash de argumentos
-  e estado tem de bater. Quem chama é a rota de clique do chat, com sessão de cookie; ela recusa
-  o principal e está na lista negra do despachante.
+- `confirmByClick({ confirmationId, userId, tenantId, viaId, tool, args })` é o único consumo:
+  atômico (de `pending` a `executing`, dentro de `TOOL_CONFIRMATION_TTL_MIN`, da mesma pessoa,
+  organização e conversa), e em seguida roda a ferramenta com o portão aberto. A ferramenta relê
+  o alvo, e o hash de argumentos e estado tem de bater. Quem chama é a rota de clique do chat,
+  com sessão de cookie; ela recusa o principal e está na lista negra do despachante.
+- **Toda escrita pede clique nessa origem.** Com `via: "assistant"`, `runTool` abre a
+  confirmação de toda ferramenta `category: "write"`, também as que a matriz acima deixa sem
+  confirmação (criar e acrescentar): o resumo é o que será feito, e o hash é o dos argumentos.
+- **O registro tem desfecho:** `executing` vira `executed` ou `failed`, com o código. Só
+  `executed` é lido como feito; `executing` vencido é "desfecho desconhecido", sem nova tentativa
+  automática.
 
 A origem `mcp` não muda: continua com o código de uso único e as duas chamadas.
 
@@ -262,15 +274,21 @@ um clique da pessoa, com a sessão dela, na tela do Bizu.
    mesmo aviso de impacto do diálogo de exclusão da tela (quantas conversas e mensagens saem
    junto). Botões **Excluir** e **Recusar**, um pedido por vez: não existe "aprovar todos".
 3. **Excluir** chama `POST /api/me/assistants/approvals/:id/approve`, que chama
-   `decideApproval` do núcleo (`approval.ts`). A função consome o pedido
-   de forma atômica (pendente, dentro da validade, da mesma pessoa, com o estado do registro igual
-   ao que o assistente leu) e executa a rota de `approval` **em processo, com a sessão de quem
-   clicou** (o cookie do próprio pedido, `Origin` do app). É a mesma rota da tela: permissão,
-   `read_only`, auditoria e efeitos são os dela, sem segunda implementação (D6). A auditoria sai
-   com `via` e `via_id` da conexão que pediu.
+   `decideApproval({ approvalId, userId, tenantId, via, viaId, decision })` do núcleo
+   (`approval.ts`). Todos os campos entram no `WHERE` do consumo: uma rota só decide pedido da
+   própria origem. A função passa o pedido de `pending` a `executing` de forma atômica (dentro da
+   validade, da mesma pessoa, com o estado do registro igual ao que o assistente leu) e executa a
+   rota de `approval` **em processo, com a sessão de quem clicou** (o cookie do próprio pedido,
+   `Origin` do app). É a mesma rota da tela: permissão, `read_only`, auditoria e efeitos são os
+   dela, sem segunda implementação (D6). O pedido termina em `executed` ou em `failed`, com o
+   código. A rota roda **sem principal**, e por isso a auditoria recebe `via` e `via_id` de quem
+   pediu por `withAuditOrigin({ via, viaId })`, contexto que só a auditoria lê e que nunca
+   autentica.
 4. Se o assistente chamar a ferramenta de novo: pedido pendente devolve o mesmo `aprovacao_pendente`
-   (não cria outro); aprovado devolve `ok` ("excluído por aprovação na tela"); recusado ou vencido
-   devolve `aprovacao_recusada`, e um pedido novo só depois de 10 minutos.
+   (não cria outro); `executed` devolve `ok` ("excluído por aprovação na tela"); `failed` devolve
+   o erro, com o código; `executing` vencido devolve "desfecho desconhecido: confira o registro",
+   sem repetir a exclusão; recusado ou vencido devolve `aprovacao_recusada`, e um pedido novo só
+   depois de 10 minutos.
 
 Regras:
 
@@ -282,7 +300,8 @@ Regras:
 - Só **a pessoa da conexão** aprova. Nem o owner aprova por outro.
 - A rota de aprovar exige sessão de cookie: recusa o principal (`ASSISTANT_NOT_ALLOWED`), está na
   lista negra do despachante e passa por `sameOrigin` e `blockWhileImpersonating`.
-- Validade de `TOOL_APPROVAL_TTL_MIN` (padrão 15); até 5 pedidos pendentes por conexão;
+- Validade de `TOOL_APPROVAL_TTL_MIN` (padrão 15); até 5 pedidos pendentes por `budgetKey` (a conexão; no
+  assistente de chat, a pessoa mais a organização);
   `hourlyLimit: 20` nas ferramentas de exclusão.
 - Três travas antes do pedido existir: o teto da organização (`delete_enabled`, ligado pelo owner
   com a senha), a conexão (`delete_enabled`, marcado no consentimento) e o escopo `mcp:delete`.
@@ -435,8 +454,8 @@ Fora do MCP (D23). Declaradas pela spec do assistente de chat, no mesmo registro
 
 | Ferramenta | Rota | Sai |
 |---|---|---|
-| `contexto_do_portal` | `GET /api/portal/me` | Organização, nome da pessoa e o que o assistente do portal pode. "Chame primeiro" |
-| `ler_meu_cadastro` | `GET /api/portal/customer` | O cadastro da própria pessoa naquela organização, pelos campos que o portal mostra |
+| `contexto_do_portal` | `GET /api/portal/customer` | Nome da organização, nome da pessoa e situação, mais o que o assistente do portal pode. "Chame primeiro" |
+| `ler_meu_cadastro` | `GET /api/portal/customer` | O cadastro da própria pessoa naquela organização: nome, e-mail, telefone, situação e o documento mascarado |
 
 Com elas o registro tem 39 ferramentas; o MCP continua expondo 37.
 
@@ -616,8 +635,8 @@ teste de registro e um teste da ferramenta com `testing.ts`. Nada de autorizaç�
 
 | Tabela | Colunas principais | Observações |
 |---|---|---|
-| `tool_confirmation` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `token_hash` (único), `arguments_hash`, `expires_at`, `used_at`, `created_at` | Tenant, `enableRLS()` + `tenantPolicy()`. Sem argumentos nem resumo. Podada no `maintenance.prune` (vencidas há mais de 1 dia) |
-| `tool_approval` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `target_type`, `target_id`, `state_hash`, `status` (`pending`, `approved`, `refused`, `expired`), `expires_at`, `decided_at`, `created_at` | Tenant, RLS. Guarda **só ids**: o nome e o impacto são lidos na hora de mostrar. Único parcial em (`via_id`, `tool`, `target_id`) com `status = 'pending'`. Podada junto com `tool_confirmation` |
+| `tool_confirmation` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `token_hash` (único), `arguments_hash`, `status` (`pending`, `executing`, `executed`, `failed`, `refused`, `expired`), `outcome_code`, `expires_at`, `used_at`, `created_at` | Tenant, `enableRLS()` + `tenantPolicy()`. Sem argumentos nem resumo. Podada no `maintenance.prune` (vencidas há mais de 1 dia) |
+| `tool_approval` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `target_type`, `target_id`, `state_hash`, `status` (`pending`, `executing`, `executed`, `failed`, `refused`, `expired`), `outcome_code`, `expires_at`, `decided_at`, `created_at` | Tenant, RLS. Guarda **só ids**: o nome e o impacto são lidos na hora de mostrar. Único parcial em (`via_id`, `tool`, `target_id`) com `status = 'pending'`. Podada junto com `tool_confirmation` |
 | `tool_call` | `id`, `tenant_id` (nulo na conexão da plataforma), `via`, `via_id`, `user_id` (nulo no portal), `portal_user_id` (só no portal; `CHECK`: nunca os dois), `tool`, `category`, `outcome` (`ok`, `refused`, `error`), `code`, `duration_ms`, `created_at` | `scopedPolicy` (tenant ou plataforma, como `file`). **Sem argumentos e sem resultado.** Índice `(tenant_id, via_id, created_at desc)`. Vida: `TOOL_CALL_RETENTION_DAYS` |
 
 `via` tem `CHECK` com `mcp`, `assistant`, `agent`; `via_id` não tem FK (aponta para tabelas de

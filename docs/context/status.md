@@ -145,9 +145,10 @@
   (registro automático do Grok) e a fase **M0** (inventário sem código de produto, que prova o
   fluxo na versão instalada da biblioteca e nos três aplicativos). Fases M0 a M8 em
   `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7). A spec do assistente de chat
-  alterou o núcleo de ferramentas em cinco pontos (confirmação por clique, decisão de aprovação no
-  núcleo, variáveis `TOOL_*`, escopo `portal`, rotas do chat na lista negra); o que o MCP expõe
-  não mudou.
+  alterou o núcleo de ferramentas em oito pontos (confirmação por clique, decisão de aprovação no
+  núcleo, variáveis `TOOL_*`, escopo `portal`, rotas do chat na lista negra e, pela revisão de
+  segurança de lá, registros com desfecho, `budgetKey` do principal e decisão amarrada à origem
+  com `withAuditOrigin`); o que o MCP expõe não mudou.
 - **Assistente de chat nativo** (`docs/specs/assistant-chat/`, PRD e SPEC **aguardando
   aprovação** desde 2026-12-24, **nenhum código**): item 2 do programa de IA. Chat dentro do
   produto em `/app` (painel lateral e página), em `/admin` (só consulta, `platform_owner` com 2FA)
@@ -160,7 +161,10 @@
   chave da plataforma por variável de ambiente e chave própria da organização (cifrada), medição
   de tokens e custo. Plano: feature `ai_chat` e limite `ai_messages_month`, mais um teto diário em
   dólar na plataforma. As ferramentas são as do registro do MCP (`via: "assistant"`), com
-  confirmação de edição e aprovação de exclusão por clique dentro da conversa. **Pendente:**
+  confirmação de toda escrita e aprovação de exclusão por clique dentro da conversa. Revisão de
+  segurança do desenho feita em 2026-12-24: 28 achados, nenhum crítico, todos tratados na spec
+  (`spec.md`, "Revisão de segurança do desenho"), com três decisões do proprietário (PC9 a
+  PC11). **Pendente:**
   aprovação do PRD e da SPEC; as perguntas QC1 a QC4 do PRD (nome na interface ao lado da tela
   "Assistentes" do MCP, modelos de exemplo, mensagens por plano no seed, leitura das conversas do
   portal pela equipe); e a fase **AC0** (inventário sem código de produto, que prova o streaming

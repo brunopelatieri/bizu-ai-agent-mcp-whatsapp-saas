@@ -79,8 +79,11 @@ Só esta pasta importa `@ai-sdk/react`, `react-markdown` e `remark-gfm` (teste d
 - **Imagem não é renderizada**: o componente de `img` devolve o texto alternativo e o endereço
   como texto. A CSP do app aceita imagem de qualquer `https:`, e uma imagem com dado na URL é o
   canal clássico de exfiltração por injeção de prompt.
-- Link: só `https:`, abre em nova aba com `rel="noopener noreferrer"`, e o **host aparece ao lado
-  do texto** quando os dois diferem. `javascript:`, `data:` e os demais esquemas viram texto.
+- Link: **só o interno é clicável** (caminho relativo ou a própria origem, pela navegação do
+  app). Endereço externo aparece **inteiro, como texto**, com botão de copiar (PC11): mostrar só
+  o host esconderia a query, e é nela que um texto injetado põe o dado. Vale também para o
+  endereço que o `remark-gfm` transforma em link sozinho. `javascript:`, `data:` e os demais
+  esquemas viram texto.
 - Bloco de código com botão de copiar; tabela com rolagem horizontal própria.
 - Durante o streaming o texto é reprocessado a cada pedaço, limitado por `requestAnimationFrame`;
   markdown incompleto (cerca de código aberta) é exibido sem piscar. Se a medição da AC2 mostrar
@@ -97,10 +100,11 @@ ferramenta do CopilotKit; o modelo nunca escolhe componente).
 |---|---|
 | Chamando | "Consultando clientes…", com o título da ferramenta (do catálogo, em pt-BR) |
 | Concluída, consulta | Linha recolhida "Consultou clientes"; abre para ver o que foi pedido (argumentos legíveis), nunca o JSON do resultado |
-| Concluída, escrita sem confirmação | "Criou o cliente Fulano", com o link da tela do registro (endereço montado pelo app, pelo id) |
-| Confirmação pendente | Cartão com o resumo (antes e depois) e **Confirmar** / **Cancelar** |
+| Escrita confirmada e executada | "Criou o cliente Fulano", com o link da tela do registro (endereço montado pelo app, pelo id) |
+| Confirmação pendente (toda escrita, C31) | Cartão com o resumo (antes e depois; em criar e acrescentar, o que será feito) e **Confirmar** / **Cancelar** |
 | Aprovação pendente | Cartão de exclusão: o registro lido agora, o que sai junto, **Excluir** / **Recusar** |
-| Confirmada, aprovada, cancelada, recusada, vencida | O mesmo cartão, sem botões, com o desfecho e quem decidiu |
+| Confirmada, aprovada, cancelada, recusada, vencida, falhou | O mesmo cartão, sem botões, com o desfecho e quem decidiu |
+| Desfecho desconhecido (o servidor caiu no meio) | O mesmo cartão, com "não foi possível confirmar se a alteração foi feita; confira o registro" e o link da tela do registro |
 | Erro ou recusa | A dica do código (`sem_permissao`, `limite_do_plano`…), em texto para a pessoa |
 
 - Os botões dos cartões pendentes só existem na **última** mensagem e somem quando a pessoa
@@ -179,7 +183,8 @@ ferramenta do CopilotKit; o modelo nunca escolhe componente).
 1. **Ligar o assistente:** interruptor, com o termo vigente e o aceite. Mostra o plano: se a
    feature existe e o limite do mês.
 2. **O que o assistente pode:** áreas (conjuntos), o interruptor de dados de clientes, criar e
-   editar, pedir exclusão. Os três últimos pedem a senha (`confirmIdentity`).
+   editar, pedir exclusão. Ligar qualquer um dos três pede a senha (`confirmIdentity`), assim como ligar o assistente e o
+   chat do portal.
 3. **Modelo:** padrão da organização e se a equipe pode trocar.
 4. **Instruções da organização:** campo de texto, com contador e exemplo.
 5. **Chave própria:** por provedor, situação e os quatro últimos caracteres; cadastrar, trocar,

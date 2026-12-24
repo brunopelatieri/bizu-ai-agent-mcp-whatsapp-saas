@@ -6,7 +6,9 @@
 - **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
   "Impacto no MCP"): confirmação por clique e decisão de aprovação no núcleo de ferramentas,
   variáveis do núcleo com prefixo `TOOL_`, escopo `portal` no registro e as rotas do chat na lista
-  negra. O que o MCP expõe não mudou: 37 ferramentas, sem portal
+  negra. A revisão de segurança daquela spec acrescentou ao núcleo os registros com desfecho, a
+  `budgetKey` do principal e a decisão amarrada à origem. O que o MCP expõe não mudou: 37
+  ferramentas, sem portal
 - **PRD:** `docs/specs/mcp/prd.md`
 - **Contexto carregado:** `core.md`, `ai-engineering.md`, `status.md`, `tech/06-hono-api.md`,
   `tech/07-banco-drizzle.md`, `tech/08-auth.md`, `tech/21-tenant-rbac.md`, `tech/22-admin.md`,
@@ -107,7 +109,7 @@ prova que lint, typecheck e testes passam sem a pasta):
 | `requirePlatform` | `src/api/auth.ts` | Com principal: passa **só** se a conexão é da plataforma, o método é `GET`, a pessoa é `platform_owner` e tem 2FA ligado (relido do banco a cada chamada). Qualquer outro caso, 403 `ASSISTANT_NOT_ALLOWED` |
 | `requireTenant` | `src/api/permissions.ts` | Principal da plataforma: 403 `ASSISTANT_NOT_ALLOWED` (conexão da plataforma nunca entra em rota de organização) |
 | `blockWhileImpersonating` | `src/api/impersonation.ts` | Com principal, 403 `ASSISTANT_NOT_ALLOWED`: toda mutação sensível já marcada fica fechada ao assistente sem lista nova |
-| Chave do rate limit | `src/api/rate-limit.ts` (`clientKey`) | Com principal, a chave é `via:<viaId>`, não o IP (o pedido interno não tem socket) |
+| Chave do rate limit | `src/api/rate-limit.ts` (`clientKey`) | Com principal, a chave é a `budgetKey` dele (a conexão; no assistente de chat, a pessoa mais a organização), não o IP (o pedido interno não tem socket) |
 | Auditoria | `src/lib/audit.ts` (`toRow`), `src/db/schema/audit.ts` | Colunas `via` e `via_id`, preenchidas pelo principal sem tocar nas chamadas existentes |
 | Feature de plano | `src/lib/billing/features.ts` (novo) | `hasFeature(tenantId, feature)`: a primeira checagem de feature no servidor |
 | Limite de plano | `src/lib/billing/limits.ts` | Métrica `mcp_connections` |

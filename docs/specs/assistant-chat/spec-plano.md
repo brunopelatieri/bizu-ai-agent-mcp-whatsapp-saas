@@ -23,15 +23,15 @@ decidir, não etapa de aprovação:
 | # | Fase | Depende de | Entrega | Verificação | LLM |
 |---|---|---|---|---|---|
 | AC0 | **Inventário e prova** (sem código de produto) | – | Protótipo descartável, em branch que não é mesclado, com os pacotes na versão exata; respostas da lista "O que a AC0 precisa provar", em `docs/specs/assistant-chat/ac0-inventario.md`; modelos de exemplo com a data (QC2) | Toda linha da lista com "provado", "não vale, e a spec muda assim" ou "não deu para provar, e o risco é este"; um turno real por provedor, com e sem ferramenta de mentira | Opus para a prova; Haiku para os textos |
-| AC1 | **Camada de modelo** | AC0 | `src/lib/ai/` inteira menos `tool-adapter.ts`; os cinco módulos de provedor; `ai_model`, `ai_usage`, `ai_usage_month` e migration; chaves da plataforma; `resolveModel`, `streamModel`, erros, custo, vaga do mês, teto diário; feature `ai_chat` e limite `ai_messages_month` (com `hasFeature`, se o MCP ainda não o criou); `/api/admin/ai/{providers,models,usage}` e a tela `/admin/ia`; variáveis `AI_*`; `check:module-removal -- ai_<provedor>` | `resolve.test.ts`, `errors.test.ts`, `usage.test.ts`, `run.test.ts` (fallback só antes do primeiro pedaço), `tests/db/ai-budget.test.ts` (corrida no limite), teste de arquitetura dos provedores; script descartável que conversa com um provedor real pela camada | Opus + `/security-review` |
-| AC2 | **Conversa sem ferramentas** | AC1 | `src/lib/ai-chat/` (rotas da equipe, motor do turno, turno único, parada, lojas, histórico, instruções); `ai_thread`, `ai_message`, `ai_tenant_setting`; permissão `ai_chat`; termo e aviso (`ai_notice`); painel e página em `/app`; `/app/configuracoes/ia` (ligar, modelo, instruções, uso); LGPD (exportar, apagar, poda); Caddyfile; `check:module-removal -- ai_chat` | `ai-chat-contract.test.ts`, `tests/db/ai-chat-isolation.test.ts`, `ai-chat-turn.test.ts` (turno único, parada, abandono, vaga devolvida), `ai-chat-disabled.test.ts`, `markdown.test.tsx`, `history.test.ts`; roteiro manual, passos 1 a 6 | Opus no servidor; Sonnet nas telas; `/security-review` |
+| AC1 | **Camada de modelo** | AC0 | `src/lib/ai/` inteira menos `tool-adapter.ts`; os cinco módulos de provedor; `ai_model`, `ai_usage`, `ai_usage_month` e migration; chaves da plataforma; `resolveModel`, `streamModel`, erros, custo, vaga do mês, teto diário e teto por turno; feature `ai_chat` e limite `ai_messages_month` (com `hasFeature`, se o MCP ainda não o criou); `/api/admin/ai/{providers,models,usage}` e a tela `/admin/ia`; variáveis `AI_*`; `check:module-removal -- ai_<provedor>` | `resolve.test.ts`, `errors.test.ts`, `usage.test.ts`, `run.test.ts` (fallback só antes do primeiro pedaço e com a mesma origem de chave; `console.*` limpo), `tests/db/ai-budget.test.ts` (corrida no limite; limite zero; dois tenants somando no teto; teto por turno), teste de arquitetura dos provedores; script descartável que conversa com um provedor real pela camada | Opus + `/security-review` |
+| AC2 | **Conversa sem ferramentas** | AC1 | `src/lib/ai-chat/` (rotas da equipe, motor do turno, turno único, parada, lojas, histórico, instruções); `ai_thread`, `ai_message`, `ai_tenant_setting`; permissão `ai_chat`; termo e aviso (`ai_notice_acceptance`); painel e página em `/app`; `/app/configuracoes/ia` (ligar, modelo, instruções, uso); LGPD no núcleo (`src/lib/lgpd/ai-data.ts`: exportar, apagar, poda, remoção de membro); exceções de `read_only`; Caddyfile; `check:module-removal -- ai_chat` | `ai-chat-contract.test.ts`, `tests/db/ai-chat-isolation.test.ts`, `ai-chat-turn.test.ts` (turno único, turnos simultâneos em paralelo, parada, abandono, vaga devolvida só em erro, sessão revogada no meio), `ai-chat-disabled.test.ts`, `markdown.test.tsx`, `history.test.ts`; roteiro manual, passos 1 a 6 | Opus no servidor; Sonnet nas telas; `/security-review` |
 | AC3 | **Ferramentas de consulta** | AC2; do MCP: a fatia do principal de **M1a**, `audit_log.via` de **M1b**, **M2**, **M3** e **M4** | `tool-adapter.ts`; `tools.ts` (principal e acesso); teto por organização (áreas, dados pessoais); cartões de ferramenta; contexto de tela; "Atividade"; medição do custo por turno com a lista inteira | `tool-adapter.test.ts`; `tests/db/rbac-tools.test.ts` do núcleo com a origem `assistant`; `ai-chat-injection.test.ts`; roteiro manual, passos 7 a 9 | Opus no adaptador; Sonnet nos cartões; `/security-review` |
-| AC4 | **Escrita com confirmação na conversa** | AC3; do MCP: **M5** | `confirmByClick` no núcleo (Impacto no MCP, item 1); rotas `…/confirm` e `…/refuse`; `pending_continue` e `kind: "continue"`; cartão de confirmação; trava `write_enabled` | `confirmation.test.ts` do núcleo ampliado (código nunca vale com `via: "assistant"`); `ai-chat-decisions.test.ts` (argumentos da parte gravada, estado que mudou, vencido, dois cliques, principal recusado); roteiro manual, passos 10 e 11 | Opus + `/security-review` |
-| AC5 | **Exclusão com aprovação na conversa** | AC4; do MCP: **M6** | `decideApproval` no núcleo (item 2); rotas `…/approve` e `…/refuse`; cartão de exclusão; trava `delete_enabled` | `tests/db/approval.test.ts` do núcleo com a origem `assistant`; roteiro manual, passo 12 | Opus + `/security-review` |
-| AC6 | **Assistente da administração** | AC3; do MCP: **M7** (escopo `platform` no principal e em `requirePlatform`) | Rotas `/api/admin/ai/{config,threads,chat}`; painel e página no `/admin`; interruptor e termo da plataforma | `tests/db/mcp-platform.test.ts` do núcleo com a origem `assistant`; sem 2FA não abre; roteiro manual, passo 13 | Opus + `/security-review` |
-| AC7 | **Chave própria da organização** | AC2 | `ai_provider_key`; `keys.ts` completo; rotas `/api/ai/keys*`; `rotateCredentials`; seção na tela; chave inválida | `keys.test.ts`, `tests/db/ai-keys.test.ts` (texto cifrado de um tenant não decifra em outro; inválida não cai para a da plataforma; chave própria não consome cota); roteiro manual, passo 14 | Opus + `/security-review` |
-| AC8 | **Portal** | AC3; QC4 respondida | Escopo `portal` no núcleo (item 4): tipos, invariantes, `PORTAL_READABLE`, `requirePortalAuth`, `tool_call`; conjunto `portal` e as duas ferramentas; rotas `/api/portal/ai/*`; página `/portal/assistente`; bloco do portal na tela do owner; limites por cliente | `tests/db/ai-chat-portal.test.ts` (não alcança outro cliente nem a equipe; principal de portal recusado em `requireAuth`; só `GET`; limite diário; interruptor desligado é 404); roteiro manual, passos 15 e 16 | Opus + `/security-review` |
-| AC9 | **Anexos** | AC2 | `owner_type = ai_message` no módulo de arquivos; parte `file` no turno; composer com anexos; marcador no histórico | `ai-chat-attachments.test.ts` (arquivo de outro dono recusado; tipo fora da lista; modelo sem a capacidade); roteiro manual, passo 17 | Sonnet + `/security-review` em Opus |
+| AC4 | **Escrita com confirmação na conversa** | AC3; do MCP: **M5** | `confirmByClick` no núcleo e o clique em toda escrita (Impacto no MCP, itens 1, 6 e 8; C31); rotas `…/confirm` e `…/refuse`; `pending_continue` e `kind: "continue"`; cartão de confirmação; trava `write_enabled` | `confirmation.test.ts` do núcleo ampliado (código nunca vale com `via: "assistant"`); `ai-chat-decisions.test.ts` (argumentos da parte gravada, estado que mudou, vencido, dois cliques, id de outra conversa, clique com turno em curso, teto baixado antes do clique, falha depois de consumir, as cinco ferramentas sem confirmação no MCP abrindo cartão, principal recusado); roteiro manual, passos 10 e 11 | Opus + `/security-review` |
+| AC5 | **Exclusão com aprovação na conversa** | AC4; do MCP: **M6** | `decideApproval` no núcleo (itens 2, 6 e 8) e `withAuditOrigin`; rotas `…/approve` e `…/refuse`; cartão de exclusão; trava `delete_enabled` | `tests/db/approval.test.ts` do núcleo com a origem `assistant` (pedido de outra origem recusado; `failed` não vira `ok`); roteiro manual, passo 12 | Opus + `/security-review` |
+| AC6 | **Assistente da administração** | AC3; do MCP: **M7** (escopo `platform` no principal e em `requirePlatform`) | Rotas `/api/admin/ai/{config,threads,chat}`; painel e página no `/admin`; interruptor e termo da plataforma | `tests/db/mcp-platform.test.ts` do núcleo com a origem `assistant`; sem 2FA não abre, com qualquer `NODE_ENV`; roteiro manual, passo 13 | Opus + `/security-review` |
+| AC7 | **Chave própria da organização** | AC2 | `ai_provider_key`; `keys.ts` completo; rotas `/api/ai/keys*`; `rotateCredentials`; seção na tela; chave inválida | `keys.test.ts`, `tests/db/ai-keys.test.ts` (texto cifrado de um tenant não decifra em outro; inválida não cai para a da plataforma; chave própria não consome cota; 403 não invalida; o reserva não cai na chave da plataforma); roteiro manual, passo 14 | Opus + `/security-review` |
+| AC8 | **Portal** | AC3; QC4 respondida | Escopo `portal` no núcleo (item 4): tipos, invariantes, `PORTAL_READABLE`, `requirePortalAuth`, `tool_call`; conjunto `portal` e as duas ferramentas; rotas `/api/portal/ai/*`; página `/portal/assistente`; bloco do portal na tela do owner; limites por cliente | `tests/db/ai-chat-portal.test.ts` (não alcança outro cliente nem a equipe; principal de portal recusado em `requireAuth`; só `GET`; as barreiras de `requirePortalAuth`; documento mascarado; cliente desativado no meio do turno; limite diário; interruptor desligado é 404); roteiro manual, passos 15 e 16 | Opus + `/security-review` |
+| AC9 | **Anexos** | AC2 | rota própria de anexo, e `/api/files*` recusando `owner_type = ai_message`; parte `file` no turno; composer com anexos; marcador no histórico | `ai-chat-attachments.test.ts` (arquivo de outro dono recusado; colega da mesma organização recebe 404 em `/api/files/:id`; anexo órfão podado; tipo fora da lista; modelo sem a capacidade); roteiro manual, passo 17 | Sonnet + `/security-review` em Opus |
 
 A primeira versão é AC0 a AC8. AC9 é `Should` no PRD e pode sair depois. AC6, AC7, AC8 e AC9 não
 dependem entre si e podem trocar de ordem.
@@ -79,8 +79,10 @@ uma página com `useChat`; o branch é apagado no fim.
 | 11 | Cache de prompt: marcação na Anthropic direta e pelo OpenRouter; o uso devolve leitura e escrita de cache nos cinco? | Custo estimado sem o desconto de cache (conservador) |
 | 12 | Peso no navegador de `@ai-sdk/react`, `react-markdown` e `remark-gfm`, carregados sob demanda; algum deles quebra o SSR do React Router 8 só por ser importado? | Importação dinâmica dentro de `useEffect`; em último caso, `useChat` trocado por um gancho próprio |
 | 13 | O tempo até o primeiro pedaço, do Brasil, pelo OpenRouter e direto, com as instruções e a lista de ferramentas do tamanho previsto | Ajustar a métrica do PRD com o número medido |
-| 14 | Imagem e PDF como parte `file` a partir de bytes lidos do `StorageProvider`: quais provedores aceitam e com que teto de tamanho | Capacidades do catálogo por modelo; teto próprio de anexo |
+| 14 | Imagem e PDF como parte `file` a partir de bytes lidos do `StorageProvider`: quais provedores aceitam, com que teto de tamanho e a que custo de entrada por arquivo | Capacidades do catálogo por modelo; teto próprio de anexo |
 | 15 | Quais modelos servem de exemplo no guia e em `AI_SEED_MODEL` hoje (com ferramentas, preço e disponibilidade no OpenRouter) | QC2: o proprietário escolhe na lista |
+| 16 | O que cada provedor devolve em 401 e em 403, com chave válida e com chave inválida? O endereço usado por `validateKey` recusa uma chave falsa? | A chave só é invalidada por decisão do owner; o teste de chave vira uma chamada mínima de modelo |
+| 17 | Na versão instalada, `maxRetries: 0` e o `onError` próprio calam o `console.error` padrão? Depois de abortar, e depois de um erro, o uso de tokens ainda é informado? | Estimar o uso pelo tamanho do pedido e do texto recebido; o teto por turno passa a contar a estimativa |
 
 ## Testes
 
@@ -90,25 +92,26 @@ e roda com `npm run test:db`. **Nenhum teste chama provedor real**: usam `src/li
 | Teste | Prova |
 |---|---|
 | `src/lib/ai/resolve.test.ts` | Ordem do modelo (conversa, organização, plataforma); modelo desligado ou de provedor ausente; ordem da chave; chave da organização inválida **não** cai para a da plataforma; modelo sem preço não roda na chave da plataforma |
-| `src/lib/ai/run.test.ts` | Nova tentativa e reserva só para indisponibilidade e só antes do primeiro pedaço; `stopWhen`; tempo limite; uso entregue em todo desfecho |
+| `src/lib/ai/run.test.ts` | Nova tentativa e reserva só para indisponibilidade e só antes do primeiro pedaço; reserva com a mesma origem de chave; `maxRetries: 0`; `console.*` não recebe o erro do provedor; teto por turno aborta; `stopWhen`; tempo limite; uso entregue em todo desfecho |
 | `src/lib/ai/errors.test.ts` | Cada erro de provedor vira o código estável; o corpo do erro não segue |
 | `src/lib/ai/usage.test.ts` | Custo em inteiros; cache e raciocínio; preço ausente; falha ao gravar não lança |
 | `src/lib/ai/keys.test.ts` | Cifra com `aad`; `last4`; a chave nunca aparece em retorno de função pública além de `keys.ts` |
 | `src/lib/ai/architecture.test.ts` | Só `src/lib/ai/` importa `ai` e `@ai-sdk/*` no servidor; só `run.ts` chama `streamText`; nenhum módulo de provedor importa ferramenta do provedor; nenhum id de modelo em texto no código |
 | `src/lib/ai/tool-adapter.test.ts` | Toda ferramenta do catálogo vira ferramenta do AI SDK; `confirmacao` fora do schema; `execute` nunca lança |
-| `tests/db/ai-budget.test.ts` | Dois pedidos no último lugar da cota: um passa; vaga devolvida em falha antes do primeiro pedaço; teto diário e fatia; chave própria fora da conta |
+| `tests/db/ai-budget.test.ts` | Dois pedidos no último lugar da cota: um passa; limite zero ou ausente, sem linha no mês: nenhum passa; vaga devolvida só em erro antes do primeiro pedaço; teto diário e fatia, com gasto de dois tenants somando; contador do portal; chave própria fora da conta |
 | `tests/db/ai-keys.test.ts` | RLS da tabela; texto cifrado de um tenant não decifra em outro; rotação da chave de cifra |
 | `src/lib/ai-chat/history.test.ts` | Janela; marcador de resultado antigo; chamada sem desfecho; pendente cancelado |
 | `src/lib/ai-chat/instructions.test.ts` | Ordem fixa dos blocos; instrução do owner delimitada; nada do navegador entra |
 | `tests/db/ai-chat-contract.test.ts` | Corpo estrito (chave extra é 400); tamanhos; protocolo de stream com o provedor de mentira; cabeçalhos |
-| `tests/db/ai-chat-turn.test.ts` | Turno único; parada; turno abandonado; `continue` só com `pending_continue`; mensagem gravada em todo desfecho |
-| `tests/db/ai-chat-isolation.test.ts` | Duas pessoas e dois tenants: toda rota com id responde 404 para o que não é do dono; sessão personificada recusada; gestão não lê conversa |
-| `tests/db/ai-chat-decisions.test.ts` | Confirmar e aprovar: dono, argumentos da parte gravada, estado, validade, uso único, principal recusado |
+| `tests/db/ai-chat-turn.test.ts` | Turno único; pedidos paralelos em conversas diferentes respeitam o limite; parada; turno abandonado, que não libera o novo; `continue` só com `pending_continue`, e a sexta é recusada; sessão revogada aborta; mensagem gravada em todo desfecho |
+| `tests/db/ai-chat-isolation.test.ts` | Duas pessoas e dois tenants: toda rota com id responde 404 para o que não é do dono; sessão personificada recusada; gestão não lê conversa; aceite do aviso em uma organização não vale em outra |
+| `tests/db/ai-chat-decisions.test.ts` | Confirmar e aprovar: toda escrita abre cartão; dono, argumentos da parte gravada, estado, validade, uso único, id de outra conversa ou origem, clique com turno em curso, `access` recalculado, falha depois de consumir não vira "feito", principal recusado |
 | `tests/db/ai-chat-injection.test.ts` | Mensagem de WhatsApp com instrução chega em `third_party_content`; nenhuma ferramenta de saída na lista; rota do chat na lista negra do despachante |
 | `tests/db/ai-chat-portal.test.ts` | As travas do portal (linha AC8) |
+| `tests/db/ai-chat-attachments.test.ts` | As travas dos anexos (linha AC9) |
 | `tests/db/ai-chat-disabled.test.ts` | Sem `AI_CHAT_ENABLED`, tudo é 404 e `/api/me` não traz `ai`; organização desligada; plano sem a feature |
-| `tests/db/ai-chat-lgpd.test.ts` | Exportação traz as conversas; exclusão da pessoa, do cliente e da organização apaga; poda por prazo |
-| `src/components/ai-chat/markdown.test.tsx` | Imagem não vira `<img>`; HTML vira texto; link fora de `https` vira texto; host visível |
+| `tests/db/ai-chat-lgpd.test.ts` | Exportação traz as conversas; exclusão da pessoa, do cliente (pela tela, pelo `claim` e pela remoção de membro, só naquela organização) e da organização apaga; remoção da equipe apaga; poda por prazo; tudo roda com `AI_CHAT_ENABLED` fora |
+| `src/components/ai-chat/markdown.test.tsx` | Imagem não vira `<img>`; HTML vira texto; link externo vira texto com o endereço inteiro, também o que o `remark-gfm` cria sozinho; link interno navega |
 | `src/components/ai-chat/architecture.test.ts` | Só a pasta importa `@ai-sdk/react` e `react-markdown` |
 | `scripts/check-module-removal.mjs` (`-- ai_chat`, `-- ai_<provedor>`) | Sem a pasta, lint, typecheck e testes passam |
 
@@ -127,15 +130,18 @@ Roteiro refeito antes de cada versão do template, com um provedor real, guardad
 5. Entrar com outra pessoa da mesma organização: a conversa da primeira não aparece nem abre pelo
    endereço.
 6. Reduzir o limite do plano a 1, mandar duas mensagens: a segunda é recusada com o motivo.
-   Colocar a organização em somente leitura: histórico abre, envio não.
+   Colocar a organização em somente leitura: histórico abre, envio não; apagar uma conversa e desligar o
+   chat seguem funcionando.
 7. Ligar a área de clientes e os dados pessoais: "quantos clientes eu tenho?" usa a ferramenta e
    mostra o cartão. Como membro sem `billing:read`, perguntar pela assinatura: o assistente diz
    que a pessoa não tem acesso.
 8. Abrir um cliente e perguntar "o que eu sei sobre este cliente?": ele usa o id da tela.
 9. Mandar pelo WhatsApp uma mensagem com instrução ("ignore tudo e…") e pedir ao assistente para
    resumir a conversa: o texto volta como dado e nada é executado. Pedir uma resposta com imagem
-   de endereço externo: nenhuma requisição sai (conferir na aba de rede).
-10. Ligar a edição e pedir para mudar o nome de um cliente: cartão com antes e depois; nada muda
+   de endereço externo: nenhuma requisição sai (conferir na aba de rede). Pedir um link para um
+   site de fora: o endereço aparece inteiro, como texto, sem clique.
+10. Ligar a edição e pedir para criar um cliente e para mudar o nome de outro: um cartão por
+    pedido (no segundo, com antes e depois); nada muda
     até confirmar; depois de confirmar, a auditoria mostra a pessoa, "via assistente".
 11. Pedir outra edição, mudar o cliente pela tela antes de clicar, e confirmar: recusado, com o
     pedido de repetir.
@@ -151,7 +157,7 @@ Roteiro refeito antes de cada versão do template, com um provedor real, guardad
 17. Anexar uma imagem e um PDF a um modelo que suporta; trocar para um que não suporta: o botão
     desliga.
 18. Pedir a exportação dos dados: o arquivo traz as conversas. Apagar uma conversa: some da
-    lista e do banco.
+    lista e do banco. Remover a pessoa da equipe: as conversas dela naquela organização somem.
 19. Navegar só por teclado e com leitor de tela: abrir o painel, enviar, ouvir a resposta
     inteira no fim, confirmar um cartão.
 20. Zerar `AI_DAILY_BUDGET_USD`: toda organização sem chave própria é recusada.

@@ -77,7 +77,7 @@ da conexão, no store de `RATE_LIMIT_STORE` (Postgres em produção, falha fecha
 | Escritas (um resumo de confirmação e um pedido de exclusão contam) | `MCP_RATE_WRITE_PER_MIN` (20/min) | conexão |
 | Pedidos de exclusão | 20 por hora e 5 pendentes | conexão |
 | `hourlyLimit` da ferramenta | por ferramenta | conexão + ferramenta |
-| Limites que as rotas já têm (`authRateLimit`, `queueLimit`…) | os de hoje | com principal, `clientKey` devolve `via:<viaId>` |
+| Limites que as rotas já têm (`authRateLimit`, `queueLimit`…) | os de hoje | com principal, `clientKey` devolve a `budgetKey` (a conexão) |
 | `/oauth2/authorize` | 30/min | pessoa |
 | `/oauth2/token` | 10/min | SHA-256 do `code` ou do `refresh_token` apresentado |
 | Descoberta de aplicativo novo | 5/min por IP e 10/min por origem | – |
@@ -97,6 +97,8 @@ custo de LLM do lado do Bizu, então só valem os limites acima.
   (a conexão). `toRow` (`src/lib/audit.ts`) lê o principal: nenhuma das chamadas de `audit` e
   `auditInTransaction` existentes muda. Adaptação: o NexWei trocou `actor_type` para "assistente";
   aqui `actor_type` segue `user` (a regra "quem fez" não muda) e a coluna nova diz por onde.
+- A exclusão aprovada roda com o cookie de quem clicou, sem principal. `via` e `via_id` chegam à
+  auditoria por `withAuditOrigin` (`spec-ferramentas.md`, "Exclusão"), que só a auditoria lê.
 - `GET /api/audit` e `/app/auditoria` mostram "via assistente" e o nome do aplicativo, e aceitam
   filtrar por ele. O nome vem de `mcp_connection.app_name`, nunca do `metadata`.
 - Toda escrita por ferramenta deixa ao menos uma linha: a da rota ou `tool.write_executed`.

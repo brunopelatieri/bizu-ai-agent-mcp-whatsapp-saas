@@ -118,11 +118,11 @@ para o projeto derivado só acrescentar o que é da sua regra de negócio.
 | RF-03 | Fechar o painel, trocar de tela ou perder a conexão não perde a resposta: ela termina no servidor e está na conversa ao reabrir | Must |
 | RF-04 | As conversas ficam guardadas, privadas de quem conversou; a pessoa lista, busca por título e por texto, renomeia, arquiva e apaga | Must |
 | RF-05 | O assistente consulta e altera o sistema pelas ferramentas do registro, com as permissões da pessoa logada, na organização ativa; o que a pessoa não pode na tela, o assistente não faz nem vê | Must |
-| RF-06 | Alterar algo que já está em uso mostra um cartão com o resumo (antes e depois); nada muda até a pessoa clicar em confirmar. O modelo não tem como confirmar sozinho | Must |
+| RF-06 | **Toda escrita** do assistente (criar, acrescentar, editar, mudar situação) mostra um cartão com o resumo; nada muda até a pessoa clicar em confirmar. O modelo não tem como confirmar sozinho | Must (decisão PC9) |
 | RF-07 | Excluir mostra um cartão com o registro lido na hora e o que sai junto; só o clique da pessoa, com a sessão dela, exclui. Um pedido por vez, sem "aprovar todos" | Must |
 | RF-08 | Toda ação do assistente aparece na auditoria como feita pela pessoa, "via assistente"; a organização vê a atividade sem o conteúdo das conversas | Must |
 | RF-09 | O recurso nasce desligado na instalação e em cada organização; só o owner liga, depois de aceitar o termo; cada pessoa aceita o aviso de uso de IA no primeiro uso | Must |
-| RF-10 | O owner define o teto: áreas, criar e editar, pedir exclusão, e o interruptor dos dados de clientes; baixar o teto vale na mensagem seguinte | Must |
+| RF-10 | O owner define o teto: áreas, criar e editar, pedir exclusão, e o interruptor dos dados de clientes; baixar o teto vale no passo seguinte de um turno em curso e em qualquer clique pendente | Must |
 | RF-11 | O proprietário da plataforma mantém a lista de modelos (provedor, nome, o que suporta, preço), marca o padrão e desativa um modelo sem novo deploy | Must |
 | RF-12 | O owner escolhe o modelo padrão da organização; a pessoa troca o modelo da conversa dentro da lista | Must |
 | RF-13 | A plataforma configura as chaves dos provedores por variável de ambiente; o owner pode cadastrar a chave própria, que é cifrada, testada ao salvar e nunca mais exibida | Must |
@@ -137,7 +137,7 @@ para o projeto derivado só acrescentar o que é da sua regra de negócio.
 | RF-22 | A pessoa anexa imagem ou PDF à mensagem; o modelo lê quando suporta, e a interface avisa quando não | Should |
 | RF-23 | O proprietário da plataforma, com 2FA, conversa com o assistente da administração para consultar organizações, planos e usuários; nenhuma alteração e nenhum dado dos clientes dos owners | Must (decisão PC1) |
 | RF-24 | O owner liga o chat do portal, escreve as instruções, escolhe o modelo e o limite por cliente; o cliente com acesso ativo conversa e consulta só os próprios dados; nenhuma ação | Must (decisões PC1 e PC5) |
-| RF-25 | As conversas entram na exportação e na exclusão de dados da pessoa; conversa parada sai sozinha depois do prazo de retenção | Must |
+| RF-25 | As conversas entram na exportação e na exclusão de dados da pessoa; conversa parada sai sozinha depois do prazo de retenção; quem sai da equipe tem as conversas daquela organização apagadas; tudo isso vale também com o recurso desligado | Must (decisão PC10) |
 | RF-26 | A interface segue o tema e o modo escuro do projeto, funciona no celular e é operável por teclado e leitor de tela | Must |
 | RF-27 | Uma variável de ambiente desliga tudo; apagar a pasta do módulo remove o chat; apagar a pasta de um provedor remove o provedor | Must |
 
@@ -210,6 +210,16 @@ para o projeto derivado só acrescentar o que é da sua regra de negócio.
       traz as conversas dela; quando a conta é excluída, então as conversas são apagadas.
 - [ ] Dado o módulo removido (pasta e variável), quando rodam lint, typecheck e testes, então
       tudo passa.
+- [ ] Dada qualquer ferramenta de escrita (criar um cliente, aplicar uma etiqueta, assumir uma
+      conversa), quando o assistente a chama, então nada é gravado e a conversa mostra o cartão;
+      só o clique da pessoa executa.
+- [ ] Dada uma resposta do assistente com um endereço de fora do Bizu, quando ela é exibida,
+      então o endereço aparece inteiro, como texto, e não é clicável.
+- [ ] Dada uma pessoa removida da equipe, quando a remoção termina, então as conversas dela
+      naquela organização foram apagadas, também com o recurso desligado na instalação.
+- [ ] Dada uma organização com chave própria de um provedor, quando esse provedor falha e o
+      modelo reserva é de outro provedor sem chave da organização, então o turno falha com o
+      aviso de indisponibilidade e a chave da plataforma **não** é usada.
 
 ## Riscos e dependências
 
@@ -255,6 +265,17 @@ Respondidas em 2026-12-24.
 - **PC7. Modelo:** a plataforma define a lista, o owner escolhe o padrão, a pessoa troca na
   conversa. No portal, o modelo é o que o owner fixou.
 - **PC8. Retenção:** até a pessoa apagar, com teto de 180 dias, configurável.
+
+Respondidas em 2026-12-24, depois da revisão de segurança do desenho (`spec.md`, "Revisão de
+segurança do desenho"):
+
+- **PC9. Escrita no chat:** toda ferramenta de escrita pede o clique da pessoa, também as que no
+  MCP executam direto (criar cliente, salvar contato como cliente, assumir conversa, aplicar
+  etiqueta, favoritar mensagem). Custa um clique a mais; fecha o caminho do texto injetado.
+- **PC10. Quem sai da equipe:** as conversas da pessoa naquela organização são apagadas na
+  remoção.
+- **PC11. Links na resposta:** só o link para telas do próprio Bizu é clicável; endereço de fora
+  aparece inteiro, como texto.
 
 Assumido sem perguntar, por já estar decidido no MCP ou ter padrão óbvio: o que o assistente pode
 alterar e excluir é o mesmo catálogo do MCP (P3 de lá); feature e limite nos três planos de

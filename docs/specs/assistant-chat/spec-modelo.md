@@ -144,9 +144,17 @@ Tabela `ai_provider_key`, de tenant, com `enableRLS()` e `tenantPolicy()`:
   (`validateKey`); inválida não é gravada. Depois de salva, **nunca mais é devolvida**: a tela
   mostra o provedor, os quatro últimos caracteres e a situação.
 - `rotateCredentials()` (`src/lib/tenant/credentials.ts`) passa a recifrar esta tabela também.
-- O provedor respondeu 401 ou 403 com a chave da organização: `status` vira `invalid`, o owner
-  recebe um aviso na tela de configuração, e os turnos seguintes falham com `AI_KEY_INVALID` até
-  ele trocar ou remover a chave.
+- O provedor respondeu **401** com a chave da organização: o servidor testa a chave de novo
+  (`validateKey`), e só se o teste também a recusar `status` vira `invalid`. O `UPDATE` leva o
+  `updated_at` da linha que o turno leu: turno antigo não invalida a chave que o owner acabou de
+  trocar. O owner recebe um aviso na tela de configuração, e os turnos seguintes falham com
+  `AI_KEY_INVALID` até ele trocar ou remover a chave.
+- **403 não invalida a chave.** Pode ser conteúdo barrado, modelo sem permissão ou região: a
+  mensagem de um membro, ou de um cliente do portal, não pode parar o chat de todos. Vira
+  `AI_REFUSED` ou `AI_ERROR`, conforme `classifyError`. **(AC0)**: o que cada provedor devolve em
+  401 e em 403.
+- `validateKey` chama um endereço **que exige a chave** e prova, por provedor, que uma chave
+  falsa é recusada **(AC0)**: uma listagem pública de modelos aprovaria qualquer texto.
 - Auditoria: `ai.key_saved`, `ai.key_removed`, `ai.key_invalidated` (só o provedor, nunca a chave).
 - Excluir a organização apaga as chaves. A exportação da LGPD não traz chave.
 
@@ -191,11 +199,25 @@ O que ele faz, e quem chama não precisa repetir:
    sem `stopWhen` o modelo chama a ferramenta e não responde. O chat passa
    `isStepCount(AI_MAX_STEPS)` e as paradas de confirmação (`spec-conversa.md`).
 3. **Falha antes do primeiro pedaço** (C8): se o erro é de indisponibilidade, tenta mais uma vez
-   o mesmo modelo; persistindo, troca para `fallback_model_id` (com a chave resolvida de novo
-   para o provedor dele) e tenta uma vez. Depois do primeiro pedaço, nenhum reenvio.
+   o mesmo modelo; persistindo, troca para `fallback_model_id` e tenta uma vez. Depois do primeiro
+   pedaço, nenhum reenvio. As tentativas são deste arquivo: `streamText` recebe `maxRetries: 0`,
+   porque o padrão do AI SDK repete sozinho e somaria chamadas, e custo, fora da regra.
+   **O reserva roda com a mesma origem de chave do modelo original** (C29). Turno que começou
+   com a chave da organização só usa o reserva se ela tiver chave `active` para o provedor dele;
+   sem ela, `AI_PROVIDER_UNAVAILABLE`, nunca a chave da plataforma. Turno que começou com a chave
+   da plataforma segue nela. O reserva passa pelas mesmas condições de `resolveModel` (`enabled`,
+   provedor registrado, preço, `portal_allowed`).
 4. Traduz o erro por `classifyError` e `errors.ts`. O texto do provedor não segue adiante.
-5. No fim, **em qualquer desfecho**, entrega um `UsageRecord` a `usage-store.ts`. Falha ao gravar
-   vai para `logError` e não muda a resposta (C12).
+   `streamText` recebe sempre um `onError` próprio, que registra só o código estável: o padrão do
+   AI SDK é `console.error(error)`, e o erro de API carrega o corpo do pedido (instruções,
+   conversa e dados de clientes). A telemetria do SDK fica desligada.
+5. Abre a linha de `ai_usage` **antes** da primeira chamada ao provedor (`outcome = running`) e a
+   fecha no fim, em qualquer desfecho (C12). Com a chave da plataforma, falha ao abrir a linha
+   impede o turno (custo sem medida é falha fechada); falha ao fechar vai para `logError` e não
+   muda a resposta.
+6. Depois de cada passo, soma o custo do turno (C30). Passou de `AI_TURN_BUDGET_USD`, ou do que
+   resta do teto diário, e o turno é abortado com `AI_BUDGET_REACHED`; a mensagem fica com o que
+   já saiu. Só com a chave da plataforma.
 
 ### Erros estáveis
 
@@ -205,10 +227,11 @@ O que ele faz, e quem chama não precisa repetir:
 | Organização sem a feature ou com o chat desligado | `AI_DISABLED` | 403 | "O assistente não está ligado nesta organização" |
 | Sem modelo válido | `AI_NO_MODEL` | 503 | "A IA ainda não foi configurada" |
 | Sem chave | `AI_NO_KEY` | 503 | "A IA ainda não foi configurada" |
-| Chave da organização recusada (401, 403) | `AI_KEY_INVALID` | 502 | "A chave de IA da organização foi recusada. Avise o responsável" |
+| Chave da organização recusada (401, confirmado pelo teste da chave) | `AI_KEY_INVALID` | 502 | "A chave de IA da organização foi recusada. Avise o responsável" |
 | Sem crédito no provedor (402) | `AI_NO_CREDIT` | 502 | "O provedor de IA está sem crédito" |
 | Limite do plano | `PLAN_LIMIT_REACHED` (o código que o Bizu já usa) | 403 | "As mensagens do mês acabaram", com o caminho |
 | Teto diário ou fatia da organização | `AI_BUDGET_REACHED` | 429 | "O assistente volta amanhã" |
+| Teto de custo do turno | `AI_BUDGET_REACHED` | – (dentro do stream) | "Esta resposta ficou longa demais e foi interrompida" |
 | Mensagens por minuto ou turnos simultâneos | `AI_RATE_LIMITED` | 429 | "Espere um instante" |
 | Provedor fora, depois das tentativas | `AI_PROVIDER_UNAVAILABLE` | 502 | "A IA está indisponível agora. Tente de novo" |
 | Conversa maior que o modelo aceita | `AI_CONTEXT_TOO_LONG` | 413 | "Esta conversa ficou longa demais. Comece outra" |
@@ -239,12 +262,18 @@ Uma linha por turno, **sem conteúdo**. `scopedPolicy` (tenant ou plataforma, co
 | `cost_micro_usd` | Milionésimos de dólar (bigint). Nulo quando a chave é da organização e o modelo não tem preço |
 | `cost_source` | `provider` (informado) ou `estimated` (tokens × preço do catálogo naquele momento) |
 | `steps`, `tool_calls` | Contagens |
-| `outcome` | `ok`, `stopped`, `error`, `timeout` |
+| `outcome` | `running` (aberta no início do turno), `ok`, `stopped`, `error`, `timeout` |
 | `error_code` | Um dos códigos estáveis, nulo em `ok` |
 | `duration_ms`, `first_token_ms` | A métrica dos 3 segundos do PRD sai daqui |
 
 Índices: (`tenant_id`, `created_at`), (`created_at`) e (`customer_id`, `created_at`). Poda por
 `AI_USAGE_RETENTION_DAYS` no `maintenance.prune`.
+
+A linha nasce no início do turno, e não no fim, por três motivos: o limite diário do portal e o
+teto do dia contam o turno em curso; reinício do processo não some com a contagem; e a contagem
+de turnos não tem corrida. Linha `running` mais velha que o tempo limite do turno é fechada pela
+varredura que marca `AI_INTERRUPTED`, com `outcome = error` e `cost_micro_usd` igual a
+`AI_TURN_BUDGET_USD`: o custo real é desconhecido, e conta-se o pior caso.
 
 Custo estimado: `input × preço_entrada + cache_read × preço_cache_leitura + cache_write ×
 preço_cache_escrita + output × preço_saída` (o raciocínio é cobrado como saída), em aritmética de
@@ -254,22 +283,35 @@ recalcula o passado.
 ### `ai_usage_month`: a cota do plano
 
 Tabela de tenant (RLS): `tenant_id`, `period` (`AAAA-MM`, mês civil em UTC), `messages`,
-`updated_at`; chave primária (`tenant_id`, `period`). Único escritor: `usage-store.ts`.
+`portal_messages`, `updated_at`; chave primária (`tenant_id`, `period`). Único escritor: `usage-store.ts`.
 
 `claimMessage(tenantId)` roda **antes** de qualquer chamada ao provedor, em uma instrução:
 
 ```sql
-INSERT INTO ai_usage_month (tenant_id, period, messages) VALUES ($1, $2, 1)
+INSERT INTO ai_usage_month (tenant_id, period, messages)
+SELECT $1, $2, 1 WHERE $limite > 0
 ON CONFLICT (tenant_id, period) DO UPDATE SET messages = ai_usage_month.messages + 1
 WHERE ai_usage_month.messages < $limite
 RETURNING messages;      -- nenhuma linha: limite atingido
 ```
 
+O `WHERE $limite > 0` do `SELECT` fecha o caso sem linha no mês: sem ele, o primeiro `INSERT`
+passaria mesmo com limite zero, e cada organização ganharia uma mensagem por mês.
+
 - Limite ausente no plano vale **zero** (falha fechada; no ZAP a ausência também é zero).
-- `kind = continue` não reivindica vaga: é a mesma mensagem.
-- Turno que falhou **antes do primeiro pedaço** devolve a vaga (`messages - 1`). Falha depois
-  disso conta: houve custo.
+  **Esta métrica não passa por `checkLimit` nem por `evaluateLimit`**, em que ausente ou `null`
+  é ilimitado (`src/lib/billing/limits.ts`). Tem leitura própria em `usage-store.ts`, e `/api/me`
+  a publica já resolvida: ausente aparece como 0, nunca como ilimitado.
+- `kind = continue` não reivindica vaga: é a mesma mensagem, até o teto de 5 continuações
+  (`spec-conversa.md`, "Passos").
+- A vaga é reivindicada **depois** do turno único: conversa cheia ou ocupada não gasta vaga.
+- Turno que falhou **antes do primeiro pedaço, por erro do provedor ou do Bizu**, devolve a vaga
+  (`messages - 1`). Parada pedida pela pessoa, tempo limite e falha depois do primeiro pedaço
+  contam: houve custo de entrada.
 - Chave da organização: não reivindica e não confere o limite (C10).
+- `portal_messages` é o contador do teto mensal do portal (`portal_monthly_cap`), reivindicado
+  pela mesma instrução, com o teto do owner no lugar de `$limite`. Vale também com chave
+  própria: é um limite do owner, não da plataforma.
 - `/api/me` passa a trazer `limits.ai_messages_month` e o uso do mês, como os outros limites.
 
 ## Plano e limites
@@ -280,23 +322,30 @@ RETURNING messages;      -- nenhuma linha: limite atingido
 | Limite | `ai_messages_month` | `plan.limits`. Seed de exemplo: 100, 1.000 e 5.000 (QC3). Sem plano ilimitado na chave da plataforma. `0` com a feature ligada significa "só com chave própria" |
 | Teto diário da plataforma | `AI_DAILY_BUDGET_USD` | `budget.ts`: soma de `cost_micro_usd` de hoje com `key_origin = platform`, com cache de 15 s. Atingido: `AI_BUDGET_REACHED` para toda chave da plataforma, inclusive o `/admin` |
 | Fatia por organização | `AI_TENANT_DAILY_SHARE_PCT` | A mesma soma, filtrada pelo tenant |
-| Mensagens por minuto | `AI_RATE_PER_MIN` | `rateLimit` do Bizu, chave por pessoa (não por IP) |
-| Turnos simultâneos | 2 por pessoa | Contagem de `ai_thread.active_turn_id` da pessoa |
-| Portal | Teto mensal e limite diário por cliente, definidos pelo owner | `ai_tenant_setting` (`spec-conversa.md`); o portal consome a mesma cota da organização, dentro desse teto |
+| Mensagens por minuto | `AI_RATE_PER_MIN` | `rateLimit` do Bizu, chave por pessoa (não por IP), **sem a devolução em 5xx** que ele faz hoje (`undo`): os 502 e 503 previstos antes do stream já chamaram o provedor e têm de contar |
+| Turnos simultâneos | 2 por pessoa | Contagem de `ai_thread.active_turn_id` da pessoa, na mesma transação que toma o turno, sob `pg_advisory_xact_lock` da pessoa |
+| Custo por turno | `AI_TURN_BUDGET_USD` | Somado depois de cada passo; passou, o turno é abortado (C30). Só com chave da plataforma |
+| Entrada por passo | 60% de `context_tokens`, com teto de 48.000 tokens de histórico | `history.ts` (`spec-conversa.md`) |
+| Portal | Teto mensal e limite diário por cliente, definidos pelo owner | `ai_tenant_setting` (`spec-conversa.md`); o portal consome a mesma cota da organização, dentro desse teto. O diário conta linhas de `ai_usage` do cliente (abertas no início do turno, sob a trava da pessoa); o mensal é `ai_usage_month.portal_messages`. Os dois valem também com chave própria |
 
 Ordem das travas em um turno, da mais barata à mais cara: módulo ligado; feature do plano;
 organização ligada e não suspensa; `read_only` (a guarda de mutação que já existe recusa o `POST`);
-permissão; aviso aceito; mensagens por minuto; turnos simultâneos; modelo e chave; teto diário e
-fatia (só com chave da plataforma); vaga do mês (só com chave da plataforma). A vaga é a última
-porque é a única que escreve.
+permissão; aviso aceito; mensagens por minuto; modelo e chave; teto diário e fatia (só com chave
+da plataforma); conversa, turnos simultâneos e turno único (`spec-conversa.md`); vaga do mês (só
+com chave da plataforma). A vaga é a última porque é a que escreve contagem: nenhuma recusa
+anterior a gasta.
 
 Limites conhecidos, registrados para não surpreender:
 
-- O teto diário é conferido **antes** do turno e somado **depois**. Turnos simultâneos podem
-  passar do teto em até (turnos em curso × custo máximo de um turno). É rede de segurança, não
-  contador exato.
+- O teto diário é conferido **antes** do turno e de novo **depois de cada passo**; o turno em
+  curso conta pelo que já gastou. Turnos simultâneos ainda podem passar do teto em até (turnos em
+  curso × `AI_TURN_BUDGET_USD`). É rede de segurança, não contador exato.
 - O custo estimado depende do preço que a pessoa digitou no catálogo. Preço errado, custo errado.
-- A soma do dia roda em escopo de plataforma (`withPlatformData`), em função única de `budget.ts`.
+- A soma do dia roda em `withPlatformScope("orçamento de IA")`, em função única de `budget.ts`.
+  **Não em `withPlatformData`**, que só enxerga linhas com `tenant_id` nulo: a soma de todas as
+  organizações daria perto de zero, e o teto nunca dispararia. O mesmo vale para
+  `GET /api/admin/ai/usage` e para a poda de `ai_usage`, `ai_thread` e `ai_message`. Teste: gasto
+  gravado por dois tenants soma no teto.
 
 ## Capacidades e serviços específicos (PC4)
 
@@ -319,7 +368,7 @@ Todas com `requireAuth` e contrato Zod em `src/lib/schemas/ai.ts`. Detalhe das t
 | `GET /api/admin/ai/providers` | `requirePlatform(["platform_owner"])` | Provedores registrados e se há chave (sim ou não) |
 | `GET /api/admin/ai/models` | idem | Catálogo inteiro |
 | `POST /api/admin/ai/models`, `PATCH …/:id`, `DELETE …/:id` | idem, `sameOrigin`, `blockWhileImpersonating`, `confirmIdentity` | Mantém o catálogo |
-| `GET /api/admin/ai/usage` | `requirePlatform(["platform_owner", "platform_support"])` | Mensagens, tokens e custo por organização e por dia; gasto de hoje contra o teto |
+| `GET /api/admin/ai/usage` | `requirePlatform(["platform_owner", "platform_support"])` | Mensagens, tokens e custo por organização e por dia; gasto de hoje contra o teto. Lido em `withPlatformScope` |
 | `GET /api/ai/keys` | `requireTenant`, `requirePermission("ai_chat:manage")` | Provedores com chave própria: `last4` e situação |
 | `PUT /api/ai/keys/:provider` | idem, `sameOrigin`, `blockWhileImpersonating`, `confirmIdentity`, limite de 5 por minuto | Testa e grava a chave |
 | `DELETE /api/ai/keys/:provider` | idem | Remove |

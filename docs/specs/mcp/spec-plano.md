@@ -40,7 +40,9 @@ WhatsApp ou e-mail), assistente de chat nativo, agentes.
 `hasFeature` (M1a), e as fases AC3 a AC6 dependem de M1a (a fatia do principal), de M1b (só
 `audit_log.via` e `via_id`), M2, M3, M4, M5, M6 e M7 daqui. Aquela spec acrescenta ao
 núcleo `confirmByClick` (entra com M5 ou com a AC4, o que vier primeiro), `decideApproval` (M6
-já nasce chamando a função do núcleo) e o escopo `portal` (AC8). Se o chat for implementado antes
+já nasce chamando a função do núcleo) e o escopo `portal` (AC8). Da revisão de segurança de lá
+vieram a `budgetKey` do principal (M1a), os registros com desfecho (M5 e M6), a decisão amarrada à
+origem e `withAuditOrigin` (M6). Se o chat for implementado antes
 do MCP, as fatias do núcleo saem como estão escritas aqui, com `via: "assistant"` como primeiro
 adaptador.
 

@@ -1,10 +1,12 @@
 # SPEC: Assistente de chat nativo (AI Agent Assistant Chat)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PC1 a PC8 do
+- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PC1 a PC11 do
   PRD). O que depende de prova na versão instalada está marcado **(AC0)** e listado em
   `spec-plano.md`. Nenhum código foi escrito
 - **PRD:** `docs/specs/assistant-chat/prd.md`
-- **Depende de:** `docs/specs/mcp/` (núcleo de ferramentas). Esta spec **altera** aquela em cinco
+- **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que escreveu.
+  28 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança do desenho"
+- **Depende de:** `docs/specs/mcp/` (núcleo de ferramentas). Esta spec **altera** aquela em oito
   pontos, listados em "Impacto no MCP", editados no mesmo commit
 - **Contexto carregado:** `core.md`, `ai-engineering.md`, `status.md`, `tech/06-hono-api.md`,
   `tech/07-banco-drizzle.md`, `tech/08-auth.md`, `tech/11-dashboard.md`, `tech/21-tenant-rbac.md`,
@@ -94,19 +96,21 @@ export type AiChatModule = {
   appRoutes: Hono;
   /** O que `/api/me` e `/api/portal/me` publicam para a tela decidir se mostra o botão. */
   meInfo(scope: "tenant" | "platform" | "portal", ctx: MeContext): Promise<AiChatInfo | null>;
-  /** Ganchos de LGPD e de manutenção (`spec-seguranca.md`). */
-  exportFor(person: PersonRef): Promise<ExportFile[]>;
-  eraseFor(target: { userId?: string; portalUserId?: string; tenantId?: string }): Promise<void>;
-  prune(now: Date): Promise<void>;
 };
 ```
+
+Exportação, exclusão e poda dos dados **não** são do módulo (C32). Ficam no núcleo, em
+`src/lib/lgpd/ai-data.ts`: `exportAiData(person)`, `pruneAiData(now)` e
+`eraseAiData(target: { userId?, portalUserId?, customerId?, tenantId? })`. `customerId` apaga as
+conversas de um cliente em uma organização; `userId` com `tenantId`, as de uma pessoa em uma
+organização (remoção da equipe).
 
 **O que fica no núcleo, inerte sem o módulo** (lista fechada; `check:module-removal -- ai_chat` e
 `-- ai_<provedor>` provam que lint, typecheck e testes passam sem a pasta):
 
 | Ponto | Arquivo | O que muda |
 |---|---|---|
-| Núcleo de ferramentas | `src/lib/tools/` | Os cinco ajustes de "Impacto no MCP". O chat não acrescenta arquivo ali, só usa |
+| Núcleo de ferramentas | `src/lib/tools/` | Os ajustes de "Impacto no MCP". O chat não acrescenta arquivo ali, só usa |
 | Principal | `src/lib/auth/principal.ts`, `src/api/auth.ts`, `src/api/portal-auth.ts` | O que a spec do MCP já define; o chat acrescenta o ramo do principal de portal em `requirePortalAuth` (AC8) |
 | Feature e limite de plano | `src/lib/billing/features.ts`, `limits.ts`, `src/db/seed.ts` | Feature `ai_chat`; métrica `ai_messages_month` (contador próprio, `spec-modelo.md`) |
 | Descoberta | `src/api/app.ts` | Uma montagem, depois do `csrfGuard` |
@@ -117,8 +121,12 @@ export type AiChatModule = {
 | Credenciais | `src/lib/tenant/credentials.ts` (`rotateCredentials`) | Inclui `ai_provider_key` na rotação da chave de cifra |
 | Telas | `src/routes.ts`, `src/routes/{app,admin,portal}/`, layouts | Páginas e o botão do assistente, carregados sob demanda; somem quando `/api/me` não traz `ai` |
 | Menus | `src/lib/constants/{app,admin,portal}-nav.ts` | Item "Assistente" e "IA", condicionados ao campo `ai` |
-| Consentimento | `src/db/schema/lgpd.ts` | Tipo `ai_notice` em `consentKinds` (migration) |
-| Ganchos | `src/lib/lgpd/`, `maintenance.prune`, exclusão de organização | Chamam `exportFor`, `eraseFor` e `prune` pelo módulo descoberto |
+| Aviso de IA | `src/db/schema/ai.ts` | Tabela `ai_notice_acceptance` (C33). `consentKinds` não muda |
+| Ciclo de vida dos dados | `src/lib/lgpd/ai-data.ts`; chamado por `lgpd.export`, `lgpd.delete`, `maintenance.prune`, `deleteCustomerIn`, `removeMember` e a exclusão de organização | Exportação, exclusão e poda de `ai_*` ficam **no núcleo** e rodam com o módulo desligado ou apagado (C32) |
+| Somente leitura | `src/api/permissions.ts` | Exceções por método e caminho exatos (`spec-conversa.md`, "Rotas") |
+| Rate limit | `src/api/rate-limit.ts` | Opção sem devolução em 5xx, usada pela rota do chat; `clientKey` devolve a `budgetKey` do principal |
+| Arquivos | `src/api/files.ts` | Recusa `owner_type = ai_message` (AC9) |
+| Auditoria | `src/lib/audit.ts` | `withAuditOrigin`, para a origem da exclusão aprovada (Impacto no MCP, item 8) |
 | Proxy | `docker/caddy/Caddyfile` | As três rotas `…/chat` entram em `@compressible not path` |
 | Script | `scripts/check-module-removal.mjs` | Entradas `ai_chat` e `ai_<provedor>` |
 
@@ -135,6 +143,7 @@ demais não. Nenhuma é obrigatória. Valor inválido derruba a subida.
 | `AI_SEED_MODEL` | vazio | Só para o seed de desenvolvimento: `provedor:id-do-modelo` cadastrado como padrão se o catálogo estiver vazio |
 | `AI_DAILY_BUDGET_USD` | `5` | Teto diário (dia UTC) de gasto com as chaves **da plataforma**, somando todas as organizações. `0` desliga o uso da chave da plataforma |
 | `AI_TENANT_DAILY_SHARE_PCT` | `25` | Fatia máxima do teto diário que uma organização consome (1 a 100) |
+| `AI_TURN_BUDGET_USD` | `0.50` | Custo máximo de um turno com a chave da plataforma; passou, o turno é abortado (C30) |
 | `AI_RATE_PER_MIN` | `10` | Mensagens por pessoa por minuto |
 | `AI_MAX_STEPS` | `8` | Passos do modelo por mensagem (cada chamada de ferramenta abre um passo) |
 | `AI_MAX_OUTPUT_TOKENS` | `4096` | Teto de saída por passo |
@@ -146,7 +155,8 @@ demais não. Nenhuma é obrigatória. Valor inválido derruba a subida.
 
 Constantes de código, não de ambiente (`src/lib/ai-chat/limits.ts`): corpo do pedido de 64 KB;
 2 turnos simultâneos por pessoa; 16 chamadas de ferramenta por turno; 20 escritas por minuto por
-pessoa; janela de histórico de 40 mensagens; 500 mensagens por conversa.
+pessoa; janela de histórico de 40 mensagens e 48.000 tokens; 5 continuações por mensagem;
+500 mensagens por conversa.
 
 ## Decisões
 
@@ -165,7 +175,7 @@ pessoa; janela de histórico de 40 mensagens; 500 mensagens por conversa.
 | C9 | Ferramenta executada pelo provedor (busca na web, execução de código, leitura de URL) nunca é ligada | É porta de saída que o Bizu não controla nem audita (PC4, MCP D11) | Ligar por modelo |
 | C10 | Limite do plano em **mensagens por mês** (`ai_messages_month`), com a vaga reivindicada no banco **antes** da chamada; chave própria não consome a cota | Unidade que o owner entende (PC3). Reivindicar antes fecha a corrida de dois pedidos no limite (lição do ZAP) | Tokens ou dólar por organização; conferir depois da chamada |
 | C11 | Teto diário em dólar das chaves da plataforma e fatia máxima por organização, desde a primeira fase | Um cliente não pode esgotar o gasto de todos (MCP `spec-seguranca`, "Limites"; ZAP 091 S-2) | Só o limite do plano |
-| C12 | `ai_usage`: uma linha por turno, sem conteúdo, gravada também em falha e em parada | Custo existe mesmo quando o turno falha; gravar uso nunca derruba a resposta (lições do ZAP) | Medir só turnos que terminam bem |
+| C12 | `ai_usage`: uma linha por turno, sem conteúdo, aberta no início e fechada em todo desfecho, também em falha e em parada | Custo existe mesmo quando o turno falha; fechar a linha nunca derruba a resposta (lições do ZAP); aberta no início, ela conta o turno em curso | Medir só turnos que terminam bem |
 | C13 | O navegador manda só a mensagem nova; o histórico vem do banco. Corpo estrito: `system`, `tools`, `messages` e `model` livre vindos do cliente são recusados | O cliente não reescreve o passado nem as instruções | Protocolo padrão do `useChat` (manda o histórico inteiro) |
 | C14 | **Confirmação por clique na conversa.** A aprovação nativa do AI SDK (`toolApproval`) não é usada | A do SDK pausa antes do `execute`: não lê o alvo, não mostra antes e depois, não prende a confirmação ao estado lido, e a decisão volta pelo histórico do cliente. O núcleo de ferramentas já tem `tool_confirmation` (MCP D12, D22) | `toolApproval` com assinatura `experimental_`; código de confirmação devolvido ao modelo, como no MCP |
 | C15 | **Exclusão por aprovação na conversa**, com `tool_approval`, executada com a sessão de quem clicou. A decisão é função do núcleo, cada adaptador com a sua rota | É a mesma garantia do MCP (D31), com o botão ao lado do pedido. O chat não pode depender das rotas do módulo MCP | Mandar a pessoa à tela de aprovações do MCP |
@@ -179,30 +189,40 @@ pessoa; janela de histórico de 40 mensagens; 500 mensagens por conversa.
 | C23 | Portal: escopo `portal` no núcleo de ferramentas, só leitura, por lista nominal de rotas (PC5). Muda a spec do MCP | O projeto derivado ganha o chat do portal nas consultas que declarar ("meus pedidos"); o MCP continua sem portal (MCP D23) | Injetar os dados do cliente no prompt (não escala para listas e foge do registro) |
 | C24 | `/admin`: mesmo motor, escopo `platform`, conjunto `plataforma`, só `platform_owner` com 2FA, sempre com a chave da plataforma | As travas são as de MCP D24, sem implementação nova | `platform_support` conversando; escrita no `/admin` |
 | C25 | Modo estrito de ferramentas desligado por padrão; a validação que vale é a do Zod no `runTool` | Evita os tetos do modo estrito (20 ferramentas na Anthropic) e diferenças entre provedores; `toStrictJsonSchema` fica para o provedor que exigir | Estrito em todos |
-| C26 | A resposta do modelo é exibida como markdown **sem HTML e sem imagem**; link só `https`, com o endereço visível | A CSP aceita imagem de qualquer `https:`: uma imagem com dado na URL é canal de exfiltração por injeção de prompt | Liberar imagens; restringir pela CSP (afetaria o resto do app) |
+| C26 | A resposta do modelo é exibida como markdown **sem HTML e sem imagem**; **só link interno é clicável**; endereço externo aparece inteiro, como texto (PC11) | A CSP aceita imagem de qualquer `https:`: uma imagem com dado na URL é canal de exfiltração por injeção de prompt. Um link externo com dado na URL é o mesmo canal, a um clique | Liberar imagens; restringir pela CSP (afetaria o resto do app); link externo clicável com o host ao lado (a query, onde vai o dado, não aparece) |
 | C27 | O chat é recusado em sessão personificada | Conversa é privada, e a cota é da organização | Permitir leitura |
 | C28 | Raciocínio do modelo não é guardado nem exibido; a tela mostra só "pensando" | É texto longo, caro de guardar e sem valor para a pessoa; alguns provedores proíbem expor | Guardar e mostrar recolhido |
+| C29 | O modelo reserva roda com a **mesma origem de chave** do modelo original; nunca troca a chave da organização pela da plataforma | Trocar depois das travas cobraria da plataforma o turno de quem tem chave própria, sem cota nem teto, e mandaria o texto a um fornecedor que a organização não contratou | Resolver a chave de novo para o provedor do reserva |
+| C30 | Custo com teto **por turno** (`AI_TURN_BUDGET_USD`), somado a cada passo; teto fixo de histórico; `streamText` com `maxRetries: 0` e `onError` próprio | O teto diário só era visto antes do turno, e um turno com histórico grande e oito passos passava dele sozinho. O padrão do SDK repete por conta própria e imprime o erro com o corpo do pedido | Só o teto diário; os padrões do SDK |
+| C31 | No chat, **toda escrita pede clique**, também as cinco ferramentas que no MCP executam direto (PC9) | Texto de terceiros lido no turno pode levar o modelo a chamá-las em série; "no máximo um cartão" só é defesa se valer para toda escrita | Clique só depois de ler conteúdo de terceiros (regra difícil de implementar e de explicar); aceitar o risco |
+| C32 | Exportação, exclusão e poda dos dados `ai_*` ficam no **núcleo** e rodam com o módulo desligado; remover a pessoa da equipe apaga as conversas dela naquela organização (PC10) | As tabelas ficam quando o módulo sai: retenção e direito do titular não dependem de uma variável de ambiente. Conversa de quem saiu guarda dado de cliente de onde a pessoa já não trabalha | Ganchos no módulo descoberto; manter as conversas até o prazo |
+| C33 | Aceite do aviso de IA em tabela própria (`ai_notice_acceptance`), por pessoa, escopo e organização | `consent_log` não tem organização: o aceite em uma abriria o chat de outra, que é outra controladora | Tipo novo em `consent_log` |
+| C34 | O motor relê sessão, vínculo, teto da organização e feature **antes de cada passo e de cada ferramenta**; o clique recalcula o `access` | O turno segue depois que o navegador sai: sem isso, sessão revogada ou teto baixado só valeriam no turno seguinte | Conferir só no início do turno |
 
 ## Impacto no MCP
 
 Esta spec **muda** a spec do MCP. Nada do que o MCP expõe muda (ele segue com 37 ferramentas e sem
 portal); muda o núcleo de ferramentas, que os dois dividem. Os arquivos de `docs/specs/mcp/` foram
-editados neste mesmo commit.
+editados junto. Os itens 6 a 8, e os acréscimos aos itens 1 e 4, vieram da revisão de segurança do
+desenho.
 
 | # | Mudança | Motivo | Onde foi editado |
 |---|---|---|---|
-| 1 | **Confirmação por clique** no núcleo: com `via: "assistant"`, `requireConfirmation` grava o registro e devolve `confirmacao_pendente` **sem código**; quem consome é `confirmByClick`, chamado pela rota do chat com a sessão da pessoa. Código nunca é aceito nessa origem | No MCP o modelo recebe o código e pode encadear as duas chamadas; no chat a garantia de que um humano viu é possível, e a spec do MCP já a prometia (D22) sem descrever o mecanismo | `spec-ferramentas.md` ("Confirmação"), `spec.md` (D22 e "Portas") |
+| 1 | **Confirmação por clique** no núcleo: com `via: "assistant"`, `requireConfirmation` grava o registro e devolve `confirmacao_pendente` **sem código**; quem consome é `confirmByClick`, chamado pela rota do chat com a sessão da pessoa. Código nunca é aceito nessa origem. Nela o núcleo abre a confirmação de **toda** ferramenta `write`, também as que a matriz do MCP deixa sem confirmação (C31) | No MCP o modelo recebe o código e pode encadear as duas chamadas; no chat a garantia de que um humano viu é possível, e a spec do MCP já a prometia (D22) sem descrever o mecanismo | `spec-ferramentas.md` ("Confirmação"), `spec.md` (D22 e "Portas") |
 | 2 | **Decisão de aprovação no núcleo**: `decideApproval` em `src/lib/tools/approval.ts`. O MCP mantém a sua rota e a sua tela, que passam a chamar a função; o chat tem a própria rota. A frase fixa do desfecho depende da origem | A rota de aprovar vivia só no módulo MCP; sem ele o chat não excluiria | `spec-ferramentas.md` ("Exclusão") |
 | 3 | **Variáveis do núcleo renomeadas**: `MCP_CONFIRMATION_TTL_MIN`, `MCP_APPROVAL_TTL_MIN` e `MCP_CALL_RETENTION_DAYS` viram `TOOL_*` | Governam tabelas `tool_*`, que existem e são usadas sem o módulo MCP | `spec.md` (variáveis), `spec-ferramentas.md`, `spec-seguranca.md` |
-| 4 | **Escopo `portal`**: `ToolScope` ganha `"portal"`; principal com pessoa do portal; invariantes (só `read`, só `GET`, só o conjunto `portal`, lista nominal `PORTAL_READABLE`); `tool_call` com ator do portal; `selectTools` com a regra de escopo. O MCP não usa (D23 continua) | Decisões PC1 e PC5: chat do portal que consulta os próprios dados | `spec-ferramentas.md` (tipos, invariantes, conjuntos, lista negra, tabelas), `spec.md` (D23, pontos de contato) |
+| 4 | **Escopo `portal`**: `ToolScope` ganha `"portal"`; principal com pessoa do portal; invariantes (só `read`, só `GET`, só o conjunto `portal`, lista nominal `PORTAL_READABLE`, hoje só `GET /api/portal/customer`); `tool_call` com ator do portal; `selectTools` com a regra de escopo. O MCP não usa (D23 continua) | Decisões PC1 e PC5: chat do portal que consulta os próprios dados | `spec-ferramentas.md` (tipos, invariantes, conjuntos, lista negra, tabelas), `spec.md` (D23, pontos de contato) |
 | 5 | **Rotas do chat na lista negra** do despachante: `/api/ai/*`, `/api/admin/ai/*`, `/api/portal/ai/*` | Nenhuma ferramenta pode conversar com o próprio chat, ler conversa de outra pessoa ou mexer em chave de provedor | `spec-ferramentas.md` (`BLOCKED_ROUTES`) |
+| 6 | **Registros com desfecho**: `tool_confirmation` e `tool_approval` ganham os estados `executing`, `executed` e `failed`, com o código. Só `executed` é lido como feito; `executing` vencido é "desfecho desconhecido" | Consumir e depois falhar deixava o pedido como aprovado, e a ferramenta chamada de novo respondia "excluído" sem ter excluído. Vale para as duas origens | `spec-ferramentas.md` ("Confirmação por clique", "Exclusão", tabelas) |
+| 7 | **`budgetKey` no principal**: os limites do núcleo e o `clientKey` das rotas contam por ela, não por `viaId`. No MCP é a conexão (nada muda no efeito); no chat, a pessoa mais a organização | No chat, `viaId` é a conversa, que o navegador cria: conversa nova zeraria pendentes, escritas por minuto e exclusões por hora | `spec-ferramentas.md` (`ToolPrincipal`, "Exclusão"), `spec.md` (pontos de contato), `spec-seguranca.md` |
+| 8 | **Decisão amarrada à origem, e `withAuditOrigin`**: `confirmByClick` e `decideApproval` recebem pessoa, organização, origem e `viaId`, todos no `WHERE` do consumo; a auditoria da exclusão aprovada recebe `via` e `via_id` por um contexto que só a auditoria lê | Pedido de outra conversa, ou de uma conexão MCP, era aceito pela rota do chat por ser da mesma pessoa. A rota de exclusão roda sem principal, e `toRow` não tinha de onde tirar a origem | `spec-ferramentas.md` ("Exclusão"), `spec-seguranca.md` ("Auditoria") |
 
 Ferramentas novas no registro (não são do MCP):
 
 | Ferramenta | Faz | Rota | Conjunto | Categoria | Permissão | Confirmação | Dado pessoal |
 |---|---|---|---|---|---|---|---|
-| `contexto_do_portal` | Organização, nome da pessoa e o que o assistente do portal pode. "Chame primeiro" | `GET /api/portal/me` | `portal` | read | – | nenhuma | sim, só o da própria pessoa |
-| `ler_meu_cadastro` | O cadastro da própria pessoa naquela organização (os campos que o portal mostra) | `GET /api/portal/customer` | `portal` | read | – | nenhuma | sim, só o da própria pessoa |
+| `contexto_do_portal` | Nome da organização, nome da pessoa e situação, mais o que o assistente do portal pode. "Chame primeiro" | `GET /api/portal/customer` | `portal` | read | – | nenhuma | sim, só o da própria pessoa |
+| `ler_meu_cadastro` | O cadastro da própria pessoa naquela organização (nome, e-mail, telefone, situação e o documento mascarado) | `GET /api/portal/customer` | `portal` | read | – | nenhuma | sim, só o da própria pessoa |
 
 - **Total do registro:** 39 ferramentas (as 37 do MCP e as 2 do portal). O MCP continua expondo 37.
 - **Peso:** o conjunto `portal` cabe em 1.000 tokens; teto próprio em `registry.test.ts`.
@@ -242,8 +262,9 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
 
 ## Perguntas em aberto
 
-- **Do proprietário:** QC1 a QC6, no PRD, cada uma com a fase em que fecha.
-- **Técnicas, que dependem de execução:** os 15 itens de "O que a AC0 precisa provar"
+- **Do proprietário:** QC1 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
+  a revisão de segurança pediu já foram respondidas (PC9 a PC11).
+- **Técnicas, que dependem de execução:** os 17 itens de "O que a AC0 precisa provar"
   (`spec-plano.md`), cada um com o plano B escrito.
 - **Medições que só existem com código:** custo de renderização do markdown em respostas longas
   (AC2); custo por turno com a lista inteira de ferramentas em cada provedor (AC3); tempo até a
@@ -278,6 +299,61 @@ OpenRouter (custo, privacidade, erros); o modo de continuar um turno sem mensage
 `useChat`; o schema portátil sem modo estrito em cada provedor; o raciocínio na continuação;
 tamanho do pacote no navegador; qualquer nome de modelo; preços; os termos de retenção de dados
 de cada provedor; o conteúdo das pastas `ee/` do Mastra (só a licença foi lida, de propósito).
+
+## Revisão de segurança do desenho
+
+Feita em 2026-12-24, depois da primeira versão desta spec, por um modelo diferente do que a
+escreveu (classe Opus, só leitura). Ele recebeu a spec do chat, a do MCP e o código real das
+guardas, e não as conclusões de quem escreveu. Resultado: nenhum achado crítico, 3 altos, 18
+médios e 7 baixos. Cada um foi conferido no texto e, quando a evidência era de código, no código.
+Três viraram decisão do proprietário (PC9 a PC11).
+
+| # | Gravidade | Achado | Tratado em |
+|---|---|---|---|
+| 1 | alta | O teto diário somava em `withPlatformData`, que não enxerga linha de tenant: nunca dispararia | `spec-modelo.md` ("Limites conhecidos"): `withPlatformScope` |
+| 2 | alta | O modelo reserva resolvia a chave de novo e podia cair na da plataforma, sem cota nem teto | C29 |
+| 3 | alta | Anexo do chat aberto pela rota de arquivos, para quem tem `file:read` | `spec-conversa.md` ("Anexos") |
+| 4 | média | A vaga do mês passava com limite zero; ausente é ilimitado em `evaluateLimit` | `spec-modelo.md` ("`ai_usage_month`") |
+| 5 | média | Cinco ferramentas de escrita executavam sem clique, contra o que esta spec afirmava | C31 (PC9) |
+| 6 | média | Consumir o registro e falhar na execução virava "excluído" | Impacto no MCP, item 6 |
+| 7 | média | Cliques, continuação e turno disputavam a mesma coluna | `spec-conversa.md`: trava da conversa, um pendente por mensagem, `WHERE active_turn_id` |
+| 8 | média | A rota de confirmar era identificada pelo id de chamada do provedor | Rota por `confirmationId` |
+| 9 | média | Aprovação sem amarra de origem e conversa; teto não relido no clique | Impacto no MCP, item 8; C34 |
+| 10 | média | `GET /api/portal/me` como ferramenta: lista outras organizações e escreve em um `GET` | `PORTAL_READABLE` só com `/api/portal/customer` |
+| 11 | média | O ramo do principal em `requirePortalAuth` não citava as barreiras de hoje | `spec-conversa.md` ("Portal") |
+| 12 | média | Custo sem teto por turno; contagens com corrida | C30; trava por pessoa; linha de uso aberta no início |
+| 13 | média | Continuação sem limite; vaga perdida ou devolvida fora de hora; limite por minuto devolvido em 5xx | `spec-conversa.md` ("Passos"), `spec-modelo.md` |
+| 14 | média | Um 403 do provedor invalidava a chave da organização | `spec-modelo.md` ("Chaves"): só 401 confirmado |
+| 15 | média | O AI SDK imprime o erro com o corpo do pedido e repete por conta própria | C30 |
+| 16 | média | Módulo desligado deixava as conversas sem poda, exportação nem exclusão | C32 |
+| 17 | média | Exclusão por cliente sem `customerId` e sem dois dos três caminhos | C32; `spec-seguranca.md` ("LGPD") |
+| 18 | média | Gestão e aceites sem trava de personificação; senha divergente entre os arquivos | `spec-conversa.md` ("Rotas") |
+| 19 | média | Link externo com dado na URL, a um clique | C26 (PC11) |
+| 20 | média | Somente leitura impedia apagar conversa, parar e desligar | `spec-conversa.md` ("Rotas"): exceções nominais |
+| 21 | média | O aviso de IA não distinguia organização, portal nem plataforma | C33 |
+| 22 | baixa | Sessão revogada e teto baixado no meio do turno sem regra escrita | C34 |
+| 23 | baixa | "2FA ligado" dependia de `NODE_ENV` | `spec-conversa.md` ("Plataforma") |
+| 24 | baixa | A auditoria da exclusão aprovada não recebia a origem | Impacto no MCP, item 8 (`withAuditOrigin`) |
+| 25 | baixa | Limites por conversa, que se multiplicam abrindo conversas | Impacto no MCP, item 7 (`budgetKey`) |
+| 26 | baixa | Documento inteiro do cliente do portal ia ao provedor | `spec-conversa.md` ("Portal"): máscara |
+| 27 | baixa | A exportação entregava ao ex-membro as conversas da antiga organização | C32 (PC10) |
+| 28 | baixa | Teste de chave por listagem pública aprovaria chave inválida | `spec-modelo.md` ("Chaves"); AC0, item 16 |
+
+**Conferido no código durante a revisão:** `withPlatformData` só enxerga `tenant_id` nulo, e
+`withPlatformScope` atravessa tenants; `evaluateLimit` trata limite ausente como ilimitado;
+`OPEN_WHEN_READ_ONLY` é lista de prefixos, e a guarda recusa toda mutação fora dela;
+`missingPlatform2fa` só exige 2FA com `NODE_ENV=production`; `rateLimit` devolve a tentativa em
+resposta 5xx; `openFile` filtra só por id e tenant; `GET /api/portal/me` não passa por
+`requirePortalTenant` e chama `enterPortalTenant`; `GET /api/portal/customer` devolve o documento
+inteiro; `requirePortalAuth` confere `barred`, `emailVerified` e o portão de telefone;
+`consent_log` não tem `tenant_id`; `deleteCustomerIn` é chamada também por `claim.ts` e por
+`team-customer-removal.ts`; `visibleConversation` esconde a conversa com dono de quem não
+supervisiona; `withImpersonator` existe em `src/lib/audit.ts`. No repositório local do AI SDK, o
+`onError` padrão de `streamText` é `console.error`, e o erro de API carrega `requestBodyValues`.
+
+**O que a revisão não pôde verificar** segue na AC0 (`spec-plano.md`, itens 3, 4, 7, 16 e 17): o
+comportamento do aborto e do uso informado com `@hono/node-server`, o pacote do OpenRouter, e o
+que cada provedor devolve em 401 e 403. O núcleo de ferramentas continua sem código.
 
 ## Atualização de contexto
 
