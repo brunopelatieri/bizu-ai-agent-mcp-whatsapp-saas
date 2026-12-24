@@ -180,10 +180,11 @@
   2026-12-24 (marcadas **(AC0)** na spec). Faturas no
   chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
   `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
-  das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em dez pontos
+  das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em onze pontos
   (propósitos novos, vetores também pelo OpenRouter, `controlTools`, ponto de registro no turno,
-  `ai_thread.agent_id` com `agentId` no contrato do turno, o conjunto `conhecimento` no teto, e
-  o bloco fixo de regras e os componentes de mensagem em pasta comum);
+  `ai_thread.agent_id` com `agentId` no contrato do turno, o conjunto `conhecimento` no teto,
+  o bloco fixo de regras e os componentes de mensagem em pasta comum, e o corte silencioso do
+  OpenRouter desligado);
   nenhuma decisão C mudou.
 - **Agentes, sub-agentes, base de conhecimento e ajuste por exemplos** (`docs/specs/agentes/`,
   PRD e SPEC **aprovados** em 2026-12-24, **nenhum código**): item 3 do programa de
@@ -201,7 +202,7 @@
   que roda sozinho (exclusão nunca); resposta automática com travas, sem virar ferramenta;
   **sem treino de modelo** (nenhum dos cinco provedores treina por API nesta data); vetores
   também pelo OpenRouter. A spec alterou o núcleo de ferramentas do MCP em dez pontos e a spec
-  do chat em dez, com os trechos marcados "(agentes)". A revisão de segurança
+  do chat em onze, com os trechos marcados "(agentes)". A revisão de segurança
   do desenho foi feita em 2026-12-24 por um modelo diferente do que escreveu: 19 achados, nenhum
   crítico, todos tratados (`spec.md`, "Revisão de segurança do desenho"), com três decisões do
   proprietário (PA9 a PA11: o gatilho pausa quando outra pessoa muda o que o agente faz; o
@@ -223,8 +224,8 @@
   chave; roteiro no branch local `proto/kb0`).
   **AG0 feita** (2026-12-24, `docs/specs/agentes/ag0-inventario.md`): sub-agente como ferramenta,
   parada e orçamento da árvore, espera por decisão, fila e ouvinte da ingestão provados, com turnos
-  reais em Anthropic, OpenAI, Google e OpenRouter. **Pendente:** dez propostas (P1 a P10) à espera
-  do proprietário, marcadas "Proposta (AG0)" na spec; a P6 pede mudança na spec do chat. A xAI
+  reais em Anthropic, OpenAI, Google e OpenRouter. As dez mudanças de desenho (P1 a P10) foram aceitas pelo proprietário
+  no mesmo dia e estão na spec, marcadas **(AG0)**; a P6 também entrou na spec do chat. A xAI
   direta foi adiada pelo proprietário. Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 - **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC

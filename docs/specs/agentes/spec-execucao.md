@@ -156,6 +156,8 @@ tokens (costura do item 4).
 4. **Chama o modelo:** `streamModel` quando há tela esperando, `generateModel` em job, em
    sub-agente e em avaliação. Sempre com `purpose`, `abortSignal` da árvore, o teto de passos e
    `maxRetries: 0` (as tentativas são da camada de modelo).
+   **(AG0)** Antes de enviar, o executor recusa com `AI_CONTEXT_TOO_LONG` o que não cabe na janela
+   do modelo (`ai_model.context_tokens`): no OpenRouter, o excesso era cortado sem aviso (P6).
 5. **Antes de cada passo e de cada ferramenta** (`recheck.ts`), relê o que as rotas não veem:
    a sessão que abriu a execução (só com pessoa); o vínculo e as permissões da pessoa;
    o interruptor da plataforma; `agent_tenant_setting` e a feature; o gatilho ainda `armed`
@@ -163,18 +165,18 @@ tokens (costura do item 4).
    `cancel_requested_at`; o que resta de orçamento e de tempo na árvore. Caiu, a execução
    aborta com o código da causa, e o que já foi feito continua registrado. É a C34 do chat.
    Conferido na AG0: dá para parar aqui sem chamada nova ao modelo.
-   **Proposta (AG0), a decidir pelo proprietário:** a releitura aborta o sinal da árvore **e**
+   **(AG0)** A releitura aborta o sinal da árvore **e**
    lança, no `prepareStep` e dentro do `execute` de cada ferramenta. Exceção em gancho de início
    ou de fim é engolida pelo SDK (P2).
-6. **Depois de cada passo:** grava `agent_run_step`, soma tokens e custo na árvore e confere os
-   tetos. Erro ao gravar o passo aborta a execução: execução sem registro não roda.
-   **Proposta (AG0), a decidir pelo proprietário:** tokens e custo são somados ao fim de **cada
-   chamada ao modelo**, antes das ferramentas do passo. No fim do passo, uma parada durante a
-   delegação perderia uma chamada já paga. Erro ao gravar aborta pelo sinal, não por exceção (P2, P3).
+6. **Depois de cada passo:** grava `agent_run_step` e confere os tetos. Erro ao gravar o passo
+   aborta a execução: execução sem registro não roda.
+   **(AG0)** Tokens e custo são somados na árvore ao fim de **cada chamada ao modelo**, antes das
+   ferramentas do passo, e não no fim do passo: uma parada durante a delegação perderia uma
+   chamada já paga. Erro ao gravar aborta pelo sinal, não por exceção (P2, P3).
 7. **Para quando:** o modelo devolve texto final; `maxSteps`; 32 chamadas de ferramenta; 10
    escritas; uma ferramenta devolve `confirmacao_pendente` ou `aprovacao_pendente`;
    `passar_para_pessoa`; orçamento; tempo; cancelamento. A parada no pendente foi conferida na AG0.
-   **Proposta (AG0), a decidir pelo proprietário:** o último passo permitido vai com
+   **(AG0)** O último passo permitido vai com
    `toolChoice: "none"`. Sem isso, `maxSteps` termina com texto vazio (P4).
 8. **No fim, em qualquer desfecho:** grava status, saída e totais, fecha a linha de `ai_usage`,
    apaga o `state` de continuação e devolve a vaga do mês se a falha foi antes do primeiro
@@ -231,10 +233,10 @@ ferramenta do filho. Só entrega a tarefa.
 | Que versão roda? | A versão ativa do filho na hora. A execução registra o `agent_version_id` exato |
 | Que base de conhecimento? | As da versão dele |
 | O que volta ao pai? | O texto final, cortado em 8.000 caracteres e embrulhado por `quoted()` como **dado** ("resultado do sub-agente X"), mais o status |
-| E se falha? | O pai recebe um erro estruturado (`subagente_falhou`, com o código). Decide o que fazer; o Bizu não repete. **Proposta (AG0), a decidir pelo proprietário:** filho que termina sem texto também é `subagente_falhou`, e ferramenta de controle nunca lança: o SDK entrega ao modelo a mensagem crua da exceção (P4) |
+| E se falha? | O pai recebe um erro estruturado (`subagente_falhou`, com o código). Decide o que fazer; o Bizu não repete. **(AG0)** Filho que termina sem texto também é `subagente_falhou`, e ferramenta de controle nunca lança: o SDK entrega ao modelo a mensagem crua da exceção (P4) |
 | Passos, tempo e custo? | Passos: os do filho. Tempo e custo: os da **árvore** (A10). O filho não começa se o que resta não paga um passo |
 | Quantos? | 8 por agente, profundidade até `AGENT_MAX_DEPTH`, 12 execuções por árvore |
-| Em paralelo? | Não. Delegações do mesmo passo rodam em série, sob a trava da árvore. **Proposta (AG0), a decidir pelo proprietário:** em série por `toolCallConcurrency: 1` em cada chamada ao modelo, **sem** trava única: com dois níveis, o neto esperaria a vez que o pai segura, e a execução travaria (P1) |
+| Em paralelo? | Não. Delegações do mesmo passo rodam em série. **(AG0)** A série vem de `toolCallConcurrency: 1` em cada chamada ao modelo, **sem** trava única da árvore: com dois níveis, o neto esperaria a vez que o pai segura, e a execução travaria. As leituras do mesmo passo também ficam em série (P1) |
 | Ciclo? | Recusado ao salvar e ao publicar. Em execução, se o agente já está no caminho da raiz até aqui, a ferramenta devolve `AGENT_CYCLE` sem rodar |
 
 **Só a raiz grava (A39).** Sub-agente recebe apenas ferramenta `read`. Motivos: uma escrita no
@@ -263,7 +265,7 @@ Vale em `playground` no modo real e em `action`. Em `chat`, é o fluxo do chat, 
 2. O laço para. A execução vira `waiting_decision`, o passo guarda o `confirmacao_id`, e as
    mensagens do modelo ficam em `agent_run.state`. Conferido na AG0 em quatro provedores: voltam
    iguais do jsonb e o modelo as aceita.
-   **Proposta (AG0), a decidir pelo proprietário:** a continuação segue a do chat
+   **(AG0)** A continuação segue a do chat
    (`spec-modelo.md`, "Raciocínio"): sem o bloco de raciocínio e, se a resposta vier vazia, uma
    repetição com "confirmei", também em job (P3).
 3. A tela desenha o cartão, com o resumo e os botões **Confirmar** e **Cancelar**.
@@ -413,7 +415,7 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
   argumentos; mascarados, a escrita nunca confirmaria, ou gravaria um dado errado) e
   `agent_run.state` (as mensagens que o modelo precisa receber de volta). Os dois vivem só
   enquanto a pendência está aberta, não saem por rota nenhuma e não entram na exportação.
-- **Proposta (AG0), a decidir pelo proprietário:** `state` e `content` são gravados sem as
+- **(AG0)** `state` e `content` são gravados sem as
   partes de raciocínio, sem os metadados do provedor (que também trazem raciocínio) e sem o
   caractere nulo, que o Postgres recusa em jsonb (P3).
 - **Quem lê o conteúdo (A41):** a pessoa da execução (em gatilho, o responsável) e o owner
