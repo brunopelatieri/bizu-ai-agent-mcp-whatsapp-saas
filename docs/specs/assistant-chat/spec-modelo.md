@@ -7,8 +7,8 @@
 - **Origem do desenho:** registro de módulos do Bizu (`src/lib/payments/registry.ts`,
   `src/lib/channels/registry.ts`); cifra de credenciais (`src/lib/crypto/secrets.ts`,
   `src/lib/tenant/credentials.ts`); limites e lições do ZAP CRM BR (assistente da plataforma);
-  API do AI SDK 7. A AC0 já rodou (`ac0-inventario.md`); o que ela mudou no desenho está marcado
-  **Proposta (AC0)** e espera o proprietário.
+  API do AI SDK 7. A AC0 já rodou (`ac0-inventario.md`); o que ela mudou no desenho foi
+  aceito pelo proprietário em 2026-12-24 e está marcado **(AC0)**.
 
 ## Arquivos de `src/lib/ai/`
 
@@ -80,7 +80,7 @@ O que cada módulo cuida, e o que ainda é leitura sem prova:
   raciocínio por orçamento quando o modelo tem a capacidade.
 - **`openai`, `xai`, `google`:** cache automático do provedor; raciocínio por nível de esforço
   onde existir.
-- **Proposta (AC0), a decidir pelo proprietário:** `createModel` passa `baseURL` explícito nos
+- **(AC0)** `createModel` passa `baseURL` explícito nos
   cinco, porque os pacotes da Anthropic e da OpenAI leem o endereço do ambiente e furariam a C7;
   e `openai` e `xai` recebem `store: false`, porque o padrão dos pacotes pede ao provedor que
   guarde a resposta (`ac0-inventario.md`, "Endereço e guarda no provedor").
@@ -152,19 +152,18 @@ Tabela `ai_provider_key`, de tenant, com `enableRLS()` e `tenantPolicy()`:
   (`validateKey`); inválida não é gravada. Depois de salva, **nunca mais é devolvida**: a tela
   mostra o provedor, os quatro últimos caracteres e a situação.
 - `rotateCredentials()` (`src/lib/tenant/credentials.ts`) passa a recifrar esta tabela também.
-- O provedor respondeu **401** com a chave da organização: o servidor testa a chave de novo
-  (`validateKey`), e só se o teste também a recusar `status` vira `invalid`. O `UPDATE` leva o
-  `updated_at` da linha que o turno leu: turno antigo não invalida a chave que o owner acabou de
-  trocar. O owner recebe um aviso na tela de configuração, e os turnos seguintes falham com
+- O provedor deu sinal de **chave recusada** no turno, com a chave da organização: o servidor testa a
+  chave de novo (`validateKey`), e só se o teste também a recusar `status` vira `invalid`. O `UPDATE`
+  leva o `updated_at` da linha que o turno leu: turno antigo não invalida a chave que o owner acabou
+  de trocar. O owner recebe um aviso na tela de configuração, e os turnos seguintes falham com
   `AI_KEY_INVALID` até ele trocar ou remover a chave.
+- **(AC0) O sinal é de cada módulo**, porque nem todo provedor usa 401: 401 em OpenRouter, Anthropic
+  e OpenAI; 400 com `API_KEY_INVALID` no Google; qualquer 400 na xAI, cujo código não distingue
+  chave de pedido ruim. O sinal só dispara o teste. No `validateKey`, 400 ou 401 é `invalid`; 403,
+  429, 5xx e falha de rede são `unavailable`. O 403 com chave válida não foi provado.
 - **403 não invalida a chave.** Pode ser conteúdo barrado, modelo sem permissão ou região: a
   mensagem de um membro, ou de um cliente do portal, não pode parar o chat de todos. Vira
   `AI_REFUSED` ou `AI_ERROR`, conforme `classifyError`.
-- **Proposta (AC0), a decidir pelo proprietário:** nem todo provedor usa 401. Com chave falsa, xAI
-  e Google devolvem **400**. Cada módulo diz qual erro de turno é *suspeita* de chave recusada
-  (401; `API_KEY_INVALID` no Google; qualquer 400 na xAI), e a suspeita só dispara `validateKey`.
-  Nele, 400 ou 401 é `invalid`; 403, 429, 5xx e falha de rede são `unavailable`. O 403 com chave
-  válida não foi provado.
 - `validateKey` chama um endereço **que exige a chave** e prova, por provedor, que uma chave
   falsa é recusada: uma listagem pública de modelos aprovaria qualquer texto. Conferidos na AC0 com
   chave falsa: `GET /api/v1/key` (OpenRouter; o `/models` dele aprova qualquer texto),
@@ -222,7 +221,7 @@ O que ele faz, e quem chama não precisa repetir:
    sem ela, `AI_PROVIDER_UNAVAILABLE`, nunca a chave da plataforma. Turno que começou com a chave
    da plataforma segue nela. O reserva passa pelas mesmas condições de `resolveModel` (`enabled`,
    provedor registrado, preço, `portal_allowed`).
-   **Proposta (AC0), a decidir pelo proprietário:** o erro do provedor chega dentro de uma resposta
+   **(AC0)** O erro do provedor chega dentro de uma resposta
    200 já aberta. `streamModel` lê o primeiro pedaço antes de devolver o stream; só assim a rota
    responde os códigos HTTP da tabela abaixo e a nova tentativa acontece sem a pessoa ver.
 4. Traduz o erro por `classifyError` e `errors.ts`. O texto do provedor não segue adiante.
@@ -245,7 +244,7 @@ O que ele faz, e quem chama não precisa repetir:
 | Organização sem a feature ou com o chat desligado | `AI_DISABLED` | 403 | "O assistente não está ligado nesta organização" |
 | Sem modelo válido | `AI_NO_MODEL` | 503 | "A IA ainda não foi configurada" |
 | Sem chave | `AI_NO_KEY` | 503 | "A IA ainda não foi configurada" |
-| Chave da organização recusada (401, confirmado pelo teste da chave) | `AI_KEY_INVALID` | 502 | "A chave de IA da organização foi recusada. Avise o responsável" |
+| Chave da organização recusada (sinal do módulo, confirmado pelo teste da chave) | `AI_KEY_INVALID` | 502 | "A chave de IA da organização foi recusada. Avise o responsável" |
 | Sem crédito no provedor (402) | `AI_NO_CREDIT` | 502 | "O provedor de IA está sem crédito" |
 | Limite do plano | `PLAN_LIMIT_REACHED` (o código que o Bizu já usa) | 403 | "As mensagens do mês acabaram", com o caminho |
 | Teto diário ou fatia da organização | `AI_BUDGET_REACHED` | 429 | "O assistente volta amanhã" |
@@ -294,13 +293,12 @@ de turnos não tem corrida. Linha `running` mais velha que o tempo limite do tur
 varredura que marca `AI_INTERRUPTED`, com `outcome = error` e `cost_micro_usd` igual a
 `AI_TURN_BUDGET_USD`: o custo real é desconhecido, e conta-se o pior caso.
 
-Custo estimado: `input × preço_entrada + cache_read × preço_cache_leitura + cache_write ×
+Custo estimado: `sem_cache × preço_entrada + cache_read × preço_cache_leitura + cache_write ×
 preço_cache_escrita + output × preço_saída` (o raciocínio é cobrado como saída), em aritmética de
 inteiros sobre milionésimos de dólar. O preço usado é o do catálogo na hora; mudar o preço não
 recalcula o passado.
 
-**Proposta (AC0), a decidir pelo proprietário:** o `input` da fórmula é
-`inputTokenDetails.noCacheTokens`, e não `inputTokens`, que no AI SDK já inclui o cache e seria
+**(AC0)** `sem_cache` é `inputTokenDetails.noCacheTokens`, e não `inputTokens`, que no AI SDK já inclui o cache e seria
 cobrado duas vezes. xAI e Google não informam a escrita de cache, que sai pelo preço de entrada. O
 uso do passo interrompido por parada, tempo limite ou erro **não é informado** pelo SDK: é estimado
 pelo tamanho do pedido e do texto recebido, com `cost_source = estimated`.
@@ -378,7 +376,7 @@ Limites conhecidos, registrados para não surpreender:
 |---|---|---|
 | Falar direto com o provedor | Um modelo do catálogo com `provider` diferente de `openrouter` | AC1 |
 | Cache de prompt | `requestOptions`, quando o modelo tem `prompt_cache`. Instruções e ferramentas em ordem estável, para o prefixo não mudar entre turnos | AC1 (instruções), AC3 (ferramentas) |
-| Raciocínio | `requestOptions`, quando o modelo tem `reasoning`. O texto do raciocínio não é guardado nem exibido (C28). **Proposta (AC0), a decidir pelo proprietário:** a continuação depois de um clique vai **sem** o bloco de raciocínio (aceito nos turnos reais); se a resposta vier vazia, uma repetição com a mensagem "confirmei" do servidor. Esforço baixo por padrão, porque o raciocínio consome `max_output_tokens` e o tempo de resposta. O plano anterior, continuar com o raciocínio desligado, não vale: vários modelos atuais não o desligam (`ac0-inventario.md`, "Raciocínio na continuação") | AC1 |
+| Raciocínio | `requestOptions`, quando o modelo tem `reasoning`. O texto do raciocínio não é guardado nem exibido (C28). **(AC0)** A continuação depois de um clique vai **sem** o bloco de raciocínio (aceito nos turnos reais); se a resposta vier vazia, o servidor repete **uma vez**, no mesmo turno e na mesma linha de `ai_usage`, com a mensagem "confirmei". Resposta vazia por `finishReason = length` é erro visível, não mensagem em branco. Esforço baixo por padrão, porque o raciocínio consome `max_output_tokens` e o tempo de resposta. O plano anterior, continuar com o raciocínio desligado, não vale: vários modelos atuais não o desligam (`ac0-inventario.md`, "Raciocínio na continuação") | AC1 |
 | Imagem e PDF anexados | Parte `file` na mensagem, só quando o modelo tem `image` ou `pdf` | AC9 |
 | Busca na web, execução de código, leitura de URL | **Nunca** (C9) | – |
 | Embeddings | **(agentes)** `embedModel`, pelo OpenRouter, pela OpenAI ou pelo Google (PA8 de lá) | KB1 de lá |

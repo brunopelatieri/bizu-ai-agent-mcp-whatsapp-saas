@@ -4,8 +4,8 @@
   aplicadas. A QC2 foi respondida (o padrão é o modelo mais barato); QC1, QC3 e QC4 do
   PRD seguem em aberto. A aprovação vale para este
   desenho; o que a AC0 mudar nele volta ao proprietário. A AC0 foi feita em
-  2026-12-24 (`ac0-inventario.md`), e o que ela quer mudar está marcado **Proposta (AC0)**, sem
-  valer até o aceite do proprietário. Nenhum código de produto foi escrito
+  2026-12-24 (`ac0-inventario.md`), e o que ela mudou no desenho foi aceito pelo proprietário no
+  mesmo dia e está marcado **(AC0)**. Nenhum código de produto foi escrito
 - **PRD:** `docs/specs/assistant-chat/prd.md`
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que escreveu.
   28 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança do desenho"
@@ -300,7 +300,9 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
 - **Técnicas, que dependem de execução:** os 17 itens de "O que a AC0 precisa provar"
   (`spec-plano.md`) têm resposta em `ac0-inventario.md`. Falta o turno real na xAI direta,
   adiado pelo proprietário.
-- **Do proprietário, vindas da AC0:** aceitar ou não cada trecho marcado "Proposta (AC0)".
+- **Do proprietário, vinda da AC0:** a meta de 3 segundos do PRD vale em pedido simples com esforço
+  baixo, mas não quando o modelo raciocina (3,5 a 34 s). Ajustar o texto do PRD ou manter a meta como
+  está; fecha na AC2, com a medição do chat real.
 - **Medições que só existem com código:** custo de renderização do markdown em respostas longas
   (AC2); custo por turno com a lista inteira de ferramentas em cada provedor (AC3); tempo até a
   primeira palavra (AC0, item 13, e de novo na AC2).
@@ -358,7 +360,7 @@ Três viraram decisão do proprietário (PC9 a PC11).
 | 11 | média | O ramo do principal em `requirePortalAuth` não citava as barreiras de hoje | `spec-conversa.md` ("Portal") |
 | 12 | média | Custo sem teto por turno; contagens com corrida | C30; trava por pessoa; linha de uso aberta no início |
 | 13 | média | Continuação sem limite; vaga perdida ou devolvida fora de hora; limite por minuto devolvido em 5xx | `spec-conversa.md` ("Passos"), `spec-modelo.md` |
-| 14 | média | Um 403 do provedor invalidava a chave da organização | `spec-modelo.md` ("Chaves"): só 401 confirmado |
+| 14 | média | Um 403 do provedor invalidava a chave da organização | `spec-modelo.md` ("Chaves"): só sinal de chave recusada, confirmado pelo teste |
 | 15 | média | O AI SDK imprime o erro com o corpo do pedido e repete por conta própria | C30 |
 | 16 | média | Módulo desligado deixava as conversas sem poda, exportação nem exclusão | C32 |
 | 17 | média | Exclusão por cliente sem `customerId` e sem dois dos três caminhos | C32; `spec-seguranca.md` ("LGPD") |

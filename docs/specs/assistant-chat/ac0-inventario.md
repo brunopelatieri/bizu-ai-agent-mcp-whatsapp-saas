@@ -136,7 +136,7 @@ Dois fatos que valem em qualquer caminho:
   da checagem de prefixo dos modelos novos: neles, um bloco só vale se instruções, ferramentas e
   mensagens anteriores forem idênticas, e o Bizu muda a data, a janela e os resultados antigos.
 
-**Proposta ao proprietário:**
+**Decisão** (aceita pelo proprietário em 2026-12-24):
 
 1. **Continuar sem o bloco** (a C28 fica intacta). Se a resposta vier vazia, o servidor repete **uma
    vez** com a mensagem "confirmei". A escrita já aconteceu no clique: repetir só refaz o texto.
@@ -151,7 +151,7 @@ Dois fatos que valem em qualquer caminho:
 `sendReasoning: false` **não basta**. Com ferramenta no turno, o pacote do OpenRouter copia
 `reasoning_details` para `callProviderMetadata` e `resultProviderMetadata` da parte da ferramenta.
 No teste, o texto do raciocínio chegou ao navegador e às partes que seriam gravadas
-(`proto/g.txt`). **Proposta:** tirar `providerMetadata`, `callProviderMetadata` e
+(`proto/g.txt`). **Decisão:** tirar `providerMetadata`, `callProviderMetadata` e
 `resultProviderMetadata` de cada pedaço enviado e de cada parte gravada, com teste. Sem os
 metadados as partes ainda convertem para o modelo.
 
@@ -159,10 +159,10 @@ metadados as partes ainda convertem para o modelo.
 
 - `@ai-sdk/anthropic` lê `ANTHROPIC_BASE_URL` e `@ai-sdk/openai` lê `OPENAI_BASE_URL` do ambiente
   (`dist/index.js:8600` e `:14864`). Uma variável esquecida mandaria a chave a outro servidor e
-  furaria a C7. **Proposta:** `createModel` passa `baseURL` explícito nos cinco.
+  furaria a C7. **Decisão:** `createModel` passa `baseURL` explícito nos cinco.
 - `@ai-sdk/openai` e `@ai-sdk/xai` pedem para o provedor **guardar** a resposta por padrão
   (`store ?? true`: `openai-responses-language-model.ts:662`, `xai-responses-language-model.ts:260`).
-  **Proposta:** `store: false` nos dois. Conferido no corpo do pedido.
+  **Decisão:** `store: false` nos dois. Conferido no corpo do pedido.
 - **A chave do Google usada nos testes é da camada gratuita** (cota
   `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, 20 pedidos por dia no `gemini-helium`). Ela
   serve só para teste com texto de mentira: antes de qualquer dado de cliente, ligar o faturamento.
@@ -171,7 +171,7 @@ metadados as partes ainda convertem para o modelo.
 
 ### Custo com cache
 
-**Proposta:** `noCacheTokens × preço_entrada + leitura × preço_leitura + escrita × preço_escrita +
+**Decisão:** `noCacheTokens × preço_entrada + leitura × preço_leitura + escrita × preço_escrita +
 saída × preço_saída`. Quando a escrita não vem, ela já está em `noCacheTokens` e sai pelo preço de
 entrada. Limites:
 
@@ -194,7 +194,7 @@ Pedidos reais, com chave falsa, em 2026-12-24:
 | Google | `GET /v1beta/models?pageSize=1` | **400** `API_KEY_INVALID` | **400** `API_KEY_INVALID` |
 
 - `GET /api/v1/models` do OpenRouter responde 200 com chave falsa. **Não serve**, como a spec temia.
-- **Proposta:** cada módulo diz qual erro de turno é **suspeita** de chave recusada (401; mais 400
+- **Decisão:** cada módulo diz qual erro de turno é **suspeita** de chave recusada (401; mais 400
   com `API_KEY_INVALID` no Google; mais qualquer 400 na xAI, cujo código não distingue chave de
   pedido ruim). A suspeita só dispara `validateKey`. Como esse endereço não leva parâmetro da
   pessoa, 400 ou 401 nele é chave recusada; 403, 429, 5xx e falha de rede são `unavailable`.
@@ -210,7 +210,7 @@ Pedidos reais, com chave falsa, em 2026-12-24:
 | xAI | Sai certo | **Recusado pelo pacote** | Imagem de 25 MiB | Não conferido |
 | OpenRouter | Sai certo | Sai certo | Do fornecedor | Do fornecedor, ou OCR à parte |
 
-**Proposta:** estimar 5.000 tokens por imagem e 4.600 **por página** de PDF. "Um custo fixo por
+**Decisão:** estimar 5.000 tokens por imagem e 4.600 **por página** de PDF. "Um custo fixo por
 arquivo" não serve para PDF: 100 páginas passam de 400 mil tokens. O Bizu precisa contar as páginas
 e ter um teto próprio, que é decisão do proprietário na AC9. `pdf` não entra em
 `capabilities` de modelo com `provider = xai`: subir o arquivo ao provedor está fora do escopo e
@@ -299,31 +299,32 @@ $env:AC0_MODELO_OPENROUTER = "anthropic/claude-sonnet-5.6"; npx tsx --env-file=E
 | `teste da chave` com 200 | 16 (chave válida) |
 | `texto`: `primeiro=` | 13 (sem o peso das ferramentas; medir de novo na AC2 e na AC3) |
 | `ferramenta`: `argumentos` com `quantidade` ausente na caneta | 8 |
-| `continuação SEM bloco` e `COM bloco` | 9 e 10. Se a primeira falhar e a segunda passar, vale a proposta B |
+| `continuação SEM bloco` e `COM bloco` | 9 e 10. Se a primeira falhar e a segunda passar, o provedor exige o bloco: a decisão volta ao proprietário |
 | `lido` e `escrito` | 11. Os textos são curtos demais para gerar cache: zero é o esperado, e a leitura real fica para a AC1 |
 | `custo=` no OpenRouter | 7 |
 | `imagem` e `pdf` | 14. Na xAI o `pdf` falha por desenho |
 
 ## O que mudou na spec, e por quê
 
-Correção de fato (nome de API, comportamento conferido) foi aplicada. Mudança de desenho está no
-texto como **"Proposta (AC0)"** e só vale com o aceite do proprietário.
+Correção de fato (nome de API, comportamento conferido) foi aplicada. **As mudanças de desenho foram
+propostas aqui e aceitas pelo proprietário em 2026-12-24**; na spec estão marcadas **(AC0)**. Ficaram
+para depois o teto de páginas de PDF (AC9) e a meta de 3 segundos do PRD (AC2).
 
 | Arquivo | Mudança | Tipo |
 |---|---|---|
 | `spec-modelo.md` | Como passar as opções do OpenRouter e onde vem o custo | Fato |
-| `spec-modelo.md` | `baseURL` explícito nos cinco; `store: false` na OpenAI e na xAI | Proposta |
-| `spec-modelo.md` | Suspeita de chave recusada por módulo; 400 da xAI e do Google; endereços de `validateKey` | Proposta |
-| `spec-modelo.md` | Primeiro pedaço lido antes de responder | Proposta |
-| `spec-modelo.md` | Fórmula do custo com `noCacheTokens`; estimativa do passo interrompido | Proposta |
-| `spec-modelo.md` | Raciocínio na continuação: sai "roda com o raciocínio desligado"; entra continuar sem o bloco, com a mensagem "confirmei" se vier vazio | Proposta |
+| `spec-modelo.md` | `baseURL` explícito nos cinco; `store: false` na OpenAI e na xAI | Aceita |
+| `spec-modelo.md` | Suspeita de chave recusada por módulo; 400 da xAI e do Google; endereços de `validateKey` | Aceita |
+| `spec-modelo.md` | Primeiro pedaço lido antes de responder | Aceita |
+| `spec-modelo.md` | Fórmula do custo com `noCacheTokens`; estimativa do passo interrompido | Aceita |
+| `spec-modelo.md` | Raciocínio na continuação: sai "roda com o raciocínio desligado"; entra continuar sem o bloco, com a mensagem "confirmei" se vier vazio | Aceita |
 | `spec-conversa.md` | `prepareSendMessagesRequest`, caminho do `continue`, `consumeSseStream` | Fato |
-| `spec-conversa.md` | Continuação regrava a **mesma** mensagem do assistente (com `id` novo a tela duplica o cartão) | Proposta |
-| `spec-conversa.md` | Parcial e uso na parada; `status = error` também por `finishReason` | Proposta |
-| `spec-conversa.md` | Metadados do provedor fora do stream e das partes | Proposta |
-| `spec-conversa.md` | Estimativa de anexo por página; teto de páginas; sem PDF na xAI | Proposta |
+| `spec-conversa.md` | Continuação regrava a **mesma** mensagem do assistente (com `id` novo a tela duplica o cartão) | Aceita |
+| `spec-conversa.md` | Parcial e uso na parada; `status = error` também por `finishReason` | Aceita |
+| `spec-conversa.md` | Metadados do provedor fora do stream e das partes | Aceita |
+| `spec-conversa.md` | Estimativa de anexo por página; teto de páginas; sem PDF na xAI | Aceita |
 | `spec-interface.md` | Caminho do `continue` | Fato |
-| `spec-seguranca.md` | O que `data_collection: "deny"` cobre; `store: false`; camada gratuita do Google | Fato e proposta |
+| `spec-seguranca.md` | O que `data_collection: "deny"` cobre; `store: false`; camada gratuita do Google | Fato e aceita |
 | `spec-referencias.md`, `spec-plano.md`, `spec.md` | Ponteiros para este arquivo | Fato |
 
 ## O que o AG0 herda
@@ -390,7 +391,7 @@ fase **AC0**" até "na versão instalada)." por:
 > parada, `useChat` e continuação provados no servidor do Bizu, com versões exatas escolhidas. QC2
 > respondida: o padrão é o modelo mais barato (`openai/gpt-6-luna` pelo OpenRouter). Turnos reais
 > passaram em Anthropic, OpenAI, Google e OpenRouter; a xAI direta foi adiada pelo proprietário.
-> **Aguardam o proprietário:** as mudanças marcadas "Proposta (AC0)" na spec.
+> As mudanças de desenho foram aceitas e estão na spec, marcadas **(AC0)**.
 
 No mesmo item, trocar "QC1 a QC4" por "QC1, QC3 e QC4" e tirar "modelos de exemplo" da lista de
 perguntas pendentes.

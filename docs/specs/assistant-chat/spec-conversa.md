@@ -251,7 +251,7 @@ partir da última mensagem. O pedido sem mensagem nova sai por
 5. **Grava a mensagem da pessoa** (`seq` seguinte) e a mensagem do assistente vazia, com
    `status = streaming`. Na mesma transação, confirmações e aprovações **pendentes** da conversa
    são canceladas no núcleo, e a parte gravada recebe o desfecho lido do registro.
-   **Proposta (AC0), a decidir pelo proprietário:** isso vale para `kind: "message"`. Em
+   **(AC0)** Isso vale para `kind: "message"`. Em
    `continue` não nasce mensagem: a resposta segue na **mesma** mensagem do assistente, com o mesmo
    `id` e `originalMessages` em `toUIMessageStream`. Com `id` novo a tela duplica o cartão.
 6. **Monta o pedido ao modelo:** `buildInstructions`, `history.ts`, ferramentas (`tools.ts`).
@@ -263,7 +263,7 @@ partir da última mensagem. O pedido sem mensagem nova sai por
    `Cache-Control: no-store` e `X-Accel-Buffering: no`. As três rotas `…/chat` entram em
    `@compressible not path` do `Caddyfile`, como `/api/inbox/events` (precaução: na AC0 o Caddy
    entregou aos poucos também com compressão).
-   **Proposta (AC0), a decidir pelo proprietário:** `sendReasoning: false` não basta para a C28. O
+   **(AC0)** `sendReasoning: false` não basta para a C28. O
    pacote do OpenRouter copia o texto do raciocínio para os metadados da parte da ferramenta.
    `providerMetadata`, `callProviderMetadata` e `resultProviderMetadata` saem de cada pedaço
    enviado e de cada parte gravada, com teste.
@@ -290,7 +290,7 @@ O `id` da mensagem do assistente vai no início do stream, para a tela e o banco
 - **Parar:** `POST …/stop` grava `stop_requested_at` e, se o turno roda neste processo, aborta o
   `AbortController` na hora. Em outro processo, o turno vê a marca no próximo `onStepEnd` e a cada
   2 s por um temporizador próprio. A mensagem fica `stopped`, com o texto já recebido.
-  **Proposta (AC0), a decidir pelo proprietário:** o texto parcial vem do `onEnd` de
+  **(AC0)** O texto parcial vem do `onEnd` de
   `toUIMessageStream` (`isAborted`), porque `onAbort` só traz os passos concluídos; o uso do passo
   cortado é estimado. O motivo do aborto chega ao navegador: nada interno nele. `status = error`
   também quando `finishReason` é `error`: quebra no meio termina como `completed`.
@@ -565,9 +565,9 @@ pessoa e o limite do núcleo (5 pendentes e 20 por hora, **por pessoa e organiza
 - Modelo sem `image` ou `pdf`: o botão de anexar fica desligado, com o motivo.
 - No histórico, anexo de turno antigo vira marcador (nome e tipo), como resultado de ferramenta.
 - Anexo entra na estimativa de entrada por um custo próprio: a régua de bytes por token não mede
-  PDF nem imagem. **Proposta (AC0), a decidir pelo proprietário na AC9:** 5.000 tokens por imagem
+  PDF nem imagem. **(AC0)** São 5.000 tokens por imagem
   e 4.600 **por página** de PDF (um valor fixo por arquivo não cobre PDF longo), com teto próprio de
-  páginas; e sem a capacidade `pdf` nos modelos da xAI direta, cujo pacote recusa PDF em bytes.
+  páginas, cujo valor fecha na AC9; e sem a capacidade `pdf` nos modelos da xAI direta, cujo pacote recusa PDF em bytes.
 - Texto dentro de imagem ou PDF é conteúdo de terceiros: vale tudo de "Injeção de prompt"
   (`spec-seguranca.md`).
 - Apagar a conversa apaga os arquivos dela. Anexo enviado e nunca usado em mensagem é apagado em
