@@ -141,9 +141,11 @@
   de baixo risco, exclusão de cliente, etiqueta e campo adicional só por aprovação da pessoa na
   tela, e uma conexão da plataforma só de leitura (organizações, planos, usuários) para o
   `platform_owner` com 2FA. Sem ferramenta de saída; portal fora; feature `mcp` e limite
-  `mcp_connections` nos três planos. **Pendente:** a pergunta P6
-  (registro automático do Grok) e a fase **M0** (inventário sem código de produto, que prova o
-  fluxo na versão instalada da biblioteca e nos três aplicativos). Fases M0 a M8 em
+  `mcp_connections` nos três planos. **Fase M0** (2026-12-24, `docs/specs/mcp/m0-inventario.md`): parte local feita com
+  `better-auth` 1.7.32, sem código de produto; as mudanças A1 a A8 foram aprovadas pelo
+  proprietário e estão na spec. **Pendente:** o teste do proprietário com Claude, ChatGPT e Grok
+  reais (linhas 3, 4, 5 e 16 do inventário; a 5 fecha a P6, o registro automático do Grok). O
+  branch local `proto/m0` fica até esse teste. Fases M0 a M8 em
   `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7). A spec do assistente de chat
   alterou o núcleo de ferramentas em oito pontos (confirmação por clique, decisão de aprovação no
   núcleo, variáveis `TOOL_*`, escopo `portal`, rotas do chat na lista negra e, pela revisão de
@@ -167,11 +169,13 @@
   confirmação de toda escrita e aprovação de exclusão por clique dentro da conversa. Revisão de
   segurança do desenho feita em 2026-12-24: 28 achados, nenhum crítico, todos tratados na spec
   (`spec.md`, "Revisão de segurança do desenho"), com três decisões do proprietário (PC9 a
-  PC11). **Pendente:**
-  as perguntas QC1 a QC4 do PRD (nome na interface ao lado da tela
-  "Assistentes" do MCP, modelos de exemplo, mensagens por plano no seed, leitura das conversas do
-  portal pela equipe); e a fase **AC0** (inventário sem código de produto, que prova o streaming
-  no servidor do Bizu, o pacote do OpenRouter e os nomes de API na versão instalada). Faturas no
+  PC11). **Fase AC0** feita em 2026-12-24 (`docs/specs/assistant-chat/ac0-inventario.md`): streaming,
+  parada, `useChat` e continuação provados no servidor do Bizu, com versões exatas. QC2
+  respondida: o padrão é o modelo mais barato (nomes no inventário). **Pendente:**
+  as perguntas QC1, QC3 e QC4 do PRD (nome na interface ao lado da tela
+  "Assistentes" do MCP, mensagens por plano no seed, leitura das conversas do
+  portal pela equipe); o aceite do proprietário a cada trecho marcado "Proposta (AC0)" na spec;
+  e o turno real por provedor, que não rodou por falta de chave. Faturas no
   chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
   `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
   das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em dez pontos
@@ -206,9 +210,15 @@
   horário de atendimento na resposta automática; limite próprio `agent_replies_month`).
   O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24, como os do MCP e do chat, de
   que as fases dependem.
-  **Pendente:** os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
-  versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
-  português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
+  **KB0 feita** (2026-12-24, `docs/specs/agentes/kb0-inventario.md`): existe
+  `pgvector/pgvector:1.0.0-pg16-trixie` e a busca exata atende 20.000 trechos por base, mas a
+  troca da imagem Alpine pela Debian corrompe índices de texto em volume existente, sem aviso,
+  até um `REINDEX`. PDF: `unpdf`, com vigia de memória.
+  **Pendente:** a decisão do proprietário sobre a PA15 (imagem publicada com `REINDEX`
+  obrigatório, ou imagem própria sobre `postgres:16-alpine`) e sobre os oito pontos em que a KB0
+  contraria ou completa a spec; a qualidade em português e os vetores pelos provedores (sem
+  chave; roteiro no branch local `proto/kb0`); e o inventário **AG0** (o laço e a delegação na
+  versão instalada do AI SDK). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 - **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC
   **aprovados** em 2026-12-24, **só a fase CT1 feita**): item 4 do programa de IA, escrito antes da
