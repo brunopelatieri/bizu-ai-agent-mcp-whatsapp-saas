@@ -10,8 +10,9 @@
 - **Token:** bytes ÷ 3,5, arredondado, só para exibir. É estimativa conservadora para português com
   acento e nomes de código. O tokenizador real não foi consultado.
 - **Calibração:** a cada medição registrada, alguém roda `/context all` no Claude Code em uma
-  sessão nova e anota quantos tokens a seção de arquivos de memória mostra. A razão entre esse
-  número e os bytes do fixo vai para o registro. Se ela se afastar de 3,5 em mais de 20%, o
+  sessão nova e anota quantos tokens a seção de arquivos de memória mostra. A razão entre os
+  bytes dos arquivos que essa seção lista (`CLAUDE.md` e o que ele importa, sem as skills) e
+  esse número vai para o registro. Se ela se afastar de 3,5 em mais de 20%, o
   ajuste final (CT-F) corrige a constante. Os tetos não mudam: são em bytes.
 
 ## Como o Claude Code carrega (o que a conta assume)
@@ -47,7 +48,7 @@ Não entram na conta, porque não são do repositório: o prompt do próprio Cla
 ferramentas e conectores MCP de quem desenvolve, a memória automática da máquina e o
 `~/.claude/CLAUDE.md` pessoal. O `/context` mostra esses; o medidor, não.
 
-O `INDEX.md` por dentro: 38 linhas de tabela, mediana de 129 bytes. Quinze passam de 200 bytes
+O `INDEX.md` por dentro: 38 linhas de tabela, mediana de 130 bytes. Quinze passam de 200 bytes
 e somam 9.307; dez passam de 300 e somam 8.070, que são 72% da tabela. As seis maiores: 1.464
 (caixa de entrada), 1.251 (telefone), 1.168 (importação), 1.098 (agentes), 821 (chat) e 727
 (retenção).
@@ -78,28 +79,34 @@ passam de 4.000 bytes.
 ### Carga de rules por arquivo
 
 Para cada um dos 1.203 arquivos versionados, a soma das rules cujo `paths:` casa com ele. Dos
-777 arquivos de `src/`, 500 casam com alguma rule.
+777 arquivos de `src/`, 594 casam com alguma rule. As combinações acima de 10.000 bytes:
 
 | Rules carregadas juntas | Bytes | Tokens | Arquivos | Exemplo |
 |---|---|---|---|---|
+| `banco-drizzle` + `inbox` | 19.702 | 5.629 | 1 | `src/db/schema/inbox.ts` |
 | `api-hono` + `inbox` | 18.970 | 5.420 | 8 | `src/api/admin-inbox.ts` |
 | `api-hono` + `auth` + `lgpd-arquivos` | 17.774 | 5.078 | 2 | `src/lib/lgpd/consent.ts` |
 | `auth` + `dashboard` + `lgpd-arquivos` | 16.649 | 4.757 | 1 | `src/lib/profile/avatar-crop.ts` |
+| `auth` + `banco-drizzle` | 15.534 | 4.438 | 2 | `src/db/schema/auth.ts` |
 | `api-hono` + `auth` | 14.802 | 4.229 | 10 | `src/api/auth-ext.ts` |
 | `auth` + `dashboard` | 13.677 | 3.908 | 10 | `src/components/auth/can.tsx` |
 | `auth` + `lgpd-arquivos` + `site-publico` | 12.484 | 3.567 | 6 | `src/lib/legal/documents.server.ts` |
-| `inbox` | 12.290 | 3.511 | 71 | `src/lib/inbox/send.ts` |
+| `inbox` | 12.290 | 3.511 | 70 | `src/lib/inbox/send.ts` |
+| `auth` + `lgpd-arquivos` | 11.094 | 3.170 | 2 | `src/lib/profile/avatar-crop.test.ts` |
+| `banco-drizzle` + `canais` | 11.089 | 3.168 | 1 | `src/db/schema/channels.ts` |
+| `banco-drizzle` + `lgpd-arquivos` | 10.384 | 2.967 | 2 | `src/db/schema/files.ts` |
 | `api-hono` + `canais` | 10.357 | 2.959 | 5 | `src/api/admin-channel-events.ts` |
+| `canais` + `dashboard` + `rotas-ssr` | 10.230 | 2.923 | 2 | `src/routes/admin/channels.tsx` |
 
-Arquivos com carga acima de 9.000 bytes: 128. Acima de 8.000: 192. Acima de 4.000: 444.
+Arquivos com carga acima de 9.000 bytes: 141. Acima de 8.000: 195. Acima de 4.000: 539.
 
 Arquivos que casam com mais de uma rule de domínio, sem contar as de camada (`api-hono`,
 `rotas-ssr`, `banco-drizzle` e `ui-tema`): 26. Os pares: `auth` com `dashboard` (10), `auth` com
 `lgpd-arquivos` e `site-publico` (6), `auth` com `lgpd-arquivos` (4), `infra-deploy` com
 `lgpd-arquivos` (3), `canais` com `dashboard` (2) e `auth` com `dashboard` e `lgpd-arquivos` (1).
 
-Dois globs não casam com arquivo nenhum: `src/routes/admin*.tsx` (rule `dashboard`) e
-`src/lib/monitoring/**` (rule `lgpd-arquivos`).
+Um glob não casa com arquivo nenhum: `src/routes/admin*.tsx` (rule `dashboard`). As rotas do
+admin ficam em `src/routes/admin/`, que outra entrada da mesma rule já cobre.
 
 ### Sob demanda
 
@@ -109,11 +116,11 @@ Dois globs não casam com arquivo nenhum: `src/routes/admin*.tsx` (rule `dashboa
 |---|---|---|
 | `tech/30-caixa-de-entrada.md` | 80.939 | 23.125 |
 | `tech/28-crm-cadastro.md` | 68.726 | 19.636 |
-| `status.md` | 45.228 | 12.923 |
-| `tech/08-auth.md` | 27.445 | 7.842 |
+| `status.md` | 45.228 | 12.922 |
+| `tech/08-auth.md` | 27.445 | 7.841 |
 | `tech/29-canais-whatsapp.md` | 26.344 | 7.527 |
 
-Corpo das dez skills, somado: 3.778 bytes; o maior, 716 (`ctx-inbox`).
+Corpo das dez skills, somado: 3.778 bytes; o maior, 710 (`ctx-inbox`).
 
 ### Só no Cursor
 
@@ -130,17 +137,17 @@ Os números moram em `docs/context/orcamento.json`. Esta tabela é o valor inici
 |---|---|---|---|---|---|
 | T1 | Fixo: `CLAUDE.md`, o que ele importa, rules sem `paths:`, nome e descrição das skills | 12.000 bytes | falha | 17.630 | É a meta que já existia (3 mil tokens × 4 bytes). A projeção depois dos cortes e dos itens 1 a 3 é 11.400, com folga de 5% |
 | T2 | Rule sem `paths:` | 0 | falha | 0 | Rule sem caminho é `CLAUDE.md` com outro nome. O que vale sempre mora no `CLAUDE.md` |
-| T3 | Linha de tabela do `INDEX.md` | 200 bytes | falha | 15 acima | Cabem a tarefa e dois arquivos. 23 das 38 linhas já cumprem; a mediana é 129 |
+| T3 | Linha de tabela do `INDEX.md` | 200 bytes | falha | 15 acima | Cabem a tarefa e dois arquivos. 23 das 38 linhas já cumprem; a mediana é 130 |
 | T4 | Descrição de skill | 130 bytes | falha | 1 acima (184) | O dobro da mediana de hoje (63). Cabe "Use ao planejar..." e cinco termos |
 | T5 | Corpo de rule | 4.000 bytes | falha | 5 acima | "Até 40 linhas" a 100 bytes por linha, que é a largura de linha do repositório |
-| T6 | Carga de rules por arquivo versionado | 9.000 bytes | falha | 128 arquivos acima | Duas rules cheias (8.000 de corpo) e 1.000 para os dois frontmatters: a do domínio e uma de camada. Frontmatter maior tira espaço do corpo |
-| T7 | Entrada de `paths:` que não casa com arquivo versionado | 0 | falha | 2 | Glob morto é rule que nunca carrega ou que sobrou de código removido |
+| T6 | Carga de rules por arquivo versionado | 9.000 bytes | falha | 141 arquivos acima | Duas rules cheias (8.000 de corpo) e 1.000 para os dois frontmatters: a do domínio e uma de camada. Frontmatter maior tira espaço do corpo |
+| T7 | Entrada de `paths:` que não casa com arquivo versionado | 0 | falha | 1 | Glob morto é rule que nunca carrega ou que sobrou de código removido |
 | T8 | Linha do `INDEX.md` que aponta para arquivo que não existe | 0 | falha | 0 | O roteador não pode mandar para lugar nenhum |
 | T9 | Caminho de código (`src/...`) no `INDEX.md` que não seja um `.md` | 0 | falha | 35, em 10 linhas | Path de código mora na rule e no cabeçalho do arquivo de domínio |
 | T10 | Arquivo de `docs/context/` acima de 30.000 bytes sem a seção "Mapa do arquivo" | 0 | falha | 3 | 30.000 bytes são 8.600 tokens, mais que o dobro do fixo. O NexWei usa o mesmo corte |
 | T11 | `docs/context/status.md` | 15.000 bytes | falha | 45.228 | É lido no começo de quase toda sessão de feature. 15.000 comportam a tabela de fases e uma linha por programa |
 | T12 | Partilha do fixo: `CLAUDE.md` 5.400, `INDEX.md` 5.200, skills 1.400 | | aviso | 5.093 / 11.620 / 917 | Soma 12.000. Indica quem está comendo a folga, sem travar |
-| T13 | Corpo de skill | 1.500 bytes | aviso | Maior: 716 | O corpo fica na conversa depois de chamado. Cabe um roteiro de seis passos |
+| T13 | Corpo de skill | 1.500 bytes | aviso | Maior: 710 | O corpo fica na conversa depois de chamado. Cabe um roteiro de seis passos |
 | T14 | Item (linha de lista) de rule | 400 bytes | aviso | Maior: 1.563 | Quatro linhas de 100 colunas. Acima disso o item explica em vez de restringir |
 | T15 | Entradas em `paths:` por rule | 16 | aviso | `auth` 32, `dashboard` 30 | Lista longa de arquivos soltos indica dois domínios na mesma rule ou glob que faltou |
 | T16 | Arquivo de `docs/context/` acima de 60.000 bytes | 0 | aviso | 2 | Recomendação de dividir por subtema |
@@ -153,7 +160,7 @@ Os números moram em `docs/context/orcamento.json`. Esta tabela é o valor inici
 |---|---|---|---|---|
 | Hoje (`9fd57c4`) | 5.093 | 11.620 | 917 | 17.630 |
 | Depois da CT2 (cortes) | cerca de 4.420 | cerca de 4.220 | cerca de 960 (com a `ctx-cadastro`) | cerca de 9.600 |
-| Depois dos itens 1 a 3 | cerca de 5.320 (seis regras novas de até 150 bytes) | cerca de 4.720 (três linhas de planejamento viram seis de domínio) | cerca de 1.360 (quatro skills novas) | cerca de 11.400 |
+| Depois dos itens 1 a 3 | cerca de 5.320 (seis regras novas de até 150 bytes) | cerca de 4.720 (três linhas de planejamento viram seis: uma do MCP, duas do chat e três dos agentes, uma por fatia) | cerca de 1.360 (quatro skills novas) | cerca de 11.400 |
 
 ### Quando estoura
 
@@ -221,6 +228,7 @@ Com árvores de exemplo em uma pasta temporária:
 | Rule sem `paths:` | Entra no fixo e viola T2 |
 | Linha de índice com 201 bytes | Viola T3 e aponta a linha |
 | Dois globs que casam com o mesmo arquivo | Carga somada em T6 |
+| `pasta/**` e um arquivo dois níveis abaixo da pasta | Casa: o `**` atravessa pastas |
 | Glob sem arquivo | Viola T7 |
 | Arquivo apagado do disco e ainda rastreado | Não conta; o glob que só casava com ele viola T7 |
 | Arquivo que casa com duas rules de domínio | Viola T18; com uma delas em `camadas`, não |
@@ -255,7 +263,7 @@ chega pelo `ai-engineering.md`).
 
 | Data | Commit | Momento | Fixo | Maior rule (corpo) | Maior carga | `INDEX.md` | `status.md` | Tokens reais do fixo (`/context`) | Peso de produto | Decisão |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-24 | `9fd57c4` | Linha de base | 17.630 | 11.925 | 18.970 | 11.620 | 45.228 | não medido | não existe | – |
+| 2026-12-24 | `9fd57c4` | Linha de base | 17.630 | 11.925 | 19.702 | 11.620 | 45.228 | não medido | não existe | – |
 
 ### Quando medir
 
@@ -263,7 +271,7 @@ chega pelo `ai-engineering.md`).
 |---|---|---|
 | CT1 | O medidor | Os números batem com esta linha de base, mais o que esta sessão acrescentou: 139 bytes no índice e 978 no `status.md`. Primeira calibração com o `/context` |
 | CT2, CT4, CT5 | Os cortes | Cada teto cumprido vira `falha` |
-| **CT-M1**, fim do item 1 (MCP) | Rules `mcp` e `ferramentas`, skill `ctx-mcp`, `tech/31` e `32`, três regras no `CLAUDE.md` | Fixo, cargas novas. **Produto:** o peso do `tools/list` por conjunto, lido do teste `src/lib/tools/registry.test.ts` |
+| **CT-M1**, fim do item 1 (MCP) | Rules `mcp` e `ferramentas`, skill `ctx-mcp`, `tech/31` (e `32`, se ele for dividido), três regras no `CLAUDE.md` | Fixo, cargas novas. **Produto:** o peso do `tools/list` por conjunto, lido do teste `src/lib/tools/registry.test.ts` |
 | **CT-M2**, fim do item 2 (chat) | Rules `ia-modelos` e `ai-chat`, skill `ctx-ai-chat`, `tech/33` e `34`, três regras no `CLAUDE.md` | Idem. **Produto:** o tamanho das instruções fixas do chat (`src/lib/ai/base-instructions.ts`) e o das ferramentas por pedido |
 | **CT-M3**, fim do item 3 (agentes) | Rules `agentes`, `conhecimento` e `ajuste-agentes`, skills `ctx-agentes` e `ctx-conhecimento`, `tech/35` e `36` | Idem. **Produto:** o peso de contexto de cada agente do catálogo e de cada modelo da plataforma, como o playground mostra |
 | **CT-F**, ajuste final | Nada | As quatro medições lado a lado. Teto que nunca foi encostado desce; teto que precisou subir duas vezes é revisto na moradia, não no número |
