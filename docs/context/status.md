@@ -174,9 +174,10 @@
   respondida: o padrão é o modelo mais barato (nomes no inventário). **Pendente:**
   as perguntas QC1, QC3 e QC4 do PRD (nome na interface ao lado da tela
   "Assistentes" do MCP, mensagens por plano no seed, leitura das conversas do
-  portal pela equipe); o aceite do proprietário a cada trecho marcado "Proposta (AC0)" na spec;
-  e o turno real na xAI direta (chave recusada) e no Gemini direto (sem chave). O turno real
-  passou em Anthropic, OpenAI e OpenRouter. Faturas no
+  portal pela equipe); a meta de 3 segundos do PRD, que não vale quando o modelo raciocina (fecha na AC2);
+  e o turno real na xAI direta, adiado pelo proprietário. O turno real passou em Anthropic,
+  OpenAI, Google e OpenRouter, e as mudanças de desenho da AC0 foram aceitas pelo proprietário em
+  2026-12-24 (marcadas **(AC0)** na spec). Faturas no
   chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
   `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
   das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em dez pontos
