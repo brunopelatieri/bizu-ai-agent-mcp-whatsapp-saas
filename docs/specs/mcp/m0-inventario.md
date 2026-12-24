@@ -5,7 +5,8 @@
   do proprietário com os aplicativos reais ("Roteiro do teste").
 - **Protótipo:** branch local `proto/m0` (commit `2170cc9`), worktree `.claude/worktrees/proto-m0`.
   Não é mesclado nem enviado, e só é apagado depois do teste do proprietário.
-- **O que muda no desenho está marcado como proposta** (A1 a A8) e volta ao proprietário.
+- **As mudanças de desenho A1 a A8 foram aprovadas pelo proprietário** em 2026-12-24 e já estão no
+  texto da spec.
 
 ## Veredictos
 
@@ -51,11 +52,11 @@ no `proto/m0`: 27 de 27 passam. Nenhuma evidência traz token, código ou cookie
 - No protótipo: `typecheck` e `build` passam; `lint` sem erro; `npm test` com 1.613 de 1.615, e as
   duas que falharam (leitura de `.xlsx`) foram tempo esgotado com a máquina cheia: isoladas, 34 de 34.
 
-## O que muda na spec (propostas, esperam o proprietário)
+## O que mudou na spec (aprovado em 2026-12-24)
 
-O texto aprovado ficou como estava; cada proposta entrou logo abaixo do trecho, com o mesmo código.
+O trecho antigo foi substituído; o código (A1 a A8) aparece no lugar novo.
 
-| # | Proposta | Por quê | Onde |
+| # | Mudança | Por quê | Onde |
 |---|---|---|---|
 | A1 | **Um só `POST` autoriza.** `POST /api/me/assistants/authorization` grava o aceite e chama `continue` e `consent` dentro do processo; os dois saem da lista positiva (404 direto). O aceite vale só durante esse `POST` (`AsyncLocalStorage`), não por 10 minutos | Linha 9: a janela de 10 minutos deixa um `GET` conceder, contra a regra do projeto. Também acaba a troca de aceite entre duas abas | `spec-autorizacao.md`, "Fluxo de autorização" e "API"; `spec-seguranca.md`, lista positiva |
 | A2 | **`reference_id` guarda a conexão, não o tenant.** O token tira `tenant` e `conn` dela | Linha 10: é o único dado do aceite que chega ao token. Revogar passa a apagar por uma chave só, e a conexão da plataforma dispensa a referência fixa `platform` | "O token", "Dados", "Conexão da plataforma" |
@@ -224,6 +225,10 @@ e o `initialize` responde em SSE: por isso é a segunda opção.
 - Nenhum aplicativo real conectou; nenhum túnel foi aberto.
 - `npm run test:db` completo no protótipo: rodaram os 18 arquivos ligados a auth, não os demais.
 - Fila de renovação com mais de um processo.
+- O fechamento de `continue` e `consent` também no `hooks.before`, com a exceção do aceite em
+  processo: o protótipo só os fecha na borda.
+- A leitura da conexão com RLS ao montar o token: a tabela do protótipo não tem RLS. Na spec ela usa
+  `withPlatformScope("mcp.claims", …)`.
 - Tabelas do protótipo contra a saída de `npx auth generate`: a M1a gera e compara.
 - `metadataStaleIfError` do `cimd()` (usar o documento guardado se o site do aplicativo cair)
   existe e parece útil; não foi exercitado. `originBoundFields` com `client_uri` é mais rígido que
@@ -244,12 +249,12 @@ e o `initialize` responde em SSE: por isso é a segunda opção.
 **`docs/context/INDEX.md`**, linha nova depois da do MCP (menos de 200 bytes):
 
 ```markdown
-| MCP, fase M0: provas, versões, propostas e roteiro com os aplicativos | `docs/specs/mcp/m0-inventario.md` |
+| MCP, fase M0: provas, versões, mudanças e roteiro com os aplicativos | `docs/specs/mcp/m0-inventario.md` |
 ```
 
 **`docs/context/status.md`**, no fim do item do MCP:
 
 > **Fase M0** (2026-12-24, `docs/specs/mcp/m0-inventario.md`): parte local concluída com
-> `better-auth` 1.7.32, sem código de produto. Esperam o proprietário: o teste com Claude, ChatGPT e
-> Grok reais (linhas 3, 4, 5 e 16; a 5 fecha a P6) e as propostas A1 a A8. O branch local
-> `proto/m0` fica até esse teste.
+> `better-auth` 1.7.32, sem código de produto. As mudanças A1 a A8 foram aprovadas e estão na spec.
+> Espera o proprietário o teste com Claude, ChatGPT e Grok reais (linhas 3, 4, 5 e 16; a 5 fecha a
+> P6). O branch local `proto/m0` fica até esse teste.

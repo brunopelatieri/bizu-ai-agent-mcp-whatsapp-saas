@@ -158,21 +158,22 @@ template dá os meios e registra a decisão.
 - **`/api/auth/oauth2/token` e `/revoke`** também ficam antes do `csrfGuard` (D26): chegam como
   formulário, sem `Origin`, dos servidores do aplicativo, e o `csrfGuard` do Bizu recusa exatamente
   isso. A rota remove o cabeçalho `Cookie` antes de entregar ao Better Auth.
-- **`authorize`, `continue`, `consent`** seguem depois do `csrfGuard` e sob `sameOrigin`: são
+- **`authorize` e o `POST` do aceite** seguem depois do `csrfGuard`, o segundo sob `sameOrigin`: são
   navegação e `fetch` da própria tela.
 - **Sem CORS.** API e tela dividem a origem. Consequência prática: o MCP Inspector não faz o
   OAuth contra o servidor (não é aplicativo da lista nem tem CORS); em desenvolvimento ele recebe
   um token pronto (`spec-plano.md`, "Verificação manual").
 - **CSP:** nenhuma origem nova. A tela de consentimento é uma página do app, com a CSP de sempre.
 - **Nenhum token é consumido em GET** (regra do projeto): o `GET /oauth2/authorize` só valida o
-  pedido e redireciona para a tela; quem concede é o `POST` do botão. A M0 provou que o desenho com
-  aceite de 10 minutos não garante isso e que a proposta A1 garante (`m0-inventario.md`, linha 9).
+  pedido e redireciona para a tela; quem concede é o `POST` do botão. Provado na M0
+  (`m0-inventario.md`, linha 9).
 - **Lista positiva de rotas do provedor:** o plugin traz dezenas de rotas. Só respondem
-  `authorize`, `continue`, `consent`, `token`, `revoke`, `jwks` e os metadados; o resto é 404,
+  `authorize`, `token`, `revoke`, `jwks` e os metadados; o resto é 404, inclusive `continue` e `consent`,
   fechado em dois lugares (na borda e no `hooks.before`), porque a biblioteca valida o corpo antes
-  do hook. Rota nova de versão futura nasce fechada: `tests/db/auth.test.ts` falha até ela ser
+  do hook. A exceção do `hooks.before` para esses dois é o `POST` do aceite, em processo
+  (`spec-autorizacao.md`, passo 7). Rota nova de versão futura nasce fechada: `tests/db/auth.test.ts` falha até ela ser
   classificada, como já acontece com `/admin/*` e `/two-factor/*`. Lista completa conferida na M0
-  (`m0-inventario.md`, "Rotas do provedor"); com a proposta A1, `continue` e `consent` saem da lista.
+  (`m0-inventario.md`, "Rotas do provedor").
 
 ## Falha fechada
 
@@ -199,5 +200,5 @@ template dá os meios e registra a decisão.
 | Conexão da plataforma expõe a lista de contas a um fornecedor de IA | Decisão do proprietário (P2); só leitura, só `platform_owner` com 2FA, interruptor próprio e termo | `lgpd.md` |
 | Token de acesso vale até 1 h depois de emitido | A conexão é relida a cada pedido: revogar vale na chamada seguinte | – |
 | Retorno em loopback de aplicativo de linha de comando pode ser imitado por programa local | A defesa é a tela de consentimento, que mostra o aplicativo e a organização | guia |
-| Token preso a DPoP aceito como `Bearer` sem conferir a prova (resto do NexWei) | Conferido na M0: a `1.7.32` anuncia DPoP, mas recusa o token preso como `Bearer`. Proposta A5: desligar DPoP, para nenhum aplicativo o escolher | `m0-inventario.md`, linha 14 |
+| Token preso a DPoP aceito como `Bearer` sem conferir a prova (resto do NexWei) | Conferido na M0: a `1.7.32` anuncia DPoP, mas recusa o token preso como `Bearer`. DPoP desligado (A5), para nenhum aplicativo o escolher | `m0-inventario.md`, linha 14 |
 | Dois aparelhos com o mesmo aplicativo: uma conexão por pessoa, aplicativo e organização; a segunda substitui a primeira | Simplicidade do modelo de conexão | guia |

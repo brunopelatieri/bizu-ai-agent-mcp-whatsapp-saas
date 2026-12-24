@@ -58,7 +58,7 @@ Cada item sai com evidência (trecho de tráfego sem token, ou teste descartáve
 exposto por túnel `https`; o branch é apagado no fim.
 
 **Respostas (2026-12-24):** `m0-inventario.md`. As linhas 3, 4, 5 e 16 esperam o teste do proprietário
-com os aplicativos reais; as linhas 9 e 10 não valem como escritas e geraram as propostas A1 e A2.
+com os aplicativos reais; as linhas 9 e 10 não valem como escritas e mudaram o desenho (A1 e A2, aprovadas com A3 a A8).
 
 | # | Pergunta | Se a resposta for "não" |
 |---|---|---|

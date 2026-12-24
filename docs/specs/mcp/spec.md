@@ -4,6 +4,9 @@
   aplicadas. A P6 (registro automático do Grok) segue em aberto e fecha depois da fase M0. A
   aprovação vale para este desenho; o que a M0 mudar nele volta ao proprietário. O que depende de prova na
   versão instalada está marcado **(M0)** e listado em `spec-plano.md`
+- **Alterada em 2026-12-24 pela M0** (`m0-inventario.md`): as mudanças A1 a A8, aprovadas pelo
+  proprietário no mesmo dia, já estão no texto. Falta o teste com os aplicativos reais (linhas 3, 4,
+  5 e 16)
 - **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
   "Impacto no MCP"): confirmação por clique e decisão de aprovação no núcleo de ferramentas,
   variáveis do núcleo com prefixo `TOOL_`, escopo `portal` no registro e as rotas do chat na lista
@@ -33,7 +36,7 @@
 | `spec-ferramentas.md` | Registro `defineTool`, execução, confirmação, exclusão com aprovação na tela, conjuntos, catálogo inicial, contrato portátil, peso | M2 a M8 |
 | `spec-seguranca.md` | Ameaças, injeção de prompt, limites, auditoria, LGPD, CSP e CSRF, falha fechada | todas |
 | `spec-plano.md` | Fases M0 a M8 com modelo recomendado, o que M0 precisa provar, testes, verificação com Inspector e com os três aplicativos, fontes | todas |
-| `m0-inventario.md` | Respostas da M0 com evidência, versões exatas, propostas A1 a A8 que esperam o proprietário, roteiro do teste com os três aplicativos | M0, M1 |
+| `m0-inventario.md` | Respostas da M0 com evidência, versões exatas, mudanças A1 a A8 (aprovadas), roteiro do teste com os três aplicativos | M0, M1 |
 
 ## Onde entra
 
@@ -215,8 +218,8 @@ assistente de chat (`docs/specs/assistant-chat/spec-modelo.md`, variáveis `AI_*
 | D26 | `token` e `revoke` do provedor montados antes do `csrfGuard` | O `csrfGuard` do Bizu recusa formulário sem `Origin`, e é assim que os aplicativos trocam o código; essas rotas não usam cookie | Afrouxar o `csrfGuard` | Adaptação ao Bizu |
 | D27 | Só ferramentas e `instructions` na primeira versão: sem `resources`, `prompts`, elicitação, `outputSchema` nem interface embutida | Sem estado; nem todo aplicativo implementa; `outputSchema` pesa na lista | Elicitação para confirmar (NexWei propôs e não fez) | NexWei 14.4 |
 | D28 | Contrato de entrada no subconjunto portátil de JSON Schema (`spec-ferramentas.md`) | Os cinco provedores de LLM das próximas specs já estão decididos | Zod livre, convertido como der | Decisão do proprietário de 2026-12-24 |
-| D29 | `better-auth`, `@better-auth/mcp` e `@better-auth/cimd` na mesma versão exata (no mínimo `1.7.27`); protocolo por `@modelcontextprotocol/server` 2.x; sem `@hono/mcp` | Os plugins mudam a cada versão menor e exigem versões casadas; o `@hono/mcp` está preso ao SDK 1.x, que para em `2025-11-25` | Intervalo `^`; `oidcProvider` e o plugin `mcp` do core (removidos na 1.7) | NexWei (armadilha do `ERESOLVE`); documentação de 2026-12-24 |
-| D30 | Toda autorização passa pela tela de consentimento; consentimento guardado não aprova pedido novo | Mantém a regra "nada é concedido em GET" e mostra à pessoa o que mudou | Aprovação silenciosa na renovação | NexWei (`postLogin.shouldRedirect`) |
+| D29 | `better-auth`, `@better-auth/mcp` e `@better-auth/cimd` na mesma versão exata (`1.7.32`, provada na M0; no mínimo `1.7.27`); protocolo por `@modelcontextprotocol/server` 2.x; sem `@hono/mcp` | Os plugins mudam a cada versão menor e exigem versões casadas; o `@hono/mcp` está preso ao SDK 1.x, que para em `2025-11-25` | Intervalo `^`; `oidcProvider` e o plugin `mcp` do core (removidos na 1.7) | NexWei (armadilha do `ERESOLVE`); documentação de 2026-12-24 |
+| D30 | Toda autorização passa pela tela de consentimento, e um só `POST` concede (A1); consentimento guardado não aprova pedido novo | Mantém a regra "nada é concedido em GET" e mostra à pessoa o que mudou | Aprovação silenciosa na renovação | NexWei (`postLogin.shouldRedirect`) |
 | D31 | **Exclusão só por aprovação da pessoa na tela do Bizu.** A ferramenta `delete` abre um pedido (`tool_approval`) e não alcança a rota de exclusão; quem executa é o clique da pessoa, com a sessão dela, pela mesma rota da tela. Registros: cliente, etiqueta e campo adicional | Decisão do proprietário: excluir na primeira versão, com confirmação fora do alcance do modelo. Código e nome digitado são campos que o modelo preenche | Código + nome esperado (o desenho anterior desta spec); elicitação pelo aplicativo (nem todos têm, e só existe em `2026-07-28`) | P3 (decisão de 2026-12-24, e o desenho da aprovação na tela confirmado pelo proprietário no mesmo dia); ZAP 091 F4B-2 |
 
 ## Paradigma MCP: como toda feature futura declara o impacto
