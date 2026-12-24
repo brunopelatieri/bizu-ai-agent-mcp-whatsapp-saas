@@ -272,7 +272,7 @@ quem clicou, e a origem chega à auditoria por `withAuditOrigin` (o desenho da r
 segurança do chat). Pedido aberto por outra origem, ou por outra execução, não é aceito aqui.
 
 **Só a pessoa da execução decide.** O clique de outra pessoa, mesmo owner, é recusado: o
-registro é dela. Sem pessoa presente, quem decide é o responsável (`spec-automacao.md`, QA1).
+registro é dela. Sem pessoa presente, quem decide é o responsável, e só ele (`spec-automacao.md`, PA12).
 Pendência de gatilho pausado, desarmado ou de agente arquivado não existe mais: essas ações a
 cancelam na mesma transação.
 

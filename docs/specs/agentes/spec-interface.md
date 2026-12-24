@@ -135,7 +135,10 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
 - Gasto: teto mensal, uso do mês contra os limites do plano, por agente. A tela diz que o teto
   mensal cobre execuções, playground e avaliação, e que vetores da base de conhecimento ficam
   fora, com limite diário próprio.
-- Resposta automática: números, o agente de cada um, situação, e o atalho para armar.
+- Resposta automática: números, o agente de cada um, situação, quando responde, e o atalho
+  para armar. O gatilho tem "Quando o assistente responde": sempre, só no horário de
+  atendimento ou só fora dele, com a grade por dia da semana e o fuso. A tela diz o efeito:
+  "fora desse período o assistente não responde e a conversa fica na fila da equipe".
 - Agentes do sistema: ligar e desligar cada um.
 
 ## Base de conhecimento

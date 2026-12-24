@@ -138,7 +138,9 @@ retenção do provedor, e o termo aponta para ela. Por isso `personal_data_enabl
   visto pelo owner.
 - **Aviso ao contato:** a identificação no início da primeira mensagem do agente, seja a
   resposta ou a passagem para uma pessoa.
-- Os textos são modelos (QA3). O controlador é a organização; o texto final é dela.
+- Os textos são **modelos**, e a tela e a documentação os chamam assim (PA14): o do termo dos
+  agentes é redigido na AG1, os da resposta automática na AG8. O template não afirma adequação
+  jurídica. O controlador é a organização; o texto final e a revisão por advogado são dela.
 
 ## Revisão
 

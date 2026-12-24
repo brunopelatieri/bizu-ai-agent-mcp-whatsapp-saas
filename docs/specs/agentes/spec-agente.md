@@ -154,7 +154,7 @@ Uma linha por organização. Tenant, RLS. Único escritor: `settings-store.ts`. 
 | `auto_reply_enabled` | `false` | Teto: resposta automática. Exige a feature `agent_auto_reply` |
 | `monthly_budget_micro_usd` | nulo | Teto mensal de gasto da organização com agentes; nulo: só os tetos da plataforma |
 | `code_agents` | `{}` | jsonb por chave de agente em código: `{ enabled, autonomousTools, autoReplyAllowed }`. Ausente: ligado, sem autonomia e sem resposta automática |
-| `terms_version`, `terms_accepted_by`, `terms_accepted_at` | | Termo dos agentes (QA3) |
+| `terms_version`, `terms_accepted_by`, `terms_accepted_at` | | Termo dos agentes (modelo do Bizu, PA14) |
 | `updated_at`, `updated_by` | | |
 
 Todo interruptor passando a `true` exige `confirmIdentity`, com limite de 5 tentativas por
@@ -376,7 +376,7 @@ permissões dela (A41). A tela de papéis diz isso ao lado da permissão.
 | `agents` | limite | Agentes não arquivados da organização |
 | `agent_runs_month` | limite | Execuções **raiz** de playground, ação, gatilho e avaliação no mês (UTC). Chat não conta aqui: consome `ai_messages_month`. Sub-agente não conta: é da árvore |
 | `agent_triggers` | limite | Gatilhos armados |
-| `agent_replies_month` | limite | Respostas automáticas enviadas no mês (QA6) |
+| `agent_replies_month` | limite | Respostas automáticas enviadas no mês. É limite próprio, além de `agent_runs_month` (PA17) |
 
 - **Limite ausente vale 0** (A35). A leitura é de `usage-store.ts`, não de `evaluateLimit`, e
   `/api/me` publica o valor já resolvido.

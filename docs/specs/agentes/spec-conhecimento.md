@@ -31,7 +31,8 @@ O Postgres do projeto é `postgres:16-alpine` e **não tem pgvector** (conferido
 - **Imagem:** passa a ser a do pgvector (`pgvector/pgvector`), nos três lugares. É o Postgres
   oficial com a extensão instalada. A versão estável lida em 2026-12-24 é a 1.0.0; as imagens
   vistas eram para Postgres 17 e 18. **Não conferi** se há imagem 1.0.0 para o Postgres 16: a
-  KB0 decide entre uma imagem `pg16` e subir o Postgres para 17 (QA4).
+  A decisão é ficar na versão 16 e trocar só a imagem (PA15); a KB0 confirma que a imagem
+  `pg16` existe e é estável, e só sem ela o Postgres sobe para a 17.
 - **Extensão:** `CREATE EXTENSION IF NOT EXISTS vector` entra em `docker/postgres/init.sql`,
   que roda como superusuário na criação do volume. **Não cabe em migration:** `bizu_owner` é
   `NOSUPERUSER` (conferido).
@@ -280,7 +281,9 @@ Em `src/lib/tools/catalog/conhecimento.ts`, conjunto `conhecimento` (Impacto no 
   agente, só nas da versão (até 5). Em resposta automática, só nas `external` da versão.
 - O conjunto `conhecimento` entra no teto das três origens como qualquer conjunto: o owner o
   liga para o chat (`ai_tenant_setting.sets`; Impacto no assistente de chat, item 10), para os
-  agentes (`agent_tenant_setting.tool_sets`) e, se quiser, em uma conexão MCP (QA2).
+  agentes (`agent_tenant_setting.tool_sets`) e, se quiser, em uma conexão MCP. A tela
+  "Assistentes" oferece o conjunto a **toda** conexão, nova ou já existente, sempre desligado;
+  nenhuma conexão o ganha sozinha (PA13).
 
 ### Citação
 

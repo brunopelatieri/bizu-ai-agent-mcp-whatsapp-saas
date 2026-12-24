@@ -41,7 +41,7 @@ Tenant, RLS.
 | `id`, `tenant_id`, `agent_id` (`CASCADE`, nulo), `agent_key` (nulo) | `CHECK`: exatamente um dos dois. `agent_key` é a chave de um agente em código (`spec-agente.md`) |
 | `kind` | `schedule`, `event`, `inbox_reply` |
 | `event_key` | Só em `event`; uma chave de `defineAgentEvent` |
-| `config` | jsonb: a agenda, ou os números da resposta automática |
+| `config` | jsonb: a agenda, ou os números e o horário da resposta automática |
 | `prompt` | Texto fixo que vira a entrada da execução, até 2.000 caracteres. Vazio em `inbox_reply` |
 | `responsible_user_id` | Quem armou. `ON DELETE SET NULL`, e nulo pausa |
 | `status` | `armed`, `paused`, `disarmed` |
@@ -194,7 +194,9 @@ Regras:
 - **Estado que mudou invalida.** A ferramenta relê o alvo no clique; se o registro mudou desde
   o pedido, devolve `confirmacao_invalida`, como em toda confirmação do núcleo. Com 24 horas de
   prazo, isso acontece mais; é o comportamento certo.
-- **Só o responsável decide** (QA1 pergunta se uma fila da equipe faz sentido).
+- **Só o responsável decide** (PA12). Não há fila da equipe: a escrita sai com as permissões
+  dele, e outra pessoa decidindo agiria com as permissões de outro. Se ele não pode decidir, a
+  pendência vence, e outra pessoa com `agent:arm` arma o gatilho em nome próprio.
 - **Limite do módulo:** cada execução para na primeira pendência, e um gatilho tem no máximo
   5 execuções em `waiting_decision`. Com 5, o gatilho não começa execução nova (o disparo é
   registrado como pulado, motivo `decision_queue_full`) até o responsável decidir ou o prazo
@@ -322,6 +324,37 @@ quem for que publicou.
 `agent_reply_channel` (`tenant_id`, `channel_id` chave primária, `trigger_id`): **um agente por
 número**. Armar um segundo gatilho no mesmo número é recusado.
 
+### Horário de atendimento (PA16, A43)
+
+`config` do gatilho `inbox_reply`:
+
+```ts
+{
+  channelIds: string[];
+  hours: {
+    mode: "always" | "inside" | "outside";   // padrão "always"
+    timezone: string;                        // IANA; padrão "America/Sao_Paulo"
+    windows: { weekday: 0 | 1 | 2 | 3 | 4 | 5 | 6; from: "HH:MM"; to: "HH:MM" }[];
+  };
+}
+```
+
+- `windows` é o **horário de atendimento da equipe**: até 14 janelas, `from` menor que `to`,
+  sem cruzar a meia-noite (quem atende das 22h às 2h cadastra duas) e sem sobreposição no
+  mesmo dia. `mode` diz quando o agente responde: sempre, só **dentro** dessas janelas ou só
+  **fora** delas. Com `inside` ou `outside`, pelo menos uma janela é obrigatória.
+- O fuso é do gatilho, como na agenda, porque a organização não tem fuso cadastrado. É
+  validado contra a lista do runtime (`Intl.supportedValuesOf("timeZone")`), e a conta usa
+  `Intl.DateTimeFormat` com o fuso, sem biblioteca nova. O horário de verão vem do fuso.
+- O que decide é a hora em que **a execução começaria**, não a da mensagem. Fora do horário em
+  que responde, o agente não roda: nada é enviado, nada é registrado em `agent_run`, nenhuma
+  cota é gasta, e a conversa fica onde está, na fila da equipe. **Não** é uma passagem para
+  pessoa: `handed_off_at` não muda, e quando o horário volta o agente responde à mensagem
+  seguinte do contato.
+- Não há mensagem automática de "estamos fora do horário" (limite conhecido, abaixo).
+- Mudar o horário é mudar o `config`: pelo `PATCH`, o gatilho volta a `disarmed` e o owner arma
+  de novo, com senha, vendo o horário no diálogo.
+
 ### `agent_conversation_state`
 
 Tenant, RLS. Uma linha por conversa em que o agente já atuou.
@@ -365,6 +398,7 @@ seguidas do contato viram uma execução, que lê as três.
 | Gatilho `armed`, interruptor da plataforma ligado, teto ligado, feature, organização fora de `read_only`, `assertResponsible` (owner, com `inbox:reply`) | Não roda (e pausa, quando é o caso) |
 | Versão ativa com `audience = external` e `reply`; os três retratos do gatilho conferem (A40) | Não roda, e o gatilho pausa (`audience` ou `definition_changed`) |
 | A conversa é de um número vinculado ao gatilho | Não roda |
+| A hora atual, no fuso do gatilho, está no horário em que o agente responde (`config.hours`) | Não roda. Sem registro e sem passagem |
 | A conversa **não tem dono** (`assigned_user_id` nulo) | Não roda: pessoa atribuída para tudo |
 | Não foi passada para uma pessoa (`handed_off_at` nulo) | Não roda |
 | A última mensagem da conversa é do contato | Não roda: alguém já respondeu |
@@ -490,7 +524,10 @@ uma passagem, só com "Devolver ao assistente virtual" ou com a conversa encerra
 ### Limites conhecidos desta versão
 
 - Só texto. Áudio, imagem, documento e localização passam para uma pessoa.
-- Sem horário de funcionamento (QA5): ligada, responde a qualquer hora.
+- O horário de atendimento é uma grade semanal por gatilho. Sem feriados, sem exceção por data
+  e sem mensagem automática de "fora do horário".
+- Mensagem que chega fora do horário em que o agente responde não é respondida depois por ele:
+  quando o horário volta, ele responde à **próxima** mensagem do contato, lendo as anteriores.
 - Se enfileirar o job falhar depois do commit da mensagem, não há resposta automática; a
   conversa fica na fila da equipe. Falha para o lado seguro.
 - O contato não tem um comando fixo para "sair do assistente"; as instruções mandam passar
@@ -507,7 +544,7 @@ sessão personificada vale em toda mutação **e nas leituras de decisão e de "
 | Rota | Permissão | O que faz |
 |---|---|---|
 | `GET /api/agents/:id/triggers`, `POST /api/agents/:id/triggers` | `agent:read`; `agent:arm` | Lista e cria (nasce `disarmed`) |
-| `PATCH /api/agents/triggers/:triggerId` | `agent:arm` | Muda agenda, evento, `prompt`. Gatilho armado volta a `disarmed` |
+| `PATCH /api/agents/triggers/:triggerId` | `agent:arm` | Muda agenda, evento, `prompt`, números e horário. Gatilho armado volta a `disarmed` |
 | `POST /api/agents/triggers/:triggerId/arm` | `agent:arm` + `confirmIdentity`; em `inbox_reply`, `requireOwner` | Arma |
 | `POST …/pause`, `POST …/disarm`, `DELETE …` | `agent:arm` (o responsável) ou `requireOwner` | Abertas em `read_only` |
 | `GET /api/agents/events` | `agent:arm` | Eventos declarados |

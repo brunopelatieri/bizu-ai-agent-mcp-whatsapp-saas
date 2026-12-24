@@ -148,6 +148,7 @@ agentes, sempre em simulação.
 | RF-25 | O owner liga e desliga o recurso, define o teto (áreas, criar e editar, pedir exclusão, dados de clientes, automação, resposta automática) e um teto mensal de gasto | Must |
 | RF-26 | Cada fatia é um módulo opcional: sai apagando as pastas dela e os pontos de contato listados na SPEC (conferido por `check:module-removal`); com a variável desligada, as rotas respondem 404 | Must |
 | RF-27 | Os dados de agentes, execuções e bases entram na exportação e na exclusão de dados, também com o recurso desligado | Must |
+| RF-28 | O owner escolhe quando a resposta automática responde em cada gatilho: sempre, só dentro ou só fora do horário de atendimento que ele define | Must (decisão PA16) |
 
 ## Requisitos não funcionais
 
@@ -259,13 +260,36 @@ segurança do desenho"). Nas três, a opção mais restritiva:
   e chave Pix fora da lista do agente barram a mensagem e passam a conversa para uma pessoa,
   como já acontecia com link de domínio não permitido.
 
+Respondidas em 2026-12-24, fechando as perguntas QA1 a QA6 (abaixo):
+
+- **PA12. Só o responsável decide uma pendência do agente.** Não há fila da equipe. A escrita
+  sai com as permissões dele e a auditoria mostra o nome dele; outra pessoa decidindo seria agir
+  com as permissões de outro (o mesmo motivo da PA9). Se o responsável não pode decidir, outra
+  pessoa arma o gatilho em nome próprio.
+- **PA13. O conjunto `conhecimento` é oferecido a toda conexão MCP, nova ou já existente,
+  sempre desligado.** Nenhuma conexão ganha ferramenta sozinha: quem liga é a pessoa, na tela
+  "Assistentes".
+- **PA14. O Bizu entrega modelos de texto, marcados como modelo.** O termo dos agentes é
+  redigido na AG1 e o termo e o aviso da resposta automática na AG8. O template não afirma
+  adequação jurídica: o texto final e a revisão por advogado são do controlador, e de quem
+  deriva o projeto.
+- **PA15. O Postgres fica na versão 16, trocando só a imagem pela que traz o pgvector**, se a
+  KB0 confirmar que existe imagem estável. Sem ela, vale a saída do item 1 da KB0: subir para a
+  17 na mesma mudança, com o roteiro de cópia e restauração.
+- **PA16. O horário de atendimento da resposta automática entra na primeira versão**, em forma
+  simples: por gatilho, o owner escolhe sempre, só dentro ou só fora do horário (RF-28).
+- **PA17. A resposta automática tem limite próprio no plano** (`agent_replies_month`), além de
+  contar no limite de execuções. Quem não quer cobrar à parte deixa o limite sem teto.
+
 ## Perguntas em aberto
 
-| ID | Pergunta | Fecha em |
+Nenhuma. As seis da primeira versão foram fechadas em 2026-12-24:
+
+| ID | Pergunta | Resposta |
 |---|---|---|
-| QA1 | Outro membro, além do responsável, pode decidir uma pendência do agente (uma fila da equipe)? | AG7 |
-| QA2 | O conjunto `conhecimento` nasce desligado em toda conexão MCP. A tela "Assistentes" deve oferecê-lo às conexões que já existem, ou só às novas? | KB2 |
-| QA3 | Qual o texto legal para o termo dos agentes e para o aviso da resposta automática? O Bizu entrega um modelo; o texto é do controlador | AG1 e AG8 |
-| QA4 | Postgres: manter a versão 16 com a imagem do pgvector ou subir para a 17 junto? | KB0 |
-| QA5 | Horário de funcionamento da resposta automática (só fora do expediente) entra na primeira versão? | AG8 |
-| QA6 | A plataforma quer cobrar pela resposta automática à parte (limite próprio no plano) ou dentro do limite de execuções? | AG1 |
+| QA1 | Outro membro, além do responsável, pode decidir uma pendência do agente (uma fila da equipe)? | Não (PA12) |
+| QA2 | O conjunto `conhecimento` nasce desligado em toda conexão MCP. A tela "Assistentes" deve oferecê-lo às conexões que já existem, ou só às novas? | Às duas, desligado (PA13) |
+| QA3 | Qual o texto legal para o termo dos agentes e para o aviso da resposta automática? | Modelos do Bizu, marcados como modelo; o texto final é do controlador (PA14) |
+| QA4 | Postgres: manter a versão 16 com a imagem do pgvector ou subir para a 17 junto? | Manter a 16, se a KB0 confirmar a imagem (PA15) |
+| QA5 | Horário de funcionamento da resposta automática entra na primeira versão? | Sim, em forma simples (PA16) |
+| QA6 | A plataforma quer cobrar pela resposta automática à parte ou dentro do limite de execuções? | À parte, com limite próprio (PA17) |

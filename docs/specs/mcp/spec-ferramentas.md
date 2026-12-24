@@ -510,7 +510,9 @@ Só existem com o módulo `knowledge`:
 | `buscar_na_base_de_conhecimento` | `GET /api/knowledge/search` | Trechos mais próximos da pergunta, com o documento de origem, por `thirdParty()`. Falha de busca é erro, não lista vazia. `external: true` |
 
 Com elas o registro tem 41 ferramentas. O MCP as expõe quando a conexão tem o conjunto
-`conhecimento`: até 39 expostas.
+`conhecimento`: até 39 expostas. **(agentes)** A tela "Assistentes" oferece o conjunto a toda
+conexão, nova ou já existente, sempre desligado: nenhuma conexão o ganha sem a pessoa ligar
+(decisão PA13 de `docs/specs/agentes/prd.md`).
 
 ### Fase M8, desenhada e fora da primeira versão (P3)
 

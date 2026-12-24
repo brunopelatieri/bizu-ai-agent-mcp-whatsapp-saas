@@ -200,8 +200,11 @@
   crítico, todos tratados (`spec.md`, "Revisão de segurança do desenho"), com três decisões do
   proprietário (PA9 a PA11: o gatilho pausa quando outra pessoa muda o que o agente faz; o
   conteúdo de uma execução só é lido por quem rodou e pelo owner; a resposta automática só cita
-  contatos de uma lista). **Pendente:** aprovação do PRD e da
-  SPEC; as perguntas QA1 a QA6 do PRD; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
+  contatos de uma lista). As perguntas QA1 a QA6 do PRD foram fechadas em 2026-12-24 (PA12 a PA17: só o
+  responsável decide a pendência; o conjunto `conhecimento` é oferecido a toda conexão MCP,
+  desligado; os termos são modelos; Postgres 16 com a imagem do pgvector, se a KB0 confirmar;
+  horário de atendimento na resposta automática; limite próprio `agent_replies_month`).
+  **Pendente:** aprovação do PRD e da SPEC; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
   versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).

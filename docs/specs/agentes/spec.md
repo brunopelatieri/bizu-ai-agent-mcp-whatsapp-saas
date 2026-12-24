@@ -1,7 +1,7 @@
 # SPEC: Agentes do Bizu (índice)
 
 - **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PA1 a
-  PA11 do PRD)
+  PA17 do PRD). Nenhuma pergunta em aberto no PRD
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que
   escreveu. 19 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança
   do desenho"
@@ -206,6 +206,7 @@ O que **não** se discute de novo sem motivo novo. `PAn` é decisão do propriet
 | A40 | **O gatilho guarda o retrato do que o responsável viu ao armar**, além do alcance: a definição da árvore, os exemplos aprovados e o que roda sozinho. Mudança feita **por outra pessoa** pausa o gatilho; feita pelo próprio responsável, atualiza o retrato. Conferido no ato e antes de cada execução (PA9) | Quem tem `agent:manage` escreve o que o agente faz; sem isso, escreveria o que roda com as permissões de outro, e a auditoria mostraria o outro | Só avisar o responsável; pausar em toda mudança, também nas dele |
 | A41 | **O conteúdo de uma execução só é lido pela pessoa da execução e pelo owner.** Quem tem `agent:manage` vê o registro (quem, quando, ferramentas, desfecho, custo), sem conteúdo. Vale para promover a exemplo e para o conteúdo dos casos de avaliação (PA10) | O conteúdo guarda resultados de ferramenta obtidos com as permissões de quem rodou; abri-lo a quem administra agentes furaria o RBAC e a visibilidade por pessoa da caixa de entrada | Abrir a `agent:manage`; abrir passo a passo conforme a permissão de quem lê |
 | A42 | **A resposta automática só cita endereços e contatos de uma lista.** Host por igualdade em `reply.allowedLinkHosts`; telefone, e-mail, CPF, CNPJ e chave Pix em `reply.allowedContacts`. A regra do que é endereço e contato é de código, testada, e na dúvida recusa (PA11) | É o golpe mais simples contra um agente que fala com clientes: convencê-lo a mandar pagar ou ligar em outro lugar. O WhatsApp transforma domínio sem `https://` em link | Aceitar telefone, e-mail e Pix como risco da organização |
+| A43 | **Horário de atendimento na resposta automática**, por gatilho: sempre, só dentro ou só fora de uma grade semanal, com fuso próprio. Fora do horário em que responde, o agente não roda e a conversa fica na fila, sem passagem e sem mensagem (PA16) | É o uso mais pedido do recurso, e custa uma trava de antes. O fuso fica no gatilho porque a organização não tem fuso cadastrado | Deixar para depois; fuso por organização; mensagem automática de "fora do horário" |
 
 ## Impacto no MCP
 
@@ -234,7 +235,8 @@ O MCP não ganha nem perde comportamento para quem já o usa. O **núcleo de fer
 6. **Conjunto `conhecimento`**, com duas ferramentas de leitura: `listar_bases_de_conhecimento`
    e `buscar_na_base_de_conhecimento`. O registro passa de 39 para 41 ferramentas, e o `CHECK`
    dos conjuntos ganha o nome. O MCP as expõe quando a conexão tem o conjunto, que nasce
-   desligado: de 37 para até 39 expostas (QA2).
+   desligado: de 37 para até 39 expostas. A tela "Assistentes" o oferece a toda conexão, nova
+   ou já existente, e só a pessoa o liga (PA13).
 7. **Lista negra.** Entram em `BLOCKED_ROUTES` todas as rotas de `/api/agents/*`,
    `/api/admin/agents/*` e `/api/knowledge/*`, e `POST /api/inbox/conversations/:id/agent/
    return`. As duas exceções entram na lista positiva: `GET /api/knowledge/bases` e
@@ -342,7 +344,8 @@ conversa e de cliente (`purgeCustomerContacts`, `purgeTeamCustomerContacts`, `de
 jurídica dos termos e as afirmações externas de `spec-referencias.md`. Depois das correções
 **não houve segunda releitura independente**.
 
-**Não conferido:** se existe imagem do pgvector 1.0.0 para o Postgres 16 (QA4); a biblioteca de
+**Não conferido:** se existe imagem do pgvector 1.0.0 para o Postgres 16 (a decisão PA15
+depende disso, e a KB0 confere); a biblioteca de
 extração de PDF e a licença dela; o comportamento real do AI SDK na versão que for instalada
 (lista de AG0); o custo e o tempo reais da busca exata com 20.000 trechos (lista de KB0).
 
