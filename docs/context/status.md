@@ -215,8 +215,8 @@
   implementação dos itens 1 a 3 por decisão do proprietário. Orçamento em bytes com tetos e
   motivo, um dono por informação, formato de rule e de skill `ctx-*`, rules do Cursor geradas
   de `.claude/rules/` e medidor em script com etapa no CI. Linha de base medida em `9fd57c4`:
-  17.630 bytes sempre carregados (a meta equivale a 12.000), maior rule com 12.290 e 18.970
-  bytes de rules ao abrir `src/api/inbox.ts`. Nenhum arquivo de contexto foi reorganizado; as
+  17.630 bytes sempre carregados (a meta equivale a 12.000), maior rule com 12.290 e até 19.702
+  bytes de rules ao abrir um arquivo (`src/db/schema/inbox.ts`). Nenhum arquivo de contexto foi reorganizado; as
   costuras das specs do MCP, do chat e dos agentes ganharam um trecho marcado "(contexto)".
   **Pendente:** as perguntas QX1 a QX8 do PRD. Fases CT0 a CT6 (sem depender dos outros itens),
   CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
