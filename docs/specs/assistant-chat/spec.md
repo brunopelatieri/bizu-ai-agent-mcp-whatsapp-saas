@@ -282,7 +282,12 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
   medição não roda); `baseURL` vinda de tenant; modelo por string. **(agentes)** Cumprido lá; a
   chamada de vetores passa por `embedModel`, do mesmo `run.ts`, com a mesma medição.
 - **Otimização de contexto (item 4):** rule `ai-chat.md` com `paths:` e skill `ctx-ai-chat` já
-  seguem o orçamento de `ai-engineering.md`.
+  seguem o orçamento de `ai-engineering.md`. **(contexto)** O item 4 foi escrito em
+  `docs/specs/otimizacao-contexto/` e aguarda aprovação. Aprovado, valem o formato e os tetos de
+  lá (`spec-formatos.md`, "O que muda nas specs dos itens 1 a 3"): rule só em `.claude/rules/`,
+  com `description:` e o `.mdc` gerado; a camada de modelo em rule própria (`ia-modelos`, para
+  `src/lib/ai/**` e `src/components/ai/**`), porque os agentes também a usam; skill só com o
+  roteiro de leitura; e `npm run context:check` ao fim de cada fase.
 
 ## Perguntas em aberto
 
@@ -400,7 +405,9 @@ A fazer junto com o código, por fase:
 - [ ] `CLAUDE.md`: regras inegociáveis novas (histórico só do banco; chave de provedor só em
       `src/lib/ai/keys.ts`; resposta do modelo sem imagem nem HTML)
 - [ ] Rules `.claude/rules/ai-chat.md` e `.cursor/rules/ai-chat.mdc` (em par), com `paths:`
-      `src/lib/ai/**`, `src/lib/ai-chat/**`, `src/components/ai-chat/**`
+      `src/lib/ai/**`, `src/lib/ai-chat/**`, `src/components/ai-chat/**`. **(contexto)** Pela
+      spec do item 4: só o `.md` é escrito, o `.mdc` vem de `npm run rules:sync`, e
+      `src/lib/ai/**` fica na rule `ia-modelos`
 - [ ] Skill `ctx-ai-chat`
 - [ ] `README.md`: o recurso, as variáveis e o link do guia; `docs/guides/assistente-ia.md` (novo)
 - [ ] `src/lib/ai/providers/README.md`: como escrever um provedor

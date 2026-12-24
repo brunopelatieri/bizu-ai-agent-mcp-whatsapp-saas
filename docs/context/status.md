@@ -210,6 +210,17 @@
   versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
+- **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC **aguardando
+  aprovação** desde 2026-12-24, **nenhum código**): item 4 do programa de IA, escrito antes da
+  implementação dos itens 1 a 3 por decisão do proprietário. Orçamento em bytes com tetos e
+  motivo, um dono por informação, formato de rule e de skill `ctx-*`, rules do Cursor geradas
+  de `.claude/rules/` e medidor em script com etapa no CI. Linha de base medida em `9fd57c4`:
+  17.630 bytes sempre carregados (a meta equivale a 12.000), maior rule com 12.290 e 18.970
+  bytes de rules ao abrir `src/api/inbox.ts`. Nenhum arquivo de contexto foi reorganizado; as
+  costuras das specs do MCP, do chat e dos agentes ganharam um trecho marcado "(contexto)".
+  **Pendente:** as perguntas QX1 a QX8 do PRD. Fases CT0 a CT6 (sem depender dos outros itens),
+  CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
+  `docs/specs/otimizacao-contexto/spec-plano.md`.
 
 ## Estado atual do código
 

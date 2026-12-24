@@ -274,14 +274,21 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
 - **RAG (spec 3):** entra como ferramenta de leitura do catálogo, com falha de busca distinta de
   resultado vazio (ZAP 092 D-11). **(agentes)** É o conjunto `conhecimento`, com duas ferramentas.
 - **Otimização de contexto (spec 4):** rule `mcp.md` com `paths:` e skill `ctx-mcp` já seguem o
-  orçamento de contexto de `ai-engineering.md`.
+  orçamento de contexto de `ai-engineering.md`. **(contexto)** A spec 4 foi escrita em
+  `docs/specs/otimizacao-contexto/` e aguarda aprovação. Aprovada, valem o formato e os tetos de
+  lá (`spec-formatos.md`, "O que muda nas specs dos itens 1 a 3"): rule só em `.claude/rules/`,
+  com `description:` e o `.mdc` gerado; `src/lib/tools/**` em rule própria (`ferramentas`), porque
+  o núcleo é usado pelos três itens; skill só com o roteiro de leitura; e
+  `npm run context:check` ao fim de cada fase.
 - **O que este desenho proíbe às próximas specs:** agente chamar o `/api/mcp` do próprio sistema;
   segundo registro de ferramentas; ferramenta que recebe tenant como argumento.
 
 ## Atualização de contexto
 
 - [ ] `docs/context/tech/31-mcp.md` (novo): estado, arquivos, pegadinhas. Se passar de ~300
-      linhas, dividir em `31-mcp.md` (servidor e autorização) e `32-ferramentas.md`
+      linhas, dividir em `31-mcp.md` (servidor e autorização) e `32-ferramentas.md`.
+      **(contexto)** Pela spec 4 o corte é em bytes: "Mapa do arquivo" acima de 30.000, dividir
+      acima de 60.000
 - [ ] `docs/context/INDEX.md`: linha "MCP, ferramentas de IA, conexões de assistentes"
 - [ ] `docs/context/core.md`: arquitetura (o `/api/mcp`) e a regra de decisão do principal
 - [ ] `docs/context/receitas.md`: "ferramenta nova" e "conjunto novo"
@@ -293,7 +300,8 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
 - [ ] `docs/specs/_templates/spec.md`: seção "Impacto no MCP"
 - [ ] Rules `.claude/rules/mcp.md` e `.cursor/rules/mcp.mdc` (em par), com `paths:`
       `src/lib/mcp/**`, `src/lib/tools/**`, `src/components/assistants/**`; ajuste em `api-hono` e
-      `auth` (o principal)
+      `auth` (o principal). **(contexto)** Pela spec 4: só o `.md` é escrito, o `.mdc` vem de
+      `npm run rules:sync`, e `src/lib/tools/**` fica na rule `ferramentas`
 - [ ] Skill `ctx-mcp`
 - [ ] `README.md`: o recurso, a variável e o link do guia; `docs/guides/mcp-conexao.md` (novo)
 - [ ] `CHANGELOG.md` e `atualizar-template.md`: migrations e variáveis novas

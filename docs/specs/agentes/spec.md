@@ -309,6 +309,13 @@ Fica decidido aqui, e nada disto é feito nesta spec:
   ferramentas, em tokens estimados pela régua do núcleo (3,5 bytes por token). É o dado que o
   item 4 usa para dizer o que está pesado.
 - O `INDEX.md` ganha uma linha por fatia quando o código existir, não uma por arquivo.
+- **(contexto)** O item 4 foi escrito em `docs/specs/otimizacao-contexto/` e aguarda aprovação.
+  Aprovado, o "orçamento de `ai-engineering.md`" citado acima passa a ser o de lá: os tetos de
+  `docs/context/orcamento.json`, conferidos por `npm run context:check` ao fim de cada fase, e o
+  formato de `spec-formatos.md` ("O que muda nas specs dos itens 1 a 3"). Nenhuma decisão desta
+  spec muda. As três rules ganham nome (`agentes`, `conhecimento`, `ajuste-agentes`), a régua de
+  3,5 bytes por token é a mesma, e o peso de cada agente do catálogo entra no registro de
+  medições na fase CT-M3.
 
 ## O que foi e o que não foi conferido
 
@@ -407,5 +414,6 @@ Quando o código existir, no mesmo trabalho de cada fase:
 - [ ] `docs/context/tech/07-banco-drizzle.md` (pgvector), `20-jobs.md`, `23-billing-planos.md`,
       `26-seguranca.md`, `27-lgpd-arquivos.md`, `30-caixa-de-entrada.md` (resposta automática),
       `infra-deploy.md` e `tech/14-deploy.md` (imagem do banco)
-- [ ] `.claude/rules/` e `.cursor/rules/`: as rules do item 4
+- [ ] `.claude/rules/` e `.cursor/rules/`: as rules do item 4. **(contexto)** Só o `.md` de
+      `.claude/rules/` é escrito; o `.mdc` vem de `npm run rules:sync`
 - [ ] `README.md`: as três variáveis de ligar e a troca de imagem do Postgres
