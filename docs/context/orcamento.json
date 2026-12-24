@@ -4,7 +4,7 @@
   "fixo": {
     "arquivos": ["CLAUDE.md"],
     "teto": 12000,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "É a meta que já existia (3 mil tokens x 4 bytes). A projeção depois dos cortes e dos itens 1 a 3 é 11.400, com folga de 5%."
   },
   "ruleSemPaths": {
@@ -14,12 +14,12 @@
   },
   "indexLinha": {
     "teto": 200,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "Cabem a tarefa e dois arquivos. Na linha de base, 23 das 38 linhas já cumpriam e a mediana era 130."
   },
   "skillDescricao": {
     "teto": 130,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "O dobro da mediana da linha de base (63). Cabe \"Use ao planejar...\" e cinco termos."
   },
   "ruleCorpo": {
@@ -44,7 +44,7 @@
   },
   "indexCaminhoDeCodigo": {
     "teto": 0,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "Caminho de código mora na rule e no cabeçalho do arquivo de domínio."
   },
   "semMapa": {
