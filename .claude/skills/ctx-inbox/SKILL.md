@@ -1,10 +1,15 @@
 ---
 name: ctx-inbox
-description: Use ao mexer na caixa de entrada (atendimento por WhatsApp): chat_contact, conversas, mensagens, fila, envio, SSE, mídia, /app/atendimento, /admin/atendimento ou a LGPD das conversas.
+description: Use ao planejar mudança na caixa de entrada (atendimento, conversas, mensagens, fila, envio, mídia, tempo real).
 ---
 
-Leia `docs/context/tech/30-caixa-de-entrada.md` e a SPEC `docs/specs/caixa-de-entrada/spec.md` antes de planejar ou implementar. A configuração dos números é de `tech/29-canais-whatsapp.md` (skill `ctx-canais`).
+Leia nesta ordem, só o que a tarefa pede:
 
-Lembre: só `src/lib/inbox/` consulta as tabelas da caixa; toda leitura e escrita passa por `visibleConversation(actor)` e o que está fora dele é 404; o SSE leva só ids e a tela relê pela API; conteúdo de mensagem, telefone e nome nunca vão a log, auditoria ou Sentry; a plataforma nunca consulta `customer` de tenant; dado pessoal novo entra na exportação e na exclusão (`src/lib/inbox/privacy.ts`).
+1. `docs/context/tech/30-caixa-de-entrada.md`: só a seção da tarefa (se houver "Mapa do
+   arquivo", comece por ele).
+2. `docs/specs/caixa-de-entrada/spec.md`: decisões e desenho da feature.
+3. `docs/context/tech/29-canais-whatsapp.md` (skill `ctx-canais`), se a tarefa mexer na
+   configuração dos números.
 
-Se a mudança alterar o que esse arquivo descreve, atualize-o no mesmo trabalho.
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/inbox.md`).
+Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

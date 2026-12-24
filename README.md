@@ -514,7 +514,7 @@ PRD -> SPEC -> implementação -> lint + tipos + testes + build -> /code-review 
 ```
 
 No Claude Code: `/prd <feature>`, `/spec <feature>`, `/ctx-banco-drizzle`, `/ctx-auth`, `/ctx-api-hono`,
-`/ctx-dashboard`, `/ctx-infra-deploy`, `/ctx-canais`, `/ctx-inbox`, `/context-budget`.
+`/ctx-dashboard`, `/ctx-infra-deploy`, `/ctx-canais`, `/ctx-inbox`, `/ctx-cadastro`, `/context-budget`.
 
 | Arquivo | Conteúdo |
 |---|---|
