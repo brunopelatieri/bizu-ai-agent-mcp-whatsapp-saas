@@ -16,11 +16,12 @@ custa só quando é lido.
 
 | Etapa | Saída | Regra |
 |---|---|---|
-| PRD | `docs/specs/<feature>/prd.md` | O quê e por quê, sem detalhe técnico |
-| SPEC | `docs/specs/<feature>/spec.md` | Como, com plano em etapas verificáveis |
-| Implementação | Código | Mudanças pequenas, seguindo o plano |
-| Verificação | `npm run lint`, `typecheck`, `test` e `build` | Cada etapa confirmada antes da próxima |
-| Revisão | `/code-review` | De preferência em sessão nova |
+| PRD | `docs/specs/<feature>/prd.md` (`/prd`) | O quê e por quê, sem detalhe técnico. Feature relevante começa aqui, antes do código |
+| SPEC | `docs/specs/<feature>/spec.md` (`/spec`) | Como, com plano em etapas verificáveis |
+| Plano | Onde entra | Pública SSR, API Hono, `/app`, `/admin` ou `/portal` |
+| Implementação | Código | Mudanças pequenas e cirúrgicas, verificáveis por etapa, seguindo o plano |
+| Verificação | `npm run lint`, `typecheck`, `test`, `test:db` (Postgres do Docker) e `build` | Cada etapa confirmada antes da próxima |
+| Revisão | `/code-review`; `/security-review` em auth, tenant, billing e webhooks | Antes de entregar, de preferência em sessão nova |
 | Contexto | `docs/context/` | Atualizado no mesmo trabalho |
 
 Os níveis de contexto estão em `docs/context/core.md`.
@@ -39,8 +40,11 @@ Os níveis de contexto estão em `docs/context/core.md`.
 
 6. **Leitura cirúrgica:** busque primeiro e leia só o trecho necessário.
 7. **Subagentes para busca ampla:** a pesquisa fica no contexto deles; volta só a conclusão.
+   Cada subagente paga de novo o bloco fixo (`CLAUDE.md` e o que ele importa).
 8. **Compactação em pontos naturais:** depois da pesquisa, antes da implementação, ao
-   fechar um marco ou após abandonar uma abordagem. Evite no meio da implementação.
+   fechar um marco ou após abandonar uma abordagem. Evite no meio da implementação. Antes de
+   compactar, grave o estado no arquivo do plano: as rules com `paths:` saem do contexto e só
+   voltam quando o arquivo coberto é tocado de novo.
 9. **Sessão nova para tarefa nova:** e também para revisar, sem o viés de quem implementou.
 10. **Poucos MCPs ativos:** as descrições das ferramentas também ocupam contexto.
 
@@ -63,12 +67,14 @@ Discuta o modelo antes de tarefas relevantes. A regra é usar o mais leve que re
 
 ## Orçamento de contexto
 
-- Baseline (`CLAUDE.md`, INDEX, rules sem `paths:` e descrições de skills): abaixo de
-  ~3 mil tokens. Meça em bytes ÷ 4; contar linhas esconde tabelas longas.
+- Os tetos e o motivo de cada um moram em `docs/context/orcamento.json`; aqui não se repetem
+  números. Teto só muda junto com uma linha nova em `docs/context/contexto-medicoes.md`.
+- A unidade é o byte UTF-8 com fim de linha LF; contar linhas esconde tabelas longas. Token é
+  só exibição, a bytes ÷ 3,5. A calibração com `/context` deu cerca de 2,1; a constante se
+  corrige no ajuste final (`docs/specs/otimizacao-contexto/spec-plano.md`, CT-F).
+- Meça com `/context-budget` ou `npm run context:budget`; o CI roda `npm run context:check`.
 - INDEX: uma linha por tarefa. Paths ficam nas rules, não no índice.
-- Arquivo de domínio: até ~300 linhas; acima disso, divida.
-- Rule de domínio: até 40 linhas.
-- Meça com `/context-budget`.
+- Rule é a lista do que não quebrar no domínio; como funciona vai para o arquivo de domínio.
 
 ## Adaptar para um novo projeto
 

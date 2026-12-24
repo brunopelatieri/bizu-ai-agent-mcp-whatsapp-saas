@@ -24,7 +24,7 @@
   `tests/db/inbox-realtime.test.ts` e `tests/db/fixtures/inbox-realtime-worker.ts` (C4),
   `tests/db/inbox-media-send.test.ts` (C5),
   `src/lib/channels/providers/*/inbox.db.test.ts`,
-  da X3: `src/components/inbox/emoji-button.tsx`, `emoji-panel.tsx`, `src/components/ui/popover.tsx`, `src/lib/emoji/` (`insert-at-cursor.ts`, `recents.ts`, `preferences.ts`, `storage.ts`), `scripts/sync-emojibase.mjs`, `public/emojibase/`,
+  da X3: `src/components/inbox/emoji-button.tsx`, `emoji-panel.tsx`, `src/components/ui/popover.tsx`, `src/lib/emoji/` (`insert-at-cursor.ts`, `recents.ts`, `preferences.ts`, `storage.ts`), `scripts/sync-emojibase.mjs` (`npm run emoji:sync`), `public/emojibase/`,
   da X1: `src/components/inbox/channel-filter.ts` (e o teste), `use-inbox-path.ts`, `related-conversations.tsx`, `listRelatedConversations` em `conversations.ts`,
   `tests/db/inbox-related.test.ts`,
   da X2: `src/lib/inbox/transfer.ts` (e o teste), `transfer-actions.ts`, `openConversation` em `contact-actions.ts`, `src/components/inbox/continue-on-channel.tsx`, `transfer-entry.ts` (e o teste),
@@ -551,7 +551,7 @@ cascata com o arquivo órfão.
   pessoa ou a organização, `lgpd.md`). R1 (schema, variáveis e precedência) e R2 (limpeza, prévia, job e rotas) feitas:
   - `message.is_favorite`, `favorited_at`, `favorited_by` (a favorita é da conversa, não de quem marcou; a anonimização da conta
     zera só o autor), `retention_policy` e `message_retention_state` (só o proprietário da plataforma; `tech/07`).
-  - `src/lib/inbox/retention-policy.ts` (puro): linha da política, depois padrão do `.env` do tipo de canal, depois sem
+  - `src/lib/inbox/retention-policy.ts` (puro): linha da política, depois padrão do `.env` do tipo de canal (`MESSAGE_RETENTION_*`), depois sem
     limite; `0` é sem limite e `NULL` herda; retenção desligada, valor torto ou tipo sem variável **nunca apaga**; o piso de
     idade (`MESSAGE_RETENTION_MIN_AGE_HOURS`, nunca abaixo de 24 h) vale nas três fases. `planRetention` devolve `run` (o que
     uma limpeza pode aplicar, tudo nulo com a retenção desligada) e `retentionCutoffs` os instantes do piso e da idade.

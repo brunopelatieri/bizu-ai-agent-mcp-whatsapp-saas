@@ -224,12 +224,12 @@
   versão instalada do AI SDK). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 - **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC
-  **aprovados** em 2026-12-24, **fases CT1 e CT3 feitas**): item 4 do programa de IA, escrito antes da
+  **aprovados** em 2026-12-24, **fases CT1, CT3 e CT2 feitas**): item 4 do programa de IA, escrito antes da
   implementação dos itens 1 a 3 por decisão do proprietário. Orçamento em bytes com tetos e
   motivo, um dono por informação, formato de rule e de skill `ctx-*`, rules do Cursor geradas
   de `.claude/rules/` e medidor em script com etapa no CI. Linha de base medida em `9fd57c4`:
   17.630 bytes sempre carregados (a meta equivale a 12.000), maior rule com 12.290 e até 19.702
-  bytes de rules ao abrir um arquivo (`src/db/schema/inbox.ts`). Nenhum arquivo de contexto foi reorganizado; as
+  bytes de rules ao abrir um arquivo (`src/db/schema/inbox.ts`). A SPEC não reorganizou arquivo de contexto; as
   costuras das specs do MCP, do chat e dos agentes ganharam um trecho marcado "(contexto)".
   As perguntas QX1 a QX8 do PRD foram fechadas em 2026-12-24, todas com a recomendação
   (PX1 a PX8: tetos como propostos; CT1 a CT6 antes do código dos itens 1 a 3; sem hook; régua
@@ -245,7 +245,11 @@
   `.cursor/rules/`, menos `ai-context-governance.mdc` e `karpathy-guidelines.mdc`, escritas à
   mão. O corpo de nenhuma rule mudou. Antes dela, a revisão da CT1 corrigiu quatro falhas do
   medidor.
-  **Pendente:** as fases CT2, CT4, CT5 e CT6, nesta ordem (sem depender dos outros itens,
+  **CT2 (corte do fixo) feita** em 2026-12-24: o sempre carregado caiu de 17.811 para 10.470
+  bytes (`CLAUDE.md`, `INDEX.md` e skills), com T1, T3, T4 e T9 em `falha`; skills `ctx-*` no
+  formato novo e `ctx-cadastro` nova. A prova de roteamento (`prova-roteamento.md`, na pasta da
+  spec) deu 15, 15 e 14 de 15, o mesmo do índice antigo na leva final. Calibração: 2,13 bytes por token.
+  **Pendente:** as fases CT4, CT5 e CT6, nesta ordem (sem depender dos outros itens,
   e antes do código deles), CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
   `docs/specs/otimizacao-contexto/spec-plano.md`.
 

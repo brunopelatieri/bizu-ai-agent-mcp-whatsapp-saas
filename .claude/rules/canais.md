@@ -22,6 +22,7 @@ paths:
 - Teste com banco de um módulo fica na pasta dele (`*.db.test.ts`); `tests/db/` não importa módulo.
 - Serviços recebem `Scope` e abrem `withScope`; `tenant_id` vem do escopo, nunca do corpo. Canal de outro escopo responde 404.
 - Segredo (`*_enc`) só entra por `sealSecret` e só se decifra em `credentials.ts`; nenhuma resposta, log ou auditoria o traz. `ChannelView` não tem coluna `_enc`.
+- Nenhum segredo, telefone ou corpo de aviso em log.
 - Webhook verifica sobre o corpo cru, grava em `channel_event` e enfileira `channel.inbound`; quem aplica é o job, com retry. Assinatura inválida: 401, sem gravar. Sem `app_secret`, não há canal Cloud (falha fechada).
 - Webhook, rotas de tipo e edição são declarados pelo módulo em `ChannelModule` (`webhook`, `routes(kit)`, `update`); `src/api/webhooks-channels.ts` e `src/api/channels.ts` só iteram `getModules()`. Chave desconhecida responde igual a assinatura errada.
 - Rota de canal é escrita uma vez: comum em `buildChannelRoutes` (`src/api/channels.ts`), de tipo em `routes(kit)` do módulo. Ela vale para `/api/channels` (tenant) e `/api/admin/channels` (plataforma, `src/api/admin-channels.ts`); base, escopo, ator e autorização vêm do kit, nunca do caminho escrito à mão nem da sessão lida no módulo. Rate limit só por `kit.limit` (prefixo por base).

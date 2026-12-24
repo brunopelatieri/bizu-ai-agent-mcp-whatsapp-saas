@@ -1,10 +1,12 @@
 ---
 name: ctx-banco-drizzle
-description: Use ao alterar schema, migrations ou queries Drizzle.
+description: Use ao planejar mudança em schema, tabelas, migrations, queries Drizzle ou RLS.
 ---
 
-Leia `docs/context/tech/07-banco-drizzle.md` antes de planejar ou implementar.
+Leia nesta ordem, só o que a tarefa pede:
 
-Confirme também `docs/context/onboarding.md` se a tarefa envolver banco local.
+1. `docs/context/tech/07-banco-drizzle.md`: a seção da tarefa.
+2. `docs/context/onboarding.md`, se a tarefa envolver banco local.
 
-Se a mudança alterar o que esse arquivo descreve, atualize-o no mesmo trabalho.
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/banco-drizzle.md`).
+Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

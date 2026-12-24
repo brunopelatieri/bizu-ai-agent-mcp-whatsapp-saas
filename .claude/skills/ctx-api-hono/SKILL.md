@@ -1,10 +1,12 @@
 ---
 name: ctx-api-hono
-description: Use ao criar ou alterar endpoints /api/* e contratos Zod.
+description: Use ao planejar mudança em endpoints /api/*, Hono, requireAuth ou contratos Zod.
 ---
 
-Leia `docs/context/tech/06-hono-api.md` antes de planejar ou implementar.
+Leia nesta ordem, só o que a tarefa pede:
 
-Se o endpoint persistir dados, carregue também `ctx-banco-drizzle`.
+1. `docs/context/tech/06-hono-api.md`: a seção da tarefa.
+2. `docs/context/tech/07-banco-drizzle.md`, se o endpoint persistir dados (skill `ctx-banco-drizzle`).
 
-Se a mudança alterar o que esse arquivo descreve, atualize-o no mesmo trabalho.
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/api-hono.md`).
+Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

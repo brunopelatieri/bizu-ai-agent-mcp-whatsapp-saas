@@ -274,7 +274,7 @@ describe("tetos", () => {
 
   it("relata o estouro em `aviso` e sai com 0; em `falha`, sai com 1", async () => {
     const files = { "CLAUDE.md": "a".repeat(13000) };
-    await tree(files);
+    await tree(files, { ...budget, fixo: { ...budget.fixo, modo: "aviso" } });
     const warned = check();
     expect(warned.status).toBe(0);
     expect(String(warned.stdout)).toContain("bloco fixo: 13.000, teto 12.000, excesso 1.000");

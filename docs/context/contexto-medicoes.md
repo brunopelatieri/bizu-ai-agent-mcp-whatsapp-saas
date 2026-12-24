@@ -12,6 +12,7 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | `9fd57c4` | Linha de base | 17.630 | 11.925 | 19.702 | 11.620 | 45.228 | não medido | não existe | – |
 | 2026-12-24 | CT1, sobre `7efa583` | CT1: o medidor | 17.769 | 11.925 | 19.702 | 11.759 | 46.911 | 8.100 (sem as skills) | não existe | Todo teto em `aviso`, menos T2 e T8. A régua de 3,5 fica para a CT-F |
 | 2026-12-24 | CT3, sobre `d847db7` | CT3: fonte única das rules | 17.811 | 11.925 | 19.852 | 11.755 | 48.258 | 8.100 (sem as skills) | não existe | Nenhum teto mudou |
+| 2026-12-24 | CT2, sobre `47b9274` | CT2: corte do fixo | 10.470 | 11.925 | 19.852 | 4.437 | 48.897 | 4.400 (sem as skills) | não existe | T1, T3, T4 e T9 passam a `falha` |
 
 ## O que mudou da linha de base para a CT1
 
@@ -33,6 +34,22 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
   (+384).
 - **Só no Cursor:** +49 bytes na rule de governança.
 
+## O que mudou da CT3 para a CT2
+
+- **Fixo, −7.341 bytes (17.811 → 10.470):**
+  - `INDEX.md`, −7.318 (11.755 → 4.437): 15 linhas longas viraram 13 (X1) e o cabeçalho ganhou a
+    frase do Grep (X2). Depois entraram as fases M0 e AC0 nas linhas do MCP e do chat e "em que
+    fase está um programa" na linha do `status.md` (a prova de roteamento pediu).
+  - `CLAUDE.md`, −209 (5.139 → 4.930): sem as três listas de rotas (X3), com o fluxo de trabalho
+    encurtado (X4) e a feature em andamento trocada pelo ponteiro do `status.md` (X5). Do ganho,
+    a frase do "Impacto no MCP" devolveu cerca de 480 bytes.
+  - Skills, +186 (917 → 1.103): a `ctx-cadastro` nova e as descrições no formato "Use ao planejar
+    mudança em...". A maior tem 118 bytes (a da `ctx-inbox` tinha 184).
+- **Carga por arquivo:** a rule `canais` ganhou um item (a restrição de log que só existia na
+  skill). A maior carga não mudou.
+- **Projeção da spec:** cerca de 9.600. A diferença de cerca de 870 é o texto do MCP, as duas
+  fases de inventário no índice e as descrições de skill mais longas.
+
 ## Calibração
 
 | Data | Claude Code | Modelo | Arquivo | Bytes | Tokens | Bytes por token |
@@ -41,6 +58,7 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | 2.1.355 | `claude-sonnet-5-6` | `docs/context/INDEX.md` | 11.759 | 5.800 | 2,03 |
 | 2026-12-24 | 2.1.355 | `claude-sonnet-5-6` | os dois | 16.852 | 8.100 | **2,08** |
 | 2026-12-24 (CT3) | 2.1.355 | `claude-sonnet-5-6` | os dois | 16.894 | 8.100 | **2,09** |
+| 2026-12-24 (CT2) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.367 | 4.400 | **2,13** |
 
 A razão ficou 41% abaixo da régua de 3,5: os tokens que o relatório estima são cerca de 60% dos
 reais. Pela `spec-orcamento.md`, afastamento maior que 20% faz a CT-F corrigir a constante

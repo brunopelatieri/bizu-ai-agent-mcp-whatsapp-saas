@@ -21,7 +21,7 @@
 
 | Nível | Conteúdo | Carregamento |
 |---|---|---|
-| Fixo | `CLAUDE.md`, INDEX, rules sem `paths:` e descrições de skills | Toda sessão; mantenha abaixo de ~3 mil tokens |
+| Fixo | `CLAUDE.md`, INDEX, rules sem `paths:` e descrições de skills | Toda sessão; teto em `docs/context/orcamento.json` |
 | Por escopo | Rules com `paths:`/`globs` | Ao tocar os arquivos cobertos |
 | Sob demanda | `docs/context/**` e skills `ctx-*` | Quando a tarefa pede |
 | Arquivo morto | `docs/context/archive/` | Só por pedido explícito |
@@ -53,7 +53,7 @@ fluxo em que o owner cobra seus clientes (reservado como módulo futuro).
 React Router v8 Framework Mode (SSR global)
   |
   |-- Rotas públicas com SSR: /, /sobre, /projetos, /contato, /blog, /blog/:slug
-  |-- Rotas de auth standalone: /login, /cadastro, /verificar-email, /esqueci-senha, /redefinir-senha
+  |-- Rotas de auth standalone: /login, /cadastro, /verificar-email, /esqueci-senha, /redefinir-senha, /convite/:id
   |-- /app/**     owner e equipe do tenant, client-only
   |-- /admin/**   proprietário da plataforma, client-only (fase 5)
   `-- /portal/**  clientes e leads do tenant, client-only
