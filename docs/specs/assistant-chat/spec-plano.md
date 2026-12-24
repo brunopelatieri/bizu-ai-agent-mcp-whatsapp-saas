@@ -60,7 +60,7 @@ chat entrega valor antes (conversa) e ganha ferramentas conforme o núcleo cresc
 
 ## O que a AC0 precisa provar
 
-**Respondido em 2026-12-24:** `ac0-inventario.md`, com turnos reais em Anthropic, OpenAI e OpenRouter. Faltam xAI e Google diretos.
+**Respondido em 2026-12-24:** `ac0-inventario.md`, com turnos reais em Anthropic, OpenAI, Google e OpenRouter. A xAI direta foi adiada pelo proprietário.
 
 Cada item sai com evidência (trecho de saída sem chave, ou teste descartável) em
 `ac0-inventario.md`. O protótipo é um Hono mínimo com `@hono/node-server`, na versão do Bizu, e
