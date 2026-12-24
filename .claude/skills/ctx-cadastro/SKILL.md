@@ -10,5 +10,5 @@ Leia nesta ordem, só o que a tarefa pede:
 2. `docs/specs/pre-producao/spec.md`: o bloco T (telefone) ou o "Bloco I" (importação).
 3. `docs/context/tech/23-billing-planos.md`, se a tarefa mexer no limite de clientes do plano.
 
-As regras carregam sozinhas ao abrir o código (`.claude/rules/`).
+As regras carregam sozinhas ao abrir o código (`.claude/rules/`; no telefone, `telefone.md`).
 Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

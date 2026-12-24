@@ -24,17 +24,17 @@
   },
   "ruleCorpo": {
     "teto": 4000,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "\"Até 40 linhas\" a 100 bytes por linha, que é a largura de linha do repositório."
   },
   "cargaPorArquivo": {
     "teto": 9000,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "Duas rules cheias (8.000 de corpo) e 1.000 para os dois frontmatters: a do domínio e uma de camada."
   },
   "globSemArquivo": {
     "teto": 0,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "Glob morto é rule que nunca carrega ou que sobrou de código removido."
   },
   "indexDestino": {
@@ -95,7 +95,7 @@
   },
   "ruleDeDominio": {
     "teto": 0,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "Um arquivo, um dono (RF-07). Duas rules de domínio no mesmo arquivo são a mesma fronteira escrita duas vezes."
   }
 }

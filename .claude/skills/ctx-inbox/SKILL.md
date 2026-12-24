@@ -11,5 +11,5 @@ Leia nesta ordem, só o que a tarefa pede:
 3. `docs/context/tech/29-canais-whatsapp.md` (skill `ctx-canais`), se a tarefa mexer na
    configuração dos números.
 
-As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/inbox.md`).
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/inbox.md`; nas telas, `inbox-tela.md`).
 Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.
