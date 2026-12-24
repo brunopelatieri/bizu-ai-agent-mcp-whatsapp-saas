@@ -144,7 +144,30 @@
   `mcp_connections` nos três planos. **Pendente:** aprovação do PRD e da SPEC, a pergunta P6
   (registro automático do Grok) e a fase **M0** (inventário sem código de produto, que prova o
   fluxo na versão instalada da biblioteca e nos três aplicativos). Fases M0 a M8 em
-  `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7).
+  `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7). A spec do assistente de chat
+  alterou o núcleo de ferramentas em cinco pontos (confirmação por clique, decisão de aprovação no
+  núcleo, variáveis `TOOL_*`, escopo `portal`, rotas do chat na lista negra); o que o MCP expõe
+  não mudou.
+- **Assistente de chat nativo** (`docs/specs/assistant-chat/`, PRD e SPEC **aguardando
+  aprovação** desde 2026-12-24, **nenhum código**): item 2 do programa de IA. Chat dentro do
+  produto em `/app` (painel lateral e página), em `/admin` (só consulta, `platform_owner` com 2FA)
+  e em `/portal` (atrás de um interruptor do owner; conversa e consulta dos próprios dados), como
+  módulo opcional e desligado por padrão. AI SDK 7 direto no Hono, com persistência própria
+  (Drizzle e RLS; conversa privada da pessoa) e interface própria sobre os componentes do
+  projeto; Mastra, assistant-ui e CopilotKit foram estudados e não entram como dependência. Camada
+  de modelo separada (`src/lib/ai/`), que os agentes do item 3 reutilizam: cinco provedores
+  (OpenRouter padrão, Anthropic, OpenAI, xAI e Google), catálogo de modelos editado em `/admin`,
+  chave da plataforma por variável de ambiente e chave própria da organização (cifrada), medição
+  de tokens e custo. Plano: feature `ai_chat` e limite `ai_messages_month`, mais um teto diário em
+  dólar na plataforma. As ferramentas são as do registro do MCP (`via: "assistant"`), com
+  confirmação de edição e aprovação de exclusão por clique dentro da conversa. **Pendente:**
+  aprovação do PRD e da SPEC; as perguntas QC1 a QC4 do PRD (nome na interface ao lado da tela
+  "Assistentes" do MCP, modelos de exemplo, mensagens por plano no seed, leitura das conversas do
+  portal pela equipe); e a fase **AC0** (inventário sem código de produto, que prova o streaming
+  no servidor do Bizu, o pacote do OpenRouter e os nomes de API na versão instalada). Faturas no
+  chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
+  `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
+  das fases M do MCP.
 
 ## Estado atual do código
 

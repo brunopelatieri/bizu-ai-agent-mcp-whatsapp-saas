@@ -15,7 +15,7 @@
 | Assistente fazer mais que a pessoa | A rota decide, com `requireTenant` relendo `member` e papéis a cada chamada | `tests/db/rbac-tools.test.ts` (ferramenta × papel) |
 | Injeção de prompt por conteúdo (mensagem de WhatsApp, nome de cliente, observação, campo adicional) | Nenhuma ferramenta de saída (D11); exclusão só por aprovação da pessoa na tela (D31); `third_party_content`; `quoted()`; lista branca de campos | `catalog/third-party.test.ts` (varre texto de terceiros solto); teste de registro (nomes) |
 | Exfiltração por ferramenta de leitura | Sem link de download, sem exportação, sem mídia, sem endereço montado com dado (`readOnlyHint` roda sem aprovação nos aplicativos) | lista negra de rotas |
-| Confirmação preenchida pelo modelo | Código de uso único no banco, preso a argumentos e estado; as ações que não toleram o risco ficam fora, e a exclusão não tem campo de confirmação: quem executa é o clique da pessoa | `confirmation.test.ts`, `approval.test.ts` |
+| Confirmação preenchida pelo modelo | Código de uso único no banco, preso a argumentos e estado; as ações que não toleram o risco ficam fora, e a exclusão não tem campo de confirmação: quem executa é o clique da pessoa. Na origem `assistant` (assistente de chat) o código nem é devolvido: a confirmação também é um clique | `confirmation.test.ts`, `approval.test.ts` |
 | Modelo enganado pede exclusões em série | O pedido não exclui nada; até 5 pendentes por conexão; validade curta; a tela mostra o registro real e o impacto, um por vez, sem "aprovar todos"; novo pedido do mesmo alvo só depois de 10 minutos | `approval.test.ts` |
 | Assistente da plataforma alcançar dado de tenant ou escrever no `/admin` | Conexão da plataforma sem tenant; `requirePlatform` só deixa passar `GET`, de `platform_owner` com 2FA; lista nominal `PLATFORM_READABLE`; `requireTenant` nega o principal da plataforma; nenhuma rota da lista lê clientes dos owners | `tests/db/mcp-platform.test.ts` |
 | Escalada de privilégio | Equipe, papéis, convites, cobrança, sessões, segredos e a configuração do MCP fora; `blockWhileImpersonating` nega o principal, e `requirePlatform` só o aceita na leitura da conexão da plataforma | lista negra; `mcp-principal.test.ts` |
@@ -137,7 +137,7 @@ template dá os meios e registra a decisão.
 - **Conexão da plataforma:** envia ao fornecedor do assistente nome e e-mail de contas da
   plataforma. A plataforma é a controladora desses dados e aceita um termo próprio.
 - **Retenção** (linhas novas em `docs/context/lgpd.md`): `tool_call` por
-  `MCP_CALL_RETENTION_DAYS` (90); `tool_confirmation` e `tool_approval` até 1 dia depois de vencer; conexão revogada
+  `TOOL_CALL_RETENTION_DAYS` (90); `tool_confirmation` e `tool_approval` até 1 dia depois de vencer; conexão revogada
   fica 90 dias como registro e é apagada; tokens e concessões OAuth até expirar ou revogar.
 - **Texto legal:** `privacidade.md` ganha o parágrafo dos assistentes de IA (quem liga, o que sai,
   para quem) e `LEGAL_VERSIONS` sobe. Com o módulo desligado o parágrafo segue verdadeiro, porque
