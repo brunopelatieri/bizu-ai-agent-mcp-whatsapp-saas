@@ -42,7 +42,7 @@ Tenant, RLS.
 | `source_run_id` | Sem FK |
 | `status` | `draft`, `approved`, `archived` |
 | `position` | Ordem entre os aprovados |
-| `pii_flags` | text[], da mesma varredura da base de conhecimento. Só aviso |
+| `pii_flags` | text[], de `findPersonalData` (`src/lib/privacy/patterns.ts`, núcleo: este módulo não depende do `knowledge`). Só aviso |
 | `approved_by`, `approved_at`, `created_by`, `created_at` | |
 
 ### De onde vem um exemplo (A33)
@@ -51,8 +51,8 @@ Tenant, RLS.
 |---|---|---|
 | Digitado | `agent:manage` | |
 | Uma execução do playground | Quem a rodou | O botão "virar exemplo" leva entrada e saída para edição |
-| Uma execução registrada (`action` ou `trigger`) | `agent:manage` | Só dentro do prazo do conteúdo. A tela avisa que o texto pode ter dado de cliente e mostra os sinais da varredura |
-| Arquivo JSONL | `agent:manage` | Até 200 linhas; entram como `draft` |
+| Uma execução registrada (`action` ou `trigger`) | `agent:manage` **e** poder ler o conteúdo dela: a pessoa da execução ou o owner (A41) | Só dentro do prazo do conteúdo. A tela avisa que o texto pode ter dado de cliente e mostra os sinais da varredura |
+| Arquivo JSONL | `agent:manage` | Até 200 linhas; entram como `draft`. Linha com cara de credencial (`findCredentials`) é recusada |
 | **Conversa do chat** | **Ninguém** | A conversa é privada da pessoa (C18). Não há caminho, nem para a própria pessoa por atalho: ela copia o texto se quiser |
 
 Todo exemplo nasce `draft`. Só `approved` conta. Aprovar é um clique de quem tem `agent:manage`,
@@ -68,6 +68,11 @@ depois de ler o texto: é o filtro humano contra dado pessoal e contra exemplo r
   (`agent_run.examples_hash`). Mudar os exemplos muda o comportamento sem publicar
   versão: por isso a tela de exemplos avisa "isto vale na próxima execução" e sugere rodar a
   avaliação.
+- **Exemplo aprovado muda o que um gatilho armado faz.** Aprovar, arquivar, editar ou reordenar
+  um exemplo aprovado de um agente com gatilho armado (dele ou de quem o usa como sub-agente)
+  segue a regra da A40: se quem mexe é o responsável do gatilho, o retrato
+  (`armed_examples_hash`) é atualizado; se é outra pessoa, o gatilho pausa com
+  `definition_changed`. A tela diz antes: "isto pausa o gatilho de `<pessoa>`".
 - Com o módulo desligado ou apagado, o bloco some. O agente roda sem exemplos.
 - Agente `external` também usa exemplos. É onde eles mais ajudam (tom de resposta ao cliente).
 
@@ -126,7 +131,10 @@ ao juiz marcada como dado.
   recusado na entrada se o que resta do mês não cobre os casos, e a tela mostra a conta antes.
 - O lote respeita o teto diário do item 2. Teto estourado no meio: o lote termina `failed`,
   com os casos que rodaram.
-- A execução de cada caso guarda conteúdo com o prazo normal, e é ligada ao resultado.
+- A execução de cada caso guarda conteúdo com o prazo normal, e é ligada ao resultado. O
+  resultado (passou, falhou, cada checagem) é de quem tem `agent:manage`; o **conteúdo** da
+  execução do caso segue a A41: só quem pediu o lote e o owner. O juiz, quando há, grava o
+  `run_id` da execução do caso em `ai_usage`, e o custo dele entra no teto mensal.
 - Cancelar: `POST …/eval-runs/:id/cancel` para os casos ainda não começados.
 
 ### Comparação
@@ -141,8 +149,10 @@ sem casos de teste não fica impedida de publicar.
 
 ## Exportação (EV3)
 
-`GET /api/agents/:id/examples/export?format=`, com `agent:manage` e `confirmIdentity`, 5 por
-hora por pessoa.
+`POST /api/agents/:id/examples/export`, corpo `{ format, includeInstructions }` mais os campos
+de `confirmIdentitySchema`, com `agent:manage` e `confirmIdentity`, 5 por hora por pessoa. É `POST` porque
+`confirmIdentity` pede a senha (e o código do 2FA), e senha não vai em endereço. A resposta é
+o arquivo, com `Cache-Control: no-store`.
 
 | Formato | Linha |
 |---|---|
@@ -160,7 +170,8 @@ hora por pessoa.
 ## Rotas
 
 `requireAuth`, `requireTenant`, Zod em `src/lib/schemas/agent-tuning.ts`, `sameOrigin`,
-`blockWhileImpersonating`. Com `AGENT_TUNING_ENABLED` diferente de `true`, 404. Todas exigem
+`blockWhileImpersonating` **em todas, leituras incluídas** (exemplos, casos e resultados
+guardam texto de execução). Com `AGENT_TUNING_ENABLED` diferente de `true`, 404. Todas exigem
 `agent:manage`.
 
 | Rota | O que faz |
@@ -169,8 +180,8 @@ hora por pessoa.
 | `POST /api/agents/:id/examples/:exampleId/approve`, `…/archive` | |
 | `PUT /api/agents/:id/examples/order` | Ordem dos aprovados |
 | `POST /api/agents/:id/examples/import` | JSONL, até 200 linhas |
-| `POST /api/agents/runs/:runId/promote` | Vira exemplo ou caso de teste (corpo `{ as }`, com `example` ou `case`) |
-| `GET /api/agents/:id/examples/export` | EV3 |
+| `POST /api/agents/runs/:runId/promote` | Vira exemplo ou caso de teste (corpo `{ as }`, com `example` ou `case`). Só para quem pode ler o conteúdo da execução (A41); para os demais, 404 |
+| `POST /api/agents/:id/examples/export` | EV3 |
 | `GET/POST /api/agents/:id/eval-cases`, `PATCH/DELETE …/:caseId` | Casos |
 | `GET/POST /api/agents/:id/eval-runs`, `GET …/:evalRunId`, `POST …/:evalRunId/cancel` | Lotes |
 | `GET /api/agents/:id/eval-runs/compare` | Comparação |
@@ -183,7 +194,8 @@ agente que aprova os próprios exemplos reescreveria as próprias instruções.
 - Exemplo e caso de teste são texto escrito ou aprovado por pessoa da organização. Entram na
   exportação da organização e são apagados com o agente e com a organização
   (`src/lib/lgpd/agent-data.ts`).
-- A varredura de padrões (`cpf`, `cnpj`, `email`, `phone`) só avisa. Quem decide é quem aprova.
+- A varredura de padrões (`cpf`, `cnpj`, `card`, `email`, `phone`) só avisa. Quem decide é quem
+  aprova.
 - Exemplo aprovado **vai ao provedor de IA a cada execução** do agente. A tela de exemplos diz
   isso no topo.
 - Anonimizar uma pessoa da equipe zera `created_by` e `approved_by`; o texto fica, porque é da

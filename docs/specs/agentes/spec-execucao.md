@@ -61,7 +61,9 @@ const principal: ToolPrincipal = {
   o clique e a continuação são os do chat, sem cópia. `tool_call.run_id` diz qual execução de
   agente fez a chamada. É o único modo em que a origem não é `agent`.
 - **Personificação:** nenhuma execução começa em sessão personificada
-  (`blockWhileImpersonating`), como no chat (C27).
+  (`blockWhileImpersonating`), como no chat (C27). E, como lá, o bloqueio vale também na
+  **leitura**: sessão personificada não lê execução, passo, decisão, exemplo nem resultado de
+  avaliação. O suporte que personifica um owner veria, sem isso, tudo o que o owner vê.
 - **Plataforma:** não há execução com `scope: "platform"` nesta spec. Modelo da plataforma não
   roda no `/admin`; é testado em uma organização, depois de copiado (`spec-agente.md`).
 
@@ -79,7 +81,9 @@ const access: ToolAccess = {
   },
   sets: intersect(setting.tool_sets, featureSets(plan), personalDataSets(setting)),
   only: toolNamesOf(definition),                 // conjuntos + avulsas - excluídas (item 5)
-  audience: definition.audience,                 // item 5
+  audience: trigger?.kind === "inbox_reply"      // item 5: na resposta automática, quem
+    ? "external"                                 // decide é o tipo do gatilho, nunca a versão
+    : definition.audience,
   autonomous: mode === "trigger" && depth === 0  // item 2
     ? intersect(agent.autonomous_tools, toolNamesOf(definition))
     : [],
@@ -92,7 +96,10 @@ const access: ToolAccess = {
    E quem autoriza de verdade é a rota, que confere de novo.
 2. **A versão:** `only` é a lista de nomes da definição. Só restringe.
 3. **O teto da organização:** `agent_tenant_setting` e a feature do plano.
-4. **O modo:** `audience`, simulação e a regra de que **só a raiz grava** (abaixo).
+4. **O modo:** `audience`, simulação e a regra de que **só a raiz grava** (abaixo). A
+   audiência só **estreita**: em gatilho `inbox_reply` ela é `external` por imposição do
+   executor, mesmo que a versão ativa diga `internal` (e nesse caso o gatilho já pausou,
+   `spec-automacao.md`).
 
 Com a mesma versão, duas pessoas recebem agentes diferentes. É o comportamento esperado, e a
 tela diz: "este agente usa as suas permissões".
@@ -135,8 +142,9 @@ tokens (costura do item 4).
 
 ## O laço (`runner.ts`)
 
-1. **Guardas, sem escrever nada:** módulo ligado; feature `agents`; `agent_tenant_setting.
-   enabled`; organização não suspensa e **não `read_only`**; pessoa membro ativa; permissão do
+1. **Guardas, sem escrever nada:** módulo ligado; **interruptor da plataforma ligado**
+   (`agents.enabled` de `platform_setting`; desligado, `AGENT_PLATFORM_DISABLED`); feature
+   `agents`; `agent_tenant_setting.enabled`; organização não suspensa e **não `read_only`**; pessoa membro ativa; permissão do
    modo (`agent:run` em `chat` e `action`, `agent:manage` em `playground` e `eval`); 10
    execuções interativas por minuto por pessoa (`rateLimit`, sem a devolução em 5xx); modelo e
    chave; teto diário e fatia do item 2; teto mensal da organização.
@@ -150,7 +158,8 @@ tokens (costura do item 4).
    `maxRetries: 0` (as tentativas são da camada de modelo).
 5. **Antes de cada passo e de cada ferramenta** (`recheck.ts`), relê o que as rotas não veem:
    a sessão que abriu a execução (só com pessoa); o vínculo e as permissões da pessoa;
-   `agent_tenant_setting` e a feature; o gatilho ainda `armed` (só sem pessoa); `read_only`;
+   o interruptor da plataforma; `agent_tenant_setting` e a feature; o gatilho ainda `armed`
+   (só sem pessoa); `read_only`;
    `cancel_requested_at`; o que resta de orçamento e de tempo na árvore. Caiu, a execução
    aborta com o código da causa, e o que já foi feito continua registrado. É a C34 do chat.
 6. **Depois de cada passo:** grava `agent_run_step`, soma tokens e custo na árvore e confere os
@@ -161,6 +170,14 @@ tokens (costura do item 4).
 8. **No fim, em qualquer desfecho:** grava status, saída e totais, fecha a linha de `ai_usage`,
    apaga o `state` de continuação e devolve a vaga do mês se a falha foi antes do primeiro
    pedaço, por erro do provedor ou do Bizu.
+
+**Nenhuma transação fica aberta durante o laço.** Cada leitura e cada gravação do executor
+(guardas, vaga, registro, passo, releitura) abre um `withTenant` curto e fecha. Chamada ao
+modelo, a vetores ou a uma ferramenta acontece **fora** de transação, e a ferramenta abre as
+dela pela rota. Dois motivos: o pool tem poucas conexões (`POOL_MAX`), e uma execução de até
+`AGENT_RUN_TIMEOUT_S` segurando uma delas pararia o sistema para todas as organizações; e uma
+queda no meio desfaria os registros de `agent_run` e dos passos, contra "execução sem registro
+não roda". Vale para requisição e para job (`agent.run`, `agent.eval`).
 
 **Um pendente por execução.** Aberta a primeira pendência, as outras chamadas de escrita ou de
 exclusão do mesmo passo devolvem `aguardando_decisao`, sem abrir registro (a regra do chat).
@@ -236,9 +253,12 @@ Vale em `playground` no modo real e em `action`. Em `chat`, é o fluxo do chat, 
 4. **Confirmar** chama `POST /api/agents/runs/:runId/confirmations/:confirmationId/confirm`,
    com a sessão de cookie. O servidor, em transação que começa por `SELECT … FOR UPDATE` da
    execução: carrega a execução **pela pessoa**; confere que está `waiting_decision` e que o
-   passo guarda aquele id; **recalcula o acesso agora**; e chama `confirmByClick({
+   passo guarda aquele id; confere o interruptor da plataforma, que o agente não foi
+   arquivado e, em execução de gatilho, que o gatilho está `armed` e quem clica passa em
+   `assertResponsible`; **recalcula o acesso agora**; e chama `confirmByClick({
    confirmationId, userId, tenantId, viaId: run.id, tool, args })` do núcleo. Os argumentos
-   vêm do passo gravado, nunca do corpo do pedido.
+   vêm de `agent_run_step.pending_args`, a cópia **exata** guardada quando a pendência abriu,
+   nunca do corpo do pedido e nunca do `content` (que é a cópia mascarada, para exibir).
 5. O registro termina em `executed` ou `failed`. O desfecho entra no passo, e a tela pede a
    continuação: `POST /api/agents/runs/:runId/continue`. No máximo 5 continuações por execução;
    na sexta, `AGENT_CONTINUE_LIMIT`.
@@ -253,6 +273,8 @@ segurança do chat). Pedido aberto por outra origem, ou por outra execução, n�
 
 **Só a pessoa da execução decide.** O clique de outra pessoa, mesmo owner, é recusado: o
 registro é dela. Sem pessoa presente, quem decide é o responsável (`spec-automacao.md`, QA1).
+Pendência de gatilho pausado, desarmado ou de agente arquivado não existe mais: essas ações a
+cancelam na mesma transação.
 
 ## Playground (AG2)
 
@@ -306,9 +328,9 @@ tipo declarado na definição (`subject`, `spec-agente.md`). A execução é `mo
 - O componente `<AgentAction>` mostra a resposta em um painel, com os cartões de confirmação.
 - A entrada livre só existe se a definição tem `input`; sem ele, o botão roda direto, com o
   contexto da tela.
-- A execução **guarda conteúdo**, e quem administra agentes pode vê-la. O painel avisa: "o que
-  você pede aqui pode ser visto por quem administra os agentes da organização". É a diferença
-  para o chat, dita na tela.
+- A execução **guarda conteúdo** por `AGENT_RUN_CONTENT_RETENTION_DAYS`, e além de quem rodou
+  só o owner o lê (A41). O painel avisa: "o que você pede aqui fica registrado por 30 dias e
+  pode ser visto pelo owner da organização". É a diferença para o chat, dita na tela.
 
 ## Registro
 
@@ -328,7 +350,7 @@ Tenant, RLS. Único escritor: `run-store.ts`.
 | `dry_run`, `attended`, `audience` | |
 | `user_id` | A pessoa do principal. `ON DELETE SET NULL` na anonimização |
 | `trigger_id`, `thread_id`, `eval_run_id` | Sem FK |
-| `subject_type`, `subject_id` | |
+| `subject_type`, `subject_id` | O registro que a execução recebeu como contexto. **Sempre** preenchido em execução ligada a uma conversa (resposta automática, evento `inbox.message_received`, ação na tela de uma conversa): é por ele que a exclusão da conversa apaga o conteúdo |
 | `model_ref`, `overrides` | Como rodou |
 | `status` | `queued`, `running`, `waiting_decision`, `succeeded`, `failed`, `cancelled`, `timeout`, `budget`, `interrupted`, `expired`, `handed_off` |
 | `outcome_code` | Código estável, nulo em `succeeded` |
@@ -340,7 +362,7 @@ Tenant, RLS. Único escritor: `run-store.ts`.
 | `cancel_requested_at`, `started_at`, `finished_at`, `content_pruned_at`, `created_at` | |
 
 Índices: (`tenant_id`, `created_at`), (`tenant_id`, `agent_id`, `created_at`), (`root_run_id`),
-(`tenant_id`, `user_id`, `status`).
+(`tenant_id`, `user_id`, `status`), (`tenant_id`, `subject_type`, `subject_id`, `created_at`).
 
 ### `agent_run_step`
 
@@ -357,7 +379,8 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
 | `status` | `ok`, `refused`, `error`, `simulated`, `pending`, `unknown` |
 | `error_code` | |
 | `duration_ms`, `input_tokens`, `output_tokens`, `cost_micro_usd` | |
-| `content` | jsonb, **nulo em modo `chat`** e depois da poda: texto do modelo, argumentos, resultado cortado em 4.000 caracteres |
+| `content` | jsonb, **nulo em modo `chat`** e depois da poda: texto do modelo, argumentos, resultado cortado em 4.000 caracteres. É a cópia **para exibir**, já mascarada |
+| `pending_args` | jsonb, nulo fora de uma pendência: os argumentos **exatos** da escrita que espera decisão. Nenhuma rota o devolve. Anulado na mesma transação em que a pendência termina (executada, falhou, recusada, vencida ou cancelada) |
 
 ### Conteúdo e retenção (A20)
 
@@ -365,10 +388,23 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
   de agente mora em `agent_run` e `agent_run_step`, com prazo próprio.
 - `AGENT_RUN_CONTENT_RETENTION_DAYS` (30): o job `maintenance.prune` anula `input`, `output` e
   `content` e marca `content_pruned_at`. `AGENT_RUN_RETENTION_DAYS` (90): apaga as linhas.
-- O conteúdo passa pelo mascaramento de log do projeto antes de gravar (documento, cartão,
-  token), e o texto de raciocínio do modelo nunca é guardado (C28 do chat).
-- Quem lê: a própria pessoa, as execuções dela; quem tem `agent:manage`, as da organização,
-  menos o conteúdo de modo `chat`, que não existe. O suporte da plataforma não lê conteúdo.
+- O conteúdo passa por `maskSensitive` (`src/lib/privacy/patterns.ts`, `spec-agente.md`) antes
+  de gravar: credencial, CPF, CNPJ e cartão saem como `[oculto]`. O texto de raciocínio do
+  modelo nunca é guardado (C28 do chat). O mascaramento é por padrão e não pega tudo: nome,
+  telefone e e-mail de cliente ficam, e quem protege isso é o prazo curto e a regra de leitura.
+- **O que não é mascarado, e por quê:** `pending_args` (a confirmação compara o hash dos
+  argumentos; mascarados, a escrita nunca confirmaria, ou gravaria um dado errado) e
+  `agent_run.state` (as mensagens que o modelo precisa receber de volta). Os dois vivem só
+  enquanto a pendência está aberta, não saem por rota nenhuma e não entram na exportação.
+- **Quem lê o conteúdo (A41):** a pessoa da execução (em gatilho, o responsável) e o owner
+  (`requireOwner`). Ninguém mais. O conteúdo guarda resultados de ferramenta obtidos com as
+  permissões **de quem rodou**: abri-lo a quem tem `agent:manage` daria a um papel sem
+  `customer:read`, `billing:read` ou `inbox:supervise` o que as rotas negam a ele, e furaria a
+  visibilidade por pessoa da caixa de entrada (`src/lib/inbox/visibility.ts`).
+- **Quem lê o registro, sem conteúdo:** quem tem `agent:manage` vê, de todas as execuções da
+  organização, o agente, a versão, o modo, a pessoa, os passos com o nome e a categoria de cada
+  ferramenta, o desfecho, a duração, os tokens e o custo. É o que basta para administrar.
+- Modo `chat` não tem conteúdo para ninguém. Sessão personificada não lê nada disso.
 
 ## Custo e orçamento
 
@@ -376,7 +412,7 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
 |---|---|---|
 | Custo da árvore de uma execução | O menor entre `AGENT_RUN_BUDGET_USD` e o `budgetMicroUsd` da versão raiz. Em modo `chat`, também `AI_TURN_BUDGET_USD` | `tree.ts`, depois de cada passo |
 | Tempo da árvore | `AGENT_RUN_TIMEOUT_S` ou o `timeoutS` da versão raiz; em modo `chat`, `AI_TURN_TIMEOUT_S` | `tree.ts` |
-| Gasto mensal da organização com agentes | `agent_tenant_setting.monthly_budget_micro_usd` | Soma de `ai_usage` com `run_id`, antes de começar e depois de cada passo |
+| Gasto mensal da organização com agentes | `agent_tenant_setting.monthly_budget_micro_usd` | Soma de `ai_usage` da organização com `purpose` em `agent`, `playground` e `eval` (o juiz da avaliação grava o `run_id` do caso e entra na conta), antes de começar e depois de cada passo. **Vetores ficam fora**, e a tela do teto diz: têm limite próprio (`spec-conhecimento.md`, "Limites") |
 | Gasto do dia, todas as organizações | `AI_DAILY_BUDGET_USD` e `AI_TENANT_DAILY_SHARE_PCT`, do item 2 | `src/lib/ai/budget.ts`, sem mudança |
 | Execuções no mês | `agent_runs_month` | `usage-store.ts` |
 
@@ -390,8 +426,9 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
 
 ## Rotas de execução
 
-`requireAuth`, `requireTenant`, Zod, `sameOrigin`, `blockWhileImpersonating`. As de streaming
-entram em `@compressible not path` do Caddyfile, como as do chat.
+`requireAuth`, `requireTenant`, Zod, `sameOrigin`, `blockWhileImpersonating`, este **também
+nos dois `GET`** de execução. As de streaming entram em `@compressible not path` do Caddyfile,
+como as do chat.
 
 | Rota | Permissão | O que faz |
 |---|---|---|
@@ -399,10 +436,11 @@ entram em `@compressible not path` do Caddyfile, como as do chat.
 | `POST /api/agents/run` | `agent:run` | Ação na tela |
 | `POST /api/agents/runs/:runId/continue` | dono da execução | Continua depois de uma decisão |
 | `POST /api/agents/runs/:runId/stop` | dono, ou `agent:manage` | Para a árvore. Aberta em `read_only` |
-| `POST /api/agents/runs/:runId/confirmations/:confirmationId/confirm`, `…/refuse` | dono | O clique da confirmação. `refuse` aberta em `read_only` |
-| `POST /api/agents/runs/:runId/approvals/:approvalId/approve`, `…/refuse` | dono | O clique da exclusão. `refuse` aberta em `read_only` |
-| `GET /api/agents/runs?agentId&mode&status&mine&cursor` | `agent:read` | Sem `agent:manage`, só as próprias |
-| `GET /api/agents/runs/:runId` | `agent:read` | Execução, passos e árvore. 404 para o que a pessoa não pode ver |
+| `POST /api/agents/runs/:runId/confirmations/:confirmationId/confirm`, `…/refuse` | dono; em execução de gatilho, o responsável com `agent:arm` | O clique da confirmação. `refuse` aberta em `read_only` e com o interruptor da plataforma desligado |
+| `POST /api/agents/runs/:runId/approvals/:approvalId/approve`, `…/refuse` | idem | O clique da exclusão. `refuse` aberta nos mesmos casos |
+| `DELETE /api/agents/runs/:runId/content` | dono, ou `requireOwner` | Apaga já o conteúdo da execução e das filhas (`input`, `output`, `content`), sem esperar a poda. Recusada com pendência aberta. Aberta em `read_only` |
+| `GET /api/agents/runs?agentId&mode&status&mine&cursor` | `agent:read` | Sem `agent:manage`, só as próprias. Nunca traz conteúdo |
+| `GET /api/agents/runs/:runId` | `agent:read` | Execução, passos e árvore. 404 para o que a pessoa não pode ver. `input`, `output` e `content` só vêm para a pessoa da execução e para o owner (A41); para os demais, os campos vêm nulos, com `content_hidden: true` |
 
 ## Erros
 
@@ -420,4 +458,5 @@ Códigos estáveis, além dos `AI_*` da camada de modelo e de `PLAN_LIMIT_REACHE
 | `AGENT_BUDGET_REACHED`, `AGENT_TIMEOUT`, `AGENT_INTERRUPTED` | dentro do stream, ou no registro | Paradas |
 | `AGENT_CONTINUE_LIMIT` | 409 | Sexta continuação |
 | `AGENT_DECISION_EXPIRED` | 409 | Decisão fora do prazo |
-| `AGENT_AUTOMATION_DISABLED`, `AGENT_RESPONSIBLE_INVALID` | 409 | `spec-automacao.md` |
+| `AGENT_AUTOMATION_DISABLED`, `AGENT_RESPONSIBLE_INVALID`, `AGENT_TRIGGER_NOT_ARMED` | 409 | `spec-automacao.md` |
+| `AGENT_PLATFORM_DISABLED` | 503 | O interruptor da plataforma está desligado |

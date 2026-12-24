@@ -52,7 +52,8 @@ export type AgentDefinition = {
   input: { label: string; placeholder?: string } | null;   // o que o botão de ação pede
   reply: {                           // só com audience = external (spec-automacao.md)
     disclosure: string;              // identificação obrigatória, até 200 caracteres
-    allowedLinkHosts: string[];      // domínios que a resposta pode citar
+    allowedLinkHosts: string[];      // hosts que a resposta pode citar, por igualdade (até 20)
+    allowedContacts: string[];       // telefones, e-mails, CPF, CNPJ e chaves Pix que a resposta pode citar (até 20)
     maxChars: number;                // até 1.000
     handoffMessage: string | null;   // texto fixo enviado ao passar para uma pessoa, até 300 caracteres
   } | null;
@@ -69,10 +70,30 @@ Regras da definição:
   dela e não cria ferramenta. O nome que não está no registro não é oferecido (A7).
 - **`audience = external` fecha a definição:** não aceita `toolSets` além de `conhecimento`,
   não aceita `tools`, não aceita sub-agentes e só aceita `surfaces: ["trigger"]`. As bases
-  citadas precisam ser `external`. É validação, e o núcleo impõe de novo na execução (A19).
+  citadas precisam ser `external`, e `reply` é obrigatório. É validação, e o núcleo impõe de
+  novo na execução (A19). Em gatilho `inbox_reply`, quem fixa a audiência é o executor, não
+  este campo (`spec-automacao.md`).
 - **Instruções não são segredo.** Quem tem `agent:read` as lê. A tela avisa para não pôr senha
-  nem chave nelas, e `validate.ts` recusa texto que pareça credencial (os mesmos padrões do
-  mascaramento de log do projeto).
+  nem chave nelas, e `validate.ts` recusa texto que pareça credencial, com `findCredentials`
+  de `src/lib/privacy/patterns.ts`.
+
+### Padrões de texto sensível (`src/lib/privacy/patterns.ts`)
+
+Arquivo **novo, do núcleo**, sem dependência de módulo nenhum. O logger do projeto **não**
+serve para isto: ele esconde campos pelo nome (`document`, `token`, `phone`), e
+`scrubMessage` só troca e-mails; nenhum dos dois acha CPF, cartão ou chave em texto livre
+(conferido em `src/lib/logger.ts` e `src/lib/observability.ts`).
+
+| Função | Acha | Quem usa |
+|---|---|---|
+| `findCredentials(text)` | Bloco de chave privada PEM, JWT, `Bearer` seguido de token, prefixos conhecidos de chave de API, endereço com `usuário:senha@`. Lista fechada no arquivo | `validate.ts` (instruções), importação de exemplos |
+| `findPersonalData(text)` | CPF e CNPJ com dígito verificador válido, cartão pelo algoritmo de Luhn, e-mail, telefone | `pii_flags` dos documentos da base e dos exemplos (só aviso) |
+| `maskSensitive(text)` | Troca por `[oculto]` o que `findCredentials` acha, mais CPF, CNPJ e cartão | A cópia **exibida** do conteúdo de execução (`spec-execucao.md`) |
+
+Regras: cada padrão tem teste com casos que batem e que não batem
+(`src/lib/privacy/patterns.test.ts`); expressão regular com limite de tamanho de entrada, para
+não travar em texto hostil; é detecção por padrão, **não** garantia, e a tela nunca diz "sem
+dado pessoal", só "nenhum sinal encontrado".
 
 ## Modelo de dados
 
@@ -154,6 +175,10 @@ criar -> draft --publicar--> published (v1) --editar rascunho--> published (v1, 
   `AGENT_DRAFT_CONFLICT` e não sobrescreve. Rascunho pode estar incompleto.
 - **Publicar** valida tudo (abaixo), cria a versão `n + 1`, aponta `active_version_id` e grava
   `agent.published` na auditoria, na mesma transação. O rascunho continua igual à versão nova.
+  Na mesma transação, todo gatilho armado cuja árvore contém este agente é conferido: alcance
+  maior pausa sempre; mudança de definição pausa quando quem publica **não** é o responsável
+  do gatilho, e atualiza o retrato quando é (A16 e A40, `spec-automacao.md`). A resposta traz
+  os gatilhos que pausaram e os que foram atualizados.
 - **Voltar a uma versão** copia a definição dela para o rascunho. Não reativa a versão antiga:
   volta a valer depois de publicada de novo, como versão nova. O histórico não tem buracos.
 - **Arquivar** tira o agente das listas de uso, pausa os gatilhos dele (`paused_reason =
@@ -177,6 +202,7 @@ criar -> draft --publicar--> published (v1) --editar rascunho--> published (v1, 
 | Ciclo de delegação (A9) | **recusa**, com o caminho (`A → B → A`) | recusa |
 | Profundidade da árvore acima de `AGENT_MAX_DEPTH` | recusa | recusa |
 | Regras de `audience = external` | recusa | recusa |
+| `reply.allowedLinkHosts` e `reply.allowedContacts`: host em ASCII, sem esquema, caminho nem porta; contato no formato normalizado; até 20 de cada | recusa | recusa |
 | `surfaces` com `trigger` e ferramenta `delete` na árvore | aviso ("sempre vai pedir aprovação de uma pessoa") | aviso |
 
 O ciclo é conferido no grafo **como ele está no banco na hora**, em transação com
@@ -231,7 +257,7 @@ export default defineAgent({
   `define-agent.ts` valida na subida: chave repetida, ferramenta inexistente ou ciclo derrubam a
   subida, com a mensagem do que está errado.
 - **Sem id de modelo** (A22). O modelo é escolhido em `/admin/agentes`, guardado na chave
-  `agents` de `platform_setting` (`{ codeAgents: { [key]: { modelRef, enabled } } }`). Sem
+  `agents` de `platform_setting` (`{ enabled, codeAgents: { [key]: { modelRef, enabled } } }`). Sem
   escolha, vale o modelo padrão da organização.
 - Aparece na lista da organização como **"do sistema"**: leitura, playground e uso; sem edição.
   O owner pode desligar um (`code_agents`) ou **copiar** para um agente da organização
@@ -287,15 +313,15 @@ Todas com `requireAuth`, `requireTenant`, contrato Zod em `src/lib/schemas/agent
 | `GET /api/agents/:id` | `agent:read` | Registro, rascunho e versão ativa. Sem `agent:manage`, sem o rascunho |
 | `PATCH /api/agents/:id` | `agent:manage` | Nome, descrição, slug |
 | `PUT /api/agents/:id/draft` | `agent:manage` | Salva o rascunho (com a conferência de conflito) |
-| `GET /api/agents/:id/publish/preview` | `agent:manage` | O que a tela mostra antes de publicar: campos alterados, alcance efetivo, gatilhos que pausariam (A16) e se o `definition_hash` já foi avaliado. Não grava nada |
-| `POST /api/agents/:id/publish` | `agent:manage` | Publica; devolve a versão e os gatilhos que pausaram (A16) |
+| `GET /api/agents/:id/publish/preview` | `agent:manage` | O que a tela mostra antes de publicar: campos alterados, alcance efetivo, gatilhos que pausariam e por quê (A16, A40) e se o `definition_hash` já foi avaliado. Não grava nada |
+| `POST /api/agents/:id/publish` | `agent:manage` | Publica; devolve a versão, os gatilhos que pausaram e os que tiveram o retrato atualizado (A16, A40) |
 | `GET /api/agents/:id/versions`, `GET …/versions/:versionId` | `agent:read` | Lista e detalhe |
 | `POST /api/agents/:id/versions/:versionId/restore` | `agent:manage` | Copia a versão para o rascunho |
 | `POST /api/agents/:id/duplicate` | `agent:manage` | Limite `agents` |
 | `POST /api/agents/:id/archive`, `…/restore` | `agent:manage` | Restaurar confere o limite `agents` |
 | `DELETE /api/agents/:id` | `agent:manage` | Com as condições de "Excluir" |
 | `GET /api/agents/:id/reach` | `agent:read` | Alcance efetivo do rascunho ou de uma versão |
-| `PUT /api/agents/:id/autonomy` (AG7; em agente de código, `PUT /api/agents/code/:key/autonomy`) | `requireOwner` + `confirmIdentity` | `autonomous_tools` e `auto_reply_allowed`. Só nomes de ferramenta `write` que estão no alcance da versão ativa. Auditoria `agent.autonomy_updated` |
+| `PUT /api/agents/:id/autonomy` (AG7; em agente de código, `PUT /api/agents/code/:key/autonomy`) | `requireOwner` + `confirmIdentity` | `autonomous_tools` e `auto_reply_allowed`. Só nomes de ferramenta `write` que estão no alcance da versão ativa. Lista que cresce pausa os gatilhos armados por outra pessoa (A40); a resposta diz quais. Auditoria `agent.autonomy_updated` |
 | `GET /api/agents/templates`, `POST /api/agents/templates/:id/copy` | `agent:manage` | Modelos da plataforma (AG6) |
 | `GET /api/agents/settings` | `agent:read` | O teto, sem quem aceitou o termo para quem não é owner |
 | `PUT /api/agents/settings` | `requireOwner`; `confirmIdentity` em tudo que **liga** ou alarga | Liga, desliga e muda o teto. Auditoria `agent.setting_updated` |
@@ -308,7 +334,7 @@ mesma regra do chat do `/admin`):
 | Rota | O que faz |
 |---|---|
 | `GET/POST /api/admin/agents`, `GET/PATCH/DELETE /api/admin/agents/:id`, `PUT …/draft`, `POST …/publish`, `GET …/versions*`, `POST …/versions/:versionId/restore` | Cadastro de modelos. Sem rota de execução |
-| `GET/PUT /api/admin/agents/config` | Interruptor da plataforma e os ajustes dos agentes em código (modelo e ligado) |
+| `GET/PUT /api/admin/agents/config` | Interruptor da plataforma (`agents.enabled`, ligado por padrão; é o freio de emergência, e onde ele age está em `spec-automacao.md`, "Interruptor da plataforma") e os ajustes dos agentes em código (modelo e ligado). Auditoria `agent.platform_switch` |
 | `GET /api/admin/agents/usage` | Execuções e custo por organização, lido em `withPlatformScope` |
 
 **Somente leitura (`read_only`):** entram em `OPEN_WHEN_READ_ONLY`, por método e caminho exatos:
@@ -325,11 +351,17 @@ Recursos novos em `statements` (`src/lib/auth/permissions.ts`):
 |---|---|---|---|---|
 | `agent:read` | Ver agentes, versões e as próprias execuções | sim | sim | sim |
 | `agent:run` | Usar agente no chat e no botão de ação | sim | sim | sim |
-| `agent:manage` | Criar, editar, publicar, playground, ver execuções da organização, exemplos e avaliação | sim | sim | não |
+| `agent:manage` | Criar, editar, publicar, playground, exemplos e avaliação; ver o **registro** das execuções da organização (quem, quando, ferramentas chamadas, desfecho, custo), **sem o conteúdo** (A41) | sim | sim | não |
 | `agent:arm` | Armar gatilho em seu nome e decidir as pendências dele | sim | sim | não |
 
 Papéis personalizados recebem qualquer uma. Teto, autonomia e resposta automática são
-`requireOwner`, fora do RBAC, como a gestão do chat.
+`requireOwner`, fora do RBAC, como a gestão do chat. O **conteúdo** das execuções de outra
+pessoa também: só o owner o lê (A41), porque ele guarda resultados de ferramenta obtidos com
+as permissões de quem rodou.
+
+**`agent:manage` não é pequeno.** Quem o tem escreve o que os agentes fazem. Por isso ele não
+basta para mudar o que roda em nome de outra pessoa (A40) nem para ler o que rodou com as
+permissões dela (A41). A tela de papéis diz isso ao lado da permissão.
 
 **O que a permissão não dá:** nenhuma delas alarga o que o agente faz. `agent:run` sem
 `customer:update` usa um agente que edita cliente e vê a ferramenta de edição sumir (A6).
@@ -363,7 +395,8 @@ com ids e enums, como o projeto exige: `agent.created`, `agent.published`, `agen
 `agent.restored`, `agent.deleted`, `agent.template_copied`, `agent.setting_updated`,
 `agent.autonomy_updated`, `agent.trigger_armed`, `agent.trigger_paused`,
 `agent.trigger_disarmed`, `agent.decision_confirmed`, `agent.decision_refused`,
-`agent.reply_enabled`, `agent.reply_disabled`, `agent.examples_exported`.
+`agent.reply_enabled`, `agent.reply_disabled`, `agent.examples_exported`,
+`agent.platform_switch`.
 
 Salvar rascunho não é auditado (é edição em curso); publicar é. O que o agente **faz** é
 auditado pela rota que a ferramenta chama, com `via = agent` e `via_id` da execução, e a tela

@@ -16,7 +16,8 @@
 | `ingest.ts` | O job de preparação de um documento |
 | `search.ts` | A busca: vetor da pergunta, consulta, corte e formato |
 | `reindex.ts` | Troca do modelo de vetores de uma base |
-| `pii.ts` | Varredura de padrões de dado pessoal, só para avisar |
+| `pii.ts` | Varredura de padrões de dado pessoal, só para avisar. Usa `findPersonalData` de `src/lib/privacy/patterns.ts` (núcleo, `spec-agente.md`) |
+| `extract-worker.ts` | O código de extração que roda fora da thread principal |
 | `limits.ts` | Constantes |
 
 A ferramenta fica no núcleo, em `src/lib/tools/catalog/conhecimento.ts`, e só fala com a rota,
@@ -57,7 +58,7 @@ Três tabelas de tenant, com `tenantPolicy()`, `enableRLS()` e `FORCE ROW LEVEL 
 | Coluna | Observações |
 |---|---|
 | `id`, `tenant_id` (`CASCADE`), `name` (único por organização), `description` | A descrição é o que o modelo lê para escolher a base |
-| `audience` | `internal` (só a equipe) ou `external` (pode ser usada em resposta a clientes). Mudar para `external` pede `confirmIdentity` |
+| `audience` | `internal` (só a equipe) ou `external` (pode ser usada em resposta a clientes). Mudar para `external` pede `confirmIdentity` e mostra os documentos sinalizados (abaixo, "Base que passa a responder a clientes") |
 | `embedding_model_ref` | `provedor:id` de um `ai_model` com `kind = embedding` e `dimensions = 1536` |
 | `embedding_next_model_ref` | Preenchido durante a troca de modelo (KB3) |
 | `status` | `ready`, `reindexing` |
@@ -76,7 +77,8 @@ Três tabelas de tenant, com `tenantPolicy()`, `enableRLS()` e `FORCE ROW LEVEL 
 | `error_code` | `NO_TEXT`, `TOO_LONG`, `UNSUPPORTED`, `BASE_FULL`, `EMBEDDING_FAILED`, `EXTRACT_FAILED` |
 | `content_hash` | SHA-256 do texto extraído: documento repetido na mesma base é recusado |
 | `chars`, `chunks`, `tokens` | |
-| `pii_flags` | text[]: padrões encontrados pela varredura (`cpf`, `cnpj`, `email`, `phone`). Só aviso |
+| `pii_flags` | text[]: padrões encontrados pela varredura (`cpf`, `cnpj`, `card`, `email`, `phone`). Não impede o uso interno |
+| `pii_confirmed_at`, `pii_confirmed_by` | Nulos até uma pessoa com `knowledge:manage` confirmar, documento por documento, que ele pode responder a clientes. **Documento com `pii_flags` e sem confirmação não entra na busca externa** |
 | `created_by`, `created_at`, `processed_at` | |
 
 ### `knowledge_chunk`
@@ -107,6 +109,13 @@ como qualquer tabela; restaurar exige a extensão no destino.
 | Texto por documento | `KNOWLEDGE_MAX_DOC_CHARS` (500.000) | Na ingestão: `TOO_LONG` |
 | Arquivo | `MAX_UPLOAD_MB` do projeto (10) e a cota `storage_mb` | `uploadFile` |
 | Bases por agente | 5 | `validate.ts` do agente |
+| Documentos preparados por dia, por organização | 200 (`limits.ts`) | Na criação do documento e no `retry`: passou, `KNOWLEDGE_DAILY_LIMIT` |
+| Troca de modelo de vetores | 1 por base a cada 24 horas | `POST …/reindex` |
+
+Os dois últimos existem porque o gasto com vetores **não** entra no teto mensal dos agentes
+(`agent_tenant_setting.monthly_budget_micro_usd`): a base funciona sem o módulo `agents`. Sem
+eles, enviar, apagar e reenviar documentos grandes gastaria sem nenhum teto da organização
+reagir. Acima deles valem o teto diário e a fatia por organização do item 2.
 
 Limite de plano ausente vale 0 (A35), lido por `src/lib/knowledge/limits.ts` (o módulo não
 depende do `usage-store.ts` dos agentes). A feature é `knowledge`.
@@ -123,17 +132,27 @@ Rota própria, que chama `uploadFile` com `owner_type = knowledge_document`. As 
 `/api/files*` passam a recusar esse `owner_type`: o arquivo de uma base só é lido por quem tem
 `knowledge:read`, pela rota da base. O documento nasce `pending`, e o job entra na fila.
 
-**Job `knowledge.ingest`** (`{ tenantId, documentId }`, em `withTenant`):
+**Job `knowledge.ingest`** (`{ tenantId, documentId }`). **Não roda dentro de uma transação:**
+cada leitura e cada gravação abre um `withTenant` curto; extração e chamada de vetores
+acontecem fora, sem conexão presa. Só o passo 7 é uma transação, e ela não espera ninguém.
 
 1. Marca `processing`. Documento que já está `ready` com o mesmo `content_hash` não é refeito.
 2. **Extrai o texto** (`extract.ts`). Texto, CSV e JSON: decodificação UTF-8, com a guarda de
    tamanho. PDF: por biblioteca a escolher na KB0 (o projeto **não tem** extração de PDF hoje;
    a escolha olha licença, tamanho, se roda no Node sem binário nativo e se resiste a PDF
-   malicioso). PDF sem texto: `NO_TEXT`. A extração roda com limite de tempo e de memória.
+   malicioso). PDF sem texto: `NO_TEXT`. **A extração de PDF nunca roda na thread principal:**
+   roda em worker thread (`resourceLimits`, com teto de memória) ou em processo filho, e quem
+   chamou a encerra à força (`terminate` ou `kill`) passado o limite de tempo. Um temporizador
+   no mesmo processo não interrompe código síncrono, e com `JOBS_MODE=inline` esse processo é
+   o servidor web: um PDF malformado pararia o atendimento de todas as organizações. Estouro de
+   tempo ou de memória vira `EXTRACT_FAILED`, sem nova tentativa automática.
 3. **Normaliza:** espaços, quebras, caracteres de controle fora.
-4. **Varre padrões de dado pessoal** (`pii.ts`) e grava `pii_flags`. Não bloqueia. Em base
-   `external`, documento com sinal fica `pending` até quem enviou confirmar na tela ("este
-   documento parece ter dados pessoais e a base responde a clientes").
+4. **Varre padrões de dado pessoal** (`pii.ts`) e grava `pii_flags`. Não bloqueia a
+   preparação: o documento fica `ready` e a equipe pode usá-lo. Mas documento com sinal **não
+   entra na busca externa** até alguém com `knowledge:manage` confirmar na tela ("este
+   documento parece ter dados pessoais e a base responde a clientes"), o que grava
+   `pii_confirmed_at`. A regra é do documento, não do momento do envio: vale igual para o que
+   já estava na base quando ela virou `external`.
 5. **Divide em trechos** (`chunk.ts`): divisão recursiva por parágrafo, linha, frase e palavra,
    com 1.600 caracteres por trecho e 200 de sobreposição. CSV: por linhas, repetindo o
    cabeçalho em cada trecho. JSON: por elemento de primeiro nível. Os números são ponto de
@@ -180,6 +199,19 @@ embedModel(input: {
 - **Dentro dos tetos:** teto diário e fatia por organização do item 2. Vetores de documento
   rodam em job, e teto estourado deixa o documento `pending` para a próxima janela.
 
+### Base que passa a responder a clientes
+
+Mudar `audience` de `internal` para `external` (`PATCH`, com `confirmIdentity`) é o momento em
+que conteúdo escrito para a equipe passa a poder sair para quem escrever ao número.
+
+- A tela mostra antes: "tudo nesta base pode ser lido por quem escrever ao número", a
+  contagem de documentos e a lista dos que têm `pii_flags`.
+- Os sinalizados **ficam fora da busca externa**, um por um, até `POST
+  /api/knowledge/documents/:id/confirm-pii`. Não há "confirmar todos".
+- A varredura é por padrão e não vê nome, endereço nem dado sensível escrito por extenso. Por
+  isso o aviso é sobre a base inteira, e não só sobre os sinalizados.
+- A volta (`external` para `internal`) vale na busca seguinte e não pede senha.
+
 Um modelo por base. Bases diferentes podem ter modelos diferentes. Modelo desligado no catálogo
 deixa a base legível e sem busca (`KNOWLEDGE_MODEL_UNAVAILABLE`), até a troca de modelo.
 
@@ -188,19 +220,27 @@ deixa a base legível e sem busca (`KNOWLEDGE_MODEL_UNAVAILABLE`), até a troca 
 `GET /api/knowledge/search?q&baseIds&limit`, com `requirePermission("knowledge:read")`, 60 por
 minuto por pessoa, `q` até 500 caracteres.
 
-1. **Bases:** as pedidas ∩ as da organização. Com principal de agente, ∩ as da versão
-   (`principal.run.knowledgeBaseIds`). Com `principal.run.audience = external`, só as
-   `external`. Sobrou
-   nada: resposta vazia, sem chamar o provedor.
+1. **Bases:** as pedidas ∩ as da organização. **Havendo `principal.run`, qualquer que seja a
+   origem** (`via: "agent"`, ou `via: "assistant"` no agente dentro do chat), ∩
+   `principal.run.knowledgeBaseIds`; **lista vazia significa nenhuma base**, não todas. Com
+   `principal.run.audience = external`, só as `external`. Sobrou nada: resposta vazia, sem
+   chamar o provedor. Sem `principal.run` (o chat sem agente, o MCP), valem as que a pessoa
+   pode ler.
 2. **Vetor da pergunta:** `embedModel` com `kind = "query"`, uma vez por modelo distinto entre
-   as bases (quase sempre um).
-3. **Consulta**, em `withTenant`, sempre com o filtro da base **antes** da comparação:
+   as bases (quase sempre um). É gerado **antes** da consulta, fora de transação.
+3. **Consulta**, em um `withTenant` que só faz a consulta, sempre com o filtro da base
+   **antes** da comparação. Com audiência `external`, entra mais um filtro: só trecho de
+   documento sem `pii_flags` ou com `pii_confirmed_at` (junção com `knowledge_document`):
 
    ```sql
    SELECT id, base_id, document_id, seq, content, meta,
           embedding <=> $1 AS distance
    FROM knowledge_chunk
    WHERE base_id = ANY($2) AND model_ref = $3
+     AND ($5 = false OR document_id IN (            -- $5: audiência externa
+           SELECT id FROM knowledge_document
+           WHERE base_id = ANY($2)
+             AND (pii_flags = '{}' OR pii_confirmed_at IS NOT NULL)))
    ORDER BY embedding <=> $1
    LIMIT $4;
    ```
@@ -253,8 +293,8 @@ Em `src/lib/tools/catalog/conhecimento.ts`, conjunto `conhecimento` (Impacto no 
 
 ## Troca do modelo de vetores (KB3, A29)
 
-`POST /api/knowledge/bases/:id/reindex`, corpo `{ modelRef }`, com `knowledge:manage`. A tela
-mostra antes a estimativa de tokens e de custo.
+`POST /api/knowledge/bases/:id/reindex`, corpo `{ modelRef }`, com `knowledge:manage`, no
+máximo uma por base a cada 24 horas. A tela mostra antes a estimativa de tokens e de custo.
 
 1. A base vira `reindexing`, com `embedding_next_model_ref`.
 2. O job `knowledge.reindex` preenche `embedding_next` em lotes, retomável (só os nulos).
@@ -281,6 +321,7 @@ Uma busca nunca compara vetores de dois modelos: o filtro por `model_ref` garant
   Vetores não são exportados: são derivados.
 - **Pedido de um titular:** o Bizu não sabe em que documento uma pessoa aparece. A tela de
   bases tem busca por texto exato nos trechos, para o controlador achar e excluir o documento.
+  A busca é `POST`, com o texto no corpo: nome ou CPF de titular não vai para a URL.
   O guia de LGPD (`docs/context/lgpd.md`) passa a dizer isso.
 - **Quem envia o conteúdo ao provedor:** o texto de cada trecho vai ao provedor de vetores na
   ingestão, e os trechos devolvidos vão ao provedor do modelo na resposta. O termo dos agentes
@@ -291,20 +332,21 @@ Uma busca nunca compara vetores de dois modelos: o filtro por `model_ref` garant
 ## Rotas
 
 `requireAuth`, `requireTenant`, Zod em `src/lib/schemas/knowledge.ts`, `sameOrigin`,
-`blockWhileImpersonating` nas mutações. Com `KNOWLEDGE_ENABLED` diferente de `true`, 404.
+`blockWhileImpersonating` nas mutações e na busca de titular. Com `KNOWLEDGE_ENABLED` diferente
+de `true`, 404.
 
 | Rota | Permissão | O que faz |
 |---|---|---|
 | `GET /api/knowledge/bases` | `knowledge:read` | Lista. **Na lista positiva de ferramentas** |
 | `POST /api/knowledge/bases` | `knowledge:manage` | Cria; escolhe o modelo de vetores |
-| `GET/PATCH/DELETE /api/knowledge/bases/:id` | `knowledge:read`; `knowledge:manage` | `audience = external` pede `confirmIdentity` |
+| `GET/PATCH/DELETE /api/knowledge/bases/:id` | `knowledge:read`; `knowledge:manage` | `audience = external` pede `confirmIdentity` e devolve os documentos sinalizados, que ficam fora da busca externa |
 | `GET /api/knowledge/bases/:id/documents` | `knowledge:read` | Com estado e erro |
 | `POST /api/knowledge/bases/:id/documents` | `knowledge:manage`, 20 por minuto | Arquivo ou texto |
 | `GET /api/knowledge/documents/:id` | `knowledge:read` | Dados e os trechos, paginados |
 | `GET /api/knowledge/documents/:id/file` | `knowledge:read` | O arquivo original |
 | `POST /api/knowledge/documents/:id/retry`, `…/confirm-pii` | `knowledge:manage` | |
 | `DELETE /api/knowledge/documents/:id` | `knowledge:manage` | Aberta em `read_only` |
-| `GET /api/knowledge/bases/:id/find?text=` | `knowledge:manage` | Busca por texto exato nos trechos (LGPD) |
+| `POST /api/knowledge/bases/:id/find` | `knowledge:manage` | Busca por texto exato nos trechos (LGPD). Corpo `{ text }`, `Cache-Control: no-store`. Não altera nada; é `POST` para o texto não ir para a URL |
 | `POST /api/knowledge/bases/:id/reindex`, `…/reindex/cancel` | `knowledge:manage` | KB3 |
 | `GET /api/knowledge/search` | `knowledge:read`, 60 por minuto | **Na lista positiva de ferramentas** |
 | `GET /api/knowledge/options` | `knowledge:manage` | Modelos de vetores disponíveis |

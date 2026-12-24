@@ -11,8 +11,8 @@
 |---|---|---|---|
 | Lista de agentes | `/app/agentes` | `agent:read` | AG1 |
 | Editor do agente (definição, teste, versões, gatilhos, exemplos, avaliação, execuções) | `/app/agentes/:id` | `agent:read`; edição com `agent:manage` | AG1 em diante |
-| Execuções da organização | `/app/agentes/execucoes` | `agent:read` (as próprias) ou `agent:manage` (todas) | AG2 |
-| Detalhe de uma execução | `/app/agentes/execucoes/:runId` | idem | AG2 |
+| Execuções da organização | `/app/agentes/execucoes` | `agent:read` (as próprias) ou `agent:manage` (o registro de todas, sem conteúdo) | AG2 |
+| Detalhe de uma execução | `/app/agentes/execucoes/:runId` | idem; o **conteúdo** só para a pessoa da execução e para o owner (A41) | AG2 |
 | Em meu nome (gatilhos, execuções, decisões) | `/app/agentes/em-meu-nome` | `agent:arm` | AG7 |
 | Modelos da plataforma | `/app/agentes/modelos` | `agent:manage` | AG6 |
 | Configuração (ligar, teto, gasto, resposta automática) | `/app/configuracoes/agentes` | owner | AG1, AG7, AG8 |
@@ -70,7 +70,7 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
 | Sub-agentes | Agentes publicados, com apelido e descrição; o editor mostra a árvore e recusa ciclo na hora |
 | Limites | Passos, custo máximo, tempo |
 | Onde roda | Chat, ação na tela, gatilho; "com quem fala" (equipe ou clientes) |
-| Resposta a clientes | Só em `external`: identificação obrigatória, domínios de link permitidos, tamanho máximo |
+| Resposta a clientes | Só em `external`: identificação obrigatória, endereços permitidos (um host por linha, sem `https://`), contatos permitidos (telefones, e-mails, CPF, CNPJ e chaves Pix que a resposta pode citar), tamanho máximo. A tela explica: "o que não estiver nestas listas não é enviado; a conversa passa para uma pessoa" |
 
 - **Barra de versões** no topo: "rascunho com mudanças não publicadas", versão ativa, botão
   **Publicar** (abre o resumo: o que mudou, o alcance efetivo, os gatilhos que vão pausar e o
@@ -100,7 +100,10 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
   passos, custo, situação.
 - Detalhe: a árvore de execuções (raiz e sub-agentes), a linha do tempo de passos com duração e
   custo, o conteúdo de cada passo enquanto não foi podado ("conteúdo removido após 30 dias"
-  depois), o motivo de parada e os links para o que a auditoria registrou.
+  depois), o motivo de parada e os links para o que a auditoria registrou. Para quem não é a
+  pessoa da execução nem o owner, o lugar do conteúdo mostra "o conteúdo desta execução só é
+  visível para `<pessoa>` e para o owner" (A41). A pessoa e o owner têm "Apagar conteúdo
+  agora".
 - Execução de **modo chat**: só os números. A tela diz "o conteúdo fica na conversa de quem a
   teve".
 
@@ -109,9 +112,15 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
 - **Aba Gatilhos:** lista, situação (armado, pausado com o motivo, desarmado), responsável,
   próxima execução, última situação. Criar pede o tipo (agenda, evento, resposta automática).
 - **Armar** abre um diálogo em três partes: o alcance efetivo; o que roda sozinho e o que vai
-  para a sua fila; a frase de responsabilidade e o campo de senha.
+  para a sua fila; a frase de responsabilidade e o campo de senha. Ao **armar de novo** depois
+  de uma pausa, o diálogo mostra também o que mudou desde o retrato anterior (instruções,
+  exemplos, modelo, bases, sub-agentes, autonomia) e quem mudou.
+- **Pausa por mudança de outra pessoa (A40):** antes de publicar, de mexer em exemplo aprovado
+  ou de liberar autonomia, a tela avisa "isto pausa o gatilho de `<pessoa>`". Depois, o
+  responsável e o owner veem o aviso na lista, com o motivo e o atalho para armar de novo.
 - **Autonomia** (só owner): lista das ferramentas de escrita do alcance, cada uma com um
-  interruptor e a explicação do risco; salvar pede senha.
+  interruptor e a explicação do risco; salvar pede senha. Liberar mais uma ferramenta em agente
+  com gatilho de outra pessoa mostra antes quais gatilhos pausam.
 - **Em meu nome:** três blocos. Decisões pendentes (cartões iguais aos da conversa, com o
   agente, o gatilho, o que disparou e o prazo); gatilhos que armei; execuções recentes.
 - **Decisão vencida** aparece como vencida, com o que teria sido feito.
@@ -123,7 +132,9 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
 - Ligar e desligar, com o termo. Desligar é um clique e funciona em somente leitura.
 - Teto: conjuntos, criar e editar, pedir exclusão, dados de clientes, automação, resposta
   automática. Cada um que liga pede senha.
-- Gasto: teto mensal, uso do mês contra os limites do plano, por agente.
+- Gasto: teto mensal, uso do mês contra os limites do plano, por agente. A tela diz que o teto
+  mensal cobre execuções, playground e avaliação, e que vetores da base de conhecimento ficam
+  fora, com limite diário próprio.
 - Resposta automática: números, o agente de cada um, situação, e o atalho para armar.
 - Agentes do sistema: ligar e desligar cada um.
 
@@ -132,7 +143,11 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
 - **Lista de bases:** nome, descrição, com quem pode ser usada, documentos, situação.
 - **Base:** documentos com situação (na fila, processando, pronto, falhou com o motivo em
   português e o botão de tentar de novo), envio por arrastar ou por texto, e o aviso de dado
-  pessoal quando a varredura acha sinal.
+  pessoal quando a varredura acha sinal. Em base que responde a clientes, o documento
+  sinalizado mostra "fora das respostas a clientes" e o botão de confirmar, um por um.
+- **Passar a base para "responde a clientes":** diálogo com a frase "tudo nesta base pode ser
+  lido por quem escrever ao número", a lista dos documentos sinalizados (que ficam de fora até
+  a confirmação de cada um) e o campo de senha.
 - **Testar busca:** um campo que roda a busca e mostra os trechos com a relevância. É como o
   owner descobre se a base responde.
 - **Documento:** os trechos, o arquivo original e excluir.
@@ -153,7 +168,10 @@ Duas colunas no computador: à esquerda a definição, à direita o teste. No ce
   não roda no `/admin`. A tela diz "copie para uma organização de teste para experimentar".
 - Agentes do sistema: lista dos definidos em código, modelo escolhido e ligado ou desligado.
 - Uso: execuções e custo por organização e por dia, contra o teto diário do item 2.
-- Interruptor geral da plataforma.
+- Interruptor geral da plataforma: o freio de emergência. Desligar pede confirmação e diz o
+  que para ("nenhum agente roda em nenhuma organização; cadastro e leitura continuam").
+  Enquanto desligado, `/app/agentes` mostra o aviso "os agentes estão temporariamente
+  desligados pela plataforma".
 
 ## Estados e acessibilidade
 

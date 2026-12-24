@@ -133,7 +133,7 @@ agentes, sempre em simulação.
 | RF-10 | Um agente delega a sub-agentes; o sub-agente nunca tem acesso maior que o do pai; profundidade, quantidade e gasto da árvore são limitados; ciclo é recusado ao salvar | Must |
 | RF-11 | A pessoa escolhe um agente publicado ao abrir uma conversa no chat; as regras do chat (clique em toda escrita, conversa privada, cota de mensagens) continuam valendo | Must |
 | RF-12 | Um botão em uma tela dispara um agente com o contexto daquela tela e mostra a resposta | Must |
-| RF-13 | Um agente roda sem pessoa, por agenda ou por evento, em nome de um **responsável nomeado**; se o responsável sai da equipe ou perde a permissão, o gatilho pausa | Must (decisões PA2 e PA4) |
+| RF-13 | Um agente roda sem pessoa, por agenda ou por evento, em nome de um **responsável nomeado**; se o responsável sai da equipe ou perde a permissão, ou se outra pessoa muda o que o agente faz (PA9), o gatilho pausa | Must (decisões PA2 e PA4) |
 | RF-14 | Sem pessoa, toda escrita vira uma decisão pendente para o responsável; o owner pode liberar, por agente e com senha, quais ferramentas de escrita rodam sozinhas | Must (decisão PA5) |
 | RF-15 | Exclusão nunca roda sozinha: sempre pede o clique de uma pessoa | Must |
 | RF-16 | Com a resposta automática ligada pelo owner em um número, o agente responde em texto a quem escreveu, dentro das travas da SPEC, e passa a conversa para uma pessoa quando não deve responder | Must (decisão PA3) |
@@ -246,6 +246,18 @@ Respondidas em 2026-12-24.
   Bizu.
 - **PA8. Vetores também pelo OpenRouter**, além de OpenAI e Google diretos. Muda uma costura
   escrita na spec do chat ("Impacto no assistente de chat").
+
+Respondidas em 2026-12-24, depois da revisão de segurança do desenho (`spec.md`, "Revisão de
+segurança do desenho"). Nas três, a opção mais restritiva:
+
+- **PA9. O gatilho pausa quando outra pessoa muda o que o agente faz.** Instruções, exemplos,
+  modelo, bases, sub-agentes e o que roda sozinho: se quem mudou não é o responsável, o gatilho
+  para até ele armar de novo. Não basta avisar.
+- **PA10. O conteúdo de uma execução só é lido por quem a rodou e pelo owner.** Quem administra
+  agentes vê o registro (quem, quando, ferramentas, desfecho, custo), sem o conteúdo.
+- **PA11. A resposta automática só cita os contatos de uma lista.** Telefone, e-mail, CPF, CNPJ
+  e chave Pix fora da lista do agente barram a mensagem e passam a conversa para uma pessoa,
+  como já acontecia com link de domínio não permitido.
 
 ## Perguntas em aberto
 

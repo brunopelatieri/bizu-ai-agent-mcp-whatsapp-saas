@@ -1,7 +1,10 @@
 # SPEC: Agentes do Bizu (índice)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PA1 a PA8
-  do PRD). A revisão de segurança do desenho **ainda não foi feita** (recomendada antes da AG2)
+- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PA1 a
+  PA11 do PRD)
+- **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que
+  escreveu. 19 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança
+  do desenho"
 - **PRD:** `docs/specs/agentes/prd.md`
 - **Data:** 2026-12-24
 - **Programa:** item 3 de 4. Depende do item 1 (`docs/specs/mcp/`, núcleo de ferramentas) e do
@@ -111,6 +114,9 @@ Pontos de contato fora das pastas dos módulos (cada um é uma linha a tirar na 
 | Planos | `src/lib/billing/limits.ts`, seed | Features e limites novos (A35) |
 | Auditoria | `src/lib/audit.ts` | Ações `agent.*` e `knowledge.*` na união `AuditAction` |
 | LGPD | `src/lib/lgpd/agent-data.ts` (novo, **do núcleo**), `export.ts`, `deletion.ts` | Exportar, apagar e podar as tabelas novas, com os módulos desligados ou apagados (A34) |
+| Exclusão de cliente, de conversa e retenção | `src/lib/tenant/customer-deletion.ts`, `src/lib/inbox/privacy.ts`, `src/lib/inbox/retention.ts` | Chamam `purgeRunContentFor`, de `agent-data.ts`, na mesma transação: o conteúdo de execução ligado à conversa ou ao cliente sai junto (`spec-seguranca.md`) |
+| Padrões de texto sensível | `src/lib/privacy/patterns.ts` (novo, **do núcleo**) | `findCredentials`, `findPersonalData` e `maskSensitive`, usados pelos três módulos (`spec-agente.md`) |
+| Guardas de conta | `src/api/auth.ts`, `src/api/permissions.ts` | As barreiras de `requireAuth` e `requireTenant` ficam chamáveis fora do middleware, para `assertResponsible` usar as mesmas (`spec-automacao.md`) |
 | Menus | `src/lib/constants/app-nav.ts`, `admin-nav.ts` | "Agentes" e "Conhecimento" |
 | Rotas de tela | `src/routes.ts` | As páginas novas |
 | Banco | `docker-compose.yml`, `docker/compose.prod.yml`, `docker/postgres/init.sql`, CI | Imagem com pgvector e `CREATE EXTENSION vector` (KB0) |
@@ -147,7 +153,10 @@ interativas simultâneas por pessoa; 4 execuções sem pessoa simultâneas por o
 de 1.600 caracteres com sobreposição de 200; 6 trechos por busca (máximo 12); 8 exemplos e
 6.000 caracteres de exemplos nas instruções; 200 casos por avaliação, 2 em paralelo; 5 bases
 por agente; 5 continuações por execução; 5 execuções aguardando decisão por gatilho; na
-resposta automática, 6 passos, 60 segundos e 30 respostas por minuto por organização.
+resposta automática, 6 passos, 60 segundos, 30 respostas por minuto por organização, 12
+execuções por conversa por hora e 40 por dia, e 20 endereços e 20 contatos permitidos por
+agente; na base de conhecimento, 200 documentos preparados por dia por organização e uma
+troca de modelo de vetores por base a cada 24 horas.
 
 ## Decisões
 
@@ -170,11 +179,11 @@ O que **não** se discute de novo sem motivo novo. `PAn` é decisão do propriet
 | A13 | No playground e na avaliação, ferramenta que não é de leitura roda em **simulação** (`dryRun` no núcleo); o modo real é escolha da pessoa, a cada sessão | Testar não pode alterar cadastro; a simulação é do núcleo para valer em todo consumidor | Simular no módulo, depois de `runTool` |
 | A14 | Com pessoa, toda escrita pede clique e toda exclusão pede aprovação, como no chat (PC9, D31) | Mesmo motivo: texto de terceiros lido na execução não pode gravar sozinho | Seguir a matriz de confirmação do MCP |
 | A15 | Sem pessoa, toda escrita vira decisão pendente do responsável. O owner libera, por agente e com senha, as ferramentas `write` que rodam sozinhas; `configure` e `delete` nunca (PA5) | Seguro por padrão, e a automação que o owner quer continua possível | Sempre fila; criar e acrescentar sempre soltos |
-| A16 | O gatilho roda a versão publicada ativa. Versão nova com **alcance maior** que o visto ao armar pausa o gatilho até alguém armar de novo | Publicar não pode alargar em silêncio o que roda sozinho | Gatilho preso a uma versão; gatilho que segue qualquer versão |
+| A16 | O gatilho roda a versão publicada ativa. Versão nova com **alcance maior** que o visto ao armar pausa o gatilho até alguém armar de novo, seja quem for que publicou. Mudança sem alcance maior segue a A40 | Publicar não pode alargar em silêncio o que roda sozinho | Gatilho preso a uma versão; gatilho que segue qualquer versão |
 | A17 | Não há barramento de eventos. Evento de agente é uma lista fechada em código (`defineAgentEvent`); o ponto do produto chama `emitAgentEvent`, que só enfileira | O projeto não tem barramento (conferido); criar um é outra feature | LISTEN/NOTIFY genérico; webhooks internos |
 | A18 | A resposta automática **não é ferramenta**. O texto final da execução é entregue pelo executor, depois das travas, à conversa que disparou o gatilho (PA3) | O modelo não escolhe destino nem quantas vezes envia; a D11 do MCP continua inteira | Ferramenta `responder_conversa` |
-| A19 | Execução que fala com terceiro (`audience = external`) só recebe ferramenta marcada `external` no registro. Na primeira versão, só a busca em base marcada para clientes | Quem escreve é um estranho; ferramenta de cadastro nessa execução é vazamento à espera de um pedido | Filtrar a saída; confiar nas instruções |
-| A20 | O conteúdo da execução (entrada, saída, argumentos, texto dos passos) é guardado com prazo curto. Em modo chat não é guardado: fica na conversa, que é privada (C18) | Sem conteúdo não há como depurar nem avaliar um agente; com conteúdo eterno, vira depósito de dado pessoal | Só metadados; conteúdo sem prazo |
+| A19 | Execução que fala com terceiro (`audience = external`) só recebe ferramenta marcada `external` no registro. Na primeira versão, só a busca em base marcada para clientes. Em gatilho `inbox_reply`, a audiência é imposta pelo executor, não lida da versão | Quem escreve é um estranho; ferramenta de cadastro nessa execução é vazamento à espera de um pedido | Filtrar a saída; confiar nas instruções |
+| A20 | O conteúdo da execução (entrada, saída, argumentos, texto dos passos) é guardado com prazo curto, mascarado, e sai junto com a conversa ou o cliente a que se refere. Em modo chat não é guardado: fica na conversa, que é privada (C18). Quem o lê: A41 | Sem conteúdo não há como depurar nem avaliar um agente; com conteúdo eterno, vira depósito de dado pessoal | Só metadados; conteúdo sem prazo |
 | A21 | O agente conversa no mesmo `ai_thread` do chat, com uma coluna `agent_id`. O motor do turno continua sendo o do chat | Uma só tela de conversa, uma só regra de privacidade e de cota | Tabela de conversa própria |
 | A22 | Agente em código é `defineAgent`, sem id de modelo (C4). O modelo é escolhido em `/admin/agentes` | Modelos mudam todo mês; trocar não pode exigir deploy | Id de modelo no código ou em variável |
 | A23 | Modelo da plataforma é uma linha de `agent` com `tenant_id` nulo. A cópia é da organização e não se atualiza sozinha | Simples de entender; atualização automática mudaria o comportamento sem o owner ver | Agente compartilhado, lido por todas as organizações |
@@ -194,6 +203,9 @@ O que **não** se discute de novo sem motivo novo. `PAn` é decisão do propriet
 | A37 | Gestão de agentes nunca é ferramenta: nenhum agente cria ou edita agente, arma gatilho, muda autonomia, mexe em base de conhecimento ou decide pendência | Um agente que se reconfigura não tem teto | Ferramentas de gestão com confirmação |
 | A38 | O que é copiado de referência entra com origem e licença em `spec-referencias.md`; nada de pasta `ee/` do Mastra nem de `showcase/` do CopilotKit | Licença | – |
 | A39 | **Só a execução raiz grava.** Sub-agente recebe apenas ferramenta de leitura, em todos os modos, também com autonomia liberada | Uma escrita no filho pediria um clique no meio da delegação, com duas execuções suspensas; e fecha a escalada por delegação | Filho com escrita e suspensão aninhada |
+| A40 | **O gatilho guarda o retrato do que o responsável viu ao armar**, além do alcance: a definição da árvore, os exemplos aprovados e o que roda sozinho. Mudança feita **por outra pessoa** pausa o gatilho; feita pelo próprio responsável, atualiza o retrato. Conferido no ato e antes de cada execução (PA9) | Quem tem `agent:manage` escreve o que o agente faz; sem isso, escreveria o que roda com as permissões de outro, e a auditoria mostraria o outro | Só avisar o responsável; pausar em toda mudança, também nas dele |
+| A41 | **O conteúdo de uma execução só é lido pela pessoa da execução e pelo owner.** Quem tem `agent:manage` vê o registro (quem, quando, ferramentas, desfecho, custo), sem conteúdo. Vale para promover a exemplo e para o conteúdo dos casos de avaliação (PA10) | O conteúdo guarda resultados de ferramenta obtidos com as permissões de quem rodou; abri-lo a quem administra agentes furaria o RBAC e a visibilidade por pessoa da caixa de entrada | Abrir a `agent:manage`; abrir passo a passo conforme a permissão de quem lê |
+| A42 | **A resposta automática só cita endereços e contatos de uma lista.** Host por igualdade em `reply.allowedLinkHosts`; telefone, e-mail, CPF, CNPJ e chave Pix em `reply.allowedContacts`. A regra do que é endereço e contato é de código, testada, e na dúvida recusa (PA11) | É o golpe mais simples contra um agente que fala com clientes: convencê-lo a mandar pagar ou ligar em outro lugar. O WhatsApp transforma domínio sem `https://` em link | Aceitar telefone, e-mail e Pix como risco da organização |
 
 ## Impacto no MCP
 
@@ -317,12 +329,62 @@ repete.
 
 **Releitura de consistência:** feita em 2026-12-24 por um leitor independente (subagente), sobre
 os onze arquivos e os trechos "(agentes)" das specs vizinhas. Apontou 5 contradições, 10
-lacunas e pontos menores; todos foram tratados no texto. Não substitui a revisão de segurança
-do desenho, que não foi feita.
+lacunas e pontos menores; todos foram tratados no texto.
+
+**Revisão de segurança do desenho:** feita em 2026-12-24 (seção abaixo). Conferiu no código,
+além do que está acima: que o logger só esconde campos por nome e `scrubMessage` só troca
+e-mails (`src/lib/logger.ts`, `src/lib/observability.ts`); as barreiras de `requireAuth` e
+`requireTenant` (`EMAIL_NOT_VERIFIED`, telefone por `teamPhoneGatePasses`,
+`TENANT_2FA_REQUIRED`, `TENANT_SUSPENDED`); que `evaluateLimit` trata ausente como ilimitado;
+que `queueMessage` hoje assume a conversa sem dono; e os nomes das funções de exclusão de
+conversa e de cliente (`purgeCustomerContacts`, `purgeTeamCustomerContacts`, `deleteCustomerIn`,
+`runRetention`). **Não cobriu:** `docs/specs/mcp/spec-autorizacao.md` (OAuth), a adequação
+jurídica dos termos e as afirmações externas de `spec-referencias.md`. Depois das correções
+**não houve segunda releitura independente**.
 
 **Não conferido:** se existe imagem do pgvector 1.0.0 para o Postgres 16 (QA4); a biblioteca de
 extração de PDF e a licença dela; o comportamento real do AI SDK na versão que for instalada
 (lista de AG0); o custo e o tempo reais da busca exata com 20.000 trechos (lista de KB0).
+
+## Revisão de segurança do desenho
+
+Feita em 2026-12-24, depois da primeira versão desta spec, por um modelo diferente do que a
+escreveu (classe Opus, só leitura). Ele recebeu os onze arquivos, os trechos "(agentes)" das
+specs do MCP e do chat e o código real das guardas, e não as conclusões de quem escreveu.
+Resultado: nenhum achado crítico, 1 alto, 9 médios e 9 baixos. Os dez mais graves foram
+relidos no texto antes da correção; o S5, também no código. Três viraram decisão do
+proprietário (PA9 a PA11).
+
+A leitura geral: a base do desenho se sustenta (principal de uma pessoa, acesso por
+interseção, só a raiz grava, saída fora das ferramentas). O ponto fraco era a automação: o
+gatilho conferia **quais ferramentas** mudaram, e não o que o agente foi mandado fazer, com
+quem fala, nem o que passou a rodar sozinho.
+
+| # | Gravidade | Achado | Tratado em |
+|---|---|---|---|
+| S1 | alta | Quem tem `agent:manage` mudava instruções, exemplos, modelo ou bases, e o gatilho seguia rodando em nome do responsável | A40 (PA9); `spec-automacao.md` ("Armar") |
+| S2 | média | Na resposta automática a audiência vinha da versão ativa: uma versão `internal` responderia ao cliente com base interna | A19; `spec-execucao.md` ("Acesso"), `spec-automacao.md` (travas de antes) |
+| S3 | média | `agent:manage` lia, no registro, resultados obtidos com as permissões de outra pessoa | A41 (PA10); `spec-execucao.md` ("Conteúdo e retenção") |
+| S4 | média | Autonomia liberada depois de armar passava a valer sem novo aceite do responsável | A40; `armed_autonomous` |
+| S5 | média | O "mascaramento de log" citado não existe para texto livre, e mascarar os argumentos quebraria a confirmação | `src/lib/privacy/patterns.ts`; `agent_run_step.pending_args` |
+| S6 | média | Mensagem de cliente sobrevivia no registro de execuções à exclusão da conversa | `spec-seguranca.md` ("Ciclo de vida"); `subject` obrigatório |
+| S7 | média | Um contato consumia a cota e o orçamento escrevendo sem parar; poucas recusas do provedor pausavam o número | Teto de execuções por conversa; o que soma em `consecutive_failures` |
+| S8 | média | "O job roda em `withTenant`" seguraria uma transação por até 300 segundos | `spec-execucao.md` ("O laço"); `agent.run` e `knowledge.ingest` |
+| S9 | média | Base interna virava externa sem revisar documentos já sinalizados | `pii_confirmed_at`; filtro na busca externa |
+| S10 | média | A conferência do responsável não citava e-mail, telefone nem 2FA, e não exigia owner na resposta automática | `assertResponsible` |
+| S11 | baixa | Pendência continuava confirmável depois de pausar, desarmar ou arquivar | Cancelamento na mesma transação; conferência no clique |
+| S12 | baixa | Extração de PDF com "limite de tempo e de memória", sem isolamento | Worker thread ou processo filho; KB0, item 5 |
+| S13 | baixa | A mensagem de passagem podia sair sem identificação e depois de uma atendente responder | `spec-automacao.md` ("Envio" e "Passar para uma pessoa") |
+| S14 | baixa | A trava de links não definia o que é um endereço; telefone, e-mail e Pix ficavam fora | A42 (PA11); `reply/outbound-text.ts` |
+| S15 | baixa | Senha e dado de titular em rotas `GET` | Exportação e busca de titular viram `POST` |
+| S16 | baixa | O interruptor geral da plataforma não aparecia em nenhuma trava | `spec-automacao.md` ("Interruptor da plataforma") |
+| S17 | baixa | Contradição sobre sessão personificada ler conteúdo | Bloqueio também nas leituras |
+| S18 | baixa | O filtro de bases não pegava o agente dentro do chat, e lista vazia não estava definida | `spec-conhecimento.md` ("Busca", passo 1) |
+| S19 | baixa | Vetores ficavam fora do teto mensal sem que isso fosse dito | Soma por propósito; limites diários da base |
+
+O que a revisão apontou e **não** virou mudança: a política de fila do pg-boss para o
+`singletonKey` (entrou como pergunta no item 7 da AG0) e a lista `OPEN_WHEN_READ_ONLY` por
+prefixo, que a spec do chat já troca por método e caminho exatos.
 
 ## Atualização de contexto
 
@@ -331,6 +393,8 @@ Quando o código existir, no mesmo trabalho de cada fase:
 - [ ] `docs/context/tech/35-agentes.md` (novo) e `tech/36-conhecimento.md` (novo): estado,
       arquivos, pegadinhas
 - [ ] `docs/context/INDEX.md`: uma linha por fatia
+- [ ] `docs/context/lgpd.md`: o que o registro de execuções guarda, por quanto tempo, quem lê,
+      e o que sobra quando uma execução só cita um cliente
 - [ ] `docs/context/core.md`: a regra "o agente roda com o principal de uma pessoa"
 - [ ] `docs/context/receitas.md`: "ligar um agente a um ponto do produto" e "ferramenta
       disponível para agentes"

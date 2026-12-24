@@ -195,9 +195,13 @@
   que roda sozinho (exclusão nunca); resposta automática com travas, sem virar ferramenta;
   **sem treino de modelo** (nenhum dos cinco provedores treina por API nesta data); vetores
   também pelo OpenRouter. A spec alterou o núcleo de ferramentas do MCP em dez pontos e a spec
-  do chat em dez, com os trechos marcados "(agentes)". **Pendente:** aprovação do PRD e da
-  SPEC; as perguntas QA1 a QA6 do PRD; a revisão de segurança do desenho, recomendada antes da
-  fase AG2; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
+  do chat em dez, com os trechos marcados "(agentes)". A revisão de segurança
+  do desenho foi feita em 2026-12-24 por um modelo diferente do que escreveu: 19 achados, nenhum
+  crítico, todos tratados (`spec.md`, "Revisão de segurança do desenho"), com três decisões do
+  proprietário (PA9 a PA11: o gatilho pausa quando outra pessoa muda o que o agente faz; o
+  conteúdo de uma execução só é lido por quem rodou e pelo owner; a resposta automática só cita
+  contatos de uma lista). **Pendente:** aprovação do PRD e da
+  SPEC; as perguntas QA1 a QA6 do PRD; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
   versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).

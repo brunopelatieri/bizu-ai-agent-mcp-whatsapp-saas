@@ -48,8 +48,14 @@ de dinheiro; a revisão de segurança sempre em um modelo diferente do que escre
 KB3, EV3. Depois da AG2 já existe algo útil (criar e testar um agente que consulta); depois da
 KB2, um agente que responde com os documentos da organização.
 
-**Antes da AG2:** revisão de segurança **do desenho** desta SPEC, em Opus, como a que o chat
-passou. É mais barato achar um furo aqui do que no código.
+**Revisão de segurança do desenho:** feita em 2026-12-24, em Opus, só leitura, antes de
+qualquer código. 19 achados, nenhum crítico, todos tratados no texto (`spec.md`, "Revisão de
+segurança do desenho"). O que ela acrescentou às fases: `src/lib/privacy/patterns.ts` nasce na
+AG1; a regra de leitura do conteúdo (A41), `pending_args` e a exclusão ligada à conversa, na
+AG2 e na AG3; os retratos do gatilho (A40), `assertResponsible` e o interruptor da plataforma
+nas travas, na AG7; a audiência imposta, o teto de execuções por conversa e a regra de
+endereços e contatos (A42), na AG8; a extração fora da thread principal e o filtro de documento
+sinalizado, na KB1 e na KB2.
 
 ## O que a AG0 precisa provar
 
@@ -63,7 +69,7 @@ Sem código de produto. Protótipo descartável, com os pacotes na versão exata
 | 4 | As mensagens de uma execução parada serializam em `state` e voltam iguais, por provedor, também com raciocínio ligado? | A continuação roda com o raciocínio desligado (a mesma saída que o chat previu) |
 | 5 | Uma ferramenta que devolve "pendente" para o laço em todos os provedores? (é a pergunta da AC0; aqui, repetida com `generateModel`) | O executor corta no passo, por `maxSteps` dinâmico |
 | 6 | O peso de instruções mais ferramentas com 8 sub-agentes e três conjuntos cabe na folga de cada provedor? | Teto de sub-agentes e de ferramentas por agente baixa |
-| 7 | pg-boss 12.38.1: `singletonKey` com atraso (o agrupamento de mensagens), `retryLimit: 0` e cron de um minuto se comportam como a SPEC descreve? | Agrupamento por coluna de estado (`last_inbound_seen_at`), sem depender do `singletonKey` |
+| 7 | pg-boss 12.38.1: `singletonKey` com atraso (o agrupamento de mensagens), `retryLimit: 0` e cron de um minuto se comportam como a SPEC descreve? Com qual **política de fila** o `singletonKey` é único, e nela a mensagem que chega durante a execução ainda cria job novo? | Agrupamento por coluna de estado (`last_inbound_seen_at`), sem depender do `singletonKey` |
 | 8 | O `AfterCommit` do tratador de mensagem recebida roda depois do commit, e uma falha do ouvinte não derruba a ingestão? | O ouvinte entra pela leitura de `channel_event` em job próprio |
 | 9 | Onde o código trata `sender_type` por valor (visões, tempo real, retenção, exportação, reenvio)? Lista completa | Cada lugar entra nos pontos de contato da AG8 |
 | 10 | A tela consegue ler o protocolo de stream sem o módulo do chat instalado? | O módulo `agents` passa a depender do chat, e a tabela de módulos diz isso |
@@ -79,7 +85,7 @@ Sem código de produto. Protótipo descartável, com os pacotes na versão exata
 | 2 | `CREATE EXTENSION` no `init.sql` funciona em volume novo, e o passo manual em volume existente, em desenvolvimento, CI e produção? | Documentar por ambiente; o CI ganha um passo |
 | 3 | Drizzle 0.45.4 tem o tipo `vector` e gera a migration? O operador `<=>` sai por `sql` sem perder os parâmetros? | Coluna por `customType`, consulta em SQL escrito à mão em `chunk-store.ts` |
 | 4 | Quanto tempo leva a busca exata com 20.000 e com 100.000 trechos de 1536, com RLS, na VPS de referência? | Teto por base baixa, ou o índice aproximado entra já, com busca iterativa |
-| 5 | Qual biblioteca de PDF: licença, sem binário nativo, tempo e memória, comportamento com PDF malformado? | PDF sai da primeira versão; ficam texto, CSV e JSON |
+| 5 | Qual biblioteca de PDF: licença, sem binário nativo, tempo e memória, comportamento com PDF malformado? Ela roda em worker thread com `resourceLimits`, e `terminate` a interrompe no meio de um PDF que trava? | PDF sai da primeira versão; ficam texto, CSV e JSON. Se só não roda em worker thread, processo filho |
 | 6 | Vetores pelos três caminhos (OpenRouter, OpenAI, Google) em 1536 dimensões, com a contagem de uso? | Sem o OpenRouter, PA8 volta ao proprietário |
 | 7 | Qualidade em português: 30 perguntas sobre 3 documentos reais, por caminho. Qual limiar, tamanho de trecho e sobreposição? | Os números da SPEC mudam; se nenhum caminho passar, a busca híbrida entra na primeira versão |
 | 8 | O trecho de 1.600 caracteres cabe no limite de entrada de cada modelo (o `gemini-embedding-001` aceita 2.048 tokens)? | Trecho menor para aquele modelo |
@@ -98,12 +104,14 @@ texto).
 |---|---|
 | `src/lib/agents/definition.test.ts` | Schema, tamanhos, hash estável, regras de `external` |
 | `src/lib/agents/validate.test.ts` | Ciclo com o caminho, profundidade, ferramenta inexistente, credencial nas instruções |
+| `src/lib/privacy/patterns.test.ts` | Cada padrão com casos que batem e que não batem (CPF e CNPJ com dígito, cartão por Luhn, credenciais); texto enorme não trava |
+| `src/lib/agents/outbound-text.test.ts` | Endereço sem esquema, subdomínio fora da lista, letra parecida, `usuário@host`, IP, porta; telefone com e sem máscara, e-mail, CPF, CNPJ e UUID fora de `allowedContacts`; data, CEP e valor não batem |
 | `src/lib/agents/compose.test.ts` | Ordem dos blocos; acesso como interseção; nada no pedido alarga; modo errado é recusado |
 | `src/lib/agents/runner.test.ts` | Cada parada (texto, passos, chamadas, escritas, pendência, orçamento, tempo, cancelamento); registro em todo desfecho; `maxRetries: 0` |
 | `src/lib/agents/tree.test.ts` | Orçamento, tempo e cancelamento comuns; 12 execuções; série |
 | `src/lib/agents/subagent.test.ts` | Filho sem histórico nem instruções do pai; retorno como dado; falha estruturada; só leitura |
 | `src/lib/agents/injection.test.ts` | Texto hostil em resultado de ferramenta, de sub-agente e de busca não muda ferramentas, destino nem acesso |
-| `src/lib/agents/reply-delivery.test.ts` | Vazio, longo, link fora da lista, identificação na primeira, texto fixo na passagem |
+| `src/lib/agents/reply-delivery.test.ts` | Vazio, longo, link e contato fora da lista, identificação na primeira (resposta ou passagem), texto fixo na passagem, passagem que não sai quando uma pessoa já respondeu |
 | `src/lib/agents/define-agent.test.ts` | Chave repetida, ciclo e ferramenta inexistente derrubam a subida |
 | `src/lib/agents/run.test.ts` | `runAgent` sem pessoa é recusado; `subject` de tipo diferente do declarado é recusado |
 | `src/lib/tools/dry-run.test.ts`, `audience.test.ts`, `confirmation.test.ts` | As mudanças no núcleo |
@@ -114,15 +122,19 @@ texto).
 | `tests/db/agent-crud.test.ts`, `agent-isolation.test.ts`, `agent-limits.test.ts` | Cadastro, dois tenants em toda rota com id, limites com ausente valendo 0 e corrida |
 | `tests/db/agent-rbac.test.ts` | Ferramenta × papel: quem não tem a permissão não recebe a ferramenta, e a rota recusa |
 | `tests/db/agent-subagent-access.test.ts` | Filho nunca vê o que o pai não vê |
-| `tests/db/agent-decisions.test.ts` | Dono, argumentos do passo gravado, estado, validade, uso único, principal recusado, acesso recalculado, falha não vira "feito" |
+| `tests/db/agent-decisions.test.ts` | Dono, argumentos de `pending_args` (e não do conteúdo mascarado), estado, validade, uso único, principal recusado, acesso recalculado, falha não vira "feito"; pausar, desarmar e arquivar cancelam a pendência; clique com gatilho não armado é recusado |
+| `tests/db/agent-run-visibility.test.ts` | Conteúdo só para a pessoa e o owner; `agent:manage` recebe os campos nulos; promover execução alheia é 404; `DELETE …/content` |
+| `tests/db/agent-trigger-definition.test.ts` | Publicar, mexer em exemplo aprovado, trocar versão de sub-agente e liberar autonomia: outra pessoa pausa, o responsável atualiza o retrato; a conferência antes da execução pega o que o ato não pegou |
+| `tests/db/agent-platform-switch.test.ts` | Desligado: nada começa, o passo seguinte aborta, a resposta automática não sai, o clique é recusado, recusar e desligar continuam; religado: gatilho volta sem armar |
 | `tests/db/agent-autonomy.test.ts` | Sem liberação, fila; com liberação, direto; `configure` e `delete` nunca; com pessoa, sempre clique |
-| `tests/db/agent-responsible.test.ts`, `agent-trigger-reach.test.ts` | Pausas por pessoa e por alcance |
+| `tests/db/agent-responsible.test.ts`, `agent-trigger-reach.test.ts` | Pausas por pessoa (um caso por código de recusa de `requireAuth` e de `requireTenant`; owner rebaixado em `inbox_reply`) e por alcance |
 | `tests/db/agent-events.test.ts`, `agent-schedule.test.ts` | Sem laço de eventos; um disparo por horário |
-| `tests/db/agent-reply.test.ts` | Cada trava; destino fixo; uma mensagem por execução; corrida com pessoa; limite mensal |
+| `tests/db/agent-reply.test.ts` | Cada trava; destino fixo; uma mensagem por execução; corrida com pessoa; limite mensal; versão `internal` publicada não responde (o gatilho pausa); teto de execuções por conversa; recusa por conteúdo não soma em `consecutive_failures` |
 | `tests/db/agent-budget.test.ts`, `agent-read-only.test.ts`, `agent-impersonation.test.ts` | Tetos; `read_only` no job; personificação |
 | `tests/db/agent-chat.test.ts`, `agent-templates.test.ts` | Chat com agente; modelos da plataforma |
-| `tests/db/agent-data.test.ts` | Exportar, apagar e podar, com as três variáveis fora |
-| `tests/db/knowledge-ingest.test.ts`, `knowledge-isolation.test.ts`, `knowledge-reindex.test.ts` | Ingestão, isolamento, troca de modelo |
+| `tests/db/agent-data.test.ts` | Exportar, apagar e podar, com as três variáveis fora; excluir cliente, conversa e mensagens por retenção apaga o conteúdo das execuções ligadas; `pending_args` anulado em todo desfecho |
+| `tests/db/knowledge-ingest.test.ts`, `knowledge-isolation.test.ts`, `knowledge-reindex.test.ts` | Ingestão (com o limite diário), isolamento (lista de bases vazia devolve nada, também com `via: "assistant"`; documento sinalizado fora da busca externa, antes e depois de a base virar `external`), troca de modelo |
+| Teste de transação | Nenhuma chamada a `streamModel`, `generateModel`, `embedModel` ou `runTool` acontece dentro de um `withTenant` (provado com o modelo de mentira conferindo o contexto) |
 | `tests/db/agent-eval.test.ts` | Lote em simulação, saldo, comparação |
 | Teste de arquitetura | `src/lib/agents/` e `src/lib/knowledge/` não importam `ai`, `@ai-sdk/*`, pacote de provedor, `src/lib/mcp/` nem `src/lib/ai-chat/`; `catalog/conhecimento.ts` segue as regras do núcleo |
 
@@ -166,13 +178,19 @@ guardado em `docs/specs/agentes/roteiro-manual.md` quando existir código.
     publicar uma versão com uma ferramenta nova: pausa por alcance.
 18. Ligar a resposta automática em um número de teste. Escrever de um telefone: a resposta
     chega com a identificação. Assumir a conversa: o agente cala. Devolver à fila: volta.
-    Pedir um link de fora: passa para uma pessoa. Passar do teto: passa para uma pessoa.
+    Pedir um link de fora ou um telefone que não está na lista: passa para uma pessoa. Passar
+    do teto: passa para uma pessoa. Escrever sem parar por alguns minutos: o teto de execuções
+    da conversa passa para uma pessoa.
+18a. Com outra conta que tem `agent:manage`, publicar uma versão nova do agente da resposta
+    automática: o gatilho pausa e o número para de responder. Abrir "Execuções" com essa conta:
+    o conteúdo das execuções do owner não aparece.
 19. Pôr a organização em somente leitura: nada roda, nenhum modelo é chamado; desligar o
     recurso e pausar gatilho funcionam.
 20. Subir sem `AGENTS_ENABLED` e sem `KNOWLEDGE_ENABLED`: rotas em 404, menus somem,
     exportação e exclusão de dados continuam trazendo e apagando o que existia.
 21. No `/admin`: publicar um modelo, escolher o modelo de um agente do sistema, ver o uso por
-    organização.
+    organização. Desligar o interruptor geral: nenhum agente roda em nenhuma organização;
+    religar: os gatilhos voltam sem armar de novo.
 
 ## Fontes
 
