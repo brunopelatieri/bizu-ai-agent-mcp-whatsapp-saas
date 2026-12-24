@@ -61,6 +61,10 @@ sinalizado, na KB1 e na KB2.
 
 Sem código de produto. Protótipo descartável, com os pacotes na versão exata que a AC0 fixou.
 
+**Respondido em 2026-12-24:** `ag0-inventario.md`, com turnos reais em Anthropic, OpenAI, Google e
+OpenRouter. A xAI direta recusou a chave. O que muda no desenho está nas propostas P1 a P10, à
+espera do proprietário.
+
 | # | Pergunta | Se a resposta for não |
 |---|---|---|
 | 1 | Uma ferramenta de controle cujo `execute` chama `generateModel` (o sub-agente) recebe o `abortSignal` e devolve o uso separado do pai? | O executor roda o filho fora do `execute`, em dois tempos: o laço do pai para, o filho roda, o pai continua |
