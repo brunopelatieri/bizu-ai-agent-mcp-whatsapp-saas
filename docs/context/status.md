@@ -131,6 +131,20 @@
   migração de dados. Dúvidas resolvidas seguindo o `zap-crm-br-client` (teto de 20 instâncias,
   mídia em S3 privado com URL pré-assinada). O S3 de produção é o SeaweedFS externo. Nenhuma
   pergunta em aberto.
+- **MCP, servidor para assistentes de IA** (`docs/specs/mcp/`, PRD e SPEC **aguardando
+  aprovação** desde 2026-12-24, **nenhum código**): servidor MCP remoto em `/api/mcp`, no processo do Hono, para
+  conectar Claude, ChatGPT e Grok à conta da pessoa por OAuth 2.1 (plugins do Better Auth na
+  instância `auth`), como módulo opcional e desligado por padrão. A ferramenta chama a rota da API
+  em processo, com o tenant e as permissões da pessoa da conexão; o registro de ferramentas
+  (`src/lib/tools/`) fica fora do módulo para servir também o assistente de chat e os agentes, que
+  têm specs próprias. Primeira versão (decisões do proprietário de 2026-12-24): consulta, edição
+  de baixo risco, exclusão de cliente, etiqueta e campo adicional só por aprovação da pessoa na
+  tela, e uma conexão da plataforma só de leitura (organizações, planos, usuários) para o
+  `platform_owner` com 2FA. Sem ferramenta de saída; portal fora; feature `mcp` e limite
+  `mcp_connections` nos três planos. **Pendente:** aprovação do PRD e da SPEC, a pergunta P6
+  (registro automático do Grok) e a fase **M0** (inventário sem código de produto, que prova o
+  fluxo na versão instalada da biblioteca e nos três aplicativos). Fases M0 a M8 em
+  `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7).
 
 ## Estado atual do código
 
