@@ -57,6 +57,9 @@ Cada item sai com evidência (trecho de tráfego sem token, ou teste descartáve
 `m0-inventario.md`. O protótipo é o esqueleto de `spec-autorizacao.md` sobre uma cópia do Bizu,
 exposto por túnel `https`; o branch é apagado no fim.
 
+**Respostas (2026-12-24):** `m0-inventario.md`. As linhas 3, 4, 5 e 16 esperam o teste do proprietário
+com os aplicativos reais; as linhas 9 e 10 não valem como escritas e mudaram o desenho (A1 e A2, aprovadas com A3 a A8).
+
 | # | Pergunta | Se a resposta for "não" |
 |---|---|---|
 | 1 | Em qual versão exata (`>= 1.7.27`) `better-auth`, `@better-auth/mcp` e `@better-auth/cimd` instalam juntos sem `ERESOLVE` e passam os testes de auth que já existem? | Prender a versão anterior que passa |
@@ -100,7 +103,7 @@ e roda com `npm run test:db`.
 | `tests/db/rbac-tools.test.ts` | Matriz ferramenta × papel igual à matriz da rota; papel trocado vale na chamada seguinte |
 | `tests/db/mcp-limits.test.ts` | Limite por conexão no store do Postgres; `authorize` por pessoa; `token` por credencial |
 | `tests/db/mcp-disabled.test.ts` | Com `MCP_ENABLED` fora, todo endereço do módulo é 404 e os plugins não carregam |
-| `tests/db/mcp-contract.test.ts` | JSON-RPC cru nas duas formas: `server/discover`, `initialize`, `tools/list`, `tools/call`; `GET` e `DELETE` em 405; 401 com `WWW-Authenticate`; 503 com `Retry-After` sem as chaves |
+| `tests/db/mcp-contract.test.ts` | JSON-RPC cru nas duas formas (a de 2025 responde em SSE, com um evento): `server/discover`, `initialize`, `tools/list`, `tools/call`; `GET` e `DELETE` em 405; 401 com `WWW-Authenticate`; 503 com `Retry-After` sem as chaves |
 | `scripts/check-module-removal.mjs` (`-- mcp`) | Sem `src/lib/mcp/`, lint, typecheck e testes passam |
 
 ## Verificação manual
@@ -112,7 +115,8 @@ há CORS, o Inspector não faz o OAuth: recebe um token pronto, emitido por
 rodar com `NODE_ENV=production`**). Serve para ver a lista, os schemas, as anotações e chamar
 ferramenta. O que ele não cobre, os testes de contrato e os aplicativos reais cobrem. O NexWei não
 usou o Inspector (provou com os clientes dos SDKs em scripts descartáveis); aqui ele entra como
-conveniência, e o item 17 de M0 diz se serve.
+conveniência, e a M0 provou que serve: `--header "Authorization: Bearer …"`, com `--protocol-era
+modern` para `2026-07-28` (sem a opção, ele abre com `initialize`).
 
 **Roteiro por aplicativo** (Claude web e desktop, ChatGPT web, Grok web), refeito antes de cada
 versão do template e guardado com data em `docs/guides/mcp-conexao.md`:
