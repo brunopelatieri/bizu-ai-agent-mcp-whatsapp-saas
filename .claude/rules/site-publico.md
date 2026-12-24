@@ -1,4 +1,5 @@
 ---
+description: Landing, páginas públicas e layout compartilhado
 paths:
   - "src/components/landing/**"
   - "src/components/contact/**"

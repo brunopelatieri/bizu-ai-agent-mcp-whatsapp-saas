@@ -1,4 +1,5 @@
 ---
+description: Autenticação com Better Auth, sessão em cookie e falha fechada
 paths:
   - "src/api/auth.ts"
   - "src/api/auth-ext.ts"

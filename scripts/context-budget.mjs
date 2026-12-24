@@ -12,7 +12,7 @@
 // Desenho: docs/specs/otimizacao-contexto/spec-orcamento.md.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,8 +49,9 @@ export function measureBytes(text) {
   return Buffer.byteLength(text.replace(/\r\n/g, "\n"));
 }
 
+/** Tira as aspas e, depois delas, o comentário do YAML. */
 function unquote(value) {
-  return value.trim().replace(/^(["'])(.*)\1$/, "$2");
+  return value.trim().replace(/^(["'])(.*?)\1(?:\s+#.*)?$/, "$2");
 }
 
 /** Divide nas vírgulas, sem cortar dentro de `{a,b}`. */
@@ -58,21 +59,26 @@ function splitList(value) {
   return value.split(/,(?![^{}]*\})/).map(unquote).filter(Boolean);
 }
 
-/** Frontmatter simples (`chave: valor` e listas) e o corpo, já em LF. */
+/** Frontmatter simples (`chave: valor`, listas e valor em várias linhas) e o corpo, já em LF. */
 export function readFrontmatter(text) {
   const normalized = text.replace(/\r\n/g, "\n");
   const match = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(normalized);
   if (!match) return { data: {}, body: normalized };
   const data = {};
   let key;
+  // Em valor de bloco (`>` ou `|`), toda linha recuada é texto, até a com `-` ou `#`.
+  let block = false;
   for (const line of match[1].split("\n")) {
-    const item = /^\s*-\s+(.*)$/.exec(line);
+    const item = !block && /^\s*-\s+(.*)$/.exec(line);
     const pair = /^([\w-]+):\s*(.*)$/.exec(line);
     if (item && key) {
       data[key] = [...(Array.isArray(data[key]) ? data[key] : []), unquote(item[1])];
     } else if (pair) {
       key = pair[1];
-      data[key] = unquote(pair[2]);
+      block = /^[|>][+-]?$/.test(pair[2].trim());
+      data[key] = block ? "" : unquote(pair[2]);
+    } else if (typeof data[key] === "string" && /^\s+\S/.test(line) && (block || !/^\s+#/.test(line))) {
+      data[key] = unquote(`${data[key]} ${line.trim()}`);
     }
   }
   return { data, body: normalized.slice(match[0].length) };
@@ -200,6 +206,13 @@ function measureIndex(text, files) {
 export function measure(root, budget) {
   const files = listFiles(root);
   const known = new Set(files);
+  // Entrada que não existe daria um fixo vazio e um teto cumprido sem nada medido.
+  const absent = budget.fixo.arquivos.filter((file) => !known.has(file));
+  if (absent.length > 0) {
+    throw new Error(
+      `${BUDGET_FILE}: \`fixo.arquivos\` cita arquivo que não existe ou que o Git ignora: ${absent.join(", ")}`,
+    );
+  }
   const read = (file) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
   const sized = (file) => ({ file, bytes: measureBytes(read(file)) });
   const under = (pattern) => files.filter((file) => matchesGlob(file, pattern));
@@ -473,11 +486,14 @@ function main(args) {
   }
 }
 
-/** Mesmo arquivo, sem depender da caixa da letra da unidade no Windows. */
-const sameFile = (a, b) =>
-  process.platform === "win32"
-    ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase()
-    : path.resolve(a) === path.resolve(b);
+/**
+ * Mesmo arquivo, também quando o caminho passa por junção ou link simbólico (o Node entrega o
+ * módulo pelo caminho real) e sem depender da caixa da letra da unidade no Windows.
+ */
+const sameFile = (a, b) => {
+  const [left, right] = [a, b].map((file) => realpathSync(file));
+  return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
+};
 
 if (process.argv[1] && sameFile(process.argv[1], fileURLToPath(import.meta.url))) {
   try {

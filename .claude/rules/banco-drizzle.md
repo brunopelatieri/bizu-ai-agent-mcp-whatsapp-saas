@@ -1,4 +1,5 @@
 ---
+description: Schema, migrations e queries com Drizzle no Postgres próprio
 paths:
   - "src/db/**"
   - "drizzle/**"

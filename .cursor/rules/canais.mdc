@@ -4,6 +4,8 @@ globs: src/lib/channels/**,src/db/schema/channels.ts,src/api/channels.ts,src/api
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/canais.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Canais de WhatsApp (módulos, caixa de avisos e segredos)
 
 - Cada motor é um módulo em `src/lib/channels/providers/<id>/`, ligado por `CHANNEL_PROVIDERS`. O núcleo nunca importa a pasta de um módulo nem o nome dele; pergunte à capacidade (`can`), não ao tipo. Prova: `npm run check:module-removal -- whatsapp_cloud|whatsapp_qr`.

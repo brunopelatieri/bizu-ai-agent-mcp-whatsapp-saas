@@ -1,4 +1,5 @@
 ---
+description: Canais de WhatsApp (módulos, caixa de avisos e segredos)
 paths:
   - "src/lib/channels/**"
   - "src/db/schema/channels.ts"

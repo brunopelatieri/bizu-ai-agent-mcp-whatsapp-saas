@@ -103,4 +103,5 @@ Atualize este arquivo e o arquivo do domínio em `docs/context/tech/` quando mud
 - Convenções de IA.
 
 Se a mudança afetar onboarding, atualize também `README.md`.
-Se a mudança afetar agentes/LLMs, atualize `.claude/rules/` e `.cursor/rules/`.
+Se a mudança afetar agentes/LLMs, edite a rule em `.claude/rules/` e gere o `.cursor/rules/`
+com `npm run rules:sync`.

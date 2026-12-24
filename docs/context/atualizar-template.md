@@ -54,7 +54,7 @@ O Git agora conhece o ancestral comum, e só o que você e o template mudaram no
 | Arquivo | O que costuma acontecer | O que fazer |
 |---|---|---|
 | `README.md` | Você reescreveu para o seu produto | Fique com o seu e copie do template só o que mudou em instalação, deploy e scripts |
-| `CLAUDE.md`, `.claude/rules/`, `.cursor/rules/` | Você adaptou ao domínio do seu produto | Mantenha as suas regras e incorpore as novas regras inegociáveis do template; as rules ficam sempre em par |
+| `CLAUDE.md`, `.claude/rules/`, `.cursor/rules/` | Você adaptou ao domínio do seu produto | Mantenha as suas regras e incorpore as novas regras inegociáveis do template; a rule se edita só em `.claude/rules/` e o `.cursor/rules/` se gera com `npm run rules:sync` |
 | `docs/context/**` | Você documentou o seu produto | Mantenha o seu e leia o do template para saber o que mudou; atualize `INDEX.md` se surgiu arquivo |
 | `package.json`, `package-lock.json` | Dependências e `name`, `version`, `repository` próprios | Fique com o seu `name`, `version`, `repository`, `author`; some as dependências novas do template; regenere o lock com `npm install` |
 | `CHANGELOG.md` | O seu e o do template são histórias diferentes | Mantenha o seu e use o do template só como leitura |

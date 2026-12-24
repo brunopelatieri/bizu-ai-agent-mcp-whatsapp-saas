@@ -4,6 +4,8 @@ globs: src/api/**,src/lib/payments/**,src/server.ts,src/lib/schemas/**,src/lib/l
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/api-hono.md`: edite lá e rode `npm run rules:sync`. -->
+
 # API Hono em processo único, com contratos Zod
 
 - API em `src/api/app.ts`, montada por `src/server.ts`. Não recriar a pasta `server/`.

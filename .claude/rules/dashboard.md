@@ -1,4 +1,5 @@
 ---
+description: Áreas autenticadas client-only em /app, /admin e /portal
 paths:
   - "src/pages/subscription-page.tsx"
   - "src/pages/invoices-page.tsx"
