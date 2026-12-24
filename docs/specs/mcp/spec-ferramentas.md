@@ -4,6 +4,8 @@
 - **Origem do desenho:** `definirFerramenta` do NexWei (`src/mcp/definir-ferramenta.ts`, `registro.ts`,
   `despachante.ts`, `confirmacao.ts`, `desfecho.ts`), movido para fora do módulo MCP e com a
   origem da chamada no contexto, para servir também o assistente e os agentes (D21).
+- **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
+  "Impacto no MCP"). Os trechos novos estão marcados com **(assistente de chat)**.
 
 ## Arquivos de `src/lib/tools/`
 
@@ -16,8 +18,8 @@
 | `portable-schema.ts` | Conversão Zod → JSON Schema, `assertPortable` e `toStrictJsonSchema` |
 | `registry.ts` | `selectTools(catalog, access)` e `runTool(tool, args, env)`: o ponto único de execução |
 | `dispatcher.ts` | Monta o caminho, valida os segmentos e chama `api.fetch` dentro de `runAs` |
-| `confirmation.ts`, `confirmation-store.ts` | Portões e o único escritor de `tool_confirmation` |
-| `approval.ts`, `approval-store.ts` | Pedido de aprovação humana e o único escritor de `tool_approval` |
+| `confirmation.ts`, `confirmation-store.ts` | Portões, `confirmByClick` (origem `assistant`) e o único escritor de `tool_confirmation` |
+| `approval.ts`, `approval-store.ts` | Pedido de aprovação humana, `decideApproval` (o clique, para toda origem) e o único escritor de `tool_approval` |
 | `call-store.ts` | Único escritor de `tool_call` |
 | `outcome.ts` | `ok`, `fail`, `quoted()`, `thirdParty()`, `textForModel()` |
 | `errors.ts` | Tabela única que traduz o erro da API para o modelo |
@@ -32,8 +34,8 @@ Regras de import, provadas por teste de arquitetura: `catalog/*` não importa `@
 
 ```ts
 export type ToolCategory = "read" | "write" | "configure" | "delete";
-export type ToolScope = "tenant" | "platform";            // "platform" só existe em `read` (D24)
-export type ToolOrigin = "mcp" | "assistant" | "agent";   // só "mcp" tem adaptador nesta spec
+export type ToolScope = "tenant" | "platform" | "portal"; // "platform" e "portal" só existem em `read` (D24, D23)
+export type ToolOrigin = "mcp" | "assistant" | "agent";   // "mcp" nesta spec; "assistant" na spec do assistente de chat
 export type Confirmation = "none" | "token" | "human";    // "human": aprovação na tela, só em `delete` (D31)
 
 export type DeclaredRoute = {
@@ -44,11 +46,13 @@ export type DeclaredRoute = {
   params?: Record<string, "uuid" | "int">;
 };
 
-/** Quem a ferramenta representa. Montado pelo adaptador (o servidor MCP), nunca pela ferramenta. */
+/** Quem a ferramenta representa. Montado pelo adaptador (o servidor MCP, o chat), nunca pela ferramenta. */
 export type ToolPrincipal = {
   via: ToolOrigin;
   viaId: string;              // conexão MCP; conversa do assistente; execução do agente
-  userId: string;
+  userId: string | null;      // `null` só com `scope: "portal"`
+  /** Só com `scope: "portal"` (assistente de chat): a pessoa do portal e a ficha dela no tenant. */
+  portal?: { portalUserId: string; customerId: string };
   scope: ToolScope;           // uma conexão é de UMA organização ou da plataforma, nunca das duas
   tenantId: string | null;    // `null` só com `scope: "platform"`
   app?: string;               // nome do aplicativo, para a auditoria e para `contexto_da_conexao`
@@ -126,8 +130,13 @@ Cada uma é um `throw new Error("Ferramenta <nome>: …")` no import, antes de o
   (abaixo).
 - **`scope: "platform"`:** só `category: "read"`, só `GET`, só o conjunto `plataforma`, e toda rota
   está na lista nominal `PLATFORM_READABLE`. `scope: "tenant"` nunca declara rota `/api/admin/*`.
+- **`scope: "portal"` (assistente de chat):** só `category: "read"`, só `GET`, só o conjunto
+  `portal`, e toda rota está na lista nominal `PORTAL_READABLE` (`/api/portal/me` e
+  `/api/portal/customer`). Nenhuma rota recebe id: a ficha sai sempre da sessão. Só o adaptador do
+  assistente monta principal de portal; o servidor MCP nunca (D23).
 - `permission` existe no catálogo `statements` (`src/lib/auth/permissions.ts`); em
-  `scope: "platform"` é sempre `null` (quem decide é `requirePlatform`).
+  `scope: "platform"` e em `scope: "portal"` é sempre `null` (quem decide é `requirePlatform` ou
+  `requirePortalAuth` com `requirePortalTenant`).
 - Todo campo de `input` tem `.describe()`. `confirmacao` existe, e é opcional, quando a
   confirmação é `token`, e não existe nos outros casos. Ferramenta `delete` não tem campo de
   confirmação nenhum: não há o que o modelo preencher.
@@ -216,8 +225,24 @@ Matriz do Bizu (adaptada da 14.3 do NexWei):
 **O que a confirmação por código não garante:** que um humano leu. O modelo pode encadear as duas
 chamadas. Por isso as ações que não toleram isso ficam fora (D11) ou, no caso da exclusão, saem do
 alcance do modelo (D31); a aprovação do próprio aplicativo (`destructiveHint`) é a segunda camada.
-No assistente nativo (próxima spec), o mesmo registro é consumido por um botão na tela, e aí a
-garantia existe (D22).
+No assistente nativo, o mesmo registro é consumido por um botão na conversa, e aí a garantia
+existe (D22):
+
+**Confirmação por clique (assistente de chat).** Com `via: "assistant"` o portão muda em três
+pontos, todos no núcleo (`confirmation.ts`):
+
+- Na primeira chamada, `requireConfirmation` grava o registro como sempre e devolve
+  `confirmacao_pendente` com o `resumo` e o `confirmacao_id`, **sem o código**. O código é gerado
+  e guardado em hash, e ninguém o conhece.
+- `confirmacao` nos argumentos é sempre `confirmacao_invalida` nessa origem (o adaptador do chat
+  nem expõe o campo ao modelo).
+- `confirmByClick({ confirmationId, userId, viaId, tool, args })` é o único consumo: atômico
+  (pendente, dentro de `TOOL_CONFIRMATION_TTL_MIN`, da mesma pessoa e da mesma conversa), e em
+  seguida roda a ferramenta com o portão aberto. A ferramenta relê o alvo, e o hash de argumentos
+  e estado tem de bater. Quem chama é a rota de clique do chat, com sessão de cookie; ela recusa
+  o principal e está na lista negra do despachante.
+
+A origem `mcp` não muda: continua com o código de uso único e as duas chamadas.
 
 ### Exclusão: aprovação na tela (D31)
 
@@ -230,12 +255,14 @@ um clique da pessoa, com a sessão dela, na tela do Bizu.
    (`GET`), e `ctx.requestApproval` grava um pedido em `tool_approval` e devolve `refused` /
    `aprovacao_pendente`: o resumo (valores por `quoted()`), a validade e a frase fixa "a pessoa
    precisa aprovar em Assistentes → Aprovações, no Bizu". **Não há código na resposta e nada é
-   excluído.** O endereço da tela é fixo, sem dado do registro.
+   excluído.** O endereço da tela é fixo, sem dado do registro. A frase depende da origem: no
+   assistente de chat é "a pessoa decide no cartão desta conversa".
 2. A pessoa abre `/app/configuracoes/assistentes` (aba "Aprovações"; o menu mostra um contador).
    Cada pedido mostra o aplicativo, a ação e o registro **lido agora pela rota de sempre**, com o
    mesmo aviso de impacto do diálogo de exclusão da tela (quantas conversas e mensagens saem
    junto). Botões **Excluir** e **Recusar**, um pedido por vez: não existe "aprovar todos".
-3. **Excluir** chama `POST /api/me/assistants/approvals/:id/approve`. O servidor consome o pedido
+3. **Excluir** chama `POST /api/me/assistants/approvals/:id/approve`, que chama
+   `decideApproval` do núcleo (`approval.ts`). A função consome o pedido
    de forma atômica (pendente, dentro da validade, da mesma pessoa, com o estado do registro igual
    ao que o assistente leu) e executa a rota de `approval` **em processo, com a sessão de quem
    clicou** (o cookie do próprio pedido, `Origin` do app). É a mesma rota da tela: permissão,
@@ -247,10 +274,15 @@ um clique da pessoa, com a sessão dela, na tela do Bizu.
 
 Regras:
 
+- **A decisão é do núcleo, a rota é de cada adaptador (assistente de chat).** `decideApproval`
+  serve toda origem; a rota e a tela acima são as do módulo MCP e só listam pedidos com
+  `via = 'mcp'`. O assistente de chat tem a própria rota e mostra o pedido como cartão na conversa
+  (`docs/specs/assistant-chat/spec-conversa.md`). Sem o módulo MCP, a exclusão pelo chat continua
+  funcionando.
 - Só **a pessoa da conexão** aprova. Nem o owner aprova por outro.
 - A rota de aprovar exige sessão de cookie: recusa o principal (`ASSISTANT_NOT_ALLOWED`), está na
   lista negra do despachante e passa por `sameOrigin` e `blockWhileImpersonating`.
-- Validade de `MCP_APPROVAL_TTL_MIN` (padrão 15); até 5 pedidos pendentes por conexão;
+- Validade de `TOOL_APPROVAL_TTL_MIN` (padrão 15); até 5 pedidos pendentes por conexão;
   `hourlyLimit: 20` nas ferramentas de exclusão.
 - Três travas antes do pedido existir: o teto da organização (`delete_enabled`, ligado pelo owner
   com a senha), a conexão (`delete_enabled`, marcado no consentimento) e o escopo `mcp:delete`.
@@ -280,11 +312,12 @@ conversa avulsas. O conjunto da plataforma é só leitura.
 | `atendimento` | Conversas, mensagens e contatos do WhatsApp | **sim**: exige o interruptor do owner |
 | `organizacao` | Organização, assinatura, faturas e auditoria (só consulta) | não |
 | `plataforma` | Só para a conexão da plataforma: resumo, organizações, planos e usuários do `/admin`, **só consulta** | sim, das contas da plataforma (nome e e-mail); nunca os clientes dos owners |
+| `portal` | **(assistente de chat)** Só para o principal de portal: o contexto e o cadastro da própria pessoa, **só consulta**. Nenhuma conexão MCP o vê | sim, só o da própria pessoa que conversa |
 
 `selectTools(TOOLS, access)` devolve a ferramenta quando **tudo** vale: o conjunto está em
 `access.sets`; a trava da categoria está aberta (`read` não tem trava); `scope` é o da conexão
-(conexão de organização nunca vê `plataforma`, e conexão da plataforma só vê `plataforma`); a
-pessoa tem a `permission`. O que não passa não é registrado naquele pedido: some da lista, e
+(conexão de organização nunca vê `plataforma` nem `portal`, conexão da plataforma só vê
+`plataforma`, e o principal de portal só vê `portal`); a pessoa tem a `permission`. O que não passa não é registrado naquele pedido: some da lista, e
 chamar pelo nome responde "ferramenta desconhecida".
 
 `access` é montado pelo adaptador a cada pedido como a **interseção** de: o que a pessoa marcou na
@@ -396,6 +429,17 @@ Conjunto único da **conexão da plataforma**: só consulta, só `platform_owner
 
 Total da primeira versão: 37 ferramentas (23 de consulta, 11 de escrita, 3 de exclusão).
 
+### `portal` (assistente de chat, fase AC8 de lá)
+
+Fora do MCP (D23). Declaradas pela spec do assistente de chat, no mesmo registro:
+
+| Ferramenta | Rota | Sai |
+|---|---|---|
+| `contexto_do_portal` | `GET /api/portal/me` | Organização, nome da pessoa e o que o assistente do portal pode. "Chame primeiro" |
+| `ler_meu_cadastro` | `GET /api/portal/customer` | O cadastro da própria pessoa naquela organização, pelos campos que o portal mostra |
+
+Com elas o registro tem 39 ferramentas; o MCP continua expondo 37.
+
 ### Fase M8, desenhada e fora da primeira versão (P3)
 
 - `configure`: `criar_etiqueta`, `atualizar_etiqueta`, `criar_campo_adicional`,
@@ -420,8 +464,9 @@ rota daqui faz o sistema não subir.
 | `/api/files*` | Arquivos |
 | `/api/channels/*` (escrita) e toda rota de módulo de canal (`whatsapp-cloud`, `whatsapp-qr`, `qr`, `pair`, `webhook`, `verification-template`) | Credenciais e pareamento (D13) |
 | `/api/admin/*`, menos os `GET` de `PLATFORM_READABLE` | Plataforma: só a leitura listada, e só para a conexão da plataforma (D24) |
-| `/api/portal/*` | Portal (D23) |
+| `/api/portal/*`, menos os `GET` de `PORTAL_READABLE` | Portal (D23): só a leitura listada, e só para o principal de portal do assistente de chat |
 | `/api/auth/*`, `/api/auth-ext/*`, `/api/webhooks/*`, `/api/assistants/*`, `/api/me/assistants/*` (inclusive as aprovações), `/api/admin/assistants/*`, `/api/mcp` | Autenticação, webhooks, a configuração do próprio MCP e a aprovação de exclusão |
+| `/api/ai/*`, `/api/admin/ai/*`, `/api/portal/ai/*` **(assistente de chat)** | O próprio chat: conversas (privadas da pessoa), os cliques de confirmação e de aprovação, chaves de provedor, catálogo de modelos |
 
 Segunda barreira, sem lista: `blockWhileImpersonating` nega o principal, e `requirePlatform` só o
 aceita em `GET`, na conexão da plataforma (`spec.md`, "Pontos de contato").
@@ -499,7 +544,8 @@ z.toJSONSchema(z.strictObject(input), {
 - `toStrictJsonSchema(tool)`: derivado mecânico para provedor em modo estrito: todo campo em
   `required`, opcional como `["tipo","null"]`, sem `minimum`, `maximum`, `maxItems`, `minLength`,
   `maxLength`. A regra 2 é o que torna essa derivação segura. **Quem usa e quando é da spec do
-  assistente**; aqui ficam a função e o teste que prova que ela vale para todo o catálogo.
+  assistente** (lá, C25: modo estrito desligado por padrão, e a função fica para o provedor que
+  exigir); aqui ficam a função e o teste que prova que ela vale para todo o catálogo.
 - A validação que vale é sempre a do Zod, no `runTool`, e de novo a da rota. O schema de fio é
   estrutura, não defesa.
 
@@ -572,7 +618,7 @@ teste de registro e um teste da ferramenta com `testing.ts`. Nada de autorizaç�
 |---|---|---|
 | `tool_confirmation` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `token_hash` (único), `arguments_hash`, `expires_at`, `used_at`, `created_at` | Tenant, `enableRLS()` + `tenantPolicy()`. Sem argumentos nem resumo. Podada no `maintenance.prune` (vencidas há mais de 1 dia) |
 | `tool_approval` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `target_type`, `target_id`, `state_hash`, `status` (`pending`, `approved`, `refused`, `expired`), `expires_at`, `decided_at`, `created_at` | Tenant, RLS. Guarda **só ids**: o nome e o impacto são lidos na hora de mostrar. Único parcial em (`via_id`, `tool`, `target_id`) com `status = 'pending'`. Podada junto com `tool_confirmation` |
-| `tool_call` | `id`, `tenant_id` (nulo na conexão da plataforma), `via`, `via_id`, `user_id`, `tool`, `category`, `outcome` (`ok`, `refused`, `error`), `code`, `duration_ms`, `created_at` | `scopedPolicy` (tenant ou plataforma, como `file`). **Sem argumentos e sem resultado.** Índice `(tenant_id, via_id, created_at desc)`. Vida: `MCP_CALL_RETENTION_DAYS` |
+| `tool_call` | `id`, `tenant_id` (nulo na conexão da plataforma), `via`, `via_id`, `user_id` (nulo no portal), `portal_user_id` (só no portal; `CHECK`: nunca os dois), `tool`, `category`, `outcome` (`ok`, `refused`, `error`), `code`, `duration_ms`, `created_at` | `scopedPolicy` (tenant ou plataforma, como `file`). **Sem argumentos e sem resultado.** Índice `(tenant_id, via_id, created_at desc)`. Vida: `TOOL_CALL_RETENTION_DAYS` |
 
 `via` tem `CHECK` com `mcp`, `assistant`, `agent`; `via_id` não tem FK (aponta para tabelas de
 módulos diferentes), e a exclusão é feita por quem revoga ou apaga a origem.

@@ -3,6 +3,10 @@
 - **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (P1 a P5 do
   PRD); a P6 (registro automático do Grok) fecha depois da fase M0. O que depende de prova na
   versão instalada está marcado **(M0)** e listado em `spec-plano.md`
+- **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
+  "Impacto no MCP"): confirmação por clique e decisão de aprovação no núcleo de ferramentas,
+  variáveis do núcleo com prefixo `TOOL_`, escopo `portal` no registro e as rotas do chat na lista
+  negra. O que o MCP expõe não mudou: 37 ferramentas, sem portal
 - **PRD:** `docs/specs/mcp/prd.md`
 - **Contexto carregado:** `core.md`, `ai-engineering.md`, `status.md`, `tech/06-hono-api.md`,
   `tech/07-banco-drizzle.md`, `tech/08-auth.md`, `tech/21-tenant-rbac.md`, `tech/22-admin.md`,
@@ -99,7 +103,7 @@ prova que lint, typecheck e testes passam sem a pasta):
 | Ponto | Arquivo | O que muda |
 |---|---|---|
 | Principal | `src/lib/auth/principal.ts` (novo) | `AsyncLocalStorage<ToolPrincipal>`, `runAs(principal, fn)` e `currentPrincipal()`. Módulo folha, sem import do app |
-| `requireAuth` | `src/api/auth.ts` | Antes de olhar o cookie: havendo principal, resolve a pessoa pelo banco (ver "O principal") |
+| `requireAuth` | `src/api/auth.ts` | Antes de olhar o cookie: havendo principal, resolve a pessoa pelo banco (ver "O principal"). Principal de escopo `portal` é recusado aqui (401): ele só existe para o assistente de chat do portal e só passa em `requirePortalAuth` (`docs/specs/assistant-chat/spec-conversa.md`, "Portal") |
 | `requirePlatform` | `src/api/auth.ts` | Com principal: passa **só** se a conexão é da plataforma, o método é `GET`, a pessoa é `platform_owner` e tem 2FA ligado (relido do banco a cada chamada). Qualquer outro caso, 403 `ASSISTANT_NOT_ALLOWED` |
 | `requireTenant` | `src/api/permissions.ts` | Principal da plataforma: 403 `ASSISTANT_NOT_ALLOWED` (conexão da plataforma nunca entra em rota de organização) |
 | `blockWhileImpersonating` | `src/api/impersonation.ts` | Com principal, 403 `ASSISTANT_NOT_ALLOWED`: toda mutação sensível já marcada fica fechada ao assistente sem lista nova |
@@ -149,18 +153,25 @@ Todas em `src/lib/env.ts` e `.env.example`, nenhuma é segredo, nenhuma é obrig
 | `MCP_ENABLED` | `false` | Só o texto `true` liga. Desligado: os plugins não carregam e todo endereço do módulo responde 404 |
 | `MCP_ALLOWED_CLIENTS` | vazio | Origens `https://` dos aplicativos aceitos, separadas por vírgula (ex.: `https://claude.ai,https://chatgpt.com`). Vazio: ninguém conecta. Os valores por aplicativo saem da fase M0 |
 | `MCP_DCR_ORIGINS` | vazio | Só existe se M0 provar que o Grok exige registro dinâmico (P6): origens `https://` aceitas como retorno de um cliente registrado sozinho. Vazio: registro dinâmico desligado |
-| `MCP_CONFIRMATION_TTL_MIN` | `5` | Validade do código de confirmação (1 a 60) |
-| `MCP_APPROVAL_TTL_MIN` | `15` | Validade do pedido de aprovação de exclusão (5 a 120) |
 | `MCP_RATE_PER_MIN` | `120` | Chamadas de ferramenta por conexão |
 | `MCP_RATE_WRITE_PER_MIN` | `20` | Escritas por conexão (um resumo de confirmação conta) |
-| `MCP_CALL_RETENTION_DAYS` | `90` | Vida de `tool_call`, podada no `maintenance.prune` |
+
+Do **núcleo de ferramentas**, com prefixo `TOOL_` porque governam as tabelas `tool_*`, que existem
+e são usadas pelo assistente de chat mesmo sem o módulo MCP (eram `MCP_CONFIRMATION_TTL_MIN`,
+`MCP_APPROVAL_TTL_MIN` e `MCP_CALL_RETENTION_DAYS` até a spec do assistente de chat):
+
+| Variável | Padrão | Significado |
+|---|---|---|
+| `TOOL_CONFIRMATION_TTL_MIN` | `5` | Validade da confirmação, por código (MCP) ou por clique (assistente de chat) (1 a 60) |
+| `TOOL_APPROVAL_TTL_MIN` | `15` | Validade do pedido de aprovação de exclusão (5 a 120) |
+| `TOOL_CALL_RETENTION_DAYS` | `90` | Vida de `tool_call`, podada no `maintenance.prune` |
 
 Valor inválido derruba a subida, como as demais (`env.ts`). Com `MCP_ENABLED=true`, `APP_URL`
 precisa ser `https://` fora de `localhost` (o recurso do token é `${APP_URL}/api/mcp`). Trocar
 `APP_URL` ou `BETTER_AUTH_SECRET` invalida tokens e chaves: vai para `tech/14-deploy.md`.
 
 Não entram aqui chave de provedor de LLM, camada de provedor nem tabela de modelos: são da spec do
-assistente de chat.
+assistente de chat (`docs/specs/assistant-chat/spec-modelo.md`, variáveis `AI_*`).
 
 ## Decisões
 
@@ -187,8 +198,8 @@ assistente de chat.
 | D19 | Plano: feature `mcp` e limite `mcp_connections` | Recurso que custa e que o projeto derivado pode cobrar | Sem gate (NexWei MC-D25) | P4 |
 | D20 | Termo versionado, aceito pelo owner e por quem conecta | Registro do consentimento; não substitui parecer jurídico | Aceite implícito | NexWei MC-D26 |
 | D21 | **Registro de ferramentas fora do módulo MCP**, com a origem (`mcp`, `assistant`, `agent`) no contexto de execução | A mesma ferramenta serve as próximas specs; o ZAP ficou com quatro registros e regras duplicadas | Registro dentro de `src/lib/mcp/` | ZAP 089/091 (lição) |
-| D22 | `tool_confirmation`, `tool_approval` e `tool_call` são do núcleo de ferramentas, com `via` e `via_id` | No assistente nativo o código é consumido por um clique humano na tela, que é a garantia que o MCP não dá | Tabelas `mcp_*` | ZAP 091 F4B-2, 093 E-13 |
-| D23 | Portal fora | Outra instância de autenticação, pouco a consultar | Segundo servidor de autorização em `portalAuth` | P1 |
+| D22 | `tool_confirmation`, `tool_approval` e `tool_call` são do núcleo de ferramentas, com `via` e `via_id`. As duas decisões humanas também são funções do núcleo: `confirmByClick` (só a origem `assistant`) e `decideApproval` (toda origem) | No assistente nativo o registro é consumido por um clique humano na tela, que é a garantia que o MCP não dá; e a aprovação de exclusão precisa funcionar sem o módulo MCP | Tabelas `mcp_*`; rota de aprovar só dentro do módulo MCP | ZAP 091 F4B-2, 093 E-13; assistente de chat C14 e C15 |
+| D23 | Portal fora **do MCP**. O registro de ferramentas tem o escopo `portal` (só leitura, lista nominal de rotas), usado só pelo assistente de chat do portal; nenhuma conexão MCP é de portal | Outra instância de autenticação, pouco a consultar | Segundo servidor de autorização em `portalAuth` | P1; assistente de chat C23 |
 | D24 | **MCP da plataforma na primeira versão, só de leitura:** conexão própria, sem tenant, para `platform_owner` com 2FA ligado; conjunto `plataforma` (resumo, organizações, planos, usuários); nenhuma rota que leia clientes dos owners; interruptor próprio, desligado por padrão | Decisão do proprietário. O `/admin` atravessa todos os tenants: por isso é leitura por lista nominal de rotas, e `requirePlatform` nega todo o resto ao principal | Escrita no `/admin`; `platform_support` conectando; misturar ferramentas de organização e de plataforma na mesma conexão | P2 (decisão de 2026-12-24); travas do ZAP 091 (A-14, A-16, A-19) |
 | D25 | Aplicativo identificado pelo documento de metadados (CIMD), de origem na lista `MCP_ALLOWED_CLIENTS`. Registro dinâmico (DCR) desligado; só entra, restrito por origem de retorno (`MCP_DCR_ORIGINS`), se M0 provar que o Grok não conecta de outro jeito | Só conecta aplicativo que o proprietário da plataforma escolheu; o padrão MCP depreciou o DCR em `2026-07-28` | DCR aberto; lista fixa de retornos no código | NexWei AJ-7; P6 |
 | D26 | `token` e `revoke` do provedor montados antes do `csrfGuard` | O `csrfGuard` do Bizu recusa formulário sem `Origin`, e é assim que os aplicativos trocam o código; essas rotas não usam cookie | Afrouxar o `csrfGuard` | Adaptação ao Bizu |
@@ -235,11 +246,13 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
 - **Provedores de LLM (decisão do proprietário, 2026-12-24):** o assistente de chat e os agentes
   integram Anthropic, OpenAI, xAI (Grok), Gemini e OpenRouter, com o OpenRouter como padrão e os
   outros quatro em conjunto com ele. Consequência aqui: o contrato portátil (D28).
-- **Assistente de chat nativo (spec 2):** vira mais uma origem (`via: "assistant"`) do mesmo
-  `runTool`. Não passa pelo OAuth nem pelo `/api/mcp`: a sessão da tela já identifica a pessoa, e
-  o adaptador monta o principal direto. A confirmação usa o mesmo `tool_confirmation`, consumido
-  por um botão na tela (D22), e a exclusão usa o mesmo `tool_approval` (D31), com o botão dentro
-  da conversa.
+- **Assistente de chat nativo (spec 2, escrita em `docs/specs/assistant-chat/`):** vira mais uma
+  origem (`via: "assistant"`) do mesmo `runTool`. Não passa pelo OAuth nem pelo `/api/mcp`: a
+  sessão da tela já identifica a pessoa, e o adaptador monta o principal direto. A confirmação usa
+  o mesmo `tool_confirmation`, consumido por um botão na conversa (`confirmByClick`, sem código
+  devolvido ao modelo: D22), e a exclusão usa o mesmo `tool_approval` (D31), com o botão dentro
+  da conversa (`decideApproval`). Aquela spec acrescentou ao núcleo o escopo `portal` e duas
+  ferramentas de leitura do portal, que o MCP não expõe.
 - **Agentes e sub-agentes (spec 3):** `via: "agent"`, com `viaId` da execução. O que precisam e já
   está previsto no contexto de execução: origem, orçamento por origem, `hourlyLimit` por
   ferramenta, seleção por conjunto, e resultado truncado e marcado como dado. Fica para a spec 3:

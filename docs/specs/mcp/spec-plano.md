@@ -36,6 +36,14 @@ A primeira versão é M0 a M7. M6 e M7 não dependem uma da outra e podem trocar
 Fora deste plano, com spec própria: portal (P1), escrita no `/admin`, ferramenta de saída (enviar
 WhatsApp ou e-mail), assistente de chat nativo, agentes.
 
+**Assistente de chat (`docs/specs/assistant-chat/spec-plano.md`):** a fase AC1 de lá usa
+`hasFeature` (M1a), e as fases AC3 a AC6 dependem de M1a (a fatia do principal), de M1b (só
+`audit_log.via` e `via_id`), M2, M3, M4, M5, M6 e M7 daqui. Aquela spec acrescenta ao
+núcleo `confirmByClick` (entra com M5 ou com a AC4, o que vier primeiro), `decideApproval` (M6
+já nasce chamando a função do núcleo) e o escopo `portal` (AC8). Se o chat for implementado antes
+do MCP, as fatias do núcleo saem como estão escritas aqui, com `via: "assistant"` como primeiro
+adaptador.
+
 **Primeira fase recomendada:** M0, sozinha e curta. Ela não entrega código de produto e é a que
 decide três coisas que a SPEC hoje só supõe: a versão da biblioteca em que Claude e ChatGPT
 conectam, como o Grok se identifica (P6) e se duas instâncias do Better Auth convivem com o
