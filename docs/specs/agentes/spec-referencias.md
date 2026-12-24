@@ -12,8 +12,8 @@
 
 O Bizu **não adota** nenhum framework de agentes. Usa o AI SDK por dentro da camada de modelo
 (item 2), o registro de ferramentas do item 1, e escreve o próprio cadastro, o próprio executor
-e o próprio registro de execução. Das referências, ficam ideias e, em um caso, um algoritmo
-pequeno portado com atribuição.
+e o próprio registro de execução. Das referências, ficam só ideias: o único porte
+previsto foi descartado na AG0 ("Licenças").
 
 ## O que cada referência ensinou
 
@@ -21,7 +21,7 @@ pequeno portado com atribuição.
 |---|---|---|---|
 | **AI SDK** (`E:\Documentos\0004_GitHub\ai`, Apache-2.0) | Laço de ferramentas, `ToolLoopAgent`, sub-agente como ferramenta, aprovação de ferramenta, `embed` e `embedMany`, `rerank`, telemetria por passo | Tudo por dentro de `src/lib/ai/`. O padrão "agente como ferramenta" para a delegação (A8). O uso por passo para o custo | `ToolLoopAgent` e `WorkflowAgent` direto no módulo (A11); a aprovação nativa (o Bizu tem a do núcleo); telemetria do SDK (desligada na camada de modelo do item 2); resumable streams (pedem Redis) |
 | **Mastra, agentes** (`mastra`, Apache-2.0 fora de `ee/`) | Agentes guardados com registro fino e versões, sub-agente como ferramenta, memória, workflows | A forma "registro fino mais versões imutáveis, com campos alterados e nota" (A4), como ideia | A dependência (traz armazenamento próprio, sem `tenant_id` nem RLS, com DDL fora do Drizzle); memória; workflows (pedem pubsub próprio) |
-| **Mastra, RAG e avaliação** (`packages/rag`, `packages/evals`) | Divisão recursiva de texto, ferramenta de busca vetorial, `PgVector`, avaliadores com checagens determinísticas, conjuntos e experimentos | O algoritmo de divisão recursiva, **portado** (ver "Licenças"); a lista de checagens, como ideia (A32); o aviso de que busca que engole erro esconde falha (o Bizu separa falha de vazio) | O pacote (traz `js-tiktoken` e uma tabela por índice, sem RLS); o índice ivfflat padrão |
+| **Mastra, RAG e avaliação** (`packages/rag`, `packages/evals`) | Divisão recursiva de texto, ferramenta de busca vetorial, `PgVector`, avaliadores com checagens determinísticas, conjuntos e experimentos | A ideia da divisão recursiva, escrita do zero (ver "Licenças"); a lista de checagens, como ideia (A32); o aviso de que busca que engole erro esconde falha (o Bizu separa falha de vazio) | O pacote (traz `js-tiktoken` e uma tabela por índice, sem RLS); o índice ivfflat padrão |
 | **assistant-ui** (MIT) | Mensagens aninhadas por `parentId`, cartão de aprovação, lista de fontes, cascata de passos, medidor de custo | Ideias de interface (`spec-interface.md`) | A dependência (decisão PC6 do chat: interface própria) |
 | **CopilotKit** (MIT fora de `showcase/`) | Eventos de execução do protocolo AG-UI, execuções com `parent_run_id`, fechamento de passos abertos na falha | A lição "fechar todo passo aberto quando a execução falha" e a coluna de execução pai | O protocolo e o runtime |
 | **NexWei** (projeto irmão) | Sem modelo de linguagem no produto; um plano de agentes em que o agente propõe pela mesma API, com origem marcada | A lição "código de confirmação não prova que há uma pessoa": por isso, sem pessoa, fila de decisão por clique (A15) | – |
@@ -102,13 +102,10 @@ endpoint de vetores; se o endpoint de vetores da xAI é utilizável; preço de l
 | CopilotKit, `showcase/` | Source Available, proíbe usar o material para informar produto semelhante | **Nada.** Não foi usada como fonte | – |
 | NexWei e ZAP CRM BR | Do mesmo proprietário | Ideias e lições | Nenhum código copiado; o ZAP é derivado de um projeto de terceiros, com créditos próprios |
 
-**Único porte previsto:** o algoritmo de divisão recursiva de texto de `packages/rag` do
-Mastra, para `src/lib/knowledge/chunk.ts`, sem a dependência de contagem de tokens (o Bizu
-conta caracteres). O arquivo leva o cabeçalho de origem e de licença, e a AG0 (item 12) confere
-antes se o trecho embute código de terceiros. Se houver dúvida, o algoritmo é escrito do zero.
-
-**Conferido na AG0: embute.** O arquivo do Mastra deriva do divisor do LangChain (MIT), sem crédito.
-**Proposta (AG0), a decidir pelo proprietário:** escrever do zero, sem porte (P8).
+**Nenhum porte (AG0).** O único porte previsto era o algoritmo de divisão recursiva de texto de
+`packages/rag` do Mastra, para `src/lib/knowledge/chunk.ts`. A AG0 (item 12) conferiu que o
+arquivo do Mastra deriva do divisor do LangChain (MIT), sem crédito. Por isso o algoritmo é
+escrito do zero, contando caracteres, sem cabeçalho de origem (P8).
 
 ## O que as referências não têm, e o Bizu precisa
 

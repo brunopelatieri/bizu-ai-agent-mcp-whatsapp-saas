@@ -22,7 +22,7 @@
 - **Dois achados fora da lista:** o uso de um passo se perde se for contado no fim do passo, e
   sub-agente que esgota os passos devolve texto vazio.
 
-As mudanças de desenho estão em "Propostas", à espera do proprietário.
+As mudanças de desenho estão em "Propostas" e foram aceitas pelo proprietário em 2026-12-24.
 
 ## Versões exatas
 
@@ -196,8 +196,8 @@ Testes que citam os valores: `inbox-api.test.ts`, os `inbox.db.test.ts` dos dois
 
 ## Propostas
 
-**Proposta (AG0), a decidir pelo proprietário.** Nada disto está decidido; na spec, cada uma está
-marcada assim, ao lado do texto aprovado, que não mudou.
+**Aceitas pelo proprietário em 2026-12-24, as dez.** Na spec, cada uma está marcada **(AG0)**. A P6
+também entrou na spec do chat (`docs/specs/assistant-chat/spec-modelo.md`, marcada "(agentes)").
 
 | # | Proposta | Por quê | Onde |
 |---|---|---|---|

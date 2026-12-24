@@ -76,6 +76,10 @@ O que cada módulo cuida, e o que ainda é leitura sem prova:
   volta em `providerMetadata.openrouter.usage.cost`, por passo (conferido na AC0). `tenantTag` é um hash do id da organização, sem dado pessoal, para o painel do
   provedor separar o uso. O corpo de erro do OpenRouter traz identificador de usuário e **nunca**
   vai a log (lição do ZAP); no pacote, `error.message` já traz o corpo bruto do fornecedor.
+  **(agentes)** `requestOptions` desliga o plugin `context-compression`
+  (`plugins: [{ id: "context-compression", enabled: false }]`), que vem ligado em endpoint de até
+  8.192 tokens e corta o meio do texto sem aviso. Desligado, o que não cabe volta como erro 400, e
+  não como resposta com texto faltando (conferido na AG0 de lá, item 13; P6).
 - **`anthropic`:** cache de prompt por marcação no bloco de instruções e na lista de ferramentas;
   raciocínio por orçamento quando o modelo tem a capacidade.
 - **`openai`, `xai`, `google`:** cache automático do provedor; raciocínio por nível de esforço

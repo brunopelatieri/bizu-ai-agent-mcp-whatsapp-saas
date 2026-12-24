@@ -162,9 +162,8 @@ acontecem fora, sem conexão presa. Só o passo 7 é uma transação, e ela não
 5. **Divide em trechos** (`chunk.ts`): divisão recursiva por parágrafo, linha, frase e palavra,
    com 1.600 caracteres por trecho e 200 de sobreposição. CSV: por linhas, repetindo o
    cabeçalho em cada trecho. JSON: por elemento de primeiro nível. Os números são ponto de
-   partida, calibrados na KB0. O algoritmo recursivo pode ser portado do `@mastra/rag`
-   (Apache-2.0, com atribuição; `spec-referencias.md`), sem a dependência.
-   **Proposta (AG0), a decidir pelo proprietário:** escrever do zero, sem porte (P8).
+   partida, calibrados na KB0. **(AG0)** O algoritmo é escrito do zero, sem porte: o divisor do
+   `@mastra/rag` embute código de terceiros sem crédito (`spec-referencias.md`, "Licenças"; P8).
 6. **Gera os vetores** com `embedModel`, em lotes de 64 trechos e 2 chamadas em paralelo.
 7. **Grava** em uma transação: apaga os trechos antigos do documento, insere os novos,
    atualiza contadores e marca `ready`. Trecho sem vetor nunca existe.

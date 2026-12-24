@@ -12,8 +12,9 @@
 - **Alterada em 2026-12-24 pela spec dos agentes** (`docs/specs/agentes/spec.md`, "Impacto no
   assistente de chat"): propósitos novos na camada de modelo, vetores (também pelo OpenRouter),
   `controlTools` no adaptador, ponto de registro no motor do turno, `ai_thread.agent_id` (com
-  `agentId` no contrato do turno), o conjunto `conhecimento` no teto, e a
-  mudança de pasta do bloco fixo de regras e dos componentes de mensagem. Os trechos estão
+  `agentId` no contrato do turno), o conjunto `conhecimento` no teto, a
+  mudança de pasta do bloco fixo de regras e dos componentes de mensagem, e o corte silencioso
+  do OpenRouter desligado (aceito pelo proprietário depois da AG0 de lá). Os trechos estão
   marcados **(agentes)**. Nenhuma decisão C1 a C34 mudou
 - **Depende de:** `docs/specs/mcp/` (núcleo de ferramentas). Esta spec **altera** aquela em oito
   pontos, listados em "Impacto no MCP", editados no mesmo commit

@@ -4,8 +4,9 @@
   aplicadas e nenhuma pergunta em aberto. As specs de que esta depende, a do
   MCP e a do chat, foram aprovadas na mesma data; nenhuma fase com código começa antes das
   fases delas (ordem em `spec-plano.md`). Os inventários AG0 e KB0
-  foram feitos em 2026-12-24; o que eles mudam no desenho volta ao proprietário. As dez propostas
-  da AG0 estão marcadas "Proposta (AG0)" no texto e **ainda não foram decididas**
+  foram feitos em 2026-12-24. As dez mudanças da AG0 (P1 a P10) foram aceitas pelo proprietário
+  no mesmo dia e estão marcadas **(AG0)** no texto. Da KB0, a PA15 foi revista, e sete pontos
+  seguem à espera do proprietário (`kb0-inventario.md`)
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que
   escreveu. 19 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança
   do desenho"
@@ -295,10 +296,10 @@ As edições estão feitas em `docs/specs/assistant-chat/`, marcadas "(agentes)"
    (conferido na AG0, item 10).
 10. **Conjunto `conhecimento` no teto do chat.** `ai_tenant_setting.sets` passa a aceitar
     `conhecimento`, desligado por padrão e só com o módulo `knowledge`.
-11. **Proposta (AG0), a decidir pelo proprietário:** **corte silencioso.** O módulo `openrouter`
+11. **(AG0) Corte silencioso.** O módulo `openrouter`
     desliga o plugin `context-compression`, que corta o meio do texto, sem aviso, em modelo de até
     8.192 tokens. O executor recusa antes de enviar o que não cabe na janela do modelo, com
-    `AI_CONTEXT_TOO_LONG` (P6). A spec do chat ainda não foi alterada.
+    `AI_CONTEXT_TOO_LONG` (P6). A linha do módulo `openrouter` está em `spec-modelo.md` de lá.
 
 O que **não** muda: as decisões C1 a C34, o protocolo de stream, os caminhos das rotas e as
 proibições ao item 3, que esta spec cumpre. O que muda na tela do chat é o seletor de agente
@@ -314,8 +315,7 @@ Fica decidido aqui, e nada disto é feito nesta spec:
 - O playground mostra o **peso de contexto** de um agente: instruções, exemplos e descrições de
   ferramentas, em tokens estimados pela régua do núcleo (3,5 bytes por token). É o dado que o
   item 4 usa para dizer o que está pesado.
-  **Proposta (AG0), a decidir pelo proprietário:** na Anthropic, usar 2,3 bytes por token no peso
-  e no custo estimado do agente. Lá a régua mostra só dois terços do peso das ferramentas (P7).
+  **(AG0)** Na Anthropic, o peso e o custo estimado do agente usam 2,3 bytes por token. Lá a régua mostra só dois terços do peso das ferramentas (P7).
 - O `INDEX.md` ganha uma linha por fatia quando o código existir, não uma por arquivo.
 - **(contexto)** O item 4 foi escrito em `docs/specs/otimizacao-contexto/` e aprovado em
   2026-12-24. O "orçamento de `ai-engineering.md`" citado acima passa a ser o de lá: os tetos de
