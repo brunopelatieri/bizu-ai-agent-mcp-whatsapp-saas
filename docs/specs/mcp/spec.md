@@ -1,7 +1,8 @@
 # SPEC: MCP (servidor para assistentes de IA)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (P1 a P5 do
-  PRD); a P6 (registro automático do Grok) fecha depois da fase M0. O que depende de prova na
+- **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões P1 a P5 do PRD
+  aplicadas. A P6 (registro automático do Grok) segue em aberto e fecha depois da fase M0. A
+  aprovação vale para este desenho; o que a M0 mudar nele volta ao proprietário. O que depende de prova na
   versão instalada está marcado **(M0)** e listado em `spec-plano.md`
 - **Alterada em 2026-12-24 pela spec do assistente de chat** (`docs/specs/assistant-chat/spec.md`,
   "Impacto no MCP"): confirmação por clique e decisão de aprovação no núcleo de ferramentas,

@@ -1,7 +1,7 @@
 # PRD: MCP (servidor para assistentes de IA)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 registradas em
-  "Decisões do proprietário"; resta a P6, que depende de teste
+- **Status:** aprovado em 2026-12-24 pelo proprietário. Decisões dele registradas em
+  "Decisões do proprietário"; a P6 segue em aberto, porque depende de teste
 - **Data:** 2026-12-24
 - **Responsável:** Bruno Pelatieri
 - **Programa:** IA no template, item 1 de 4. Depois vêm, em specs próprias e nesta ordem: o

@@ -1,7 +1,8 @@
 # SPEC: Assistente de chat nativo (AI Agent Assistant Chat)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 aplicadas (PC1 a PC11 do
-  PRD). O que depende de prova na versão instalada está marcado **(AC0)** e listado em
+- **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PC1 a PC11 do PRD
+  aplicadas. As perguntas QC1 a QC4 do PRD seguem em aberto. A aprovação vale para este
+  desenho; o que a AC0 mudar nele volta ao proprietário. O que depende de prova na versão instalada está marcado **(AC0)** e listado em
   `spec-plano.md`. Nenhum código foi escrito
 - **PRD:** `docs/specs/assistant-chat/prd.md`
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que escreveu.

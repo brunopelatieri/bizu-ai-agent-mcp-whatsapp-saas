@@ -1,7 +1,8 @@
 # PRD: Assistente de chat nativo (AI Agent Assistant Chat)
 
-- **Status:** aguardando aprovação. Decisões do proprietário de 2026-12-24 registradas em
-  "Decisões do proprietário"; as perguntas em aberto têm a fase em que fecham
+- **Status:** aprovado em 2026-12-24 pelo proprietário. Decisões dele registradas em
+  "Decisões do proprietário"; as perguntas QC1 a QC4 seguem em aberto, cada uma com a fase em
+  que fecha
 - **Data:** 2026-12-24
 - **Responsável:** Bruno Pelatieri
 - **Programa:** IA no template, item 2 de 4. O item 1 é o MCP (`docs/specs/mcp/`, só

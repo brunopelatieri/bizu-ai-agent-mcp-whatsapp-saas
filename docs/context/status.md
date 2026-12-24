@@ -131,8 +131,8 @@
   migração de dados. Dúvidas resolvidas seguindo o `zap-crm-br-client` (teto de 20 instâncias,
   mídia em S3 privado com URL pré-assinada). O S3 de produção é o SeaweedFS externo. Nenhuma
   pergunta em aberto.
-- **MCP, servidor para assistentes de IA** (`docs/specs/mcp/`, PRD e SPEC **aguardando
-  aprovação** desde 2026-12-24, **nenhum código**): servidor MCP remoto em `/api/mcp`, no processo do Hono, para
+- **MCP, servidor para assistentes de IA** (`docs/specs/mcp/`, PRD e SPEC
+  **aprovados** em 2026-12-24, **nenhum código**): servidor MCP remoto em `/api/mcp`, no processo do Hono, para
   conectar Claude, ChatGPT e Grok à conta da pessoa por OAuth 2.1 (plugins do Better Auth na
   instância `auth`), como módulo opcional e desligado por padrão. A ferramenta chama a rota da API
   em processo, com o tenant e as permissões da pessoa da conexão; o registro de ferramentas
@@ -141,7 +141,7 @@
   de baixo risco, exclusão de cliente, etiqueta e campo adicional só por aprovação da pessoa na
   tela, e uma conexão da plataforma só de leitura (organizações, planos, usuários) para o
   `platform_owner` com 2FA. Sem ferramenta de saída; portal fora; feature `mcp` e limite
-  `mcp_connections` nos três planos. **Pendente:** aprovação do PRD e da SPEC, a pergunta P6
+  `mcp_connections` nos três planos. **Pendente:** a pergunta P6
   (registro automático do Grok) e a fase **M0** (inventário sem código de produto, que prova o
   fluxo na versão instalada da biblioteca e nos três aplicativos). Fases M0 a M8 em
   `docs/specs/mcp/spec-plano.md` (a primeira versão é M0 a M7). A spec do assistente de chat
@@ -152,8 +152,8 @@
   mais dez pontos (origem `agent` na confirmação por clique, `autonomous`, `only`, `audience`,
   `dryRun`, `unattended`, o conjunto `conhecimento` com duas ferramentas de consulta, rotas dos agentes na
   lista negra); o MCP só expõe as duas ferramentas novas com o conjunto ligado na conexão.
-- **Assistente de chat nativo** (`docs/specs/assistant-chat/`, PRD e SPEC **aguardando
-  aprovação** desde 2026-12-24, **nenhum código**): item 2 do programa de IA. Chat dentro do
+- **Assistente de chat nativo** (`docs/specs/assistant-chat/`, PRD e SPEC
+  **aprovados** em 2026-12-24, **nenhum código**): item 2 do programa de IA. Chat dentro do
   produto em `/app` (painel lateral e página), em `/admin` (só consulta, `platform_owner` com 2FA)
   e em `/portal` (atrás de um interruptor do owner; conversa e consulta dos próprios dados), como
   módulo opcional e desligado por padrão. AI SDK 7 direto no Hono, com persistência própria
@@ -168,7 +168,7 @@
   segurança do desenho feita em 2026-12-24: 28 achados, nenhum crítico, todos tratados na spec
   (`spec.md`, "Revisão de segurança do desenho"), com três decisões do proprietário (PC9 a
   PC11). **Pendente:**
-  aprovação do PRD e da SPEC; as perguntas QC1 a QC4 do PRD (nome na interface ao lado da tela
+  as perguntas QC1 a QC4 do PRD (nome na interface ao lado da tela
   "Assistentes" do MCP, modelos de exemplo, mensagens por plano no seed, leitura das conversas do
   portal pela equipe); e a fase **AC0** (inventário sem código de produto, que prova o streaming
   no servidor do Bizu, o pacote do OpenRouter e os nomes de API na versão instalada). Faturas no
@@ -204,8 +204,8 @@
   responsável decide a pendência; o conjunto `conhecimento` é oferecido a toda conexão MCP,
   desligado; os termos são modelos; Postgres 16 com a imagem do pgvector, se a KB0 confirmar;
   horário de atendimento na resposta automática; limite próprio `agent_replies_month`).
-  O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24; a aprovação não cobre as specs
-  do MCP e do chat, de que as fases dependem e que seguem aguardando aprovação.
+  O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24, como os do MCP e do chat, de
+  que as fases dependem.
   **Pendente:** os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
   versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;

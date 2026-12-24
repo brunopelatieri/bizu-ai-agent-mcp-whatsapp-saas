@@ -1,9 +1,9 @@
 # SPEC: Agentes do Bizu (índice)
 
 - **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PA1 a PA17 do PRD
-  aplicadas e nenhuma pergunta em aberto. A aprovação vale para este desenho e não para as
-  specs de que ele depende: a do MCP e a do chat seguem aguardando aprovação, e nenhuma fase
-  com código começa antes das fases delas (ordem em `spec-plano.md`). Os inventários AG0 e KB0
+  aplicadas e nenhuma pergunta em aberto. As specs de que esta depende, a do
+  MCP e a do chat, foram aprovadas na mesma data; nenhuma fase com código começa antes das
+  fases delas (ordem em `spec-plano.md`). Os inventários AG0 e KB0
   ainda não foram feitos; o que eles mudarem no desenho volta ao proprietário
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que
   escreveu. 19 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança
