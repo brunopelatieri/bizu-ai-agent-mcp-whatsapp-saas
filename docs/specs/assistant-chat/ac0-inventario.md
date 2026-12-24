@@ -2,13 +2,13 @@
 
 - **Parte de:** `spec-plano.md` ("O que a AC0 precisa provar").
 - **Feito em:** 2026-12-24. **Nenhum código de produto.**
-- **Protótipo:** branch local `proto/ac0` (commit `4b0aa90`), que não é mesclado nem enviado.
+- **Protótipo:** branch local `proto/ac0` (commit `21c4044`), que não é mesclado nem enviado.
   Os nomes de arquivo `proto/…` e `src/api/ac0.ts` abaixo estão nele. Caminhos `ai/…`, `@ai-sdk/…`
   e `@openrouter/…` são de `node_modules`, nas versões da próxima seção.
-- **Turnos reais, com chave do proprietário, em 2026-12-24:** Anthropic, OpenAI e OpenRouter. **Falta
-  a xAI direta** (a chave salva foi recusada: "Incorrect API key") **e o Google direto** (sem chave).
-  Os modelos dos dois foram testados pelo OpenRouter. Só texto de mentira foi enviado; as saídas,
-  sem segredo, estão em `proto/real/`.
+- **Turnos reais, com chave do proprietário, em 2026-12-24:** Anthropic, OpenAI, Google e OpenRouter.
+  **A xAI direta ficou de fora por decisão do proprietário** (a chave salva foi recusada: "Incorrect
+  API key"); os modelos dela foram testados pelo OpenRouter. Só texto de mentira foi enviado; as
+  saídas, sem segredo, estão em `proto/real/`.
 
 ## Resumo
 
@@ -52,16 +52,16 @@ Quando a pergunta tem uma metade que depende do provedor real, o veredicto diz a
 | 4 | Parar | **Não vale, e a spec muda assim:** o aborto encerra o pedido ao provedor na hora, mas `onAbort` só traz `callId`, `steps` concluídos e `reason`. O parcial vem de `toUIMessageStream.onEnd` (`isAborted: true`); o uso do passo interrompido é estimado | `ai/src/generate-text/stream-text.ts:2030-2060`; `proto/b.txt` ("4/17b"); provedor de mentira registrou `CORTADO_PELO_CLIENTE` |
 | 5 | `useChat` só com a última mensagem | **Provado** | Corpos enviados: `{threadId, kind:"message", message:{text}}` e `{threadId, kind:"continue"}`. A opção é `prepareSendMessagesRequest`; a continuação é `sendMessage(undefined, { body: { kind: "continue" } })`. `proto/a.txt` |
 | 6 | `id` do servidor e reabrir | **Provado** | `generateMessageId` chega no pedaço `start`; "ids iguais: true", "reabre igual: true"; as partes passam em `validateUIMessages`. `proto/a.txt` |
-| 7 | OpenRouter | **Provado.** `deny` com `require_parameters` achou fornecedor para os 8 modelos da QC2, e também com `zdr: true`. Falta ver 402 e 429 reais | Corpo enviado em `proto/c.txt`; rotas em `proto/real/rac-11.txt` e `z-6.txt` (OpenAI, xAI, Google, Claude Platform on AWS e Amazon Bedrock). Custo em `providerMetadata.openrouter.usage.cost`, por passo. Detalhe em "OpenRouter" |
-| 8 | Schema portátil sem modo estrito | **Provado** em Anthropic, OpenAI e OpenRouter (este também com modelos da xAI e do Google). xAI e Google **diretos não deram para provar**, por falta de chave | Argumentos dentro do schema em todos. O opcional ausente ficou ausente, salvo no `grok-4.3`, que pôs `quantidade: 1` por conta própria. `proto/real/real-*.txt`, `z-7.txt` a `z-12.txt` |
-| 9 | Pendente, parada e continuação | **Provado** nos mesmos três; xAI e Google **diretos não deram para provar** | O laço para no pendente (`tool-calls`, 1 passo) e o provedor aceita o desfecho trocado. `proto/a.txt`, `proto/real/` |
+| 7 | OpenRouter | **Provado.** `deny` com `require_parameters` achou fornecedor para os 8 modelos da QC2, e também com `zdr: true`. Falta ver 402 e 429 reais **do OpenRouter** | Corpo enviado em `proto/c.txt`; rotas em `proto/real/rac-11.txt` e `z-6.txt` (OpenAI, xAI, Google, Claude Platform on AWS e Amazon Bedrock). Custo em `providerMetadata.openrouter.usage.cost`, por passo. Detalhe em "OpenRouter" |
+| 8 | Schema portátil sem modo estrito | **Provado** em Anthropic, OpenAI, Google e OpenRouter (este também com modelos da xAI). A xAI **direta não deu para provar**: adiada pelo proprietário | Argumentos dentro do schema em todos. O opcional ausente ficou ausente, salvo no `grok-4.3`, que pôs `quantidade: 1` por conta própria. `proto/real/real-*.txt`, `z-7.txt` a `z-12.txt` |
+| 9 | Pendente, parada e continuação | **Provado** nos mesmos quatro; a xAI **direta não deu para provar** | O laço para no pendente (`tool-calls`, 1 passo) e o provedor aceita o desfecho trocado. `proto/a.txt`, `proto/real/` |
 | 10 | Raciocínio e continuação | **O plano B não vale:** raciocínio não desliga em `claude-opus-5-6`, `claude-sonnet-5-6` e na família Fable, nem nos Gemini 4. Continuar **sem** o bloco é aceito por todos os testados, mas o `gemini-3.5-flash-lite` responde vazio. A spec muda para "Raciocínio na continuação", abaixo | `proto/raciocinio-real.ts`; `proto/real/rac-*.txt`, `z-*.txt`, `g-*.txt`, `c-*.txt` |
-| 11 | Cache e uso | **Provado o cache; a conta não vale, e a spec muda assim:** `inputTokens` do SDK **já inclui** o cache, então a fórmula cobra duas vezes; e xAI e Google nunca informam escrita | Pedido repetido leu 9.718 de 9.743 tokens (Anthropic) e 6.338 de 6.356 (OpenAI), direto e pelo OpenRouter. No `gpt-6-luna` pelo OpenRouter o custo caiu de US$ 0,00080 para US$ 0,00007. `proto/real/rac-7.txt` a `rac-10.txt`; `convert-google-usage.ts:41-43` |
+| 11 | Cache e uso | **Provado o cache; a conta não vale, e a spec muda assim:** `inputTokens` do SDK **já inclui** o cache, então a fórmula cobra duas vezes; e xAI e Google nunca informam escrita | Pedido repetido leu 9.718 de 9.743 tokens (Anthropic) e 6.338 de 6.356 (OpenAI), direto e pelo OpenRouter. No Google direto, três pedidos iguais de 7.698 tokens não leram nada do cache. No `gpt-6-luna` pelo OpenRouter o custo caiu de US$ 0,00080 para US$ 0,00007. `proto/real/rac-7.txt` a `rac-10.txt`; `convert-google-usage.ts:41-43` |
 | 12 | Peso e SSR | **Provado** | 220,9 kB, **64,0 kB em gzip** (56,1 em brotli) além do que o `/app` já baixa (346,5 kB). Importado direto ou por `lazy`, o SSR responde 200 e renderiza a tabela do markdown. `proto/peso.mjs`, `proto/ssr-*.html` |
-| 13 | Tempo ao primeiro pedaço | **Provado em pedido simples com esforço baixo:** 0,3 a 2,6 s em todos, menos o `grok-4.3`, que chegou a 5,8 s. **Quando o modelo raciocina de verdade a meta de 3 s não vale:** 3,5 a 34 s | Com 6 a 10 mil tokens de instruções: 0,3 a 1,9 s. Num problema de conta: `gpt-6-luna` 3,5 a 14,6 s, `claude-haiku-5-5` 4,4 a 6,2 s, `claude-sonnet-5-6` 21 s; e, mesmo com esforço baixo, `gemini-helium` 4 a 12,8 s e `grok-4.7` 34 s. `proto/real/` |
-| 14 | Imagem e PDF | **Provado** em Anthropic, OpenAI e OpenRouter (este também com `grok-4.3` e `gemini-3.5-flash-lite`). **Não vale para PDF na xAI direta:** o pacote recusa PDF em bytes antes de enviar. Google direto **não deu para provar** | Cor e palavra certas em todos. `AI_UnsupportedFunctionalityError` na xAI (`proto/c.txt`). O PDF de uma página custou 1.173 tokens na Anthropic e 54 na OpenAI. Tetos em "Anexos" |
+| 13 | Tempo ao primeiro pedaço | **Provado em pedido simples com esforço baixo:** 0,3 a 2,6 s em todos, menos o `grok-4.3`, que chegou a 5,8 s. **Quando o modelo raciocina de verdade a meta de 3 s não vale:** 3,5 a 34 s | Com 6 a 10 mil tokens de instruções: 0,3 a 1,9 s. Num problema de conta: `gpt-6-luna` 3,5 a 14,6 s, `claude-haiku-5-5` 4,4 a 6,2 s, `claude-sonnet-5-6` 21 s; e, mesmo com esforço baixo, `gemini-helium` 4 a 12,8 s e `grok-4.7` 34 s. No Google direto, camada gratuita: `gemini-3.5-flash-lite` 1 a 3,1 s; `gemini-helium` 2,3 a 27 s até em pedido simples. `proto/real/` |
+| 14 | Imagem e PDF | **Provado** em Anthropic, OpenAI, Google e OpenRouter (este também com `grok-4.3`). **Não vale para PDF na xAI direta:** o pacote recusa PDF em bytes antes de enviar | Cor e palavra certas em todos. `AI_UnsupportedFunctionalityError` na xAI (`proto/c.txt`). O PDF de uma página custou 1.173 tokens na Anthropic e 54 na OpenAI. Tetos em "Anexos" |
 | 15 | Modelos de exemplo | **Provado** (lista levantada; QC2 respondida pelo proprietário) | Seção "Modelos para a QC2" |
-| 16 | 401, 403 e `validateKey` | **Não vale, e a spec muda assim:** xAI e Google devolvem **400**, e não 401, para chave falsa. `validateKey` recusa chave falsa nos cinco. Chave válida é aceita (200) em OpenRouter, Anthropic e OpenAI. 403 com chave válida **não deu para provar** | Seção "Chave recusada" |
+| 16 | 401, 403 e `validateKey` | **Não vale, e a spec muda assim:** xAI e Google devolvem **400**, e não 401, para chave falsa. `validateKey` recusa chave falsa nos cinco. Chave válida é aceita (200) em OpenRouter, Anthropic, OpenAI e Google. 403 com chave válida **não deu para provar** | Seção "Chave recusada" |
 | 17 | Console e uso no erro | **A primeira metade está provada; a segunda não vale:** depois de abortar ou de quebrar no meio o uso não é informado, e a spec adota a estimativa | Padrão do SDK: 3 chamadas e 1 `console.error`. Com `maxRetries: 0` e `onError`: 1 chamada e console vazio. `result.usage` rejeita com `AbortError`. `proto/b.txt` |
 
 ## Detalhes que a implementação precisa
@@ -93,6 +93,15 @@ Quebra no meio do stream termina com `outcome.status = "completed"` e `finishRea
 - PDF em modelo sem leitura nativa vai por padrão ao `mistral-ocr`, outro fornecedor, a US$ 2 por
   mil páginas. Fixar o motor `native`.
 
+### Google direto
+
+- **503 e 429 reais** chegaram como `AI_APICallError` com `isRetryable: true` (`UNAVAILABLE` e
+  `RESOURCE_EXHAUSTED`). O 429 pode ser cota **diária**: repetir em seguida não resolve, e o reserva
+  (C8) é o caminho.
+- Sem o bloco de raciocínio, o pacote põe a assinatura de dispensa e **avisa no console a cada
+  pedido**, com o nome da ferramenta. A variável de ambiente `AI_SDK_LOG_WARNINGS=false` não cala o
+  aviso: o SDK lê `globalThis.AI_SDK_LOG_WARNINGS`, a definir na subida do servidor.
+
 ### Raciocínio na continuação
 
 A C28 (não guardar raciocínio) deixa a continuação sem o bloco que o modelo produziu antes do
@@ -109,12 +118,14 @@ clique. Medido com raciocínio forçado (um problema de conta antes da ferrament
 | OpenRouter: `x-ai/grok-4.3`, `x-ai/grok-4.7` | Aceito, 8 a 11,5 s | 1,2 a 4,2 s |
 | OpenRouter: `google/gemini-helium` | Aceito, 1,5 e 2,2 s | 1,8 e 2,0 s |
 | OpenRouter: `google/gemini-3.5-flash-lite` | **Resposta vazia em 6 de 7**, sem erro | 1,2 a 1,7 s |
+| Google direto: `gemini-3.5-flash-lite` | **Vazia em 1 de 2**, sem erro | 2,4 e 3,1 s |
+| Google direto: `gemini-helium` | Aceito, 14 e 24 s | 1,1 e 14,7 s |
 
 - **Sem o bloco o modelo refaz a conta.** Demora mais e gasta mais saída (3.523 contra 428 tokens no
   `claude-sonnet-5-6`). Em pedido simples, com esforço baixo, não houve bloco e os dois caminhos
   levaram o mesmo tempo. É o caso comum do chat.
 - **A mensagem "confirmei"** (desfecho no histórico mais uma mensagem curta do servidor) funcionou em
-  **12 de 12**, inclusive no `gemini-3.5-flash-lite` (4 de 4).
+  **16 de 16**, inclusive no `gemini-3.5-flash-lite` (6 de 6).
 - **Raciocínio consome o teto de saída.** Com esforço alto, `claude-haiku-5-5` e `gemini-helium`
   gastaram os 6.000 tokens só pensando e terminaram com `finishReason: "length"` e nenhum texto.
 
@@ -125,7 +136,7 @@ Dois fatos que valem em qualquer caminho:
   da checagem de prefixo dos modelos novos: neles, um bloco só vale se instruções, ferramentas e
   mensagens anteriores forem idênticas, e o Bizu muda a data, a janela e os resultados antigos.
 
-**Proposta ao proprietário:**
+**Decisão** (aceita pelo proprietário em 2026-12-24):
 
 1. **Continuar sem o bloco** (a C28 fica intacta). Se a resposta vier vazia, o servidor repete **uma
    vez** com a mensagem "confirmei". A escrita já aconteceu no clique: repetir só refaz o texto.
@@ -140,7 +151,7 @@ Dois fatos que valem em qualquer caminho:
 `sendReasoning: false` **não basta**. Com ferramenta no turno, o pacote do OpenRouter copia
 `reasoning_details` para `callProviderMetadata` e `resultProviderMetadata` da parte da ferramenta.
 No teste, o texto do raciocínio chegou ao navegador e às partes que seriam gravadas
-(`proto/g.txt`). **Proposta:** tirar `providerMetadata`, `callProviderMetadata` e
+(`proto/g.txt`). **Decisão:** tirar `providerMetadata`, `callProviderMetadata` e
 `resultProviderMetadata` de cada pedaço enviado e de cada parte gravada, com teste. Sem os
 metadados as partes ainda convertem para o modelo.
 
@@ -148,16 +159,19 @@ metadados as partes ainda convertem para o modelo.
 
 - `@ai-sdk/anthropic` lê `ANTHROPIC_BASE_URL` e `@ai-sdk/openai` lê `OPENAI_BASE_URL` do ambiente
   (`dist/index.js:8600` e `:14864`). Uma variável esquecida mandaria a chave a outro servidor e
-  furaria a C7. **Proposta:** `createModel` passa `baseURL` explícito nos cinco.
+  furaria a C7. **Decisão:** `createModel` passa `baseURL` explícito nos cinco.
 - `@ai-sdk/openai` e `@ai-sdk/xai` pedem para o provedor **guardar** a resposta por padrão
   (`store ?? true`: `openai-responses-language-model.ts:662`, `xai-responses-language-model.ts:260`).
-  **Proposta:** `store: false` nos dois. Conferido no corpo do pedido.
+  **Decisão:** `store: false` nos dois. Conferido no corpo do pedido.
+- **A chave do Google usada nos testes é da camada gratuita** (cota
+  `GenerateRequestsPerDayPerProjectPerModel-FreeTier`, 20 pedidos por dia no `gemini-helium`). Ela
+  serve só para teste com texto de mentira: antes de qualquer dado de cliente, ligar o faturamento.
 - Gemini na camada gratuita usa os dados para melhorar produtos; na paga, não. O guia precisa
   avisar. `claude-opus-5-6` e `claude-fable-5-2` exigem retenção de 30 dias na Anthropic.
 
 ### Custo com cache
 
-**Proposta:** `noCacheTokens × preço_entrada + leitura × preço_leitura + escrita × preço_escrita +
+**Decisão:** `noCacheTokens × preço_entrada + leitura × preço_leitura + escrita × preço_escrita +
 saída × preço_saída`. Quando a escrita não vem, ela já está em `noCacheTokens` e sai pelo preço de
 entrada. Limites:
 
@@ -180,7 +194,7 @@ Pedidos reais, com chave falsa, em 2026-12-24:
 | Google | `GET /v1beta/models?pageSize=1` | **400** `API_KEY_INVALID` | **400** `API_KEY_INVALID` |
 
 - `GET /api/v1/models` do OpenRouter responde 200 com chave falsa. **Não serve**, como a spec temia.
-- **Proposta:** cada módulo diz qual erro de turno é **suspeita** de chave recusada (401; mais 400
+- **Decisão:** cada módulo diz qual erro de turno é **suspeita** de chave recusada (401; mais 400
   com `API_KEY_INVALID` no Google; mais qualquer 400 na xAI, cujo código não distingue chave de
   pedido ruim). A suspeita só dispara `validateKey`. Como esse endereço não leva parâmetro da
   pessoa, 400 ou 401 nele é chave recusada; 403, 429, 5xx e falha de rede são `unavailable`.
@@ -196,7 +210,7 @@ Pedidos reais, com chave falsa, em 2026-12-24:
 | xAI | Sai certo | **Recusado pelo pacote** | Imagem de 25 MiB | Não conferido |
 | OpenRouter | Sai certo | Sai certo | Do fornecedor | Do fornecedor, ou OCR à parte |
 
-**Proposta:** estimar 5.000 tokens por imagem e 4.600 **por página** de PDF. "Um custo fixo por
+**Decisão:** estimar 5.000 tokens por imagem e 4.600 **por página** de PDF. "Um custo fixo por
 arquivo" não serve para PDF: 100 páginas passam de 400 mil tokens. O Bizu precisa contar as páginas
 e ter um teto próprio, que é decisão do proprietário na AC9. `pdf` não entra em
 `capabilities` de modelo com `provider = xai`: subir o arquivo ao provedor está fora do escopo e
@@ -242,9 +256,8 @@ tokens, entrada / saída.
 
 ## Comandos para o Bruno
 
-**Anthropic, OpenAI e OpenRouter já rodaram em 2026-12-24.** Faltam `xai`, com uma chave válida criada
-em console.x.ai (a salva foi recusada), e `google`. Troque a linha no `.env.local` e rode só o passo
-3 com `xai` e com `google`.
+**Anthropic, OpenAI, Google e OpenRouter já rodaram em 2026-12-24.** Falta só a `xai`, adiada: quando
+quiser, crie uma chave em console.x.ai, troque a linha no `.env.local` e rode o passo 3 com `xai`.
 
 O script faz, por provedor: teste da chave, texto, ferramenta com o schema portátil, cartão
 pendente, continuação sem e com o bloco de raciocínio, imagem e PDF. Só manda texto de mentira, não
@@ -286,31 +299,32 @@ $env:AC0_MODELO_OPENROUTER = "anthropic/claude-sonnet-5.6"; npx tsx --env-file=E
 | `teste da chave` com 200 | 16 (chave válida) |
 | `texto`: `primeiro=` | 13 (sem o peso das ferramentas; medir de novo na AC2 e na AC3) |
 | `ferramenta`: `argumentos` com `quantidade` ausente na caneta | 8 |
-| `continuação SEM bloco` e `COM bloco` | 9 e 10. Se a primeira falhar e a segunda passar, vale a proposta B |
+| `continuação SEM bloco` e `COM bloco` | 9 e 10. Se a primeira falhar e a segunda passar, o provedor exige o bloco: a decisão volta ao proprietário |
 | `lido` e `escrito` | 11. Os textos são curtos demais para gerar cache: zero é o esperado, e a leitura real fica para a AC1 |
 | `custo=` no OpenRouter | 7 |
 | `imagem` e `pdf` | 14. Na xAI o `pdf` falha por desenho |
 
 ## O que mudou na spec, e por quê
 
-Correção de fato (nome de API, comportamento conferido) foi aplicada. Mudança de desenho está no
-texto como **"Proposta (AC0)"** e só vale com o aceite do proprietário.
+Correção de fato (nome de API, comportamento conferido) foi aplicada. **As mudanças de desenho foram
+propostas aqui e aceitas pelo proprietário em 2026-12-24**; na spec estão marcadas **(AC0)**. Ficaram
+para depois o teto de páginas de PDF (AC9) e a meta de 3 segundos do PRD (AC2).
 
 | Arquivo | Mudança | Tipo |
 |---|---|---|
 | `spec-modelo.md` | Como passar as opções do OpenRouter e onde vem o custo | Fato |
-| `spec-modelo.md` | `baseURL` explícito nos cinco; `store: false` na OpenAI e na xAI | Proposta |
-| `spec-modelo.md` | Suspeita de chave recusada por módulo; 400 da xAI e do Google; endereços de `validateKey` | Proposta |
-| `spec-modelo.md` | Primeiro pedaço lido antes de responder | Proposta |
-| `spec-modelo.md` | Fórmula do custo com `noCacheTokens`; estimativa do passo interrompido | Proposta |
-| `spec-modelo.md` | Raciocínio na continuação: sai "roda com o raciocínio desligado"; entra continuar sem o bloco, com a mensagem "confirmei" se vier vazio | Proposta |
+| `spec-modelo.md` | `baseURL` explícito nos cinco; `store: false` na OpenAI e na xAI | Aceita |
+| `spec-modelo.md` | Suspeita de chave recusada por módulo; 400 da xAI e do Google; endereços de `validateKey` | Aceita |
+| `spec-modelo.md` | Primeiro pedaço lido antes de responder | Aceita |
+| `spec-modelo.md` | Fórmula do custo com `noCacheTokens`; estimativa do passo interrompido | Aceita |
+| `spec-modelo.md` | Raciocínio na continuação: sai "roda com o raciocínio desligado"; entra continuar sem o bloco, com a mensagem "confirmei" se vier vazio | Aceita |
 | `spec-conversa.md` | `prepareSendMessagesRequest`, caminho do `continue`, `consumeSseStream` | Fato |
-| `spec-conversa.md` | Continuação regrava a **mesma** mensagem do assistente (com `id` novo a tela duplica o cartão) | Proposta |
-| `spec-conversa.md` | Parcial e uso na parada; `status = error` também por `finishReason` | Proposta |
-| `spec-conversa.md` | Metadados do provedor fora do stream e das partes | Proposta |
-| `spec-conversa.md` | Estimativa de anexo por página; teto de páginas; sem PDF na xAI | Proposta |
+| `spec-conversa.md` | Continuação regrava a **mesma** mensagem do assistente (com `id` novo a tela duplica o cartão) | Aceita |
+| `spec-conversa.md` | Parcial e uso na parada; `status = error` também por `finishReason` | Aceita |
+| `spec-conversa.md` | Metadados do provedor fora do stream e das partes | Aceita |
+| `spec-conversa.md` | Estimativa de anexo por página; teto de páginas; sem PDF na xAI | Aceita |
 | `spec-interface.md` | Caminho do `continue` | Fato |
-| `spec-seguranca.md` | O que `data_collection: "deny"` cobre; `store: false`; camada gratuita do Google | Fato e proposta |
+| `spec-seguranca.md` | O que `data_collection: "deny"` cobre; `store: false`; camada gratuita do Google | Fato e aceita |
 | `spec-referencias.md`, `spec-plano.md`, `spec.md` | Ponteiros para este arquivo | Fato |
 
 ## O que o AG0 herda
@@ -331,9 +345,10 @@ As versões que a AG0 deve usar são as deste arquivo.
 
 ## O que não foi conferido
 
-- Turno real na **xAI direta** e no **Google direto** (itens 8, 9, 10, 13, 14 e 16).
+- Turno real na **xAI direta** (itens 8, 9, 10, 13, 14 e 16), adiado pelo proprietário.
+- Google na **camada paga**: tempos e cotas acima são da gratuita.
 - Parada no meio do stream com provedor real: só com o provedor de mentira.
-- 403 com chave válida, 402 e 429 reais: só documentação e resposta de mentira.
+- 403 com chave válida e 402 reais, e o 429 dos outros provedores: só documentação e mentira.
 - Documentação da xAI sobre raciocínio na continuação, tamanho de arquivo e custo de imagem.
 - Retenção exigida pelo `claude-sonnet-5-6`; e a política de retenção da OpenAI, da xAI e do Google
   além do que está acima.
@@ -375,8 +390,8 @@ fase **AC0**" até "na versão instalada)." por:
 > A fase **AC0** foi feita em 2026-12-24 (`docs/specs/assistant-chat/ac0-inventario.md`): streaming,
 > parada, `useChat` e continuação provados no servidor do Bizu, com versões exatas escolhidas. QC2
 > respondida: o padrão é o modelo mais barato (`openai/gpt-6-luna` pelo OpenRouter). Turnos reais
-> passaram em Anthropic, OpenAI e OpenRouter; faltam xAI e Google diretos, por falta de chave válida.
-> **Aguardam o proprietário:** as mudanças marcadas "Proposta (AC0)" na spec.
+> passaram em Anthropic, OpenAI, Google e OpenRouter; a xAI direta foi adiada pelo proprietário.
+> As mudanças de desenho foram aceitas e estão na spec, marcadas **(AC0)**.
 
 No mesmo item, trocar "QC1 a QC4" por "QC1, QC3 e QC4" e tirar "modelos de exemplo" da lista de
 perguntas pendentes.

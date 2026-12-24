@@ -55,7 +55,7 @@ exibida no navegador, e gente de fora da equipe (portal) falando com o modelo.
 | Anexo lido ou apagado por colega pela rota de arquivos | Rota própria de anexo; `/api/files*` recusa `owner_type = ai_message` (AC9) | `ai-chat-attachments.test.ts` (colega da mesma organização recebe 404) |
 | Sessão revogada, pessoa removida ou teto baixado no meio do turno, ou entre o pedido e o clique | Relido antes de cada passo e de cada ferramenta (C34); `access` recalculado no clique | `ai-chat-turn.test.ts`, `ai-chat-decisions.test.ts` |
 | Aviso aceito em uma organização valer em outra | `ai_notice_acceptance` por pessoa, escopo e organização (C33) | `ai-chat-isolation.test.ts` |
-| Um 403 do provedor derrubar a chave da organização | Só 401 confirmado pelo teste da chave invalida; `UPDATE` preso à linha lida | `keys.test.ts` |
+| Um 403 do provedor derrubar a chave da organização | Só o sinal de chave recusada, confirmado pelo teste da chave, invalida; `UPDATE` preso à linha lida | `keys.test.ts` |
 | Dados sem dono com o módulo desligado | Poda, exportação e exclusão de `ai_*` no núcleo (C32) | `check:module-removal -- ai_chat`; `ai-chat-lgpd.test.ts` |
 
 ## Injeção de prompt
@@ -163,9 +163,8 @@ plataforma.
 - **Mínimo necessário:** as projeções por lista branca do núcleo; resultado antigo fora do
   histórico; nada além do tipo e do id da tela.
 - **Provedor:** no OpenRouter, roteamento só para fornecedor que não guarda nem treina com os
-  dados (`data_collection: "deny"`; conferido em turno real
-  na AC0: há rota para os 8 modelos da QC2). **Proposta (AC0), a decidir pelo proprietário:** `store: false` na OpenAI e na xAI, que
-  guardam a resposta por padrão. O guia avisa que a camada gratuita do Gemini usa os dados para
+  dados (`data_collection: "deny"`; conferido em turno real na AC0: há rota para os 8 modelos
+  da QC2). **(AC0)** `store: false` na OpenAI e na xAI, que guardam a resposta por padrão. O guia avisa que a camada gratuita do Gemini usa os dados para
   melhorar produtos. Nos provedores diretos vale o contrato de API de cada um, que o guia lista com
   a data da conferência; quem publica o produto confirma.
 - **Base de dados nova:** `ai_thread` e `ai_message` são dado pessoal (o texto da pessoa e o que
