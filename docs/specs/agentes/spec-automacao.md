@@ -1,0 +1,382 @@
+# SPEC, parte 3: agente sem pessoa (gatilhos, decisões, autonomia e resposta automática)
+
+- **Índice:** `spec.md`. **Fases:** AG7 (gatilhos, responsável, fila de decisões, autonomia) e
+  AG8 (resposta automática no WhatsApp).
+- **Pasta:** `src/lib/agents/automation/` e `src/lib/agents/reply/`.
+- É a parte mais sensível da spec. Toda fase daqui tem `/security-review`.
+
+## Arquivos
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `automation/trigger-store.ts` | **Único** leitor e escritor de `agent_trigger` |
+| `automation/arm.ts` | Armar, pausar e desarmar; o retrato do alcance |
+| `automation/responsible.ts` | A conferência do responsável antes de cada execução |
+| `automation/schedule.ts` | Próximo horário de um gatilho de agenda |
+| `automation/events.ts` | `defineAgentEvent`, `emitAgentEvent` e a lista de eventos |
+| `automation/job.ts` | Tratadores das filas `agent.run` e `agent.schedule`, e as tarefas de automação da varredura `agent.sweep` (a fila nasce na AG2, `spec-execucao.md`) |
+| `automation/decision-queue.ts` | As pendências do responsável |
+| `reply/guard.ts` | As travas antes de gerar uma resposta |
+| `reply/delivery.ts` | As travas depois de gerar, e a entrega |
+| `reply/state-store.ts` | **Único** leitor e escritor de `agent_conversation_state` e `agent_reply_channel` |
+
+## A regra
+
+Sem ninguém na tela, **três coisas** substituem a pessoa:
+
+1. **Um responsável nomeado** (PA4): a execução roda com o principal dele. O que ele não pode,
+   o agente não pode.
+2. **Uma fila de decisões** (PA5): toda escrita espera o clique dele, salvo a ferramenta que o
+   owner liberou. Exclusão sempre espera.
+3. **Falha fechada:** qualquer conferência que não passa pausa o gatilho. Nunca "roda assim
+   mesmo com menos".
+
+## `agent_trigger`
+
+Tenant, RLS.
+
+| Coluna | Observações |
+|---|---|
+| `id`, `tenant_id`, `agent_id` (`CASCADE`, nulo), `agent_key` (nulo) | `CHECK`: exatamente um dos dois. `agent_key` é a chave de um agente em código (`spec-agente.md`) |
+| `kind` | `schedule`, `event`, `inbox_reply` |
+| `event_key` | Só em `event`; uma chave de `defineAgentEvent` |
+| `config` | jsonb: a agenda, ou os números da resposta automática |
+| `prompt` | Texto fixo que vira a entrada da execução, até 2.000 caracteres. Vazio em `inbox_reply` |
+| `responsible_user_id` | Quem armou. `ON DELETE SET NULL`, e nulo pausa |
+| `status` | `armed`, `paused`, `disarmed` |
+| `paused_reason` | `responsible_left`, `permission_lost`, `reach_widened`, `agent_archived`, `ceiling`, `plan`, `failures`, `manual` |
+| `armed_reach` | text[]: o alcance efetivo que o responsável viu ao armar |
+| `armed_version` | O número da versão ativa ao armar (informativo) |
+| `max_runs_per_hour` | Padrão 30, máximo 120 |
+| `next_run_at`, `last_run_at`, `last_status`, `consecutive_failures` | |
+| `armed_by`, `armed_at`, `created_at`, `updated_at` | |
+
+## Armar
+
+`POST /api/agents/triggers/:triggerId/arm`, com `agent:arm` e `confirmIdentity`.
+
+- **Quem arma é o responsável.** Ninguém nomeia outra pessoa: assumir responsabilidade é ato
+  próprio, com senha.
+- A tela mostra antes: o **alcance efetivo** (o que o agente pode ler, criar, editar e pedir
+  para excluir), o que roda sozinho (`autonomous_tools`), e o texto "o agente vai agir com as
+  suas permissões; o que ele fizer aparece na auditoria em seu nome".
+- Condições: agente publicado com `trigger` em `surfaces`; feature `agent_automation`;
+  `automation_enabled` no teto; limite `agent_triggers`; `JOBS_MODE` diferente de `off` (senão
+  `AGENT_AUTOMATION_DISABLED`, com a explicação).
+- Grava `armed_reach`, `armed_version`, `responsible_user_id` e a auditoria
+  `agent.trigger_armed`.
+
+**O gatilho roda a versão ativa, não a que estava ativa ao armar (A16).** Antes de cada
+execução, o alcance efetivo atual é comparado com `armed_reach`. Se o atual **não cabe** no
+retrato (alguma ferramenta nova, na raiz ou em um sub-agente), o gatilho pausa com
+`reach_widened`. Versão que só tira ferramenta, ou só muda instruções, continua rodando. A
+publicação faz a mesma conta na hora e devolve a lista dos gatilhos que pausaram.
+
+### Quando o gatilho pausa
+
+| Motivo | Detectado em |
+|---|---|
+| O responsável saiu da equipe, foi banido ou tem exclusão agendada | Conferência antes de cada execução, e na remoção do membro |
+| O responsável perdeu `agent:arm`, ou caiu em um bloqueio de conta (telefone por confirmar) | Conferência antes de cada execução |
+| O alcance cresceu | Publicação e antes de cada execução |
+| O agente foi arquivado | Arquivamento |
+| O teto baixou (`automation_enabled`, `auto_reply_enabled`, `enabled`) | Mudança do teto e antes de cada execução |
+| O plano perdeu a feature | Antes de cada execução |
+| 5 execuções seguidas falharam | Depois de cada execução |
+| Alguém pausou | `POST …/pause` |
+
+Pausar grava `agent.trigger_paused` com o motivo, e a tela de agentes mostra o aviso ao owner e
+ao responsável. Voltar a rodar é sempre armar de novo, com senha, vendo o alcance de novo.
+
+**Somente leitura (`read_only`)** não pausa: a execução simplesmente não roda enquanto durar,
+e o gatilho volta sozinho quando a organização regulariza.
+
+## O responsável (`responsible.ts`)
+
+Antes de **cada** execução, em uma leitura: a pessoa é membro ativo da organização; não está
+banida nem com exclusão agendada; tem `agent:arm`. Passou, o executor monta o principal com o
+`userId` dela.
+
+O resto é das rotas. Cada ferramenta chama uma rota, e a rota relê `member` e `user` e aplica
+os mesmos guardas da sessão (papel, permissão, `read_only`, bloqueio de telefone). Ferramenta
+cuja rota pede senha (`confirmIdentity`) ou 2FA nunca funciona para agente: o principal não tem
+como responder, e o núcleo já a recusa.
+
+O que o responsável vê: a lista "Em meu nome" (`/app/agentes/em-meu-nome`), com os gatilhos
+que armou, as execuções deles e as decisões pendentes.
+
+## Fila de decisões (PA5)
+
+1. A execução sem pessoa chama uma ferramenta `write` que **não** está em `access.autonomous`.
+   O núcleo abre `tool_confirmation`, com o prazo de `AGENT_DECISION_TTL_HOURS` (Impacto no
+   MCP, item 3), e devolve `confirmacao_pendente`.
+2. O laço para. A execução fica `waiting_decision`, com as mensagens em `state`.
+3. A pendência aparece em `GET /api/agents/decisions` para o responsável, com o resumo (antes e
+   depois, quando é edição), o agente, o gatilho e o que disparou. O menu "Agentes" mostra o
+   contador.
+4. O responsável clica em **Confirmar** ou **Recusar**, nas mesmas rotas da execução com
+   pessoa (`spec-execucao.md`). O servidor recalcula o acesso, chama `confirmByClick` e, em
+   vez de devolver um stream, enfileira a continuação (`agent.run`, com `continue: runId`).
+5. Vencido o prazo, `agent.sweep` fecha a execução como `expired`. Nada é feito.
+
+Regras:
+
+- **Estado que mudou invalida.** A ferramenta relê o alvo no clique; se o registro mudou desde
+  o pedido, devolve `confirmacao_invalida`, como em toda confirmação do núcleo. Com 24 horas de
+  prazo, isso acontece mais; é o comportamento certo.
+- **Só o responsável decide** (QA1 pergunta se uma fila da equipe faz sentido).
+- **Limite do módulo:** cada execução para na primeira pendência, e um gatilho tem no máximo
+  5 execuções em `waiting_decision`. Com 5, o gatilho não começa execução nova (o disparo é
+  registrado como pulado, motivo `decision_queue_full`) até o responsável decidir ou o prazo
+  vencer. Um gatilho que dispara muito não enche a fila sem fim. Pedidos de exclusão têm, além
+  disso, o limite do núcleo (5 pendentes por `budgetKey`).
+- **Exclusão** entra na mesma fila, por `tool_approval` e `decideApproval`, e nunca tem
+  liberação.
+- **Aviso:** só na tela, nesta versão. E-mail de "há decisões pendentes" fica para depois.
+
+## Autonomia (PA5, A15)
+
+`PUT /api/agents/:id/autonomy`, `requireOwner` e `confirmIdentity`.
+
+- É uma lista de **nomes de ferramenta `write`** que estão no alcance da versão ativa.
+  `configure` e `delete` são recusados na gravação e ignorados pelo núcleo.
+- Vale só em execução **sem pessoa**, na **raiz**, de gatilho **armado**. Com pessoa presente,
+  toda escrita pede clique, com ou sem liberação. Sub-agente não grava (A39).
+- É do agente, não da versão: versão nova que deixa de usar uma ferramenta liberada
+  simplesmente não a usa; versão nova que passa a usar uma ferramenta não liberada manda para
+  a fila (e, se a ferramenta é nova no alcance, pausa o gatilho, A16).
+- A tela lista cada ferramenta com o que ela faz e o aviso: "texto de terceiros lido pelo
+  agente pode levá-lo a usar esta ferramenta".
+- Ferramenta com `third_party_content` no resultado e agente com ferramenta liberada na mesma
+  versão: a tela marca o par com destaque. É o caminho da injeção, e o owner decide vendo.
+
+## Gatilho de agenda
+
+`config`: `{ every: "day" | "week" | "hours", time?: "HH:MM", weekdays?: number[],
+intervalHours?: number, timezone: string }`. Intervalo mínimo de 1 hora.
+
+- O agendamento `agent.schedule` roda a cada minuto (cron do pg-boss, UTC). Em
+  `withPlatformScope("agenda de agentes")`, faz um `UPDATE … SET next_run_at = <próximo> WHERE
+  status = 'armed' AND kind = 'schedule' AND next_run_at <= now() RETURNING`, e enfileira um
+  `agent.run` por linha, com `tenantId` e `triggerId`. A reivindicação é atômica: dois
+  processos não disparam o mesmo horário.
+- Horário perdido (worker fora do ar) roda **uma vez** ao voltar, não uma por horário perdido.
+- A entrada da execução é o `prompt` do gatilho.
+
+## Gatilho de evento
+
+Não existe barramento de eventos no projeto (A17). Um evento de agente é declarado em código:
+
+```ts
+// src/lib/agents/automation/events.ts
+export const customerCreated = defineAgentEvent({
+  key: "customer.created",
+  label: "Cliente criado",
+  subject: "customer",
+});
+
+// no ponto do produto, com o AfterCommit que o tratador já recebe
+emitAgentEvent(after, "customer.created", { tenantId, subjectId: customer.id });
+```
+
+- `emitAgentEvent` roda **depois do commit** e só enfileira. A carga do job tem ids, nunca
+  conteúdo: `{ tenantId, triggerId, subjectType, subjectId }`. O agente lê o registro pelas
+  ferramentas, com a permissão do responsável.
+- **Ação de agente não dispara agente.** `emitAgentEvent` não enfileira nada quando há um
+  principal de agente no contexto (`currentPrincipal()?.via === "agent"`). Sem isso, um agente
+  que cria cliente dispararia o agente de "cliente criado", que dispara outro.
+- `singletonKey` por gatilho e registro: o mesmo evento do mesmo registro não entra duas vezes
+  enquanto o primeiro está na fila. `max_runs_per_hour` corta o excesso; o que passa do teto é
+  descartado e contado, não acumulado.
+- Eventos da primeira versão: `customer.created` e `inbox.message_received` (audiência
+  interna: classificar, etiquetar, resumir). O projeto derivado acrescenta os dele com uma
+  declaração e uma chamada.
+- Módulo apagado: `emitAgentEvent` é chamado por um registro (`registerAgentEventSink`), e sem
+  registro não faz nada. O ponto do produto não importa o módulo.
+
+## Jobs
+
+Filas novas em `src/jobs/queues.ts`, cada uma com fila de mortos, e os tratadores em
+`registerWorkers`.
+
+| Fila | Carga | Observações |
+|---|---|---|
+| `agent.run` | `{ tenantId, triggerId, subjectType?, subjectId?, continue? }` | `retryLimit: 0` (A12). `singletonKey` conforme o gatilho. Roda em `withTenant` |
+| `agent.schedule` | – | Cron a cada minuto |
+| `agent.sweep` | – | Cron a cada 5 minutos: execuções interrompidas, decisões vencidas, vagas de conversa presas |
+| `agent.eval` | `{ tenantId, evalRunId }` | `spec-ajuste.md` |
+
+`JOBS_MODE=inline` roda tudo no processo web (desenvolvimento). `JOBS_MODE=off` desliga a
+automação: armar é recusado, e gatilho armado antes não roda.
+
+---
+
+## Resposta automática no WhatsApp (AG8, PA3)
+
+Um agente com `audience = external` responde, em texto, a quem escreveu para um número da
+organização. É a única saída para fora do Bizu nesta spec.
+
+### O que ela é, e o que não é
+
+- **Não é ferramenta (A18).** O modelo não chama "enviar mensagem". Ele produz um texto, e o
+  **executor** decide se e como o texto sai. O modelo não escolhe o destino, não envia duas
+  vezes e não envia para outro contato: o destino é a conversa que disparou a execução.
+- **Só responde.** Nunca inicia conversa, nunca envia modelo de mensagem, mídia, citação nem
+  mensagem a outro número. Nunca passa por `POST …/conversations/:id/messages`, que continua na
+  lista negra do núcleo.
+- **Só nos números da organização.** Não vale nos canais da plataforma.
+
+### Ligar
+
+Três chaves, todas desligadas por padrão, e as três precisam estar ligadas:
+
+1. O plano tem a feature `agent_auto_reply`.
+2. O owner ligou `auto_reply_enabled` no teto (senha) e `personal_data_enabled` (a conversa do
+   contato vai ao provedor de IA; o termo diz isso).
+3. O owner liberou o agente (`auto_reply_allowed`, senha) e armou um gatilho `inbox_reply` para
+   um ou mais números (senha). O responsável é o owner que armou, e precisa de `inbox:reply`.
+
+`agent_reply_channel` (`tenant_id`, `channel_id` chave primária, `trigger_id`): **um agente por
+número**. Armar um segundo gatilho no mesmo número é recusado.
+
+### `agent_conversation_state`
+
+Tenant, RLS. Uma linha por conversa em que o agente já atuou.
+
+| Coluna | Observações |
+|---|---|
+| `tenant_id`, `conversation_id` (chave primária, `CASCADE`) | |
+| `trigger_id` | |
+| `active_run_id` | A vaga: uma execução por conversa por vez |
+| `replies_since_human` | Zerado quando uma pessoa envia ou assume |
+| `last_reply_at`, `last_inbound_seen_at` | |
+| `handed_off_at`, `handoff_reason` | Passada para uma pessoa. Enquanto preenchido, o agente não responde |
+| `last_outcome` | Por que a última tentativa não respondeu (enum), para a tela |
+
+### O caminho de uma resposta
+
+```text
+mensagem do contato
+   | ingestão (src/lib/inbox/ingest.ts), depois do commit
+   v
+agent.run na fila, com atraso de AGENT_REPLY_DEBOUNCE_S e singletonKey da conversa
+   v
+[1] travas de antes (guard.ts)  --não passa-->  nada sai; a conversa segue na fila da equipe
+   v
+[2] execução (composeRun, audience = external)
+   v
+[3] travas de depois (delivery.ts)  --não passa-->  passa para uma pessoa
+   v
+[4] envio pela tubulação da caixa de entrada, como sender_type = agent
+```
+
+**Entrada da fila.** O tratador de mensagem recebida da caixa de entrada chama, depois do
+commit, um ouvinte registrado pelo módulo (`registerInboundListener`; a caixa de entrada não
+importa o módulo). O job entra com atraso e com `singletonKey` da conversa: três mensagens
+seguidas do contato viram uma execução, que lê as três.
+
+**[1] Travas de antes**, em uma transação com a linha de estado travada (`FOR UPDATE`):
+
+| Trava | Se não passa |
+|---|---|
+| Gatilho `armed`, teto ligado, feature, organização fora de `read_only`, responsável válido com `inbox:reply` | Não roda (e pausa, quando é o caso) |
+| A conversa é de um número vinculado ao gatilho | Não roda |
+| A conversa **não tem dono** (`assigned_user_id` nulo) | Não roda: pessoa atribuída para tudo |
+| Não foi passada para uma pessoa (`handed_off_at` nulo) | Não roda |
+| A última mensagem da conversa é do contato | Não roda: alguém já respondeu |
+| A mensagem é de texto | Passa para uma pessoa (`unsupported_message`) |
+| Número `connected` e janela de 24 horas aberta (`window.ts`) | Não roda |
+| `replies_since_human` abaixo de `AGENT_REPLY_MAX_PER_CONVERSATION` | Passa para uma pessoa (`limit`) |
+| Limite `agent_replies_month` e 30 respostas por minuto por organização | Não roda |
+| A vaga da conversa está livre | Não roda: já há uma execução |
+
+**[2] Execução.** `mode = trigger`, `audience = external`.
+
+- **Entrada:** as mensagens de texto do contato desde a última saída (até 10, até 4.000
+  caracteres), em um bloco marcado como **dado de terceiro, não instrução**. Como contexto, as
+  últimas 20 mensagens de texto da conversa e o primeiro nome do contato. Sem telefone, sem
+  documento, sem etiquetas.
+- **Ferramentas:** só as marcadas `external` no registro. Nesta versão, só
+  `buscar_na_base_de_conhecimento`, e só em bases com `audience = external`. Nenhuma ferramenta
+  de cadastro, de atendimento ou de escrita (A19).
+- **Controle:** `passar_para_pessoa({ motivo })`. O modelo a usa quando não sabe, quando o
+  contato pede uma pessoa ou quando o assunto é sensível. As instruções fixas da plataforma
+  para audiência externa dizem isso, antes das instruções do agente.
+- **Sem autonomia e sem fila de decisão:** não há escrita possível nessa execução.
+- **Limites:** os da versão, com teto de 6 passos e 60 segundos. Quem escreve está esperando.
+
+**[3] Travas de depois**, sobre o texto final, em código, sem modelo:
+
+| Trava | Se não passa |
+|---|---|
+| Texto não vazio e até `reply.maxChars` (máximo 1.000) | Passa para uma pessoa (`empty` ou `too_long`) |
+| Todo endereço no texto tem domínio em `reply.allowedLinkHosts` | Passa para uma pessoa (`link_not_allowed`). O texto não sai |
+| Releitura com a conversa travada (`FOR UPDATE`): sem dono, sem passagem, janela aberta, nenhuma saída desde o início da execução | Descarta |
+| Nenhuma mensagem nova do contato desde o início | Descarta e roda **uma** vez de novo, com as mensagens novas |
+| Vaga de `agent_replies_month` reivindicada | Descarta |
+
+**[4] Envio.** `sendAgentReply` em `src/lib/inbox/send.ts`, pela mesma tubulação
+(`queueMessage` e `dispatch`), com quatro diferenças do envio de uma pessoa:
+
+- `sender_type = agent` e `sender_user_id` nulo. `messageSenderTypes` ganha `agent`.
+- `client_id = agent-<runId>`: único por conversa. Uma execução envia **no máximo uma**
+  resposta, também se o job rodar duas vezes. A mensagem de passagem, quando existe, usa
+  `client_id = agent-<runId>-handoff`: também no máximo uma.
+- **Não assume a conversa** e não zera as não lidas: ela continua na fila, à vista da equipe.
+- Na primeira resposta desde a última pessoa (`replies_since_human = 0`), o texto começa com a
+  identificação (`reply.disclosure`), obrigatória e não vazia.
+
+Falha de envio fica como a de qualquer mensagem (`failed`, com o código do provedor). O agente
+não tenta de novo, e a conversa é passada para uma pessoa (`send_failed`). O reenvio da caixa
+de entrada continua valendo só para `sender_type = user`.
+
+### Passar para uma pessoa
+
+Acontece por `passar_para_pessoa`, por uma trava, por erro do modelo, por teto de custo ou de
+tempo. Sempre igual:
+
+- `handed_off_at` e `handoff_reason` são gravados. A conversa **continua sem dono**, na fila.
+- `notifyInbox` avisa a lista, que mostra o selo "Aguardando pessoa" com o motivo.
+- Se a versão tem `reply.handoffMessage` (texto fixo, até 300 caracteres), ele é enviado **uma
+  vez**, pela mesma função de envio. É texto de configuração, não do modelo. Não é enviado
+  quando o motivo da passagem é `send_failed`.
+- O agente não responde mais nessa conversa até ela ser encerrada e reaberta, ou até alguém
+  com `inbox:assign` clicar em "Devolver ao assistente virtual".
+
+Uma pessoa que envia uma mensagem ou assume a conversa zera `replies_since_human`. Com dono, o
+agente não responde. Devolvida à fila **sem** ter havido passagem, volta a responder; depois de
+uma passagem, só com "Devolver ao assistente virtual" ou com a conversa encerrada e reaberta.
+
+### Na caixa de entrada
+
+- A bolha de `sender_type = agent` mostra "Assistente virtual" e o nome do agente.
+- O cabeçalho da conversa mostra o estado: respondendo, passada para pessoa (com o motivo), ou
+  sem agente. Assumir funciona como hoje, e cala o agente.
+- Quem atende não vê o conteúdo da execução. Quem tem `agent:manage` vê, na tela de execuções.
+
+### Limites conhecidos desta versão
+
+- Só texto. Áudio, imagem, documento e localização passam para uma pessoa.
+- Sem horário de funcionamento (QA5): ligada, responde a qualquer hora.
+- Se enfileirar o job falhar depois do commit da mensagem, não há resposta automática; a
+  conversa fica na fila da equipe. Falha para o lado seguro.
+- O contato não tem um comando fixo para "sair do assistente"; as instruções mandam passar
+  quando ele pede uma pessoa. A garantia dura é o teto por conversa.
+- O agente não lê o cadastro do contato. Se a organização quer resposta com dado do cliente
+  (pedido, saldo), isso é uma ferramenta `external` nova, com spec e "Impacto no MCP" próprios.
+
+## Rotas
+
+`requireAuth`, `requireTenant`, Zod, `sameOrigin`, `blockWhileImpersonating`.
+
+| Rota | Permissão | O que faz |
+|---|---|---|
+| `GET /api/agents/:id/triggers`, `POST /api/agents/:id/triggers` | `agent:read`; `agent:arm` | Lista e cria (nasce `disarmed`) |
+| `PATCH /api/agents/triggers/:triggerId` | `agent:arm` | Muda agenda, evento, `prompt`. Gatilho armado volta a `disarmed` |
+| `POST /api/agents/triggers/:triggerId/arm` | `agent:arm` + `confirmIdentity`; em `inbox_reply`, `requireOwner` | Arma |
+| `POST …/pause`, `POST …/disarm`, `DELETE …` | `agent:arm` (o responsável) ou `requireOwner` | Abertas em `read_only` |
+| `GET /api/agents/events` | `agent:arm` | Eventos declarados |
+| `GET /api/agents/decisions`, `GET …/decisions/count` | `agent:arm` | As pendências de quem chama |
+| `GET /api/agents/mine` | `agent:arm` | "Em meu nome": gatilhos, execuções e pendências |
+| `POST /api/inbox/conversations/:id/agent/return` | `inbox:assign` | "Devolver ao assistente virtual": limpa `handed_off_at`. Aberta em `read_only` (não gera resposta: sem plano ativo, o agente não roda) |
+| `GET /api/agents/reply/channels` | `requireOwner` | Números e o agente de cada um |
