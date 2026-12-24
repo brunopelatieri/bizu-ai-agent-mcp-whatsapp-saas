@@ -11,12 +11,13 @@ alwaysApply: false
 **Instâncias e rotas**
 - `getAuth()` (`lib/auth/server.ts`) é plataforma e equipe; `getPortalAuth()` (`portal.ts`) é clientes e leads, com segredo derivado, cookie `bizu_portal` e tabelas `portal_*`: um cookie nunca vale pelo outro. Do portal, por HTTP só o login por senha e `PORTAL_AUTH_PATHS`.
 - Rota privada usa `requireAuth` (sessão no banco); de plataforma, também `requirePlatform`. Exige e-mail verificado só com `EMAIL_VERIFICATION_REQUIRED=true` e telefone que vale com `PHONE_VERIFICATION_REQUIRED=true` (403 `PHONE_UNVERIFIED`, rule `telefone`); rota que serve dado privado fora dele aplica os mesmos portões (como `/api/auth/admin/*`). Nunca abra o gate para contornar falha: 503, não acesso.
-- `disabledPaths` fecha reenvio, reset, personificação, sessões (`/list-sessions`, `/revoke-*`), `send-otp`/`verify-otp` do 2FA, escrita do plugin admin e `/update-user`: use `auth.api.*` atrás das rotas próprias (nome e foto, só `PATCH /api/me` e `/api/me/avatar`). `/api/auth/organization/*` responde 404.
+- `disabledPaths` fecha reenvio, reset, personificação, sessões (`/list-sessions`, `/revoke-*`), `send-otp`/`verify-otp` do 2FA, escrita do plugin admin e `/update-user`: use `auth.api.*` atrás das rotas próprias (nome e foto, só `PATCH /api/me` e `/api/me/avatar`, com auditoria e bloqueio na personificação). `/api/auth/organization/*` responde 404.
 - Rota nova em `/api/auth/*` confere `Origin`, não passa `c.req.raw` a `new Request()` e tem teste em `tests/db/auth-http.test.ts`.
 
 **Não revelar nem consumir**
 - Cadastro nunca abre sessão (`autoSignIn: false`). Listar os convites do próprio e-mail exige `emailVerified`, com a verificação ligada ou não.
-- `/api/auth/verify-email` e `magic-link/verify` do portal só por POST.
+- `/api/auth/verify-email` (atrás do `verificationGuard`) e `magic-link/verify` do portal só por POST.
+- Token de verificação de telefone (a rota do portal fica em `api/portal.ts`): só hash, uso único, POST **autenticado**, token no corpo; nunca rota pública nem token no caminho. O que uma organização confirma vale só nela (rule `telefone`).
 - Cadastro, reenvio, reset e troca de e-mail: mesmo status, corpo e cabeçalhos, exista ou não o e-mail; o que depende disso roda em `runInBackground`.
 - Login de conta não verificada responde o 401 de senha errada, byte a byte (`hideUnverified`): a tela não depende de `EMAIL_NOT_VERIFIED`.
 
