@@ -43,6 +43,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run context:check
       - run: npm run typecheck
       - run: npm test
       # Mesmo SQL do docker-compose: cria o banco `bizu` e os papéis bizu_owner/bizu_app.
