@@ -175,7 +175,8 @@
   as perguntas QC1, QC3 e QC4 do PRD (nome na interface ao lado da tela
   "Assistentes" do MCP, mensagens por plano no seed, leitura das conversas do
   portal pela equipe); o aceite do proprietário a cada trecho marcado "Proposta (AC0)" na spec;
-  e o turno real por provedor, que não rodou por falta de chave. Faturas no
+  e o turno real na xAI direta (chave recusada) e no Gemini direto (sem chave). O turno real
+  passou em Anthropic, OpenAI e OpenRouter. Faturas no
   chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
   `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
   das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em dez pontos
