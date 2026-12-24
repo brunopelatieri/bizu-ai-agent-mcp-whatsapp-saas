@@ -209,8 +209,8 @@ Ferramentas novas no registro (não são do MCP):
 - **Vai junto:** nomes escritos à mão no teste de registro, snapshot, `tech/31-mcp.md`.
 - **O chat em si não vira ferramenta MCP:** conversas são privadas (C18) e chave de provedor é
   segredo (MCP D13). `ler_plano_e_uso` passa a mostrar `ai_messages_month`, porque lê `/api/me`.
-- **Ordem de implementação:** se o chat vier antes do MCP, a fatia do principal da fase M1a e a
-  fase M2 são implementadas como estão escritas lá, com `via: "assistant"` como primeiro
+- **Ordem de implementação:** se o chat vier antes do MCP, `hasFeature` e a fatia do principal da
+  fase M1a, `audit_log.via` da M1b e a fase M2 são implementadas como estão escritas lá, com `via: "assistant"` como primeiro
   adaptador (`spec-plano.md`). `docs/specs/mcp/spec-plano.md` ganhou a nota dessa dependência.
 - **O que não foi tocado no MCP:** `prd.md` e `spec-autorizacao.md` (OAuth, conexões, telas).
   A pergunta QC1 (renomear a tela "Assistentes") é sugestão, não edição.
