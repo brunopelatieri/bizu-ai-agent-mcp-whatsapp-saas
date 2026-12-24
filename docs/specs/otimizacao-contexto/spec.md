@@ -1,6 +1,7 @@
 # SPEC: Otimização de contexto do Bizu (índice)
 
-- **Status:** rascunho, aguardando aprovação do proprietário (perguntas QX1 a QX8 do PRD)
+- **Status:** aguardando aprovação do proprietário. Perguntas QX1 a QX8 do PRD fechadas em
+  2026-12-24 (decisões PX1 a PX8); nenhuma pergunta do proprietário em aberto
 - **PRD:** `docs/specs/otimizacao-contexto/prd.md`
 - **Data:** 2026-12-24
 - **Programa:** item 4 de 4. Escrita antes da implementação dos itens 1 a 3 (decisão do
@@ -62,8 +63,10 @@ fixo está em 17.630.
 
 ## Decisões
 
-Todas são de quem escreveu esta SPEC (Claude) e valem se o proprietário aprovar. A única
-decisão dele até aqui é a ordem: este item antes do código dos outros três.
+Todas são de quem escreveu esta SPEC (Claude) e valem se o proprietário aprovar. As decisões
+dele até aqui são a ordem (este item antes do código dos outros três) e as respostas PX1 a PX8
+do PRD, que confirmam os tetos (OC2, OC3, OC5, OC12), a régua única (OC1), a falta de hook (OC13), a
+rule por dono nos itens 1 a 3 e o aceite da prova de roteamento.
 
 | # | Decisão | Motivo | Alternativa descartada |
 |---|---|---|---|
@@ -126,7 +129,7 @@ O detalhe está em `spec-formatos.md`, "O que muda nas specs dos itens 1 a 3". E
    `.mdc` do Cursor é gerado; "em par" deixa de valer.
 2. O orçamento de referência deixa de ser o texto do `ai-engineering.md` e passa a ser
    `docs/context/orcamento.json`, conferido por `npm run context:check` em cada fase.
-3. Rule por dono (QX7): sete rules no lugar de cinco.
+3. Rule por dono (PX7): sete rules no lugar de cinco.
 4. Skill `ctx-*` com roteiro de leitura e sem regras.
 5. Linha do `INDEX.md` de até 200 bytes; regra nova do `CLAUDE.md` em uma linha.
 6. Arquivo de domínio novo com cabeçalho e, acima de 30.000 bytes, "Mapa do arquivo". O limite
@@ -162,7 +165,8 @@ acréscimo lá só aponta para cá e vale quando esta for aprovada.
 
 ## Perguntas em aberto
 
-- **Do proprietário:** QX1 a QX8, no PRD, cada uma com recomendação.
+- **Do proprietário:** nenhuma. QX1 a QX8 foram fechadas em 2026-12-24 (PX1 a PX8, no PRD). A
+  PX6 adia uma delas: `AGENTS.md` como fonte única volta na CT-F.
 - **Que dependem de execução:** se o Claude Code aceita `description:` no frontmatter de uma
   rule sem efeito colateral (CT3 confere; o NexWei usa em 49 rules); o quanto a régua de 3,5 se
   afasta do `/context` real (CT1 confere uma vez; cada medição repete).

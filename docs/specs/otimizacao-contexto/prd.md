@@ -1,6 +1,7 @@
 # PRD: Otimização de contexto do Bizu (orçamento, formatos e medição)
 
-- **Status:** rascunho, aguardando aprovação do proprietário
+- **Status:** aguardando aprovação do proprietário. Perguntas QX1 a QX8 fechadas em 2026-12-24
+  (decisões PX1 a PX8); nenhuma pergunta em aberto
 - **Autor:** Bruno Pelatieri, com Claude
 - **Data:** 2026-12-24
 - **SPEC relacionada:** `docs/specs/otimizacao-contexto/spec.md`
@@ -164,22 +165,37 @@ Os bytes são contados com fim de linha LF, que é o que o Git guarda. Em tokens
 - **Dependência:** nenhuma externa. As fases dos itens 1 a 3 dependem deste item só para o
   formato das rules e skills delas.
 
-## Decisão já tomada pelo proprietário
+## Decisões do proprietário
 
-- **2026-12-24:** o PRD e a SPEC deste item são escritos antes da implementação dos itens 1 a 3.
-  O que só se mede com código fica previsto como medição ao fim de cada item, com ajuste final.
+- **2026-12-24, a ordem:** o PRD e a SPEC deste item são escritos antes da implementação dos
+  itens 1 a 3. O que só se mede com código fica previsto como medição ao fim de cada item, com
+  ajuste final.
+- **2026-12-24, as perguntas QX1 a QX8:** fechadas com a recomendação de quem escreveu. Viraram
+  as decisões PX1 a PX8.
+
+| # | Decisão | Onde está na SPEC |
+|---|---|---|
+| PX1 | Os tetos valem como propostos: fixo em 12.000 bytes, rule em 4.000, linha do índice em 200, `status.md` em 15.000, e os demais de `spec-orcamento.md`. São ponto de partida; o ajuste final (CT-F) os revê com as quatro medições | `spec-orcamento.md`, "Tetos" |
+| PX2 | As fases CT1 a CT6 rodam antes da primeira fase com código dos itens 1 a 3. Os inventários M0, AC0, AG0 e KB0 não criam rule e podem correr em paralelo | `spec-plano.md`, "Ordem em relação aos itens 1 a 3" |
+| PX3 | O template continua sem hook ativo e sem `.claude/settings.json` versionado | `spec.md`, OC13 |
+| PX4 | Uma régua só, 3,5 bytes por token, também para documentação. O "bytes ÷ 4" sai do `ai-engineering.md` na CT2 | `spec.md`, OC1 |
+| PX5 | A rule `karpathy-guidelines.mdc` do Cursor encolhe para até 1.200 bytes, em português, como exceção escrita à mão, com a origem registrada. A origem e a licença do texto continuam sem conferência; conferir é parte da CT6, antes de reescrever | `spec-formatos.md`, corte X13; `spec-plano.md`, CT6 |
+| PX6 | O `CLAUDE.md` não é trocado por `AGENTS.md` agora. A pergunta volta no ajuste final (CT-F), depois de conferido se o Cursor lê `AGENTS.md` | `spec-plano.md`, CT-F |
+| PX7 | As rules dos itens 1 a 3 seguem "uma rule por dono": sete (`mcp`, `ferramentas`, `ia-modelos`, `ai-chat`, `agentes`, `conhecimento`, `ajuste-agentes`), no lugar das cinco que as specs citavam | `spec-formatos.md`, "O que muda nas specs dos itens 1 a 3" |
+| PX8 | A prova de roteamento aceita 14 acertos em 15, e não menos que o índice antigo | `spec-plano.md`, "Prova de roteamento" |
 
 ## Perguntas em aberto
 
-Todas são do proprietário. A recomendação é de quem escreveu (Claude), não decisão.
+Nenhuma. As oito perguntas do proprietário foram respondidas em 2026-12-24, todas com a
+recomendação de quem escreveu (Claude):
 
-| # | Pergunta | Recomendação |
+| # | Pergunta | Resposta |
 |---|---|---|
-| QX1 | Os tetos propostos valem como estão (`spec-orcamento.md`, "Tetos")? Em especial: fixo em 12.000 bytes, rule em 4.000, linha do índice em 200, `status.md` em 15.000 | Sim. São o ponto de partida, e o ajuste final, com quatro medições, existe para corrigi-los |
-| QX2 | As fases CT1 a CT6 rodam **antes** da primeira fase com código dos itens 1 a 3? | Sim. São dois scripts e edição de documentação. Os inventários M0, AC0, AG0 e KB0 não criam rule e podem correr em paralelo |
-| QX3 | O template continua sem hook ativo e sem `.claude/settings.json` versionado? | Sim. Hook roda comando na máquina de quem clona um repositório público, só existe no Claude Code, e o CI já cobre o que ele faria |
-| QX4 | A régua passa a ser uma só, 3,5 bytes por token, também para documentação (hoje o `ai-engineering.md` diz bytes ÷ 4)? | Sim. É a que as três specs já usam, e é a mais conservadora |
-| QX5 | A rule `karpathy-guidelines.mdc` do Cursor (2.638 bytes, em inglês, sempre carregada, só no Cursor) fica, encolhe ou sai? A origem e a licença do texto não foram conferidas | Encolher para até 1.200 bytes, em português, como exceção escrita à mão, e registrar a origem. O NexWei já usa uma versão de 1.045 bytes |
-| QX6 | Vale trocar o `CLAUDE.md` por um `AGENTS.md` como fonte única (o `CLAUDE.md` viraria `@AGENTS.md`)? Isso deixaria o Cursor ler as mesmas instruções e dispensaria a rule `ai-context-governance.mdc` | Não agora. Não foi conferido se o Cursor lê `AGENTS.md`. Decidir no ajuste final (CT-F) |
-| QX7 | As rules dos itens 1 a 3 seguem "uma rule por dono", sete no total (`mcp`, `ferramentas`, `ia-modelos`, `ai-chat`, `agentes`, `conhecimento`, `ajuste-agentes`), no lugar das cinco que as specs citam? | Sim. `src/lib/tools/` e `src/lib/ai/` são usados pelos três itens; em uma rule junto do MCP ou do chat, mexer no núcleo carregaria regras que não são dele |
-| QX8 | A prova de roteamento aceita 14 acertos em 15? | Sim. Tolera uma pergunta ambígua. Abaixo disso, a linha cortada perdeu uma palavra que faz falta |
+| QX1 | Os tetos propostos valem como estão? | Sim (PX1) |
+| QX2 | As fases CT1 a CT6 rodam antes da primeira fase com código dos itens 1 a 3? | Sim (PX2) |
+| QX3 | O template continua sem hook ativo e sem `.claude/settings.json` versionado? | Sim (PX3) |
+| QX4 | A régua passa a ser uma só, 3,5 bytes por token, também para documentação? | Sim (PX4) |
+| QX5 | A rule `karpathy-guidelines.mdc` do Cursor fica, encolhe ou sai? | Encolhe (PX5) |
+| QX6 | Vale trocar o `CLAUDE.md` por um `AGENTS.md` como fonte única? | Não agora; volta na CT-F (PX6) |
+| QX7 | As rules dos itens 1 a 3 seguem "uma rule por dono", sete no total? | Sim (PX7) |
+| QX8 | A prova de roteamento aceita 14 acertos em 15? | Sim (PX8) |

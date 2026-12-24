@@ -218,7 +218,11 @@
   17.630 bytes sempre carregados (a meta equivale a 12.000), maior rule com 12.290 e até 19.702
   bytes de rules ao abrir um arquivo (`src/db/schema/inbox.ts`). Nenhum arquivo de contexto foi reorganizado; as
   costuras das specs do MCP, do chat e dos agentes ganharam um trecho marcado "(contexto)".
-  **Pendente:** as perguntas QX1 a QX8 do PRD. Fases CT0 a CT6 (sem depender dos outros itens),
+  As perguntas QX1 a QX8 do PRD foram fechadas em 2026-12-24, todas com a recomendação
+  (PX1 a PX8: tetos como propostos; CT1 a CT6 antes do código dos itens 1 a 3; sem hook; régua
+  única de 3,5 bytes por token; rule de conduta do Cursor encolhida; `AGENTS.md` adiado para a
+  CT-F; sete rules por dono nos itens 1 a 3; prova de roteamento com 14 de 15).
+  **Pendente:** aprovação do PRD e da SPEC. Fases CT0 a CT6 (sem depender dos outros itens),
   CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
   `docs/specs/otimizacao-contexto/spec-plano.md`.
 

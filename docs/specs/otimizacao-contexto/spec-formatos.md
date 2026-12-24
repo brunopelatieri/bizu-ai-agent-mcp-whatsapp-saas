@@ -98,7 +98,7 @@ Abrir `src/api/inbox.ts` passa de 18.970 bytes de rules para, no máximo, 9.000.
 
 | # | Corte | Antes | Depois | Ganho |
 |---|---|---|---|---|
-| X13 | `karpathy-guidelines.mdc` encolhe (QX5) | 2.638 | até 1.200 | pelo menos −1.438, sempre |
+| X13 | `karpathy-guidelines.mdc` encolhe (PX5) | 2.638 | até 1.200 | pelo menos −1.438, sempre |
 | X14 | As onze `.mdc` com par passam a ser geradas | 13 arquivos à mão | 2 à mão | Manutenção, não bytes |
 
 ## Formato do `INDEX.md`
@@ -249,9 +249,9 @@ Vale quando esta spec for aprovada. As três costuras já apontam para cá.
 |---|---|---|
 | Todas | Rule e skill "no orçamento de `ai-engineering.md`" | Tetos de `docs/context/orcamento.json`, conferidos por `npm run context:check` ao fim de cada fase |
 | Todas | Rules "em par" em `.claude/rules/` e `.cursor/rules/` | Só `.claude/rules/<nome>.md`, com `description:` e `paths:`; o `.mdc` vem de `npm run rules:sync` |
-| MCP | Uma rule `mcp.md` para `src/lib/mcp/**`, `src/lib/tools/**` e `src/components/assistants/**` | Duas (QX7): `mcp` (`src/lib/mcp/**`, `src/components/assistants/**`) e `ferramentas` (`src/lib/tools/**`). O núcleo de ferramentas é usado pelos três itens |
+| MCP | Uma rule `mcp.md` para `src/lib/mcp/**`, `src/lib/tools/**` e `src/components/assistants/**` | Duas (PX7): `mcp` (`src/lib/mcp/**`, `src/components/assistants/**`) e `ferramentas` (`src/lib/tools/**`). O núcleo de ferramentas é usado pelos três itens |
 | MCP | `tech/31-mcp.md`: "se passar de ~300 linhas, dividir" em `31` e `32` | O corte é em bytes: "Mapa do arquivo" acima de 30.000; dividir acima de 60.000 |
-| Chat | Uma rule `ai-chat.md` para `src/lib/ai/**`, `src/lib/ai-chat/**` e `src/components/ai-chat/**` | Duas (QX7): `ia-modelos` (`src/lib/ai/**`, `src/components/ai/**`) e `ai-chat` (`src/lib/ai-chat/**`, `src/components/ai-chat/**`), uma por arquivo de domínio (`tech/33` e `tech/34`) |
+| Chat | Uma rule `ai-chat.md` para `src/lib/ai/**`, `src/lib/ai-chat/**` e `src/components/ai-chat/**` | Duas (PX7): `ia-modelos` (`src/lib/ai/**`, `src/components/ai/**`) e `ai-chat` (`src/lib/ai-chat/**`, `src/components/ai-chat/**`), uma por arquivo de domínio (`tech/33` e `tech/34`) |
 | Agentes | Rules para `src/lib/agents/**`, `src/lib/knowledge/**` e `src/lib/agent-tuning/**` | Sem mudança de desenho. Nomes: `agentes`, `conhecimento`, `ajuste-agentes` |
 | MCP e chat | Regras novas no `CLAUDE.md` (três de cada) | Uma linha por regra, de até 150 bytes. O motivo vai para `core.md` |
 | Todas | Skill `ctx-<x>` | No formato desta parte: roteiro de leitura, sem regras |

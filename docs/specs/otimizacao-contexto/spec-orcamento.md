@@ -151,7 +151,7 @@ Os números moram em `docs/context/orcamento.json`. Esta tabela é o valor inici
 | T14 | Item (linha de lista) de rule | 400 bytes | aviso | Maior: 1.563 | Quatro linhas de 100 colunas. Acima disso o item explica em vez de restringir |
 | T15 | Entradas em `paths:` por rule | 16 | aviso | `auth` 32, `dashboard` 30 | Lista longa de arquivos soltos indica dois domínios na mesma rule ou glob que faltou |
 | T16 | Arquivo de `docs/context/` acima de 60.000 bytes | 0 | aviso | 2 | Recomendação de dividir por subtema |
-| T17 | Rules do Cursor escritas à mão com `alwaysApply: true`, somadas | 3.000 bytes | aviso | 4.400 | Uma de governança (até 1.800) e uma de conduta (até 1.200, QX5) |
+| T17 | Rules do Cursor escritas à mão com `alwaysApply: true`, somadas | 3.000 bytes | aviso | 4.400 | Uma de governança (até 1.800) e uma de conduta (até 1.200, PX5) |
 | T18 | Arquivo que casa com mais de uma rule de domínio (as de camada ficam em `camadas`, no `orcamento.json`) | 0 | falha | 26 | Um arquivo, um dono (RF-07). Duas rules de domínio no mesmo arquivo são a mesma fronteira escrita duas vezes |
 
 ### Projeção do fixo (estimativa, não medição)
