@@ -6,6 +6,12 @@
 - **PRD:** `docs/specs/assistant-chat/prd.md`
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que escreveu.
   28 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança do desenho"
+- **Alterada em 2026-12-24 pela spec dos agentes** (`docs/specs/agentes/spec.md`, "Impacto no
+  assistente de chat"): propósitos novos na camada de modelo, vetores (também pelo OpenRouter),
+  `controlTools` no adaptador, ponto de registro no motor do turno, `ai_thread.agent_id` (com
+  `agentId` no contrato do turno), o conjunto `conhecimento` no teto, e a
+  mudança de pasta do bloco fixo de regras e dos componentes de mensagem. Os trechos estão
+  marcados **(agentes)**. Nenhuma decisão C1 a C34 mudou
 - **Depende de:** `docs/specs/mcp/` (núcleo de ferramentas). Esta spec **altera** aquela em oito
   pontos, listados em "Impacto no MCP", editados no mesmo commit
 - **Contexto carregado:** `core.md`, `ai-engineering.md`, `status.md`, `tech/06-hono-api.md`,
@@ -84,7 +90,7 @@ Quatro ideias sustentam o desenho:
 | `src/lib/ai/` | **Camada de modelo**: registro de provedores, catálogo, chaves, `streamModel`, erros, medição de uso e orçamento. Único lugar que importa `ai` e os pacotes `@ai-sdk/*` do servidor | Fica: o item 3 a usa. Sai junto com o chat se o projeto não quiser IA nenhuma |
 | `src/lib/ai/providers/<id>/` | **Um provedor por pasta** (`openrouter`, `anthropic`, `openai`, `xai`, `google`), registrado por `AI_PROVIDERS` | Sai apagando a pasta e tirando o id de `AI_PROVIDERS` (como `PAYMENT_PROVIDERS`) |
 | `src/lib/ai-chat/` | **Módulo do chat**, opcional: rotas, motor do turno, lojas de `ai_thread` e `ai_message`, adaptador de ferramentas, instruções, LGPD | Sai apagando a pasta e deixando `AI_CHAT_ENABLED` fora do ambiente |
-| `src/components/ai-chat/` | Interface. Único lugar que importa `@ai-sdk/react`, `react-markdown` e `remark-gfm`, carregado sob demanda (`React.lazy`) | Fica inerte sem o módulo (ver C22) |
+| `src/components/ai-chat/` | Interface. Único lugar que importa `@ai-sdk/react`, `react-markdown` e `remark-gfm` (**(agentes)** junto com `src/components/ai/`, que recebe os componentes de mensagem), carregado sob demanda (`React.lazy`) | Fica inerte sem o módulo (ver C22) |
 
 Registro, como nos outros módulos: `src/lib/ai/registry.ts` descobre `./providers/*/index.ts` e o
 núcleo descobre `src/lib/ai-chat/index.ts` (`import.meta.glob`, com o desvio de `readdir` para o
@@ -237,26 +243,44 @@ Ferramentas novas no registro (não são do MCP):
 
 ## Costuras para o item 3 (agentes, sub-agentes, playground, RAG, fine-tuning)
 
-Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
+Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**. **(agentes)** O
+item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costura, está dito.
 
 - **Camada de modelo:** `streamModel` e `generateModel` recebem `purpose` (`chat` hoje; `agent`,
   `playground`, `embedding` depois), e `ai_usage.purpose` já existe. Limite, orçamento e medição
-  valem para qualquer propósito sem código novo.
+  valem para qualquer propósito sem código novo. **(agentes)** Os propósitos são `agent`,
+  `playground`, `eval` e `embedding`; `ai_usage` ganha `run_id` e a superfície `job`; `run.ts`
+  ganha `embedModel`.
 - **Catálogo:** `ai_model.kind` nasce com `chat`; `embedding` entra por migration que amplia o
   `CHECK`. O módulo de provedor tem métodos opcionais (`createEmbeddingModel?`), ausentes hoje.
-- **Serviços específicos do provedor** (PC4): embeddings, fine-tuning, batch e upload de arquivo
-  entram pelo módulo do provedor direto, nunca pelo OpenRouter, e é para isso que as quatro chaves
-  diretas existem desde já.
+  **(agentes)** Entra na fase KB1 de lá, com a coluna `dimensions`.
+- **Serviços específicos do provedor** (PC4): **(agentes)** o texto anterior mandava embeddings,
+  fine-tuning, batch e upload de arquivo pelo módulo do provedor direto, "nunca pelo OpenRouter".
+  Mudou por decisão do proprietário (PA8 de lá): **embeddings** entram pelo OpenRouter, pela
+  OpenAI ou pelo Google, o que o catálogo tiver, porque o OpenRouter passou a ter o endpoint e é
+  o provedor padrão. **Fine-tuning saiu** (PA7 de lá): nenhum dos cinco provedores treina por
+  API em 2026-12-24. Batch e upload de arquivo ao provedor continuam fora.
 - **Ferramentas:** agente é `via: "agent"` no mesmo `runTool`. O adaptador do chat
   (`toAiSdkTools`) fica em `src/lib/ai/tool-adapter.ts`, fora do módulo do chat, para o agente usar.
+  **(agentes)** O adaptador aceita `controlTools` (delegar a sub-agente, passar para uma pessoa),
+  que não passam por `runTool` e que o chat não usa.
 - **Instruções:** `buildInstructions` recebe blocos ordenados (plataforma, produto, organização,
   contexto de tela). Agente entra como mais um bloco; RAG, como ferramenta de leitura (MCP,
-  "Portas").
+  "Portas"). **(agentes)** O bloco fixo da plataforma passa a morar em
+  `src/lib/ai/base-instructions.ts`, para o agente usar o mesmo texto sem importar o chat.
 - **Conversa:** `ai_thread` não tem coluna de agente. A spec 3 decide se agente conversa no mesmo
-  thread ou em tabela própria.
+  thread ou em tabela própria. **(agentes)** Decidido: mesmo thread, com `ai_thread.agent_id`
+  (nula, sem FK) e um ponto de registro no motor do turno (`registerTurnComposer`). Conversa com
+  agente segue todas as regras desta spec. O contrato do turno ganha `agentId`, opcional e aceito
+  só no pedido que cria a conversa.
+- **Conjunto `conhecimento`:** **(agentes)** entra na lista de `ai_tenant_setting.sets` que o
+  owner pode ligar, desligado por padrão, só com o módulo `knowledge`.
+- **Interface:** **(agentes)** mensagem, markdown seguro, cartão de ferramenta, de confirmação e
+  de aprovação passam para `src/components/ai/`, para o módulo dos agentes não depender do chat.
 - **O que este desenho proíbe ao item 3:** segundo registro de ferramentas; chave de provedor fora
   de `src/lib/ai/keys.ts`; chamada a provedor sem passar por `streamModel` ou `generateModel` (sem
-  medição não roda); `baseURL` vinda de tenant; modelo por string.
+  medição não roda); `baseURL` vinda de tenant; modelo por string. **(agentes)** Cumprido lá; a
+  chamada de vetores passa por `embedModel`, do mesmo `run.ts`, com a mesma medição.
 - **Otimização de contexto (item 4):** rule `ai-chat.md` com `paths:` e skill `ctx-ai-chat` já
   seguem o orçamento de `ai-engineering.md`.
 

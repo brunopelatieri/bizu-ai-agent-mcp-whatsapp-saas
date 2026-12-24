@@ -9,6 +9,12 @@
   negra. A revisão de segurança daquela spec acrescentou ao núcleo os registros com desfecho, a
   `budgetKey` do principal e a decisão amarrada à origem. O que o MCP expõe não mudou: 37
   ferramentas, sem portal
+- **Alterada em 2026-12-24 pela spec dos agentes** (`docs/specs/agentes/spec.md`, "Impacto no
+  MCP"): no núcleo de ferramentas, a origem `agent` na confirmação por clique, os campos
+  `autonomous`, `only`, `audience`, `dryRun`, `unattended` e `run`, o conjunto `conhecimento` (duas
+  ferramentas de consulta, que o MCP expõe só com o conjunto ligado) e as rotas dos agentes na
+  lista negra; aqui, o item dos agentes em "Portas para as próximas specs", a origem `agent` na
+  D22 e uma nota na D11. As demais decisões não mudaram
 - **PRD:** `docs/specs/mcp/prd.md`
 - **Contexto carregado:** `core.md`, `ai-engineering.md`, `status.md`, `tech/06-hono-api.md`,
   `tech/07-banco-drizzle.md`, `tech/08-auth.md`, `tech/21-tenant-rbac.md`, `tech/22-admin.md`,
@@ -189,7 +195,7 @@ assistente de chat (`docs/specs/assistant-chat/spec-modelo.md`, variáveis `AI_*
 | D8 | Desligado por padrão em três níveis: instalação, organização, conexão | Publicar não liga nada | Ligado por padrão | NexWei MC-D8 |
 | D9 | Categorias `read`, `write`, `configure`, `delete`, cada uma com trava e escopo; a primeira versão publica `read`, `write` e `delete`; `configure` fica para a fase M8 | O tipo já nasce completo: a fase seguinte não migra | Só leitura e escrita no tipo | NexWei MC-D9; P3 (decisão de 2026-12-24) |
 | D10 | Conjuntos; `basico` sempre; o que não está ligado não é registrado | Lista pequena, escolha melhor do modelo | Catálogo inteiro em toda conexão | NexWei MC-D10 |
-| D11 | Ação de saída ou de compromisso nunca é ferramenta sem spec própria | Único portão que resiste a injeção de prompt | Confiar em confirmação | NexWei MC-D11; ZAP 091 A-19 |
+| D11 | Ação de saída ou de compromisso nunca é ferramenta sem spec própria. **(agentes)** A resposta automática no WhatsApp da spec dos agentes não muda esta decisão: o texto sai pelo executor, não por ferramenta (A18 de lá) | Único portão que resiste a injeção de prompt | Confiar em confirmação | NexWei MC-D11; ZAP 091 A-19 |
 | D12 | Confirmação por código de uso único gravado no banco, preso à ferramenta, aos argumentos e ao estado lido | `confirm: true` é preenchido pelo modelo | Booleano de confirmação | NexWei MC-D12; ZAP 091 F4B-2 (problema aberto lá) |
 | D13 | Segredos nunca, nem para leitura; alterar equipe, papéis, cobrança, sessões e a configuração do próprio MCP fica fora (a equipe só é consultada, por nome e papel) | Escalada de privilégio e vazamento | Leitura mascarada | NexWei MC-D15, MC-D16 |
 | D14 | Dado pessoal de terceiros só em conjunto com interruptor próprio do owner; resposta mínima por lista branca de campos | LGPD: o que sai vai ao fornecedor do assistente | Devolver o JSON da rota | NexWei MC-D18 |
@@ -200,7 +206,7 @@ assistente de chat (`docs/specs/assistant-chat/spec-modelo.md`, variáveis `AI_*
 | D19 | Plano: feature `mcp` e limite `mcp_connections` | Recurso que custa e que o projeto derivado pode cobrar | Sem gate (NexWei MC-D25) | P4 |
 | D20 | Termo versionado, aceito pelo owner e por quem conecta | Registro do consentimento; não substitui parecer jurídico | Aceite implícito | NexWei MC-D26 |
 | D21 | **Registro de ferramentas fora do módulo MCP**, com a origem (`mcp`, `assistant`, `agent`) no contexto de execução | A mesma ferramenta serve as próximas specs; o ZAP ficou com quatro registros e regras duplicadas | Registro dentro de `src/lib/mcp/` | ZAP 089/091 (lição) |
-| D22 | `tool_confirmation`, `tool_approval` e `tool_call` são do núcleo de ferramentas, com `via` e `via_id`. As duas decisões humanas também são funções do núcleo: `confirmByClick` (só a origem `assistant`) e `decideApproval` (toda origem) | No assistente nativo o registro é consumido por um clique humano na tela, que é a garantia que o MCP não dá; e a aprovação de exclusão precisa funcionar sem o módulo MCP | Tabelas `mcp_*`; rota de aprovar só dentro do módulo MCP | ZAP 091 F4B-2, 093 E-13; assistente de chat C14 e C15 |
+| D22 | `tool_confirmation`, `tool_approval` e `tool_call` são do núcleo de ferramentas, com `via` e `via_id`. As duas decisões humanas também são funções do núcleo: `confirmByClick` (só a origem `assistant`; **(agentes)** e a origem `agent`) e `decideApproval` (toda origem) | No assistente nativo o registro é consumido por um clique humano na tela, que é a garantia que o MCP não dá; e a aprovação de exclusão precisa funcionar sem o módulo MCP | Tabelas `mcp_*`; rota de aprovar só dentro do módulo MCP | ZAP 091 F4B-2, 093 E-13; assistente de chat C14 e C15 |
 | D23 | Portal fora **do MCP**. O registro de ferramentas tem o escopo `portal` (só leitura, lista nominal de rotas), usado só pelo assistente de chat do portal; nenhuma conexão MCP é de portal | Outra instância de autenticação, pouco a consultar | Segundo servidor de autorização em `portalAuth` | P1; assistente de chat C23 |
 | D24 | **MCP da plataforma na primeira versão, só de leitura:** conexão própria, sem tenant, para `platform_owner` com 2FA ligado; conjunto `plataforma` (resumo, organizações, planos, usuários); nenhuma rota que leia clientes dos owners; interruptor próprio, desligado por padrão | Decisão do proprietário. O `/admin` atravessa todos os tenants: por isso é leitura por lista nominal de rotas, e `requirePlatform` nega todo o resto ao principal | Escrita no `/admin`; `platform_support` conectando; misturar ferramentas de organização e de plataforma na mesma conexão | P2 (decisão de 2026-12-24); travas do ZAP 091 (A-14, A-16, A-19) |
 | D25 | Aplicativo identificado pelo documento de metadados (CIMD), de origem na lista `MCP_ALLOWED_CLIENTS`. Registro dinâmico (DCR) desligado; só entra, restrito por origem de retorno (`MCP_DCR_ORIGINS`), se M0 provar que o Grok não conecta de outro jeito | Só conecta aplicativo que o proprietário da plataforma escolheu; o padrão MCP depreciou o DCR em `2026-07-28` | DCR aberto; lista fixa de retornos no código | NexWei AJ-7; P6 |
@@ -257,11 +263,16 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
   ferramentas de leitura do portal, que o MCP não expõe.
 - **Agentes e sub-agentes (spec 3):** `via: "agent"`, com `viaId` da execução. O que precisam e já
   está previsto no contexto de execução: origem, orçamento por origem, `hourlyLimit` por
-  ferramenta, seleção por conjunto, e resultado truncado e marcado como dado. Fica para a spec 3:
-  agente que roda sem pessoa (por evento ou agenda) precisa de identidade própria e de permissões
-  próprias; o principal de hoje é sempre uma pessoa.
+  ferramenta, seleção por conjunto, e resultado truncado e marcado como dado. **(agentes)** A
+  spec 3 foi escrita em `docs/specs/agentes/` e decidiu o contrário do que este item previa: o
+  agente que roda sem pessoa (por evento ou agenda) **não** ganha identidade nem permissões
+  próprias; age com o principal de um **responsável nomeado**, e para sem ele (PA4 de lá). O
+  principal continua sempre uma pessoa. O que aquela spec acrescentou ao núcleo está em
+  `spec-ferramentas.md`, marcado "(agentes)": confirmação por clique na origem `agent`,
+  `autonomous`, `only`, `audience` e `external`, `dryRun`, `unattended`, o campo `run`, o conjunto
+  `conhecimento` e as rotas novas na lista negra.
 - **RAG (spec 3):** entra como ferramenta de leitura do catálogo, com falha de busca distinta de
-  resultado vazio (ZAP 092 D-11).
+  resultado vazio (ZAP 092 D-11). **(agentes)** É o conjunto `conhecimento`, com duas ferramentas.
 - **Otimização de contexto (spec 4):** rule `mcp.md` com `paths:` e skill `ctx-mcp` já seguem o
   orçamento de contexto de `ai-engineering.md`.
 - **O que este desenho proíbe às próximas specs:** agente chamar o `/api/mcp` do próprio sistema;

@@ -148,7 +148,10 @@
   alterou o núcleo de ferramentas em oito pontos (confirmação por clique, decisão de aprovação no
   núcleo, variáveis `TOOL_*`, escopo `portal`, rotas do chat na lista negra e, pela revisão de
   segurança de lá, registros com desfecho, `budgetKey` do principal e decisão amarrada à origem
-  com `withAuditOrigin`); o que o MCP expõe não mudou.
+  com `withAuditOrigin`); o que o MCP expõe não mudou. A spec dos agentes alterou o núcleo em
+  mais dez pontos (origem `agent` na confirmação por clique, `autonomous`, `only`, `audience`,
+  `dryRun`, `unattended`, o conjunto `conhecimento` com duas ferramentas de consulta, rotas dos agentes na
+  lista negra); o MCP só expõe as duas ferramentas novas com o conjunto ligado na conexão.
 - **Assistente de chat nativo** (`docs/specs/assistant-chat/`, PRD e SPEC **aguardando
   aprovação** desde 2026-12-24, **nenhum código**): item 2 do programa de IA. Chat dentro do
   produto em `/app` (painel lateral e página), em `/admin` (só consulta, `platform_owner` com 2FA)
@@ -171,7 +174,33 @@
   no servidor do Bizu, o pacote do OpenRouter e os nomes de API na versão instalada). Faturas no
   chat do portal ficam fora: o portal não tem rota de faturas. Fases AC0 a AC9 em
   `docs/specs/assistant-chat/spec-plano.md` (a primeira versão é AC0 a AC8); AC3 em diante depende
-  das fases M do MCP.
+  das fases M do MCP. A spec dos agentes alterou a camada de modelo e o chat em dez pontos
+  (propósitos novos, vetores também pelo OpenRouter, `controlTools`, ponto de registro no turno,
+  `ai_thread.agent_id` com `agentId` no contrato do turno, o conjunto `conhecimento` no teto, e
+  o bloco fixo de regras e os componentes de mensagem em pasta comum);
+  nenhuma decisão C mudou.
+- **Agentes, sub-agentes, base de conhecimento e ajuste por exemplos** (`docs/specs/agentes/`,
+  PRD e SPEC **aguardando aprovação** desde 2026-12-24, **nenhum código**): item 3 do programa de
+  IA, em três módulos opcionais e desligados por padrão. `agents`: cadastro com rascunho e
+  versões imutáveis em `/app/agentes`, modelos da plataforma em `/admin/agentes`, agentes
+  definidos em código (`defineAgent`), sub-agentes por delegação (profundidade 2, só a raiz
+  grava), playground em simulação, uso no chat e em botão de ação, e execução sem pessoa por
+  agenda, evento e resposta automática no WhatsApp. `knowledge`: bases de conhecimento com
+  pgvector, ingestão em job e busca exata, como ferramenta de consulta do registro. `agent_tuning`:
+  exemplos aprovados, avaliação em lote e exportação JSONL. O agente é `via: "agent"` do mesmo
+  `runTool` e o segundo consumidor de `src/lib/ai/`: sem segundo registro de ferramentas, sem
+  segunda camada de modelo e sem conta de serviço. Decisões do proprietário de 2026-12-24 (PA1 a
+  PA8): primeira versão com o plano inteiro; sem pessoa, o agente age em nome de um responsável
+  nomeado, toda escrita vai para uma fila de decisão e o owner libera, por agente e com senha, o
+  que roda sozinho (exclusão nunca); resposta automática com travas, sem virar ferramenta;
+  **sem treino de modelo** (nenhum dos cinco provedores treina por API nesta data); vetores
+  também pelo OpenRouter. A spec alterou o núcleo de ferramentas do MCP em dez pontos e a spec
+  do chat em dez, com os trechos marcados "(agentes)". **Pendente:** aprovação do PRD e da
+  SPEC; as perguntas QA1 a QA6 do PRD; a revisão de segurança do desenho, recomendada antes da
+  fase AG2; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
+  versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
+  português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
+  dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 
 ## Estado atual do código
 

@@ -3,6 +3,9 @@
 - **Parte de:** `docs/specs/assistant-chat/spec.md`
 - **Pasta:** `src/components/ai-chat/`. Decisão PC6: interface própria, sobre o `useChat` do AI
   SDK e os componentes do projeto (`src/components/ui/`, `@base-ui/react`, Tailwind 4).
+- **(agentes)** `message.tsx`, `markdown.tsx`, `tool-card.tsx` e `tool-cards/` passam a morar em
+  `src/components/ai/`, de onde o chat e as telas dos agentes os importam. O comportamento
+  descrito aqui não muda, e o teste de arquitetura aceita as duas pastas.
 - **Regras do projeto que valem aqui:** áreas autenticadas client-only, sem `loader`; dados por
   TanStack Query e `apiFetch`; schemas de `src/lib/schemas/`; tokens de design de
   `tech/09-tema-css.md`, sem cor fixa.

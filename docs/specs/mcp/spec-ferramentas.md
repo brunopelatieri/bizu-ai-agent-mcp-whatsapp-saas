@@ -8,6 +8,8 @@
   "Impacto no MCP"). Os trechos novos estão marcados com **(assistente de chat)**. A revisão de
   segurança daquela spec acrescentou os registros com desfecho, a `budgetKey` e a decisão amarrada
   à origem (itens 6 a 8 de lá).
+- **Alterada em 2026-12-24 pela spec dos agentes** (`docs/specs/agentes/spec.md`, "Impacto no
+  MCP"). Os trechos novos estão marcados com **(agentes)**.
 
 ## Arquivos de `src/lib/tools/`
 
@@ -20,7 +22,7 @@
 | `portable-schema.ts` | Conversão Zod → JSON Schema, `assertPortable` e `toStrictJsonSchema` |
 | `registry.ts` | `selectTools(catalog, access)` e `runTool(tool, args, env)`: o ponto único de execução |
 | `dispatcher.ts` | Monta o caminho, valida os segmentos e chama `api.fetch` dentro de `runAs` |
-| `confirmation.ts`, `confirmation-store.ts` | Portões, `confirmByClick` (origem `assistant`) e o único escritor de `tool_confirmation` |
+| `confirmation.ts`, `confirmation-store.ts` | Portões, `confirmByClick` (origens `assistant` e, **(agentes)**, `agent`) e o único escritor de `tool_confirmation` |
 | `approval.ts`, `approval-store.ts` | Pedido de aprovação humana, `decideApproval` (o clique, para toda origem) e o único escritor de `tool_approval` |
 | `call-store.ts` | Único escritor de `tool_call` |
 | `outcome.ts` | `ok`, `fail`, `quoted()`, `thirdParty()`, `textForModel()` |
@@ -37,7 +39,7 @@ Regras de import, provadas por teste de arquitetura: `catalog/*` não importa `@
 ```ts
 export type ToolCategory = "read" | "write" | "configure" | "delete";
 export type ToolScope = "tenant" | "platform" | "portal"; // "platform" e "portal" só existem em `read` (D24, D23)
-export type ToolOrigin = "mcp" | "assistant" | "agent";   // "mcp" nesta spec; "assistant" na spec do assistente de chat
+export type ToolOrigin = "mcp" | "assistant" | "agent";   // "mcp" nesta spec; "assistant" na spec do assistente de chat; "agent" na spec dos agentes
 export type Confirmation = "none" | "token" | "human";    // "human": aprovação na tela, só em `delete` (D31)
 
 export type DeclaredRoute = {
@@ -60,6 +62,17 @@ export type ToolPrincipal = {
   scope: ToolScope;           // uma conexão é de UMA organização ou da plataforma, nunca das duas
   tenantId: string | null;    // `null` só com `scope: "platform"`
   app?: string;               // nome do aplicativo, para a auditoria e para `contexto_da_conexao`
+  /** (agentes) Simulação: ferramenta que não é `read` valida, não chama a rota e devolve `simulado`. */
+  dryRun?: true;
+  /** (agentes) Execução sem pessoa na tela: a pendência que ela abre usa o prazo da fila de decisões. Só restringe. */
+  unattended?: true;
+  /** (agentes) Contexto da execução, só leitura. Não autentica nem autoriza nada: `knowledgeBaseIds` e `audience` só estreitam a busca. */
+  run?: {
+    runId: string; rootRunId: string;
+    knowledgeBaseIds: readonly string[];
+    audience: "internal" | "external";
+    subject?: { type: string; id: string };
+  };
 };
 
 export type ToolAccess = {
@@ -68,6 +81,12 @@ export type ToolAccess = {
   permissions: readonly Permission[];   // as da pessoa AGORA, de `permissionsOf` (`requireTenant`)
   locks: { write: boolean; configure: boolean; delete: boolean };
   sets: readonly ToolSet[];
+  /** (agentes) Se presente, só passa a ferramenta cujo nome está na lista. Só restringe. */
+  only?: readonly string[];
+  /** (agentes) Padrão "internal". Com "external", só passa ferramenta `external`. Só restringe. */
+  audience?: "internal" | "external";
+  /** (agentes) Só com `via: "agent"`: nomes de ferramentas `write` que rodam sem clique. Vazio fora de execução sem pessoa. */
+  autonomous?: readonly string[];
 };
 
 export type ToolContext<Route extends string = string> = {
@@ -92,6 +111,8 @@ export type ToolSpec<F extends Record<string, z.ZodType>, R extends Record<strin
   /** Só em `delete`: a rota que o clique da PESSOA executa. A ferramenta não a alcança por `ctx.call`. */
   approval?: { route: DeclaredRoute; body?: (target: { id: string; label: string }) => unknown };
   conditionalConfirmation?: true;
+  /** (agentes) Pode ser usada quando quem conversa é um terceiro (`access.audience = "external"`). Só em `read`. */
+  external?: true;
   additive?: true;              // escrita que só acrescenta: `destructiveHint: false`
   hourlyLimit?: number;         // teto próprio por origem (1 a 1000), nunca em `read`
   title: string;
@@ -171,6 +192,12 @@ Ponto único, usado por todo adaptador. Nunca lança.
 6. **Saída:** `textForModel(outcome)` tira caracteres invisíveis e de controle de todo texto e
    chave. O adaptador MCP devolve `{ content: [{ type: "text", text }], isError }`.
 
+**(agentes) Simulação.** Com `principal.dryRun`, o passo 3 muda para toda ferramenta que não é
+`read`: os argumentos são validados, `execute` **não roda**, nenhuma rota é chamada, nenhuma
+confirmação nem aprovação é aberta, e a saída é `refused` / `simulado`, com o nome da ferramenta e
+os argumentos aceitos. `tool_call` grava `outcome = simulated`. Leitura roda de verdade. O MCP e
+o chat nunca montam um principal com `dryRun` (`docs/specs/agentes/spec-execucao.md`).
+
 ### Despachante
 
 `ctx.call("rota", { params, query, body })`:
@@ -227,6 +254,14 @@ Matriz do Bizu (adaptada da 14.3 do NexWei):
 | Tirar algo de alguém ou mudar situação (transferir conversa, encerrar, remover etiqueta, desvincular contato) | código |
 | Configurar (fase M8, fora da primeira versão: etiqueta, campo adicional, número) | código |
 | Excluir de vez (fase M6) | trava própria + **aprovação da pessoa na tela do Bizu** (abaixo) |
+
+**(agentes) Origem `agent`.** Com `via: "agent"`, vale a regra do chat, não a matriz acima: toda
+`category: "write"` abre confirmação **sem código**, resolvida por `confirmByClick` com o clique
+de uma pessoa, também as que a matriz dá como "nenhuma". Exceção única: a ferramenta `write` cujo
+nome está em `access.autonomous` executa direto; `configure` e `delete` ignoram a lista. Pendência
+aberta com `principal.unattended` vence em `AGENT_DECISION_TTL_HOURS`, e não em
+`TOOL_CONFIRMATION_TTL_MIN` e `TOOL_APPROVAL_TTL_MIN`; a conferência do estado lido é a mesma.
+Detalhe em `docs/specs/agentes/spec-execucao.md` e `spec-automacao.md`.
 
 **O que a confirmação por código não garante:** que um humano leu. O modelo pode encadear as duas
 chamadas. Por isso as ações que não toleram isso ficam fora (D11) ou, no caso da exclusão, saem do
@@ -332,12 +367,17 @@ conversa avulsas. O conjunto da plataforma é só leitura.
 | `organizacao` | Organização, assinatura, faturas e auditoria (só consulta) | não |
 | `plataforma` | Só para a conexão da plataforma: resumo, organizações, planos e usuários do `/admin`, **só consulta** | sim, das contas da plataforma (nome e e-mail); nunca os clientes dos owners |
 | `portal` | **(assistente de chat)** Só para o principal de portal: o contexto e o cadastro da própria pessoa, **só consulta**. Nenhuma conexão MCP o vê | sim, só o da própria pessoa que conversa |
+| `conhecimento` | **(agentes)** Bases de conhecimento da organização: listar e buscar trechos, **só consulta**. Nasce desligado nas conexões MCP | depende do que a organização enviou; o texto é de terceiros para o modelo |
 
 `selectTools(TOOLS, access)` devolve a ferramenta quando **tudo** vale: o conjunto está em
 `access.sets`; a trava da categoria está aberta (`read` não tem trava); `scope` é o da conexão
 (conexão de organização nunca vê `plataforma` nem `portal`, conexão da plataforma só vê
 `plataforma`, e o principal de portal só vê `portal`); a pessoa tem a `permission`. O que não passa não é registrado naquele pedido: some da lista, e
 chamar pelo nome responde "ferramenta desconhecida".
+
+**(agentes)** Dois filtros a mais, que só restringem: com `access.only`, a ferramenta precisa
+estar na lista; com `access.audience = "external"`, precisa ser `external`. O MCP não preenche
+nenhum dos dois; o chat preenche só `only`, e só em conversa com agente.
 
 `access` é montado pelo adaptador a cada pedido como a **interseção** de: o que a pessoa marcou na
 conexão; o teto da organização agora; os escopos do token; a feature do plano; e, para os conjuntos
@@ -459,6 +499,19 @@ Fora do MCP (D23). Declaradas pela spec do assistente de chat, no mesmo registro
 
 Com elas o registro tem 39 ferramentas; o MCP continua expondo 37.
 
+### `conhecimento` (agentes, fase KB2 de lá)
+
+Declaradas pela spec dos agentes (`docs/specs/agentes/spec-conhecimento.md`), no mesmo registro.
+Só existem com o módulo `knowledge`:
+
+| Ferramenta | Rota | Sai |
+|---|---|---|
+| `listar_bases_de_conhecimento` | `GET /api/knowledge/bases` | Nome e descrição das bases que a pessoa (ou a versão do agente) alcança |
+| `buscar_na_base_de_conhecimento` | `GET /api/knowledge/search` | Trechos mais próximos da pergunta, com o documento de origem, por `thirdParty()`. Falha de busca é erro, não lista vazia. `external: true` |
+
+Com elas o registro tem 41 ferramentas. O MCP as expõe quando a conexão tem o conjunto
+`conhecimento`: até 39 expostas.
+
 ### Fase M8, desenhada e fora da primeira versão (P3)
 
 - `configure`: `criar_etiqueta`, `atualizar_etiqueta`, `criar_campo_adicional`,
@@ -486,6 +539,7 @@ rota daqui faz o sistema não subir.
 | `/api/portal/*`, menos os `GET` de `PORTAL_READABLE` | Portal (D23): só a leitura listada, e só para o principal de portal do assistente de chat |
 | `/api/auth/*`, `/api/auth-ext/*`, `/api/webhooks/*`, `/api/assistants/*`, `/api/me/assistants/*` (inclusive as aprovações), `/api/admin/assistants/*`, `/api/mcp` | Autenticação, webhooks, a configuração do próprio MCP e a aprovação de exclusão |
 | `/api/ai/*`, `/api/admin/ai/*`, `/api/portal/ai/*` **(assistente de chat)** | O próprio chat: conversas (privadas da pessoa), os cliques de confirmação e de aprovação, chaves de provedor, catálogo de modelos |
+| `/api/agents/*`, `/api/admin/agents/*`, `/api/knowledge/*` menos `GET /api/knowledge/bases` e `GET /api/knowledge/search`, `POST /api/inbox/conversations/:id/agent/return` **(agentes)** | O agente não se reconfigura: definição, versão, gatilho, autonomia, decisão de pendência, base, documento, exemplo e avaliação são só da pessoa, na tela |
 
 Segunda barreira, sem lista: `blockWhileImpersonating` nega o principal, e `requirePlatform` só o
 aceita em `GET`, na conexão da plataforma (`spec.md`, "Pontos de contato").
@@ -637,7 +691,7 @@ teste de registro e um teste da ferramenta com `testing.ts`. Nada de autorizaç�
 |---|---|---|
 | `tool_confirmation` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `token_hash` (único), `arguments_hash`, `status` (`pending`, `executing`, `executed`, `failed`, `refused`, `expired`), `outcome_code`, `expires_at`, `used_at`, `created_at` | Tenant, `enableRLS()` + `tenantPolicy()`. Sem argumentos nem resumo. Podada no `maintenance.prune` (vencidas há mais de 1 dia) |
 | `tool_approval` | `id`, `tenant_id`, `via`, `via_id`, `user_id`, `tool`, `target_type`, `target_id`, `state_hash`, `status` (`pending`, `executing`, `executed`, `failed`, `refused`, `expired`), `outcome_code`, `expires_at`, `decided_at`, `created_at` | Tenant, RLS. Guarda **só ids**: o nome e o impacto são lidos na hora de mostrar. Único parcial em (`via_id`, `tool`, `target_id`) com `status = 'pending'`. Podada junto com `tool_confirmation` |
-| `tool_call` | `id`, `tenant_id` (nulo na conexão da plataforma), `via`, `via_id`, `user_id` (nulo no portal), `portal_user_id` (só no portal; `CHECK`: nunca os dois), `tool`, `category`, `outcome` (`ok`, `refused`, `error`), `code`, `duration_ms`, `created_at` | `scopedPolicy` (tenant ou plataforma, como `file`). **Sem argumentos e sem resultado.** Índice `(tenant_id, via_id, created_at desc)`. Vida: `TOOL_CALL_RETENTION_DAYS` |
+| `tool_call` | `id`, `tenant_id` (nulo na conexão da plataforma), `via`, `via_id`, `user_id` (nulo no portal), `portal_user_id` (só no portal; `CHECK`: nunca os dois), `tool`, `category`, `outcome` (`ok`, `refused`, `error` e, **(agentes)**, `simulated`), `code`, `duration_ms`, `run_id` (**(agentes)**, anulável, sem FK; vem de `principal.run.runId`), `created_at` | `scopedPolicy` (tenant ou plataforma, como `file`). **Sem argumentos e sem resultado.** Índice `(tenant_id, via_id, created_at desc)`. Vida: `TOOL_CALL_RETENTION_DAYS` |
 
 `via` tem `CHECK` com `mcp`, `assistant`, `agent`; `via_id` não tem FK (aponta para tabelas de
 módulos diferentes), e a exclusão é feita por quem revoga ou apaga a origem.

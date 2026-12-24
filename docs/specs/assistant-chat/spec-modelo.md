@@ -2,6 +2,8 @@
 
 - **Parte de:** `docs/specs/assistant-chat/spec.md`
 - **Pasta:** `src/lib/ai/`. Serve o chat hoje e os agentes do item 3 depois.
+- **Alterada em 2026-12-24 pela spec dos agentes** (`docs/specs/agentes/spec.md`). Os trechos
+  estão marcados **(agentes)**.
 - **Origem do desenho:** registro de módulos do Bizu (`src/lib/payments/registry.ts`,
   `src/lib/channels/registry.ts`); cifra de credenciais (`src/lib/crypto/secrets.ts`,
   `src/lib/tenant/credentials.ts`); limites e lições do ZAP CRM BR (assistente da plataforma);
@@ -17,11 +19,12 @@
 | `catalog.ts` | Único leitor e escritor de `ai_model`; cache em processo de 30 s |
 | `keys.ts` | Único leitor e escritor de `ai_provider_key`; única função que devolve uma chave em claro |
 | `resolve.ts` | `resolveModel`: da referência pedida ao modelo, provedor e chave que vão rodar |
-| `run.ts` | `streamModel` e `generateModel`: o único caminho até um provedor |
+| `run.ts` | `streamModel` e `generateModel`: o único caminho até um provedor. **(agentes)** Também `embedModel`, para vetores |
+| `base-instructions.ts` | **(agentes)** O bloco fixo de regras da plataforma, lido por `buildInstructions` do chat e pelo executor dos agentes |
 | `errors.ts` | Tabela única de erros do provedor para códigos estáveis |
 | `usage.ts`, `usage-store.ts` | Cálculo de custo e o único escritor de `ai_usage` e `ai_usage_month` |
 | `budget.ts` | Vaga do mês, teto diário e fatia por organização |
-| `tool-adapter.ts` | `toAiSdkTools`: do `DefinedTool` do núcleo de ferramentas para a ferramenta do AI SDK |
+| `tool-adapter.ts` | `toAiSdkTools`: do `DefinedTool` do núcleo de ferramentas para a ferramenta do AI SDK. **(agentes)** Aceita `controlTools`, ferramentas de controle do laço que não passam por `runTool` |
 | `testing.ts` | Provedor de mentira (`MockLanguageModel` do AI SDK) para os testes |
 
 Regras de import, provadas por teste de arquitetura: só `src/lib/ai/` importa `ai` e
@@ -59,8 +62,8 @@ export type AiProviderModule = {
   validateKey(apiKey: string): Promise<"ok" | "invalid" | "unavailable">;
   /** Custo real informado pelo provedor, em milionésimos de dólar, quando existir. */
   readCost?(providerMetadata: unknown): bigint | null;
-  /** Reservado ao item 3; ausente nesta spec. */
-  createEmbeddingModel?: never;
+  /** (agentes) Opcional. Presente em `openrouter`, `openai` e `google`; ausente em `anthropic` e `xai`. */
+  createEmbeddingModel?(modelId: string, apiKey: string): EmbeddingModel;
 };
 ```
 
@@ -93,7 +96,7 @@ Tabela de plataforma `ai_model`, editada em `/admin/ia` (PC7). Não há lista de
 | `provider` | text | Id de um módulo. Modelo de provedor não registrado fica na lista, marcado como indisponível |
 | `model_id` | text | O id do modelo **no provedor**, como texto (no OpenRouter, `fornecedor/modelo`). Único com `provider` |
 | `label` | text | Nome mostrado à pessoa |
-| `kind` | text | `CHECK` com `chat`. `embedding` entra no item 3 |
+| `kind` | text | `CHECK` com `chat`. `embedding` entra no item 3. **(agentes)** Entra na fase KB1 de lá, com a coluna `dimensions` (inteiro, só em `embedding`) |
 | `enabled` | boolean | Desligar tira o modelo da escolha na hora; conversa presa a ele volta ao padrão |
 | `is_default` | boolean | Único parcial: um só padrão da plataforma |
 | `capabilities` | json | Lista fechada: `tools`, `image`, `pdf`, `reasoning`, `prompt_cache` |
@@ -177,10 +180,11 @@ organização.
 
 ```ts
 export function streamModel(input: {
-  purpose: "chat";                       // o item 3 amplia a lista
-  surface: "app" | "admin" | "portal";
+  purpose: "chat";                       // (agentes) também "agent", "playground" e "eval"; "embedding" é do `embedModel`
+  surface: "app" | "admin" | "portal";   // (agentes) também "job"
   actor: { userId: string } | { portalUserId: string; customerId: string };
   tenantId: string | null;
+  runId?: string;                        // (agentes) a execução do agente; vai para `ai_usage.run_id`
   resolved: ResolvedModel;               // de `resolveModel`
   instructions: string;
   messages: ModelMessage[];
@@ -252,9 +256,10 @@ Uma linha por turno, **sem conteúdo**. `scopedPolicy` (tenant ou plataforma, co
 | `id`, `created_at` | |
 | `tenant_id` | Nulo no chat do `/admin` |
 | `user_id`, `portal_user_id`, `customer_id` | No máximo um ator (`CHECK`: equipe ou portal, nunca os dois). `ON DELETE SET NULL`: excluída a pessoa, a linha fica como contagem |
-| `purpose` | `chat` |
-| `surface` | `app`, `admin`, `portal` |
+| `purpose` | `chat`. **(agentes)** Também `agent`, `playground`, `eval`, `embedding` |
+| `surface` | `app`, `admin`, `portal`. **(agentes)** Também `job` (execução sem pessoa, ingestão e avaliação) |
 | `thread_id` | Sem FK: a conversa pode ser apagada e a linha fica |
+| `run_id` | **(agentes)** Sem FK: a execução do agente, quando houver |
 | `kind` | `message` (consome a cota) ou `continue` (continuação depois de um clique) |
 | `provider`, `model_id` | Texto, como rodou (o reserva, se houve troca) |
 | `key_origin` | `platform` ou `tenant` |
@@ -356,7 +361,8 @@ Limites conhecidos, registrados para não surpreender:
 | Raciocínio | `requestOptions`, quando o modelo tem `reasoning`. O texto do raciocínio não é guardado nem exibido (C28). **(AC0)**: a continuação depois de um clique de confirmação com raciocínio ligado, por provedor; se o provedor exigir o bloco de raciocínio de volta, a continuação roda com o raciocínio desligado | AC1 |
 | Imagem e PDF anexados | Parte `file` na mensagem, só quando o modelo tem `image` ou `pdf` | AC9 |
 | Busca na web, execução de código, leitura de URL | **Nunca** (C9) | – |
-| Embeddings, fine-tuning, batch, upload de arquivo ao provedor | Item 3, pelo módulo do provedor direto | – |
+| Embeddings | **(agentes)** `embedModel`, pelo OpenRouter, pela OpenAI ou pelo Google (PA8 de lá) | KB1 de lá |
+| Fine-tuning, batch, upload de arquivo ao provedor | **(agentes)** Fora: nenhum dos cinco treina por API em 2026-12-24 (PA7 de lá); batch e arquivo no provedor não são usados | – |
 
 ## Rotas de gestão da camada de modelo
 
