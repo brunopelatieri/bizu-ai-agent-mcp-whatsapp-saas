@@ -1,7 +1,7 @@
 # PRD: Assistente de chat nativo (AI Agent Assistant Chat)
 
 - **Status:** aprovado em 2026-12-24 pelo proprietário. Decisões dele registradas em
-  "Decisões do proprietário"; as perguntas QC1 a QC4 seguem em aberto, cada uma com a fase em
+  "Decisões do proprietário"; a QC2 foi respondida depois da AC0; as perguntas QC1, QC3 e QC4 seguem em aberto, cada uma com a fase em
   que fecha
 - **Data:** 2026-12-24
 - **Responsável:** Bruno Pelatieri
@@ -287,7 +287,7 @@ exemplo (P4 de lá); a pasta é `docs/specs/assistant-chat/`.
 | # | Pergunta | Quem decide | Fecha em |
 |---|---|---|---|
 | QC1 | **Nome na interface.** A SPEC usa "Assistente" para o chat. A tela do MCP se chama "Assistentes" (os aplicativos de fora). Recomendação: o chat fica "Assistente" e a tela do MCP passa a "Aplicativos de IA" | Proprietário | AC2 |
-| QC2 | **Modelos de exemplo** do seed e do `.env.example`. A SPEC não escreve nome de modelo: eles mudam todo mês e precisam ser conferidos no dia | Proprietário, com a lista que a AC0 levantar | AC0 |
+| QC2 | **Modelos de exemplo** do seed e do `.env.example`. **Respondida em 2026-12-24:** o padrão é o modelo mais barato da lista da AC0, em cada provedor e no OpenRouter. Os nomes ficam em `ac0-inventario.md`, porque mudam todo mês | Proprietário | Fechada |
 | QC3 | **Mensagens por plano** no seed. A SPEC propõe 100, 1.000 e 5.000, sem plano ilimitado na chave da plataforma | Proprietário | AC1 |
 | QC4 | **A equipe lê as conversas do portal?** Recomendação: não na primeira versão; o owner vê só contagens. Ler exige avisar o cliente e muda o texto legal | Proprietário | antes da AC8 |
 | QC5 | **Faturas no chat do portal.** A decisão PC5 cita faturas, mas o portal não tem hoje rota de faturas (conferido no código). Entram quando o módulo existir | – | fora desta spec |

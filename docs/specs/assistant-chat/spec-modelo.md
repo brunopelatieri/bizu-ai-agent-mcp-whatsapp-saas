@@ -115,6 +115,7 @@ Tabela de plataforma `ai_model`, editada em `/admin/ia` (PC7). Não há lista de
   (`ai.model_created`, `ai.model_updated`, `ai.model_deleted`).
 - Nenhum nome de modelo aparece nesta spec. Os exemplos do guia e de `AI_SEED_MODEL` são
   conferidos na AC0, com a data (QC2): lista em `ac0-inventario.md`, "Modelos para a QC2".
+  O padrão é o **mais barato** da lista (decisão do proprietário, 2026-12-24).
 
 ### Qual modelo roda
 

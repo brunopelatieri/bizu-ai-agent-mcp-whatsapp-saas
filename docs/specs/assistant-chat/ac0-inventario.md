@@ -57,7 +57,7 @@ Quando a pergunta tem uma metade que depende do provedor real, o veredicto diz a
 | 12 | Peso e SSR | **Provado** | 220,9 kB, **64,0 kB em gzip** (56,1 em brotli) além do que o `/app` já baixa (346,5 kB). Importado direto ou por `lazy`, o SSR responde 200 e renderiza a tabela do markdown. `proto/peso.mjs`, `proto/ssr-*.html` |
 | 13 | Tempo ao primeiro pedaço | **Não deu para provar** (sem chave), e o risco é a métrica de 3 segundos do PRD não valer com raciocínio ligado | Só a rede foi medida: recusa de chave falsa em 91 a 648 ms, daqui, em OpenRouter, Anthropic, OpenAI e xAI. Isso não mede o modelo |
 | 14 | Imagem e PDF | **Não vale para PDF na xAI:** o pacote recusa PDF em bytes antes de enviar. Nos outros quatro o corpo sai certo; a aceitação **não deu para provar** | `AI_UnsupportedFunctionalityError`, "xAI Responses requires a URL or a Files API reference". `proto/c.txt`. Tetos e custo em "Anexos" |
-| 15 | Modelos de exemplo | **Provado** (a lista existe; a escolha é da QC2) | Seção "Modelos para a QC2" |
+| 15 | Modelos de exemplo | **Provado** (lista levantada; QC2 respondida pelo proprietário) | Seção "Modelos para a QC2" |
 | 16 | 401, 403 e `validateKey` | **Não vale, e a spec muda assim:** xAI e Google devolvem **400**, e não 401, para chave falsa. `validateKey` recusa chave falsa nos cinco. Chave válida e 403 com chave válida **não deram para provar** | Seção "Chave recusada" |
 | 17 | Console e uso no erro | **A primeira metade está provada; a segunda não vale:** depois de abortar ou de quebrar no meio o uso não é informado, e a spec adota a estimativa | Padrão do SDK: 3 chamadas e 1 `console.error`. Com `maxRetries: 0` e `onError`: 1 chamada e console vazio. `result.usage` rejeita com `AbortError`. `proto/b.txt` |
 
@@ -193,16 +193,20 @@ sem teto no pacote. Anthropic e xAI lançam `NoSuchModelError`, como a spec prev
 
 ## Modelos para a QC2
 
-**Lista para o proprietário escolher, não decisão.** Conferida em **2026-12-24** na página oficial
-de cada provedor. Preço em US$ por milhão de tokens, entrada / saída.
+**Decisão do proprietário (2026-12-24): o padrão é o mais barato da lista.** No Bizu, é
+`openai/gpt-6-luna` pelo OpenRouter; em cada provedor direto, o da coluna "Padrão". O modelo mais
+forte fica no catálogo como opção.
 
-| Provedor | Sugestão de padrão | Sugestão de mais barato | Fonte |
+Lista conferida em **2026-12-24** na página oficial de cada provedor. Preço em US$ por milhão de
+tokens, entrada / saída.
+
+| Provedor | Padrão (o mais barato) | Opção mais forte | Fonte |
 |---|---|---|---|
-| **OpenRouter** (padrão do Bizu) | `anthropic/claude-sonnet-5.6`, 2 / 10 | `openai/gpt-6-luna`, 0,10 / 0,50 | [API de modelos](https://openrouter.ai/api/v1/models) |
-| Anthropic | `claude-sonnet-5-6`, 2 / 10 | `claude-haiku-5-5`, 0,10 / 0,50 | [Modelos](https://platform.claude.com/docs/en/models/overview) |
-| OpenAI | `gpt-6.2-sol`, 2 / 10 | `gpt-6-luna`, 0,10 / 0,50 | [Modelos](https://developers.openai.com/api/docs/models) |
-| xAI | `grok-4.7`, 2 / 6 | `grok-4.3`, 1,25 / 2,50 | [Modelos](https://docs.grok.com/docs/models) |
-| Google | `gemini-helium`, 1,50 / 7,50 | `gemini-3.5-flash-lite`, 0,30 / 2,50 | [Modelos](https://aistudio.google.com/docs/models), [preços](https://aistudio.google.com/docs/pricing) |
+| **OpenRouter** (padrão do Bizu) | `openai/gpt-6-luna`, 0,10 / 0,50 | `anthropic/claude-sonnet-5.6`, 2 / 10 | [API de modelos](https://openrouter.ai/api/v1/models) |
+| Anthropic | `claude-haiku-5-5`, 0,10 / 0,50 | `claude-sonnet-5-6`, 2 / 10 | [Modelos](https://platform.claude.com/docs/en/models/overview) |
+| OpenAI | `gpt-6-luna`, 0,10 / 0,50 | `gpt-6.2-sol`, 2 / 10 | [Modelos](https://developers.openai.com/api/docs/models) |
+| xAI | `grok-4.3`, 1,25 / 2,50 | `grok-4.7`, 2 / 6 | [Modelos](https://docs.grok.com/docs/models) |
+| Google | `gemini-3.5-flash-lite`, 0,30 / 2,50 | `gemini-helium`, 1,50 / 7,50 | [Modelos](https://aistudio.google.com/docs/models), [preços](https://aistudio.google.com/docs/pricing) |
 
 - Todos aceitam ferramentas e imagem. O OpenRouter também oferece os equivalentes dos outros
   quatro: `anthropic/claude-haiku-5.5`, `openai/gpt-6.2-sol`, `x-ai/grok-4.7`, `x-ai/grok-4.3`,
@@ -211,8 +215,10 @@ de cada provedor. Preço em US$ por milhão de tokens, entrada / saída.
   (`claude-sonnet-5-6`).
 - **Evitar no seed:** `gemini-3.8-flash` (o preço dobra em 01/01/2027), as versões 3.6 e 3.7 do
   Flash no OpenRouter (saem em 28/01/2027) e `gemini-4-argon` (descontinuado).
-- **`AI_SEED_MODEL`, sugestão:** `openai/gpt-6-luna` pelo OpenRouter, pelo custo, se passar no turno
-  real com ferramentas; senão, `anthropic/claude-sonnet-5.6`.
+- **`AI_SEED_MODEL`:** o exemplo é `openrouter:openai/gpt-6-luna`. No OpenRouter,
+  `anthropic/claude-haiku-5.5` custa o mesmo até 100 mil tokens de entrada e é a troca natural.
+- **Ainda sem prova:** nenhum dos dois rodou com ferramentas. O turno real já usa os modelos da
+  coluna "Padrão"; se o `gpt-6-luna` errar as ferramentas, a escolha volta ao proprietário.
 
 ## Comandos para o Bruno
 
@@ -343,12 +349,13 @@ Não aplicados aqui, para não colidir com as sessões paralelas.
 fase **AC0**" até "na versão instalada)." por:
 
 > A fase **AC0** foi feita em 2026-12-24 (`docs/specs/assistant-chat/ac0-inventario.md`): streaming,
-> parada, `useChat` e continuação provados no servidor do Bizu, com versões exatas escolhidas e a
-> lista de modelos da QC2. Nenhum provedor real foi testado, por falta de chave: o script e os
+> parada, `useChat` e continuação provados no servidor do Bizu, com versões exatas escolhidas. QC2
+> respondida: o padrão é o modelo mais barato (`openai/gpt-6-luna` pelo OpenRouter). Nenhum provedor real foi testado, por falta de chave: o script e os
 > comandos estão no inventário. **Aguardam o proprietário:** as mudanças marcadas "Proposta (AC0)"
-> na spec, a escolha da QC2 e o turno real por provedor, que decide o raciocínio na continuação.
+> na spec e o turno real por provedor, que decide o raciocínio na continuação.
 
-No mesmo item, tirar "modelos de exemplo" da lista de perguntas pendentes só depois da escolha.
+No mesmo item, trocar "QC1 a QC4" por "QC1, QC3 e QC4" e tirar "modelos de exemplo" da lista de
+perguntas pendentes.
 
 **`docs/context/INDEX.md`**, na linha do assistente de chat, acrescentar: "resultado da AC0,
 versões exatas e modelos de exemplo: `docs/specs/assistant-chat/ac0-inventario.md`".

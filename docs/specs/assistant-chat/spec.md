@@ -1,7 +1,8 @@
 # SPEC: Assistente de chat nativo (AI Agent Assistant Chat)
 
 - **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PC1 a PC11 do PRD
-  aplicadas. As perguntas QC1 a QC4 do PRD seguem em aberto. A aprovação vale para este
+  aplicadas. A QC2 foi respondida (o padrão é o modelo mais barato); QC1, QC3 e QC4 do
+  PRD seguem em aberto. A aprovação vale para este
   desenho; o que a AC0 mudar nele volta ao proprietário. A AC0 foi feita em
   2026-12-24 (`ac0-inventario.md`), e o que ela quer mudar está marcado **Proposta (AC0)**, sem
   valer até o aceite do proprietário. Nenhum código de produto foi escrito
@@ -294,7 +295,7 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
 
 ## Perguntas em aberto
 
-- **Do proprietário:** QC1 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
+- **Do proprietário:** QC1 e QC3 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
   a revisão de segurança pediu já foram respondidas (PC9 a PC11).
 - **Técnicas, que dependem de execução:** os 17 itens de "O que a AC0 precisa provar"
   (`spec-plano.md`) têm resposta em `ac0-inventario.md`. Falta o turno real por provedor.
