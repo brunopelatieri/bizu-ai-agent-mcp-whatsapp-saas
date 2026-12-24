@@ -274,9 +274,14 @@ Respondidas em 2026-12-24, fechando as perguntas QA1 a QA6 (abaixo):
   redigido na AG1 e o termo e o aviso da resposta automática na AG8. O template não afirma
   adequação jurídica: o texto final e a revisão por advogado são do controlador, e de quem
   deriva o projeto.
-- **PA15. O Postgres fica na versão 16, trocando só a imagem pela que traz o pgvector**, se a
-  KB0 confirmar que existe imagem estável. Sem ela, vale a saída do item 1 da KB0: subir para a
-  17 na mesma mudança, com o roteiro de cópia e restauração.
+- **PA15. O Postgres fica na versão 16, em imagem própria: `postgres:16-alpine` com o pgvector
+  compilado.** Revista em 2026-12-24, depois da KB0. A decisão original era trocar a imagem pela
+  publicada do pgvector, se a KB0 a confirmasse. A KB0 confirmou que ela existe, mas é Debian, e
+  a atual é Alpine: as duas ordenam texto de forma diferente, e um volume com dados fica com
+  índices corrompidos, sem aviso, até um `REINDEX` (`kb0-inventario.md`, item 2). A imagem
+  própria mantém a base Alpine e dispensa o `REINDEX`. O custo aceito: o template mantém um
+  `Dockerfile` de banco e o CI ganha um passo de build. Na KB0 essa imagem só foi compilada e
+  teve a extensão criada; a suíte de banco roda nela na KB1.
 - **PA16. O horário de atendimento da resposta automática entra na primeira versão**, em forma
   simples: por gatilho, o owner escolhe sempre, só dentro ou só fora do horário (RF-28).
 - **PA17. A resposta automática tem limite próprio no plano** (`agent_replies_month`), além de
@@ -291,6 +296,6 @@ Nenhuma. As seis da primeira versão foram fechadas em 2026-12-24:
 | QA1 | Outro membro, além do responsável, pode decidir uma pendência do agente (uma fila da equipe)? | Não (PA12) |
 | QA2 | O conjunto `conhecimento` nasce desligado em toda conexão MCP. A tela "Assistentes" deve oferecê-lo às conexões que já existem, ou só às novas? | Às duas, desligado (PA13) |
 | QA3 | Qual o texto legal para o termo dos agentes e para o aviso da resposta automática? | Modelos do Bizu, marcados como modelo; o texto final é do controlador (PA14) |
-| QA4 | Postgres: manter a versão 16 com a imagem do pgvector ou subir para a 17 junto? | Manter a 16, se a KB0 confirmar a imagem (PA15) |
+| QA4 | Postgres: manter a versão 16 com a imagem do pgvector ou subir para a 17 junto? | Manter a 16. Depois da KB0, em imagem própria sobre Alpine (PA15) |
 | QA5 | Horário de funcionamento da resposta automática entra na primeira versão? | Sim, em forma simples (PA16) |
 | QA6 | A plataforma quer cobrar pela resposta automática à parte ou dentro do limite de execuções? | À parte, com limite próprio (PA17) |

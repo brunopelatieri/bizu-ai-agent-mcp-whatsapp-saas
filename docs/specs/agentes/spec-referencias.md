@@ -82,7 +82,8 @@ endpoint de vetores; se o endpoint de vetores da xAI é utilizável; preço de l
 ## pgvector
 
 - Versão estável 1.0.0, com imagens Docker para Postgres 17 e 18 vistas em 2026-12-24.
-  **[resumo]** Imagem para Postgres 16 na 1.0.0: **[não conferido]** (KB0, item 1).
+  **[resumo]** Imagem para Postgres 16 na 1.0.0: conferida na KB0 (`1.0.0-pg16-trixie`, Debian,
+  sem variante Alpine). O projeto compila o pgvector sobre `postgres:16-alpine` (PA15).
 - `vector`: guarda até 16.000 dimensões, indexa até 2.000. `halfvec`: indexa até 4.000.
   **[resumo]**
 - Com filtro e índice aproximado, o filtro é aplicado depois da escolha dos vizinhos; a busca

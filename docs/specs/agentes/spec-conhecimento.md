@@ -28,11 +28,16 @@ como toda ferramenta.
 O Postgres do projeto é `postgres:16-alpine` e **não tem pgvector** (conferido em
 `docker-compose.yml`, `docker/compose.prod.yml` e no CI).
 
-- **Imagem:** passa a ser a do pgvector (`pgvector/pgvector`), nos três lugares. É o Postgres
-  oficial com a extensão instalada. A versão estável lida em 2026-12-24 é a 1.0.0; as imagens
-  vistas eram para Postgres 17 e 18. **Não conferi** se há imagem 1.0.0 para o Postgres 16: a
-  A decisão é ficar na versão 16 e trocar só a imagem (PA15); a KB0 confirma que a imagem
-  `pg16` existe e é estável, e só sem ela o Postgres sobe para a 17.
+- **Imagem (PA15, revista depois da KB0):** imagem própria, `postgres:16-alpine` com o pgvector
+  compilado, a partir de um `Dockerfile` em `docker/postgres/`, com a versão do pgvector fixada.
+  A imagem publicada (`pgvector/pgvector:1.0.0-pg16-trixie`) existe, mas é Debian: trocar a base
+  Alpine por ela muda a ordenação de texto e corrompe índices em volume existente, sem aviso
+  (`kb0-inventario.md`, item 2). Mantendo a base, **não há `REINDEX`**. Nos três lugares: os
+  dois `compose` passam a construir a imagem, e o CI a constrói antes de subir o serviço. Como
+  a produção recebe a imagem (construir no servidor ou publicar em registro) é desenhado na KB1,
+  e volta ao proprietário se mudar o deploy. **Conferido na KB0:** compila em 193 s e a extensão
+  é criada. **Não conferido:** a suíte de banco nessa imagem e os tempos de busca, que a KB0
+  mediu na imagem Debian; a KB1 roda a suíte e refaz as medidas nela.
 - **Extensão:** `CREATE EXTENSION IF NOT EXISTS vector` entra em `docker/postgres/init.sql`,
   que roda como superusuário na criação do volume. **Não cabe em migration:** `bizu_owner` é
   `NOSUPERUSER` (conferido).

@@ -354,8 +354,8 @@ conversa e de cliente (`purgeCustomerContacts`, `purgeTeamCustomerContacts`, `de
 jurídica dos termos e as afirmações externas de `spec-referencias.md`. Depois das correções
 **não houve segunda releitura independente**.
 
-**Não conferido:** se existe imagem do pgvector 1.0.0 para o Postgres 16 (a decisão PA15
-depende disso, e a KB0 confere); a biblioteca de
+**Não conferido:** a suíte de banco na imagem própria do Postgres (PA15, revista depois da KB0:
+`postgres:16-alpine` com o pgvector compilado; a KB1 confere); a biblioteca de
 extração de PDF e a licença dela; o comportamento real do AI SDK na versão que for instalada
 (lista de AG0); o custo e o tempo reais da busca exata com 20.000 trechos (lista de KB0).
 
@@ -416,4 +416,4 @@ Quando o código existir, no mesmo trabalho de cada fase:
       `infra-deploy.md` e `tech/14-deploy.md` (imagem do banco)
 - [ ] `.claude/rules/` e `.cursor/rules/`: as rules do item 4. **(contexto)** Só o `.md` de
       `.claude/rules/` é escrito; o `.mdc` vem de `npm run rules:sync`
-- [ ] `README.md`: as três variáveis de ligar e a troca de imagem do Postgres
+- [ ] `README.md`: as três variáveis de ligar e a imagem própria do Postgres

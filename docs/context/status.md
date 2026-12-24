@@ -206,7 +206,7 @@
   conteúdo de uma execução só é lido por quem rodou e pelo owner; a resposta automática só cita
   contatos de uma lista). As perguntas QA1 a QA6 do PRD foram fechadas em 2026-12-24 (PA12 a PA17: só o
   responsável decide a pendência; o conjunto `conhecimento` é oferecido a toda conexão MCP,
-  desligado; os termos são modelos; Postgres 16 com a imagem do pgvector, se a KB0 confirmar;
+  desligado; os termos são modelos; Postgres 16 (a imagem foi revista depois da KB0, abaixo);
   horário de atendimento na resposta automática; limite próprio `agent_replies_month`).
   O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24, como os do MCP e do chat, de
   que as fases dependem.
@@ -214,8 +214,9 @@
   `pgvector/pgvector:1.0.0-pg16-trixie` e a busca exata atende 20.000 trechos por base, mas a
   troca da imagem Alpine pela Debian corrompe índices de texto em volume existente, sem aviso,
   até um `REINDEX`. PDF: `unpdf`, com vigia de memória.
-  **Pendente:** a decisão do proprietário sobre a PA15 (imagem publicada com `REINDEX`
-  obrigatório, ou imagem própria sobre `postgres:16-alpine`) e sobre os oito pontos em que a KB0
+  **PA15 revista** pelo proprietário em 2026-12-24: imagem própria, `postgres:16-alpine` com o
+  pgvector compilado, sem `REINDEX`; a suíte de banco roda nela na KB1.
+  **Pendente:** a decisão do proprietário sobre os outros sete pontos em que a KB0
   contraria ou completa a spec; a qualidade em português e os vetores pelos provedores (sem
   chave; roteiro no branch local `proto/kb0`); e o inventário **AG0** (o laço e a delegação na
   versão instalada do AI SDK). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;

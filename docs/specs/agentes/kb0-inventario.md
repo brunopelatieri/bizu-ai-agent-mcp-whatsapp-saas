@@ -15,6 +15,13 @@
 
 ## Recomendação sobre a PA15 (para a sessão principal revisar)
 
+> **Decisão do proprietário, 2026-12-24: caminho C** (imagem própria, `postgres:16-alpine` com o
+> pgvector compilado). A sessão principal, ao revisar, recomendou o C no lugar do A: o erro do A
+> é silencioso e depende de um passo manual em todo volume existente. A PA15 do PRD foi revista.
+> O texto abaixo é a recomendação de quem mediu, mantida como registro. Com o C, o `REINDEX` e a
+> etiqueta com digest deixam de ser necessários; os itens 2 a 8 de "O que contraria a spec ou a
+> completa" seguem à espera do proprietário.
+
 > A spec pede um modelo mais forte (Opus) nesta decisão. O que segue é a recomendação de quem
 > mediu, **não** uma decisão tomada.
 
