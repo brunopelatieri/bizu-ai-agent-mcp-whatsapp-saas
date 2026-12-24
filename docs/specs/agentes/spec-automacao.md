@@ -280,8 +280,8 @@ Filas novas em `src/jobs/queues.ts`, cada uma com fila de mortos, e os tratadore
 
 | Fila | Carga | Observações |
 |---|---|---|
-| `agent.run` | `{ tenantId, triggerId, subjectType?, subjectId?, continue? }` | `retryLimit: 0` (A12). `singletonKey` conforme o gatilho. **Não roda dentro de uma transação:** cada leitura e cada gravação do executor abre um `withTenant` curto e fecha (`spec-execucao.md`, "O laço") |
-| `agent.schedule` | – | Cron a cada minuto |
+| `agent.run` | `{ tenantId, triggerId, subjectType?, subjectId?, continue? }` | `retryLimit: 0` (A12). `singletonKey` conforme o gatilho. **Não roda dentro de uma transação:** cada leitura e cada gravação do executor abre um `withTenant` curto e fecha (`spec-execucao.md`, "O laço"). `retryLimit: 0` conferido na AG0. **Proposta (AG0), a decidir pelo proprietário:** política `stately`, que agrupa, aceita job novo durante a execução e nunca roda dois juntos; a `exclusive`, usada nas outras filas, **perderia** a mensagem que chega durante a execução. Todo job leva `singletonKey` (sem ela, haveria um só na fila inteira); a continuação usa chave própria (`run:<id>`); `expireInSeconds` = `AGENT_RUN_TIMEOUT_S` mais 60 s (P5) |
+| `agent.schedule` | – | Cron a cada minuto. Conferido na AG0: dois processos, um disparo por minuto |
 | `agent.sweep` | – | Cron a cada 5 minutos: execuções interrompidas, decisões vencidas, vagas de conversa presas |
 | `agent.eval` | `{ tenantId, evalRunId }` | `spec-ajuste.md` |
 
@@ -389,7 +389,13 @@ agent.run na fila, com atraso de AGENT_REPLY_DEBOUNCE_S e singletonKey da conver
 **Entrada da fila.** O tratador de mensagem recebida da caixa de entrada chama, depois do
 commit, um ouvinte registrado pelo módulo (`registerInboundListener`; a caixa de entrada não
 importa o módulo). O job entra com atraso e com `singletonKey` da conversa: três mensagens
-seguidas do contato viram uma execução, que lê as três.
+seguidas do contato viram uma execução, que lê as três. O atraso conta da primeira mensagem.
+Conferido na AG0: o ouvinte roda depois do commit, e uma falha dele não derruba a ingestão.
+Ele só enfileira, porque a ingestão espera por ele.
+
+**Proposta (AG0), a decidir pelo proprietário:** registrar como limite conhecido que, se o
+processo cair entre o commit e o ouvinte, aquele disparo se perde. A conversa continua na fila da
+equipe, e a mensagem seguinte dispara (P9).
 
 **[1] Travas de antes**, em uma transação com a linha de estado travada (`FOR UPDATE`):
 
@@ -518,6 +524,10 @@ uma passagem, só com "Devolver ao assistente virtual" ou com a conversa encerra
 - A bolha de `sender_type = agent` mostra "Assistente virtual" e o nome do agente.
 - O cabeçalho da conversa mostra o estado: respondendo, passada para pessoa (com o motivo), ou
   sem agente. Assumir funciona como hoje, e cala o agente.
+- **Proposta (AG0), a decidir pelo proprietário:** a AG8 ganha também o autor na bolha (sem
+  mudança ela sai sem nome), a citação que hoje diz "Você" para toda saída, a exportação do
+  titular dizendo que foi a máquina, e a direção na lista. A relação completa, com arquivo e
+  linha, está em `ag0-inventario.md` (P10).
 - Quem atende não vê o conteúdo da execução. Só o responsável e o owner veem, na tela de
   execuções (A41); quem tem `agent:manage` vê que ela existiu, o desfecho e o custo.
 

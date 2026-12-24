@@ -39,7 +39,7 @@ pacote instalado.
 - Ferramenta de sub-agente **não pode** usar a aprovação nativa do SDK. É um dos motivos de o
   filho só ler (A39). **[lido]**
 - Os ganchos de início e de fim de passo engolem erro; o ponto para decidir antes de um passo
-  é o `prepareStep`. Item 3 da AG0. **[lido]**
+  é o `prepareStep`. **[lido]** Conferido na AG0, com o pacote instalado.
 - Vetores no SDK: OpenAI (`text-embedding-3-small`, 1536; `-3-large`, 3072, redutível) e
   Google (`gemini-embedding-001`, 3072, com `outputDimensionality`). Anthropic e xAI lançam
   `NoSuchModelError`. **[lido]** O pacote do OpenRouter expõe `textEmbeddingModel`.
@@ -106,6 +106,9 @@ endpoint de vetores; se o endpoint de vetores da xAI é utilizável; preço de l
 Mastra, para `src/lib/knowledge/chunk.ts`, sem a dependência de contagem de tokens (o Bizu
 conta caracteres). O arquivo leva o cabeçalho de origem e de licença, e a AG0 (item 12) confere
 antes se o trecho embute código de terceiros. Se houver dúvida, o algoritmo é escrito do zero.
+
+**Conferido na AG0: embute.** O arquivo do Mastra deriva do divisor do LangChain (MIT), sem crédito.
+**Proposta (AG0), a decidir pelo proprietário:** escrever do zero, sem porte (P8).
 
 ## O que as referências não têm, e o Bizu precisa
 

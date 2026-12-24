@@ -162,11 +162,20 @@ tokens (costura do item 4).
    (só sem pessoa); `read_only`;
    `cancel_requested_at`; o que resta de orçamento e de tempo na árvore. Caiu, a execução
    aborta com o código da causa, e o que já foi feito continua registrado. É a C34 do chat.
+   Conferido na AG0: dá para parar aqui sem chamada nova ao modelo.
+   **Proposta (AG0), a decidir pelo proprietário:** a releitura aborta o sinal da árvore **e**
+   lança, no `prepareStep` e dentro do `execute` de cada ferramenta. Exceção em gancho de início
+   ou de fim é engolida pelo SDK (P2).
 6. **Depois de cada passo:** grava `agent_run_step`, soma tokens e custo na árvore e confere os
    tetos. Erro ao gravar o passo aborta a execução: execução sem registro não roda.
+   **Proposta (AG0), a decidir pelo proprietário:** tokens e custo são somados ao fim de **cada
+   chamada ao modelo**, antes das ferramentas do passo. No fim do passo, uma parada durante a
+   delegação perderia uma chamada já paga. Erro ao gravar aborta pelo sinal, não por exceção (P2, P3).
 7. **Para quando:** o modelo devolve texto final; `maxSteps`; 32 chamadas de ferramenta; 10
    escritas; uma ferramenta devolve `confirmacao_pendente` ou `aprovacao_pendente`;
-   `passar_para_pessoa`; orçamento; tempo; cancelamento.
+   `passar_para_pessoa`; orçamento; tempo; cancelamento. A parada no pendente foi conferida na AG0.
+   **Proposta (AG0), a decidir pelo proprietário:** o último passo permitido vai com
+   `toolChoice: "none"`. Sem isso, `maxSteps` termina com texto vazio (P4).
 8. **No fim, em qualquer desfecho:** grava status, saída e totais, fecha a linha de `ai_usage`,
    apaga o `state` de continuação e devolve a vaga do mês se a falha foi antes do primeiro
    pedaço, por erro do provedor ou do Bizu.
@@ -222,16 +231,20 @@ ferramenta do filho. Só entrega a tarefa.
 | Que versão roda? | A versão ativa do filho na hora. A execução registra o `agent_version_id` exato |
 | Que base de conhecimento? | As da versão dele |
 | O que volta ao pai? | O texto final, cortado em 8.000 caracteres e embrulhado por `quoted()` como **dado** ("resultado do sub-agente X"), mais o status |
-| E se falha? | O pai recebe um erro estruturado (`subagente_falhou`, com o código). Decide o que fazer; o Bizu não repete |
+| E se falha? | O pai recebe um erro estruturado (`subagente_falhou`, com o código). Decide o que fazer; o Bizu não repete. **Proposta (AG0), a decidir pelo proprietário:** filho que termina sem texto também é `subagente_falhou`, e ferramenta de controle nunca lança: o SDK entrega ao modelo a mensagem crua da exceção (P4) |
 | Passos, tempo e custo? | Passos: os do filho. Tempo e custo: os da **árvore** (A10). O filho não começa se o que resta não paga um passo |
 | Quantos? | 8 por agente, profundidade até `AGENT_MAX_DEPTH`, 12 execuções por árvore |
-| Em paralelo? | Não. Delegações do mesmo passo rodam em série, sob a trava da árvore |
+| Em paralelo? | Não. Delegações do mesmo passo rodam em série, sob a trava da árvore. **Proposta (AG0), a decidir pelo proprietário:** em série por `toolCallConcurrency: 1` em cada chamada ao modelo, **sem** trava única: com dois níveis, o neto esperaria a vez que o pai segura, e a execução travaria (P1) |
 | Ciclo? | Recusado ao salvar e ao publicar. Em execução, se o agente já está no caminho da raiz até aqui, a ferramenta devolve `AGENT_CYCLE` sem rodar |
 
 **Só a raiz grava (A39).** Sub-agente recebe apenas ferramenta `read`. Motivos: uma escrita no
 filho pediria um clique no meio da delegação, com duas execuções suspensas para retomar; e é a
 defesa mais simples contra escalada por delegação. O filho pesquisa e devolve; quem altera é a
 raiz, à vista da pessoa. Vale também para as ferramentas liberadas por autonomia.
+
+**Conferido na AG0:** o sinal chega ao neto, a parada corta a chamada em curso nos três níveis, o
+uso do filho vem separado do uso do pai, e ciclo, profundidade, 12 execuções e orçamento comum
+funcionam como descritos (`ag0-inventario.md`, itens 1 e 2).
 
 **Rastro.** `agent_run` do filho tem `parent_run_id`, `root_run_id` e `depth`. O passo do pai
 tem `kind = subagent` e `child_run_id`. Cada execução tem a sua linha de `ai_usage`, com
@@ -248,7 +261,11 @@ Vale em `playground` no modo real e em `action`. Em `chat`, é o fluxo do chat, 
    `tool_confirmation` (origem, ferramenta, hash dos argumentos e do estado lido) e devolve
    `confirmacao_pendente`, **sem código** (Impacto no MCP, item 1). Nada é executado.
 2. O laço para. A execução vira `waiting_decision`, o passo guarda o `confirmacao_id`, e as
-   mensagens do modelo ficam em `agent_run.state`.
+   mensagens do modelo ficam em `agent_run.state`. Conferido na AG0 em quatro provedores: voltam
+   iguais do jsonb e o modelo as aceita.
+   **Proposta (AG0), a decidir pelo proprietário:** a continuação segue a do chat
+   (`spec-modelo.md`, "Raciocínio"): sem o bloco de raciocínio e, se a resposta vier vazia, uma
+   repetição com "confirmei", também em job (P3).
 3. A tela desenha o cartão, com o resumo e os botões **Confirmar** e **Cancelar**.
 4. **Confirmar** chama `POST /api/agents/runs/:runId/confirmations/:confirmationId/confirm`,
    com a sessão de cookie. O servidor, em transação que começa por `SELECT … FOR UPDATE` da
@@ -396,6 +413,9 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
   argumentos; mascarados, a escrita nunca confirmaria, ou gravaria um dado errado) e
   `agent_run.state` (as mensagens que o modelo precisa receber de volta). Os dois vivem só
   enquanto a pendência está aberta, não saem por rota nenhuma e não entram na exportação.
+- **Proposta (AG0), a decidir pelo proprietário:** `state` e `content` são gravados sem as
+  partes de raciocínio, sem os metadados do provedor (que também trazem raciocínio) e sem o
+  caractere nulo, que o Postgres recusa em jsonb (P3).
 - **Quem lê o conteúdo (A41):** a pessoa da execução (em gatilho, o responsável) e o owner
   (`requireOwner`). Ninguém mais. O conteúdo guarda resultados de ferramenta obtidos com as
   permissões **de quem rodou**: abri-lo a quem tem `agent:manage` daria a um papel sem
@@ -420,6 +440,8 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
   ficam os tetos de passos, de tempo e de árvore.
 - Uma execução pode passar do teto de custo em **um passo**: o custo só é conhecido depois que
   o passo termina. É o mesmo limite conhecido do chat.
+- Medido na AG0: uma execução típica, com duas delegações, custa de US$ 0,002 a 0,008 nos modelos
+  padrão e de US$ 0,03 a 0,15, estimados, nos mais fortes. O teto de US$ 1,00 fica.
 - `ai_usage`: uma linha por execução (raiz e cada filha), com `purpose` (`agent`, `playground`
   ou `eval`), `run_id` e `surface` (`app` ou `job`). Em modo `chat`, a linha é a do turno do
   chat, com `purpose = chat` e `run_id` preenchido: a conta não é feita duas vezes.

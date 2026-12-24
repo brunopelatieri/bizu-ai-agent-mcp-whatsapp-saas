@@ -34,7 +34,8 @@ componentes base de `src/components/ui/`.
   prevê; quem chegar primeiro cria, o outro usa.
 - **Mensagem, cartão de confirmação, cartão de exclusão, markdown seguro e parte de
   ferramenta** são os do chat. Para o módulo `agents` existir sem o chat, esses componentes de
-  apresentação ficam em `src/components/ai/` (Impacto no assistente de chat, item 9), e o chat
+  apresentação ficam em `src/components/ai/` (Impacto no assistente de chat, item 9; conferido na
+  AG0: a tela lê o stream sem o módulo do chat), e o chat
   e os agentes os importam de lá. O teste de arquitetura do chat passa a aceitar as duas pastas
   como as únicas que importam `@ai-sdk/react` e `react-markdown`. Markdown segue as regras do chat: imagem não vira `<img>`,
   HTML vira texto, link externo vira texto (PC11).

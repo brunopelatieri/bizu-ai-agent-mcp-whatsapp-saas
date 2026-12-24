@@ -4,7 +4,8 @@
   aplicadas e nenhuma pergunta em aberto. As specs de que esta depende, a do
   MCP e a do chat, foram aprovadas na mesma data; nenhuma fase com código começa antes das
   fases delas (ordem em `spec-plano.md`). Os inventários AG0 e KB0
-  ainda não foram feitos; o que eles mudarem no desenho volta ao proprietário
+  foram feitos em 2026-12-24; o que eles mudam no desenho volta ao proprietário. As dez propostas
+  da AG0 estão marcadas "Proposta (AG0)" no texto e **ainda não foram decididas**
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que
   escreveu. 19 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança
   do desenho"
@@ -32,6 +33,7 @@ Abra este índice e só a parte que a tarefa toca.
 | `spec-interface.md` | Telas de `/app` e `/admin`, estados, componentes | todas com tela |
 | `spec-seguranca.md` | Ameaças e controles, o que nunca vira ferramenta, LGPD | todas |
 | `spec-plano.md` | Fases, dependências, o que o inventário precisa provar, testes, roteiro manual, modelo recomendado | todas |
+| `ag0-inventario.md` | Resultado da AG0: veredictos com evidência, versões, custo e peso medidos, propostas P1 a P10 | AG0 a AG8 |
 | `spec-referencias.md` | O que foi estudado (AI SDK, Mastra, assistant-ui, CopilotKit, NexWei, ZAP CRM BR), licenças e a situação dos provedores | AG0, KB0 |
 
 ## Onde entra
@@ -290,9 +292,13 @@ As edições estão feitas em `docs/specs/assistant-chat/`, marcadas "(agentes)"
 9. **Componentes de mensagem.** Mensagem, markdown seguro, parte de ferramenta e os dois
    cartões passam de `src/components/ai-chat/` para `src/components/ai/`. O teste de
    arquitetura do chat aceita as duas pastas. Sem isso, o módulo `agents` dependeria do chat
-   (AG0, item 10).
+   (conferido na AG0, item 10).
 10. **Conjunto `conhecimento` no teto do chat.** `ai_tenant_setting.sets` passa a aceitar
     `conhecimento`, desligado por padrão e só com o módulo `knowledge`.
+11. **Proposta (AG0), a decidir pelo proprietário:** **corte silencioso.** O módulo `openrouter`
+    desliga o plugin `context-compression`, que corta o meio do texto, sem aviso, em modelo de até
+    8.192 tokens. O executor recusa antes de enviar o que não cabe na janela do modelo, com
+    `AI_CONTEXT_TOO_LONG` (P6). A spec do chat ainda não foi alterada.
 
 O que **não** muda: as decisões C1 a C34, o protocolo de stream, os caminhos das rotas e as
 proibições ao item 3, que esta spec cumpre. O que muda na tela do chat é o seletor de agente
@@ -308,6 +314,8 @@ Fica decidido aqui, e nada disto é feito nesta spec:
 - O playground mostra o **peso de contexto** de um agente: instruções, exemplos e descrições de
   ferramentas, em tokens estimados pela régua do núcleo (3,5 bytes por token). É o dado que o
   item 4 usa para dizer o que está pesado.
+  **Proposta (AG0), a decidir pelo proprietário:** na Anthropic, usar 2,3 bytes por token no peso
+  e no custo estimado do agente. Lá a régua mostra só dois terços do peso das ferramentas (P7).
 - O `INDEX.md` ganha uma linha por fatia quando o código existir, não uma por arquivo.
 - **(contexto)** O item 4 foi escrito em `docs/specs/otimizacao-contexto/` e aprovado em
   2026-12-24. O "orçamento de `ai-engineering.md`" citado acima passa a ser o de lá: os tetos de
@@ -356,8 +364,8 @@ jurídica dos termos e as afirmações externas de `spec-referencias.md`. Depois
 
 **Não conferido:** a suíte de banco na imagem própria do Postgres (PA15, revista depois da KB0:
 `postgres:16-alpine` com o pgvector compilado; a KB1 confere); a biblioteca de
-extração de PDF e a licença dela; o comportamento real do AI SDK na versão que for instalada
-(lista de AG0); o custo e o tempo reais da busca exata com 20.000 trechos (lista de KB0).
+extração de PDF e a licença dela; o comportamento da xAI direta (o do AI SDK e dos outros quatro
+provedores foi conferido na AG0); o custo e o tempo reais da busca exata com 20.000 trechos (lista de KB0).
 
 ## Revisão de segurança do desenho
 
@@ -396,7 +404,7 @@ quem fala, nem o que passou a rodar sozinho.
 | S19 | baixa | Vetores ficavam fora do teto mensal sem que isso fosse dito | Soma por propósito; limites diários da base |
 
 O que a revisão apontou e **não** virou mudança: a política de fila do pg-boss para o
-`singletonKey` (entrou como pergunta no item 7 da AG0) e a lista `OPEN_WHEN_READ_ONLY` por
+`singletonKey` (entrou como pergunta no item 7 da AG0, respondida: P5) e a lista `OPEN_WHEN_READ_ONLY` por
 prefixo, que a spec do chat já troca por método e caminho exatos.
 
 ## Atualização de contexto
