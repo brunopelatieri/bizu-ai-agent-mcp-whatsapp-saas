@@ -1,6 +1,7 @@
 # PRD: Agentes do Bizu (agentes, sub-agentes, playground, base de conhecimento e ajuste por exemplos)
 
-- **Status:** aguardando aprovação
+- **Status:** aprovado em 2026-12-24 pelo proprietário, com as decisões PA1 a PA17 e nenhuma
+  pergunta em aberto
 - **Autor:** Bruno Pelatieri, com Claude
 - **Data:** 2026-12-24
 - **SPEC relacionada:** `docs/specs/agentes/spec.md`

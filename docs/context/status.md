@@ -180,7 +180,7 @@
   o bloco fixo de regras e os componentes de mensagem em pasta comum);
   nenhuma decisão C mudou.
 - **Agentes, sub-agentes, base de conhecimento e ajuste por exemplos** (`docs/specs/agentes/`,
-  PRD e SPEC **aguardando aprovação** desde 2026-12-24, **nenhum código**): item 3 do programa de
+  PRD e SPEC **aprovados** em 2026-12-24, **nenhum código**): item 3 do programa de
   IA, em três módulos opcionais e desligados por padrão. `agents`: cadastro com rascunho e
   versões imutáveis em `/app/agentes`, modelos da plataforma em `/admin/agentes`, agentes
   definidos em código (`defineAgent`), sub-agentes por delegação (profundidade 2, só a raiz
@@ -204,7 +204,9 @@
   responsável decide a pendência; o conjunto `conhecimento` é oferecido a toda conexão MCP,
   desligado; os termos são modelos; Postgres 16 com a imagem do pgvector, se a KB0 confirmar;
   horário de atendimento na resposta automática; limite próprio `agent_replies_month`).
-  **Pendente:** aprovação do PRD e da SPEC; e os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
+  O PRD e a SPEC foram aprovados pelo proprietário em 2026-12-24; a aprovação não cobre as specs
+  do MCP e do chat, de que as fases dependem e que seguem aguardando aprovação.
+  **Pendente:** os inventários **AG0** e **KB0** (sem código de produto: o laço e a delegação na
   versão instalada do AI SDK, a imagem do pgvector para o Postgres 16 e a qualidade da busca em
   português). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
