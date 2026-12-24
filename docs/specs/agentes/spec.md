@@ -309,8 +309,8 @@ Fica decidido aqui, e nada disto é feito nesta spec:
   ferramentas, em tokens estimados pela régua do núcleo (3,5 bytes por token). É o dado que o
   item 4 usa para dizer o que está pesado.
 - O `INDEX.md` ganha uma linha por fatia quando o código existir, não uma por arquivo.
-- **(contexto)** O item 4 foi escrito em `docs/specs/otimizacao-contexto/` e aguarda aprovação.
-  Aprovado, o "orçamento de `ai-engineering.md`" citado acima passa a ser o de lá: os tetos de
+- **(contexto)** O item 4 foi escrito em `docs/specs/otimizacao-contexto/` e aprovado em
+  2026-12-24. O "orçamento de `ai-engineering.md`" citado acima passa a ser o de lá: os tetos de
   `docs/context/orcamento.json`, conferidos por `npm run context:check` ao fim de cada fase, e o
   formato de `spec-formatos.md` ("O que muda nas specs dos itens 1 a 3"). Nenhuma decisão desta
   spec muda. As três rules ganham nome (`agentes`, `conhecimento`, `ajuste-agentes`), a régua de

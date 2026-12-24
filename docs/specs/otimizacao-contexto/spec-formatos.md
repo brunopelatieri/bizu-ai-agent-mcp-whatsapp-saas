@@ -243,7 +243,7 @@ outro projeto do proprietário, de leitura apenas nesta sessão, e a descrição
 
 ## O que muda nas specs dos itens 1 a 3
 
-Vale quando esta spec for aprovada. As três costuras já apontam para cá.
+Vale desde a aprovação desta spec, em 2026-12-24. As três costuras já apontam para cá.
 
 | Spec | Hoje diz | Passa a valer |
 |---|---|---|

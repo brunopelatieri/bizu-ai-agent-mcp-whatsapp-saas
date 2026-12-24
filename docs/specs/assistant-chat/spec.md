@@ -283,7 +283,7 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
   chamada de vetores passa por `embedModel`, do mesmo `run.ts`, com a mesma medição.
 - **Otimização de contexto (item 4):** rule `ai-chat.md` com `paths:` e skill `ctx-ai-chat` já
   seguem o orçamento de `ai-engineering.md`. **(contexto)** O item 4 foi escrito em
-  `docs/specs/otimizacao-contexto/` e aguarda aprovação. Aprovado, valem o formato e os tetos de
+  `docs/specs/otimizacao-contexto/` e aprovado em 2026-12-24. Valem o formato e os tetos de
   lá (`spec-formatos.md`, "O que muda nas specs dos itens 1 a 3"): rule só em `.claude/rules/`,
   com `description:` e o `.mdc` gerado; a camada de modelo em rule própria (`ia-modelos`, para
   `src/lib/ai/**` e `src/components/ai/**`), porque os agentes também a usam; skill só com o

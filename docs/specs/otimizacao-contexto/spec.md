@@ -1,7 +1,8 @@
 # SPEC: Otimização de contexto do Bizu (índice)
 
-- **Status:** aguardando aprovação do proprietário. Perguntas QX1 a QX8 do PRD fechadas em
-  2026-12-24 (decisões PX1 a PX8); nenhuma pergunta do proprietário em aberto
+- **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PX1 a PX8 do PRD e
+  nenhuma pergunta dele em aberto. A aprovação vale para este desenho; nenhuma fase foi
+  executada, e o que as fases CT1 a CT6 mostrarem diferente do previsto volta ao proprietário
 - **PRD:** `docs/specs/otimizacao-contexto/prd.md`
 - **Data:** 2026-12-24
 - **Programa:** item 4 de 4. Escrita antes da implementação dos itens 1 a 3 (decisão do
@@ -63,8 +64,8 @@ fixo está em 17.630.
 
 ## Decisões
 
-Todas são de quem escreveu esta SPEC (Claude) e valem se o proprietário aprovar. As decisões
-dele até aqui são a ordem (este item antes do código dos outros três) e as respostas PX1 a PX8
+Todas são de quem escreveu esta SPEC (Claude) e foram aprovadas pelo proprietário em
+2026-12-24, junto com a SPEC. As decisões que partiram dele são a ordem (este item antes do código dos outros três) e as respostas PX1 a PX8
 do PRD, que confirmam os tetos (OC2, OC3, OC5, OC12), a régua única (OC1), a falta de hook (OC13), a
 rule por dono nos itens 1 a 3 e o aceite da prova de roteamento.
 
@@ -138,8 +139,8 @@ O detalhe está em `spec-formatos.md`, "O que muda nas specs dos itens 1 a 3". E
 **Editado nesta sessão**, só nas costuras e marcado "(contexto)": `docs/specs/mcp/spec.md`
 ("Portas" e "Atualização de contexto"), `docs/specs/assistant-chat/spec.md` ("Costuras para o
 item 3" e "Atualização de contexto") e `docs/specs/agentes/spec.md` ("Costura para o item 4" e
-"Atualização de contexto"). Nenhuma decisão delas mudou. A spec dos agentes está aprovada: o
-acréscimo lá só aponta para cá e vale quando esta for aprovada.
+"Atualização de contexto"). Nenhuma decisão delas mudou. Com esta SPEC aprovada em
+2026-12-24, os acréscimos passaram a valer nas três.
 
 ## Projetos derivados
 

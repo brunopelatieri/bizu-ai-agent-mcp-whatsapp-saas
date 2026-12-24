@@ -275,7 +275,7 @@ Decidido aqui para não ser reaberto; **nada disto é implementado nesta spec**.
   resultado vazio (ZAP 092 D-11). **(agentes)** É o conjunto `conhecimento`, com duas ferramentas.
 - **Otimização de contexto (spec 4):** rule `mcp.md` com `paths:` e skill `ctx-mcp` já seguem o
   orçamento de contexto de `ai-engineering.md`. **(contexto)** A spec 4 foi escrita em
-  `docs/specs/otimizacao-contexto/` e aguarda aprovação. Aprovada, valem o formato e os tetos de
+  `docs/specs/otimizacao-contexto/` e aprovada em 2026-12-24. Valem o formato e os tetos de
   lá (`spec-formatos.md`, "O que muda nas specs dos itens 1 a 3"): rule só em `.claude/rules/`,
   com `description:` e o `.mdc` gerado; `src/lib/tools/**` em rule própria (`ferramentas`), porque
   o núcleo é usado pelos três itens; skill só com o roteiro de leitura; e

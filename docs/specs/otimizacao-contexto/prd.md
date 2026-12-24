@@ -1,7 +1,7 @@
 # PRD: Otimização de contexto do Bizu (orçamento, formatos e medição)
 
-- **Status:** aguardando aprovação do proprietário. Perguntas QX1 a QX8 fechadas em 2026-12-24
-  (decisões PX1 a PX8); nenhuma pergunta em aberto
+- **Status:** aprovado em 2026-12-24 pelo proprietário, com as decisões PX1 a PX8 e nenhuma
+  pergunta em aberto
 - **Autor:** Bruno Pelatieri, com Claude
 - **Data:** 2026-12-24
 - **SPEC relacionada:** `docs/specs/otimizacao-contexto/spec.md`
