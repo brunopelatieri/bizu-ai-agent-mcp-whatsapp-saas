@@ -59,9 +59,14 @@ quando as chaves faltam).
 Instalar com `--save-exact` e prender `@better-auth/core` (o NexWei teve `ERESOLVE` sem isso).
 Subir de versão é PR próprio, que refaz o roteiro de M0.
 
+**Conferido na M0** (`m0-inventario.md`, "Versões"): `1.7.32` nos seis pacotes (os três acima mais
+`@better-auth/core`, `@better-auth/oauth-provider` e `@better-auth/drizzle-adapter`), com
+`overrides` do `typescript` de `@sveltejs/kit` e sem apagar o lock; `@modelcontextprotocol/server`
+`2.6.0`.
+
 Os plugins entram só na instância `auth`. O `portalAuth` não muda (D23): conta do portal não
-autoriza assistente. **(M0)** provar que duas instâncias no mesmo processo, uma com `mcp()`, não
-se misturam (tabela `jwks`, metadados, rotas).
+autoriza assistente. Provado na M0: as duas instâncias no mesmo processo não se misturam (tabela
+`jwks`, metadados, rotas).
 
 Configuração do provedor (esqueleto; nomes de opção conferidos em M0):
 
@@ -90,6 +95,16 @@ cimd({
   originBoundFields: ["redirect_uris", "post_logout_redirect_uris", "client_uri"],
 }),
 ```
+
+> **Proposta da M0 (espera o proprietário), no esqueleto acima:**
+> - **A1:** `shouldRedirect: () => !acceptance.getStore()` (o aceite só existe dentro do `POST` do
+>   botão), no lugar de `noAcceptanceFor(...)`.
+> - **A2:** `consentReferenceId` devolve o **id da conexão**; `customAccessTokenClaims` recebe só
+>   `referenceId`, `resources`, `scopes`, `user` e `metadata` (não recebe `session`) e lê `tenant` e
+>   `conn` dela.
+> - **A5:** `dpop: { signingAlgorithms: [] }`; a rota dos metadados omite o campo vazio.
+> - **A6:** `grantTypes: ["authorization_code", "refresh_token"]`; sem isso a biblioteca anuncia
+>   `client_credentials`.
 
 ## Aplicativos aceitos
 
@@ -152,6 +167,7 @@ desses registros derruba conexões vivas com `invalid_client` (pegadinha documen
                POST /api/auth/oauth2/continue          ({ postLogin: true, oauth_query })
                POST /api/auth/oauth2/consent           ({ accept: true, scope, oauth_query })
                -> navega para o endereço devolvido (o retorno do aplicativo, com `code` e `iss`)
+               (proposta A1 da M0, abaixo: um POST só)
 8. Aplicativo  POST /api/auth/oauth2/token (formulário; code + code_verifier + resource)
                -> JWT de 1 h + refresh de 30 dias; a conexão passa a "ativa"; e-mail à pessoa
 9. Aplicativo  POST /api/mcp com o token
@@ -162,15 +178,26 @@ Pontos que não são óbvios:
 - **Passo 4, retomada.** `/login` e `/2fa` já carregam um destino por `next`
   (`safeNextPath`). O pedido do assistente chega assinado pela biblioteca; a tela o guarda e o
   devolve ao `authorize` depois do login e do 2FA. Não entra em `next` (que só aceita caminho
-  interno): é um parâmetro próprio, validado pela assinatura. **(M0)** nome dos parâmetros na
-  versão instalada.
+  interno): é um parâmetro próprio, validado pela assinatura. Nomes dos parâmetros na versão
+  instalada: `m0-inventario.md`, "Retomada".
+  > **Proposta da M0 (espera o proprietário), A3:** usar o próprio `next`, com o caminho interno
+  > `/api/auth/oauth2/authorize?…` (pedido original, sem `prompt` nem `max_age`) e carga inteira da
+  > página. Já atravessa login, 2FA e cadastro, e não depende da validade da assinatura.
+- **Passo 3, o 400.** **Proposta da M0 (espera o proprietário), A8:** a rota do Bizu confere origem do `client_id`, `scope` e
+  `resource` antes de entregar à biblioteca: garante o 400 sem redirecionar e não gasta busca externa.
 - **Passo 5, sempre a tela.** `shouldRedirect` procura um aceite **deste** pedido (sessão + até 10
   minutos). Consentimento antigo não aprova pedido novo: renovar conexão mostra a tela de novo, com
   o que mudou. É também o que mantém a regra do projeto: o `GET` do `authorize` não concede nada;
   quem concede é o `POST` do botão.
+  > **Proposta da M0 (espera o proprietário), A1:** a janela de 10 minutos **não cumpre** essa regra: um segundo `GET` dentro dela
+  > emitiu código sem `POST` (linha 9 do inventário). No lugar, `POST
+  > /api/me/assistants/authorization` grava a conexão `pending` e chama `continue` e `consent` em
+  > processo, dentro de um `AsyncLocalStorage`; a resposta é `{ url }`. O `consent` usa a consulta
+  > nova que o `continue` devolve. As duas rotas passam a 404 por fora.
 - **Passo 7, a organização.** `consentReferenceId` devolve a organização do aceite, lida do banco.
   Nunca `session.activeOrganizationId`: a pessoa pode estar com outra organização aberta em outra
   aba, e a documentação da biblioteca avisa que a continuação "não prova que a escolha foi feita".
+  > **Proposta da M0 (espera o proprietário), A2:** devolve o id da conexão `pending` recém-gravada, que já guarda a organização.
 - **Recusar** chama `consent` com `accept: false`: o aplicativo recebe `access_denied`.
 - **Sessão personificada não autoriza** (`blockWhileImpersonating` no passo 7).
 - **Conta sem e-mail verificado ou com telefone pendente** cai nas telas de sempre antes do passo
@@ -188,9 +215,14 @@ Pontos que não são óbvios:
 - **O escopo é teto, a conexão é a verdade.** O que a conexão pode fica em `mcp_connection`, relido
   a cada pedido. O token com `mcp:write` de uma conexão que perdeu a edição não edita.
 - **Refresh:** 30 dias, com rotação. A biblioteca tolera a reapresentação por 30 s no `mcp()`
-  **(M0: conferir e registrar)**. Token de refresh revogado é **apagado**, nunca marcado: marcado
+  (conferido na M0; fica em 30, porque com 0 uma repetição de rede derruba a conexão). Token de refresh revogado é **apagado**, nunca marcado: marcado
   e reapresentado, a biblioteca apaga a família inteira do par aplicativo + pessoa em **todas** as
   organizações (NexWei, revisão do conjunto).
+  > **Proposta da M0 (espera o proprietário), A4:** a M0 confirmou esse alcance também para o refresh **trocado** e reapresentado depois
+  > de 30 s, e viu duas de três renovações simultâneas falharem. A rota própria de `token` (1) põe em
+  > fila as renovações do mesmo refresh e (2) quando ele já foi trocado e passou da tolerância, revoga
+  > só a conexão dele e responde `invalid_grant`, sem chamar a biblioteca. Com réplicas, a fila é
+  > trava no Postgres.
 - **Não existe:** `client_credentials`, token de longa duração, chave de API, introspecção aberta.
 
 ### Cada pedido em `/api/mcp`
@@ -224,6 +256,8 @@ consultar o `/admin` pelo assistente. É uma conexão de outro tipo, com as trav
 | Desligado por padrão | Além de `MCP_ENABLED`, um interruptor próprio em `platform_setting` (`mcp_platform_enabled`), ligado em `/admin/assistentes` pelo proprietário, com a senha (`confirmIdentity`) e o aceite do termo da plataforma |
 | Nunca misturada | Na tela de autorização, "Plataforma (administração)" é uma opção separada das organizações, e só aparece para quem cumpre as linhas acima. A conexão nasce com `scope = 'platform'` e `tenant_id` nulo; não vê nenhuma ferramenta de organização, mesmo que a pessoa também seja membro de uma |
 
+(Com a proposta A2 da M0, também aqui a referência é o id da conexão.)
+
 O que muda no fluxo: `consentReferenceId` devolve a referência fixa `platform`; o token leva
 `scope_kind: "platform"` e não leva `tenant`; `currentConnection` relê a conexão em
 `withPlatformScope("mcp.connection")` e confere papel, 2FA, banimento e o interruptor; não há
@@ -254,8 +288,8 @@ são da instância de autenticação, lidas só pelo adaptador do Better Auth.
 | `jwks` | Chaves de assinatura (a privada cifrada com `BETTER_AUTH_SECRET`) |
 | `oauth_client` | Aplicativos conhecidos (um por documento) |
 | `oauth_resource`, `oauth_client_resource` | O recurso `/api/mcp` e quais aplicativos o pedem |
-| `oauth_consent` | Consentimento, com `reference_id` = tenant |
-| `oauth_refresh_token` | Refresh (hash), com `reference_id` = tenant |
+| `oauth_consent` | Consentimento, com `reference_id` = tenant (proposta A2 da M0: = conexão) |
+| `oauth_refresh_token` | Refresh (hash), com `reference_id` = tenant (proposta A2 da M0: = conexão) |
 | `oauth_access_token` | Só tokens opacos: fica vazia |
 | `oauth_client_assertion` | Antirrepetição de `private_key_jwt` (ChatGPT) |
 
@@ -297,6 +331,11 @@ são da instância de autenticação, lidas só pelo adaptador do Better Auth.
 (`replaced`). O efetivo de cada pedido é a interseção de conexão, teto da organização e escopo do
 token.
 
+> **Proposta da M0 (espera o proprietário), A7:** o índice vale só onde `status = 'active'`, a troca pela anterior acontece quando o
+> código é trocado, e `pending` com mais de 10 minutos é apagada pelo `maintenance.prune`. Com
+> `status <> 'revoked'`, reconectar esbarra na conexão ainda ativa. Com A1, `request_session_id` e
+> `request_at` deixam de ser necessárias (`created_at` basta).
+
 Leituras que cruzam tenants (a lista do `/admin`, revogar tudo de uma pessoa que trocou a senha)
 usam `withPlatformScope("mcp.<motivo>", …)`, como as demais do projeto.
 
@@ -308,12 +347,13 @@ usam `withPlatformScope("mcp.<motivo>", …)`, como as demais do projeto.
 |---|---|---|
 | POST | `/api/mcp` | `GET` e `DELETE`: 405 |
 | GET | `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/api/mcp` | 60/min por IP |
-| GET | `/.well-known/oauth-authorization-server/api/auth` | Helper da biblioteca, montado na raiz **(M0: sem exemplo oficial com Hono)** |
-| POST | `/api/auth/oauth2/token`, `/api/auth/oauth2/revoke` | Formulário; `Cookie` removido antes de entregar à biblioteca |
+| GET | `/.well-known/oauth-authorization-server/api/auth` | Montado na raiz do Hono, chamando `auth.handler` (provado na M0) |
+| POST | `/api/auth/oauth2/token`, `/api/auth/oauth2/revoke` | Formulário; `Cookie` removido antes de entregar à biblioteca. Proposta A4 da M0: a rota também marca a conexão `active` (e manda o e-mail) e revoga a conexão no `revoke` |
 
 **Do provedor, pelo `auth.handler` de sempre:** `GET /api/auth/oauth2/authorize`,
 `POST /api/auth/oauth2/continue`, `POST /api/auth/oauth2/consent`, `GET /api/auth/jwks` e os
-metadados dentro de `/api/auth`. Todo o resto do plugin responde 404 (`spec-seguranca.md`).
+metadados dentro de `/api/auth`. Todo o resto do plugin responde 404 (`spec-seguranca.md`). Com a
+proposta A1 da M0, `continue` e `consent` também.
 
 **Gestão** (`McpModule.appRoutes`), todas com `Cache-Control: no-store`:
 
@@ -375,7 +415,7 @@ recusada.
 | A pessoa revoga | `DELETE /api/me/assistants/connections/:id` | Aquela |
 | O owner revoga ou desliga o recurso | `/api/assistants/*` | Uma ou todas da organização |
 | O proprietário da plataforma revoga | `/api/admin/assistants/*` | Uma |
-| O aplicativo desconecta | `POST /oauth2/revoke` **(M0: há gancho?)** | Aquela (`app`) |
+| O aplicativo desconecta | `POST /oauth2/revoke` (não há gancho; pela rota própria, proposta A4 da M0) | Aquela (`app`) |
 | Troca ou redefinição de senha | `onPasswordReset` e a troca em `src/lib/auth/server.ts` | Todas da pessoa, em todas as organizações |
 | Pessoa removida ou saiu da organização | `src/lib/tenant/team.ts` | As dela naquela organização |
 | Pessoa banida pela plataforma | `src/lib/admin/people.ts` | Todas da pessoa |

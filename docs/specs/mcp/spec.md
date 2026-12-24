@@ -33,6 +33,7 @@
 | `spec-ferramentas.md` | Registro `defineTool`, execução, confirmação, exclusão com aprovação na tela, conjuntos, catálogo inicial, contrato portátil, peso | M2 a M8 |
 | `spec-seguranca.md` | Ameaças, injeção de prompt, limites, auditoria, LGPD, CSP e CSRF, falha fechada | todas |
 | `spec-plano.md` | Fases M0 a M8 com modelo recomendado, o que M0 precisa provar, testes, verificação com Inspector e com os três aplicativos, fontes | todas |
+| `m0-inventario.md` | Respostas da M0 com evidência, versões exatas, propostas A1 a A8 que esperam o proprietário, roteiro do teste com os três aplicativos | M0, M1 |
 
 ## Onde entra
 
