@@ -52,7 +52,7 @@ Medida em 2026-12-24, commit `9fd57c4`, bytes UTF-8 com LF. Tabelas completas em
 | Rules sem `paths:` | 0 | 0 |
 | Rules por caminho: onze, somadas | 52.912 | 15.118 |
 | Maior rule: `inbox.md` | 12.290 | 3.511 |
-| Maior carga ao abrir um arquivo: `api-hono` + `inbox` (`src/api/inbox.ts`) | 18.970 | 5.420 |
+| Maior carga ao abrir um arquivo: `banco-drizzle` + `inbox` (`src/db/schema/inbox.ts`) | 19.702 | 5.629 |
 | Sob demanda: `docs/context/**`, 41 arquivos | 563.896 | 161.113 |
 | Maior arquivo sob demanda: `tech/30-caixa-de-entrada.md` | 80.939 | 23.125 |
 | Só no Cursor, sempre: duas rules `alwaysApply` | 4.400 | 1.257 |
@@ -69,10 +69,10 @@ decisão dele até aqui é a ordem: este item antes do código dos outros três.
 |---|---|---|---|
 | OC1 | A unidade é o byte UTF-8 com fim de linha LF. Token é só exibição: bytes ÷ 3,5 | Byte é determinístico e igual no Windows e no CI. 3,5 é a régua que as três specs já usam | Linha (esconde a linha longa: a rule `inbox` tem 27 linhas e 11.925 bytes); caracteres ÷ 4 (duas réguas no projeto); tokenizador real (dependência nova, muda por modelo) |
 | OC2 | O fixo tem um teto duro, 12.000 bytes, e uma partilha indicativa entre `CLAUDE.md`, índice e skills | É a meta que já existia, na mesma conta (3 mil × 4). Um número só deixa um arquivo usar a folga do outro | Teto duro por arquivo (trava um com folga no outro); os 8.000 tokens do perfil enxuto do ECC (é de catálogo de plugin, sem base aqui) |
-| OC3 | O `INDEX.md` continua importado pelo `CLAUDE.md`, com uma linha de até 200 bytes por tarefa e sem identificadores de código | O índice é o roteador: custa pouco se for curto, e uma exploração errada custa mais que ele inteiro. 23 das 38 linhas já cabem em 200 bytes | Tirar o import e mandar ler (o agente pula a leitura); manter os identificadores (dez linhas são 72% do peso) |
+| OC3 | O `INDEX.md` continua importado pelo `CLAUDE.md`, com uma linha de até 200 bytes por tarefa e sem lista de identificadores de código (nome de código só quando é assim que a tarefa é dita) | O índice é o roteador: custa pouco se for curto, e uma exploração errada custa mais que ele inteiro. 23 das 38 linhas já cabem em 200 bytes | Tirar o import e mandar ler (o agente pula a leitura); manter as listas de identificadores (dez linhas são 72% do peso) |
 | OC4 | Nome de função, tabela ou variável se acha com Grep em `docs/context/`. Arquivo grande tem "Mapa do arquivo" no topo | O nome já está no arquivo de domínio; repeti-lo no índice é pagar por ele em toda sessão | Um segundo índice só de identificadores (mais um arquivo para manter em dia) |
 | OC5 | Rule é a lista do que não quebrar no domínio: sempre com `paths:` e `description:`, corpo de até 4.000 bytes. Como funciona e a história das fases ficam no arquivo de domínio | A rule carrega inteira; não dá para lê-la por seção. 4.000 bytes é o que "40 linhas" queria dizer, a 100 bytes por linha | Manter o limite em linhas; rule sem teto |
-| OC6 | Um arquivo de código tem uma rule de domínio dona e, no máximo, rules de camada por cima. A soma carregada por arquivo tem teto de 9.000 bytes, e casar com duas rules de domínio reprova (T6, T18) | É o maior custo por tarefa hoje (18.970 bytes) e nenhum limite atual o enxerga | Medir só o tamanho de cada rule |
+| OC6 | Um arquivo de código tem uma rule de domínio dona e, no máximo, rules de camada por cima. A soma carregada por arquivo tem teto de 9.000 bytes, e casar com duas rules de domínio reprova (T6, T18) | É o maior custo por tarefa hoje (19.702 bytes) e nenhum limite atual o enxerga | Medir só o tamanho de cada rule |
 | OC7 | Skill `ctx-*` nova só nasce quando há leitura em ordem a indicar (mais de um arquivo, ou arquivo acima de 30.000 bytes); o critério autoriza, não obriga. O corpo é o roteiro de leitura. Descrição de até 130 bytes. As sete que existem ficam por continuidade, sem o bloco "Lembre:" | Regra na skill repete a rule; uma fonte por fato. 130 bytes é o dobro da mediana de hoje (63) e só uma descrição passa | Uma skill por rule (repete a linha do índice); skill com `paths:` (duplicaria a rule); `disable-model-invocation` em `prd`, `spec` e `context-budget` (ganha uns 200 bytes e o agente deixa de poder chamá-las) |
 | OC8 | `.claude/rules/` é a fonte. `.cursor/rules/*.mdc` é gerado por `npm run rules:sync` e conferido por `rules:check` no CI. As exceções escritas à mão ficam em uma lista no script | Manutenção "em par" já divergiu. É o desenho que o NexWei usa e que lá se mantém em dia | Continuar à mão; uma terceira pasta neutra como fonte (um formato a mais); copiar o `cursor-rule.js` do ECC (usa `js-yaml`, converte só na instalação e não confere) |
 | OC9 | Os tetos ficam em `docs/context/orcamento.json`, cada um com `motivo` e `modo`. Os documentos apontam para ele e não repetem número | Um lugar para o derivado ajustar; o script não precisa ler tabela em markdown | Números no `ai-engineering.md` (dois lugares, que divergem) |
@@ -133,8 +133,8 @@ O detalhe está em `spec-formatos.md`, "O que muda nas specs dos itens 1 a 3". E
    "~300 linhas" da spec do MCP passa a ser esse.
 
 **Editado nesta sessão**, só nas costuras e marcado "(contexto)": `docs/specs/mcp/spec.md`
-("Portas" e "Atualização de contexto"), `docs/specs/assistant-chat/spec.md` ("Portas" e
-"Atualização de contexto") e `docs/specs/agentes/spec.md` ("Costura para o item 4" e
+("Portas" e "Atualização de contexto"), `docs/specs/assistant-chat/spec.md` ("Costuras para o
+item 3" e "Atualização de contexto") e `docs/specs/agentes/spec.md` ("Costura para o item 4" e
 "Atualização de contexto"). Nenhuma decisão delas mudou. A spec dos agentes está aprovada: o
 acréscimo lá só aponta para cá e vale quando esta for aprovada.
 
@@ -174,7 +174,7 @@ acréscimo lá só aponta para cá e vale quando esta for aprovada.
 **Medido neste repositório em 2026-12-24** (commit `9fd57c4`, por script temporário fora do
 repositório, bytes com LF): os tamanhos de `CLAUDE.md`, `INDEX.md`, das onze rules e das dez
 skills; as 38 linhas do índice, uma a uma; a carga de rules para cada um dos 1.203 arquivos
-versionados; os dois globs sem arquivo; os 41 arquivos de `docs/context/`; as duas rules
+versionados; o glob sem arquivo; os 41 arquivos de `docs/context/`; as duas rules
 `alwaysApply` do Cursor. O checkout é Windows com `core.autocrlf=true`; com CRLF cada arquivo
 tem um byte a mais por linha, e os números daqui já descontam isso.
 
@@ -201,7 +201,19 @@ Sonnet), sobre os seis arquivos e oito fatos do repositório. Apontou 16 pontos 
 médios e 5 baixos), todos tratados no texto. Os três altos: o medidor listava arquivo apagado
 sem `git rm`; o `status-historico.md` nasceria acima de 30.000 bytes sem mapa; e `CLAUDE.md`,
 `core.md` e a rule de governança do Cursor continuariam mandando editar as rules "em par". A
-aritmética das tabelas fechou. Depois das correções **não houve segunda releitura**.
+aritmética das tabelas fechou.
+
+**Segunda releitura:** feita em 2026-12-24, depois dessas correções, por outro leitor
+independente (subagente, em Sonnet), que mediu de novo os fatos da linha de base. Apontou 14
+pontos (1 alto, 3 médios e 10 baixos), todos tratados. O alto era erro do script temporário
+desta sessão: ele casava `pasta/**` só com o primeiro nível, e a carga de rules por arquivo
+saiu subestimada. Medida de novo, com o casamento conferido contra o `path.matchesGlob` do
+Node: a maior carga é 19.702 bytes e não 18.970; há 141 arquivos acima de 9.000 e não 128; 594
+arquivos de `src/` casam com alguma rule e não 500; e só um glob está sem arquivo, não dois. O
+medidor ganhou um caso de teste para isso. Os outros: o índice permite nome de código quando é
+assim que a tarefa é dita (RF-04 e OC3 diziam "sem identificadores"); o modelo de PR também diz
+"em par" e entra na CT3; o X12 citava o tamanho do `core.md` inteiro como o da seção; e
+arredondamentos de uma unidade. Depois destas correções não houve terceira releitura.
 
 ## Atualização de contexto
 
@@ -218,11 +230,13 @@ A fazer nas fases, cada item na fase indicada em `spec-plano.md`:
 - [ ] `docs/context/INDEX.md` e `CLAUDE.md`: os cortes de `spec-formatos.md`; no `CLAUDE.md`,
       em `core.md` e em `ai-context-governance.mdc`, o fim de "em par"
 - [ ] `docs/context/status.md` e `status-historico.md` (novo)
-- [ ] `docs/context/tech/28-crm-cadastro.md` e `30-caixa-de-entrada.md`: "Mapa do arquivo"
+- [ ] `docs/context/tech/28-crm-cadastro.md` e `30-caixa-de-entrada.md`: "Mapa do arquivo",
+      que o `status-historico.md` também ganha
 - [ ] `docs/context/receitas.md`: "domínio novo: arquivo, rule, skill e linha do índice"
 - [ ] `docs/context/atualizar-template.md`: as três linhas de conflito e os dois comandos
 - [ ] `docs/context/tech/15-qualidade.md` e `tech/04-scripts.md`: os comandos novos e o CI
 - [ ] `.claude/rules/` (formato e `description:`), `.cursor/rules/` (gerado), `.claude/skills/`
 - [ ] `docs/specs/_templates/spec.md`: a lista "Atualização de contexto"
 - [ ] `README.md` e `CONTRIBUTING.md`: os comandos e o fim de "sempre em par"
+- [ ] `.github/pull_request_template.md`: o item das rules sem "em par"
 - [ ] `CHANGELOG.md`: os scripts novos

@@ -30,7 +30,7 @@ ela estoura:
 - **O limite está em linhas, e o custo, em bytes.** A regra é "rule de até 40 linhas". A rule
   da caixa de entrada tem 27 linhas de corpo e 11.925 bytes: uma linha chega a 1.563 bytes.
 - **Uma tarefa comum carrega várias rules inteiras.** Abrir `src/api/inbox.ts` carrega as rules
-  `api-hono` e `inbox`: 18.970 bytes, mais que todo o contexto fixo. São 192 arquivos
+  `api-hono` e `inbox`: 18.970 bytes, mais que todo o contexto fixo. São 195 arquivos
   versionados em que as rules carregadas passam de 8.000 bytes.
 - **Ninguém mede.** A skill `context-budget` pede ao modelo para somar bytes à mão. Não há
   script nem etapa no CI. No NexWei, que usa o mesmo método, o que tem teste (a sincronia das
@@ -46,7 +46,7 @@ ela estoura:
 O custo cresce agora. Os itens 1 a 3 são dezenas de fases, e toda sessão de cada fase paga o
 fixo. Cada subagente paga de novo: segundo a documentação do Claude Code, ele carrega
 `CLAUDE.md` e as rules no próprio contexto. As três specs preveem pelo menos cinco rules, quatro
-skills, seis arquivos de domínio e seis regras novas no `CLAUDE.md`, todas "no orçamento de
+skills, cinco arquivos de domínio e seis regras novas no `CLAUDE.md`, todas "no orçamento de
 `ai-engineering.md`", que hoje não é medido nem cumprido.
 
 ## Objetivo e métricas
@@ -61,8 +61,8 @@ quem deriva o template, e sem depender do ECC.
 | Contexto fixo (toda sessão) | 17.630 bytes | Até 12.000 bytes | `npm run context:check` |
 | Maior linha do `INDEX.md` | 1.464 bytes | Até 200 bytes | Idem |
 | Maior rule (corpo) | 11.925 bytes | Até 4.000 bytes | Idem |
-| Maior carga de rules ao abrir um arquivo | 18.970 bytes | Até 9.000 bytes | Idem, sobre os arquivos versionados |
-| Entrada de `paths:` que não casa com arquivo | 2 | 0 | Idem |
+| Maior carga de rules ao abrir um arquivo | 19.702 bytes | Até 9.000 bytes | Idem, sobre os arquivos versionados |
+| Entrada de `paths:` que não casa com arquivo | 1 | 0 | Idem |
 | Arquivo que casa com mais de uma rule de domínio | 26 | 0 | Idem |
 | Diferença entre `.claude/rules/` e `.cursor/rules/` | Não medida | 0 | `npm run rules:check` |
 | Teto sem conferência automática | Todos | Nenhum | Cada teto tem linha no `orcamento.json` e reprova no CI |
@@ -112,7 +112,7 @@ Os bytes são contados com fim de linha LF, que é o que o Git guarda. Em tokens
 | RF-01 | Um comando mostra, em bytes e em tokens estimados, o que carrega sempre, o que carrega por caminho e o que carrega sob demanda, e compara com os tetos | Must |
 | RF-02 | Teto em modo de falha estourado reprova o CI e diz qual arquivo passou e por quanto | Must |
 | RF-03 | Os tetos ficam em um arquivo só, cada um com o motivo. Mudar um teto é uma mudança visível nesse arquivo | Must |
-| RF-04 | O `INDEX.md` tem uma linha curta por tarefa, sem nome de função, tabela ou variável. O agente acha o nome por busca nos arquivos de domínio | Must |
+| RF-04 | O `INDEX.md` tem uma linha curta por tarefa, sem lista de nomes de função, tabela ou variável. O agente acha o nome por busca nos arquivos de domínio | Must |
 | RF-05 | Cada informação tem um dono. `CLAUDE.md`, índice, rule, skill, arquivo de domínio, spec e `status.md` não repetem o que é de outro | Must |
 | RF-06 | Rule segue um formato: restrições do domínio, sempre com caminhos, com teto de tamanho. O detalhe fica no arquivo de domínio | Must |
 | RF-07 | Um arquivo de código tem uma rule de domínio dona. A soma das rules que ele carrega tem teto e é medida | Must |
@@ -122,7 +122,7 @@ Os bytes são contados com fim de linha LF, que é o que o Git guarda. Em tokens
 | RF-11 | Ao fim de cada item do programa há uma medição registrada, e ao fim dos três, um ajuste dos tetos com os dados | Must |
 | RF-12 | O peso de contexto de um agente, mostrado no playground, usa a mesma régua do medidor | Should |
 | RF-13 | O projeto derivado ajusta os tetos no mesmo arquivo e o check reprova a rule que aponta para código removido | Must |
-| RF-14 | Nada depende do ECC. Tirar o medidor do projeto é apagar dois scripts com os testes, um arquivo de tetos, a skill `context-budget`, quatro linhas do `package.json` e duas do CI | Must |
+| RF-14 | Nada depende do ECC. Tirar o medidor do projeto é apagar dois scripts com os testes, um arquivo de tetos, o registro de medições, a skill `context-budget`, quatro linhas do `package.json`, duas do CI e um ponteiro no `ai-engineering.md` | Must |
 
 ## Requisitos não funcionais
 

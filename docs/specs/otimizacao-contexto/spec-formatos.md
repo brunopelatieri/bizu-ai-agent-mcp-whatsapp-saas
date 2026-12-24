@@ -81,8 +81,8 @@ linha encolher.
 | # | Corte | Antes | Depois | Ganho |
 |---|---|---|---|---|
 | X7 | Corpo das cinco rules acima do teto desce a 4.000: `inbox` (−7.925), `banco-drizzle` (−3.340), `auth` (−3.128), `api-hono` (−2.477), `dashboard` (−549) | 37.419 | até 20.000 | pelo menos −17.419 |
-| X8 | `paths:` com um dono. Exemplos conferidos: `src/lib/lgpd/**`, `src/lib/files/**`, `logger.ts` e `observability.ts` saem de `api-hono` (são de `lgpd-arquivos`); `src/components/phone/**`, `src/lib/legal/**` e `src/lib/profile/**` ficam em uma rule só | Maior carga: 18.970 | Até 9.000 | pelo menos −9.970 na pior combinação |
-| X9 | Os dois globs sem arquivo saem; listas de arquivos soltos viram glob de pasta onde a pasta é do domínio (`auth` tem 32 entradas, `dashboard`, 30) | Frontmatter: 4.613 | Não estimado | Não estimado |
+| X8 | `paths:` com um dono. Exemplos conferidos: `src/lib/lgpd/**`, `src/lib/files/**`, `logger.ts` e `observability.ts` saem de `api-hono` (são de `lgpd-arquivos`); `src/components/phone/**`, `src/lib/legal/**` e `src/lib/profile/**` ficam em uma rule só | Maior carga: 19.702 | Até 9.000, junto com o X7 | pelo menos −10.702 na pior combinação |
+| X9 | O glob sem arquivo sai; listas de arquivos soltos viram glob de pasta onde a pasta é do domínio (`auth` tem 32 entradas, `dashboard`, 30) | Frontmatter: 4.613 | Não estimado | Não estimado |
 
 Abrir `src/api/inbox.ts` passa de 18.970 bytes de rules para, no máximo, 9.000.
 
@@ -92,7 +92,7 @@ Abrir `src/api/inbox.ts` passa de 18.970 bytes de rules para, no máximo, 9.000.
 |---|---|---|---|---|
 | X10 | `status.md` guarda o estado; a narrativa vai para `status-historico.md` | 45.228 | até 15.000 | pelo menos −30.228 por leitura |
 | X11 | `tech/30` e `tech/28` ganham "Mapa do arquivo"; o índice e as skills mandam ler o mapa e a seção | 80.939 e 68.726 por leitura inteira | O mapa mais uma seção | Não estimado: depende da seção |
-| X12 | `core.md`, "Regras de Decisão": sai o que só repete o `CLAUDE.md`; fica o motivo | 5.114 | Não estimado | Pequeno |
+| X12 | `core.md`, "Regras de Decisão": sai o que só repete o `CLAUDE.md`; fica o motivo | 1.224 (a seção; o arquivo tem 5.114) | Não estimado | Pequeno |
 
 ### No Cursor
 
@@ -107,7 +107,8 @@ Abrir `src/api/inbox.ts` passa de 18.970 bytes de rules para, no máximo, 9.000.
 - **Tarefa:** como a pessoa pediria, mais os termos que distinguem do vizinho. Nome de código só
   quando é assim que a tarefa é dita (`requireAuth`, `claim`, `read_only`).
 - **Ler:** um arquivo, no máximo dois; um terceiro só se for a spec em andamento. Seção entre
-  aspas quando o arquivo tem mais de 30.000 bytes.
+  aspas quando a tarefa cabe em uma seção. Em arquivo acima de 30.000 bytes sem seção citada, a
+  leitura começa pelo "Mapa do arquivo" (T10).
 - Até 200 bytes por linha (T3). Sem caminho de código que não seja um `.md` (T9).
 - Uma linha por tarefa, não uma por arquivo de código nem uma por fase. Quando duas linhas
   apontam para o mesmo arquivo e a mesma seção, viram uma.
@@ -254,10 +255,11 @@ Vale quando esta spec for aprovada. As três costuras já apontam para cá.
 | Agentes | Rules para `src/lib/agents/**`, `src/lib/knowledge/**` e `src/lib/agent-tuning/**` | Sem mudança de desenho. Nomes: `agentes`, `conhecimento`, `ajuste-agentes` |
 | MCP e chat | Regras novas no `CLAUDE.md` (três de cada) | Uma linha por regra, de até 150 bytes. O motivo vai para `core.md` |
 | Todas | Skill `ctx-<x>` | No formato desta parte: roteiro de leitura, sem regras |
-| Todas | Linha no `INDEX.md` | Até 200 bytes, sem identificador. Uma por arquivo de domínio quando o código existir |
+| Todas | Linha no `INDEX.md` | Até 200 bytes, sem lista de identificadores. Uma por arquivo de domínio quando o código existir; nos agentes, uma por fatia, como a spec deles já diz |
+| Todas | `paths:` só com `src/lib/...` e componentes | A rule do domínio lista também os arquivos de rota do item em `src/api/`, com o nome que a spec do item der, como as rules `inbox` e `canais` já fazem |
 | Agentes | O playground mostra o peso "pela régua do núcleo (3,5 bytes por token)" | Sem mudança. A constante é a mesma do `orcamento.json`, travada por teste (`spec-orcamento.md`) |
 | Todas | Rule criada na fase de documentação | Rule criada na fase em que o código coberto nasce, porque glob sem arquivo reprova (T7) |
 
-As rotas de API de cada item (`src/api/mcp*.ts` e as demais) casam com a rule de camada
+Assim, as rotas de API de cada item casam com a rule de camada
 `api-hono` e com a rule do domínio. O teto de carga (T6) vale para o par: 8.000 bytes de corpo e
 1.000 para os dois frontmatters.
