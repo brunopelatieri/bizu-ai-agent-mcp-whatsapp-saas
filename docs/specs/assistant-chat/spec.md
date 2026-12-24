@@ -1,9 +1,11 @@
 # SPEC: Assistente de chat nativo (AI Agent Assistant Chat)
 
 - **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PC1 a PC11 do PRD
-  aplicadas. As perguntas QC1 a QC4 do PRD seguem em aberto. A aprovação vale para este
-  desenho; o que a AC0 mudar nele volta ao proprietário. O que depende de prova na versão instalada está marcado **(AC0)** e listado em
-  `spec-plano.md`. Nenhum código foi escrito
+  aplicadas. A QC2 foi respondida (o padrão é o modelo mais barato); QC1, QC3 e QC4 do
+  PRD seguem em aberto. A aprovação vale para este
+  desenho; o que a AC0 mudar nele volta ao proprietário. A AC0 foi feita em
+  2026-12-24 (`ac0-inventario.md`), e o que ela quer mudar está marcado **Proposta (AC0)**, sem
+  valer até o aceite do proprietário. Nenhum código de produto foi escrito
 - **PRD:** `docs/specs/assistant-chat/prd.md`
 - **Revisão de segurança do desenho:** feita em 2026-12-24 por modelo diferente do que escreveu.
   28 achados, nenhum crítico, todos tratados; a lista está em "Revisão de segurança do desenho"
@@ -32,6 +34,7 @@
 | `spec-interface.md` | Telas, componentes, estados, markdown, acessibilidade, tema, textos | AC2 em diante |
 | `spec-seguranca.md` | Ameaças, injeção de prompt, isolamento, limites, auditoria, LGPD, CSP, falha fechada | todas |
 | `spec-referencias.md` | O que cada referência resolve, o que custa adotar, licenças e atribuição | AC0 |
+| `ac0-inventario.md` | Resultado da AC0: veredictos com evidência, versões exatas, modelos para a QC2, comandos do turno real | AC0, AC1 |
 | `spec-plano.md` | Fases AC0 a AC9 com modelo recomendado, o que a AC0 precisa provar, dependência das fases do MCP, testes, roteiro manual, fontes | todas |
 
 ## Onde entra
@@ -292,10 +295,11 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
 
 ## Perguntas em aberto
 
-- **Do proprietário:** QC1 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
+- **Do proprietário:** QC1 e QC3 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
   a revisão de segurança pediu já foram respondidas (PC9 a PC11).
 - **Técnicas, que dependem de execução:** os 17 itens de "O que a AC0 precisa provar"
-  (`spec-plano.md`), cada um com o plano B escrito.
+  (`spec-plano.md`) têm resposta em `ac0-inventario.md`. Falta o turno real por provedor.
+- **Do proprietário, vindas da AC0:** aceitar ou não cada trecho marcado "Proposta (AC0)".
 - **Medições que só existem com código:** custo de renderização do markdown em respostas longas
   (AC2); custo por turno com a lista inteira de ferramentas em cada provedor (AC3); tempo até a
   primeira palavra (AC0, item 13, e de novo na AC2).
@@ -381,7 +385,8 @@ inteiro; `requirePortalAuth` confere `barred`, `emailVerified` e o portão de te
 supervisiona; `withImpersonator` existe em `src/lib/audit.ts`. No repositório local do AI SDK, o
 `onError` padrão de `streamText` é `console.error`, e o erro de API carrega `requestBodyValues`.
 
-**O que a revisão não pôde verificar** segue na AC0 (`spec-plano.md`, itens 3, 4, 7, 16 e 17): o
+**O que a revisão não pôde verificar** foi levado à AC0 (itens 3, 4, 7, 16 e 17) e está respondido
+em `ac0-inventario.md`, menos o 403 com chave válida e o turno real por provedor. Era: o
 comportamento do aborto e do uso informado com `@hono/node-server`, o pacote do OpenRouter, e o
 que cada provedor devolve em 401 e 403. O núcleo de ferramentas continua sem código.
 

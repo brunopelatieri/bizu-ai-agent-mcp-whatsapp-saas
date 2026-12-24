@@ -60,6 +60,8 @@ chat entrega valor antes (conversa) e ganha ferramentas conforme o núcleo cresc
 
 ## O que a AC0 precisa provar
 
+**Respondido em 2026-12-24:** `ac0-inventario.md`, com o turno real por provedor pendente de chave.
+
 Cada item sai com evidência (trecho de saída sem chave, ou teste descartável) em
 `ac0-inventario.md`. O protótipo é um Hono mínimo com `@hono/node-server`, na versão do Bizu, e
 uma página com `useChat`; o branch é apagado no fim.
@@ -170,10 +172,8 @@ Lidas em 2026-12-24. Nenhuma foi executada no Bizu: é para isso que a AC0 exist
   assistant-ui, CopilotKit; NexWei (`048` e o SSE do monitor de pregão); ZAP CRM BR (assistente da
   plataforma e specs `089` a `093`). Arquivos citados em `spec-referencias.md`.
 - **Registro npm:** `npm view` de cada pacote da tabela de versões.
-- **Documentação que a AC0 deve abrir e datar** (não foi relida nesta sessão): a do AI SDK
-  (`ai-sdk.dev`: streaming, `useChat`, persistência, ferramentas, provedores), a do OpenRouter
-  (roteamento de fornecedores, uso e custo, erros), e a de preços e de retenção de dados de cada
-  provedor direto.
+- **Documentação oficial dos cinco provedores:** aberta na AC0 em 2026-12-24; links e o que
+  faltou em `ac0-inventario.md` ("Fontes" e "O que não foi conferido").
 - **Do próprio Bizu:** `docs/specs/mcp/` (núcleo de ferramentas), `src/api/inbox-events.ts`
   (SSE), `docker/caddy/Caddyfile`, `src/lib/crypto/secrets.ts`, `src/lib/tenant/credentials.ts`,
   `src/lib/billing/limits.ts`, `src/api/security.ts`, `src/db/schema/lgpd.ts`.

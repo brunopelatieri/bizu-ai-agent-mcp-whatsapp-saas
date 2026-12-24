@@ -69,8 +69,8 @@ Só esta pasta importa `@ai-sdk/react`, `react-markdown` e `remark-gfm` (teste d
   painel também não.
 - **Recarregar a página:** não há instância. A tela lê a conversa; com `activeTurn: true` mostra
   "respondendo" e consulta de novo a cada 2 s (`refetchInterval`) até a mensagem final (C17).
-- **Continuação:** depois de confirmar ou aprovar, dispara `kind: "continue"`. **(AC0)**: o
-  caminho no `useChat` para pedido sem mensagem nova.
+- **Continuação:** depois de confirmar ou aprovar, dispara `kind: "continue"`, com
+  `sendMessage(undefined, { body: { kind: "continue" } })` (conferido na AC0).
 - **Parar:** chama `POST …/stop` e depois `stop()` do `useChat`. Só o `stop()` cortaria a leitura
   no navegador e deixaria o servidor rodando.
 

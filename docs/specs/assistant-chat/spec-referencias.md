@@ -3,7 +3,7 @@
 - **Parte de:** `docs/specs/assistant-chat/spec.md`
 - **Como foi feito:** leitura dos repositórios locais (somente leitura, nada foi alterado neles) e
   das versões publicadas no npm, em 2026-12-24. **Nenhuma biblioteca foi instalada nem executada
-  no Bizu**: o que depende de execução está marcado **(AC0)** e listado em `spec-plano.md`.
+  no Bizu** nesta leitura. A AC0 executou depois, em protótipo: `ac0-inventario.md`.
 - **Marcações:** **[conferido]** = relido por quem escreveu a spec, no repositório ou no npm;
   **[lido]** = levantado na leitura do repositório, sem segunda conferência; **[não conferido]** =
   ninguém provou.
@@ -68,7 +68,7 @@ a AC0 refeita. O Bizu já tem `zod` 4.6.7, `zustand`, TanStack Query, React 19 e
     cache), `outputTokens` e `outputTokenDetails` (texto, raciocínio). Não há custo em dinheiro
     genérico. [lido]
   - Há exemplo com Hono em `examples/hono/src/server.ts`. [lido]
-- **[não conferido]**, tudo item da AC0: o custo e as opções de privacidade do OpenRouter pelo
+- **[não conferido na leitura; respondido na AC0, `ac0-inventario.md`]**: o custo e as opções de privacidade do OpenRouter pelo
   pacote da comunidade (a busca no repositório do AI SDK não achou); o comportamento de
   `c.req.raw.signal` e do corpo da resposta com `@hono/node-server`; o caminho do `useChat` para
   pedido sem mensagem nova; o tamanho do pacote no navegador; o comportamento com React Router 8

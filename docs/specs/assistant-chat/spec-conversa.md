@@ -223,9 +223,8 @@ export const chatRequestSchema = z.strictObject({
 
 `strictObject`: `messages`, `system`, `tools`, `model` ou qualquer outra chave do cliente é 400
 (C13). No navegador, `DefaultChatTransport` com `prepareSendMessagesRequest` monta esse corpo a
-partir da última mensagem. **(AC0)**: o nome exato dessa opção e como o `useChat` dispara um
-pedido sem mensagem nova (`kind: "continue"`); se não houver caminho, o cliente usa um transporte
-próprio de poucas linhas sobre o mesmo protocolo de stream.
+partir da última mensagem. O pedido sem mensagem nova sai por
+`sendMessage(undefined, { body: { kind: "continue" } })`. Conferido na AC0, sem transporte próprio.
 
 ### Passos
 
@@ -252,6 +251,9 @@ próprio de poucas linhas sobre o mesmo protocolo de stream.
 5. **Grava a mensagem da pessoa** (`seq` seguinte) e a mensagem do assistente vazia, com
    `status = streaming`. Na mesma transação, confirmações e aprovações **pendentes** da conversa
    são canceladas no núcleo, e a parte gravada recebe o desfecho lido do registro.
+   **Proposta (AC0), a decidir pelo proprietário:** isso vale para `kind: "message"`. Em
+   `continue` não nasce mensagem: a resposta segue na **mesma** mensagem do assistente, com o mesmo
+   `id` e `originalMessages` em `toUIMessageStream`. Com `id` novo a tela duplica o cartão.
 6. **Monta o pedido ao modelo:** `buildInstructions`, `history.ts`, ferramentas (`tools.ts`).
    **(agentes)** Com `agent_id` na conversa, quem monta é o compositor registrado pelo módulo dos
    agentes (`registerTurnComposer`): instruções, modelo, ferramentas e limites vêm da versão
@@ -259,7 +261,12 @@ próprio de poucas linhas sobre o mesmo protocolo de stream.
 7. **`streamModel`**, com `abortSignal` de um `AbortController` do turno (não o da requisição).
 8. **Responde em streaming:** `toUIMessageStream` e `createUIMessageStreamResponse`, com
    `Cache-Control: no-store` e `X-Accel-Buffering: no`. As três rotas `…/chat` entram em
-   `@compressible not path` do `Caddyfile`, como `/api/inbox/events`.
+   `@compressible not path` do `Caddyfile`, como `/api/inbox/events` (precaução: na AC0 o Caddy
+   entregou aos poucos também com compressão).
+   **Proposta (AC0), a decidir pelo proprietário:** `sendReasoning: false` não basta para a C28. O
+   pacote do OpenRouter copia o texto do raciocínio para os metadados da parte da ferramenta.
+   `providerMetadata`, `callProviderMetadata` e `resultProviderMetadata` saem de cada pedaço
+   enviado e de cada parte gravada, com teste.
 9. **Antes de cada passo do modelo e de cada ferramenta** (C34): relê a sessão que abriu o turno,
    o vínculo da pessoa, `ai_tenant_setting` e a feature do plano. Sessão revogada ou encerrada,
    pessoa removida, chat ou teto desligados: o turno aborta, e a mensagem fica com o que já saiu.
@@ -275,13 +282,18 @@ O `id` da mensagem do assistente vai no início do stream, para a tela e o banco
 
 ### Navegador que sai, parada e reinício (C16, C17)
 
-- **Navegador saiu:** o turno segue. O stream é consumido no servidor (`consumeStream`) e a
-  mensagem é gravada. **(AC0)**: com `@hono/node-server`, provar que o corpo da resposta fechado
-  pelo cliente não derruba o `streamText`, e que escrever num stream fechado não lança para fora
-  do motor (no ZAP cada escrita lançava).
+- **Navegador saiu:** o turno segue. O stream é consumido no servidor e a mensagem é gravada.
+  Conferido na AC0 com `@hono/node-server`: nada lança para fora do motor. O consumo é o
+  `consumeSseStream` de `createUIMessageStreamResponse`, com `consumeStream`. Consumir só o
+  resultado de `streamText` não serve: o `onEnd` de `toUIMessageStream` dispara cedo, com o texto
+  pela metade.
 - **Parar:** `POST …/stop` grava `stop_requested_at` e, se o turno roda neste processo, aborta o
   `AbortController` na hora. Em outro processo, o turno vê a marca no próximo `onStepEnd` e a cada
   2 s por um temporizador próprio. A mensagem fica `stopped`, com o texto já recebido.
+  **Proposta (AC0), a decidir pelo proprietário:** o texto parcial vem do `onEnd` de
+  `toUIMessageStream` (`isAborted`), porque `onAbort` só traz os passos concluídos; o uso do passo
+  cortado é estimado. O motivo do aborto chega ao navegador: nada interno nele. `status = error`
+  também quando `finishReason` é `error`: quebra no meio termina como `completed`.
 - **Reabrir a tela:** `GET /api/ai/threads/:id` devolve `activeTurn: true` enquanto há turno; a
   tela mostra "respondendo" e consulta de novo a cada 2 s, até a mensagem final. Não há
   reprodução do que faltou.
@@ -552,8 +564,10 @@ pessoa e o limite do núcleo (5 pendentes e 20 por hora, **por pessoa e organiza
   endereço: o provedor não busca nada no Bizu.
 - Modelo sem `image` ou `pdf`: o botão de anexar fica desligado, com o motivo.
 - No histórico, anexo de turno antigo vira marcador (nome e tipo), como resultado de ferramenta.
-- Anexo entra na estimativa de entrada por um custo fixo por arquivo, medido na AC0 (item 14): a
-  régua de bytes por token não mede PDF nem imagem.
+- Anexo entra na estimativa de entrada por um custo próprio: a régua de bytes por token não mede
+  PDF nem imagem. **Proposta (AC0), a decidir pelo proprietário na AC9:** 5.000 tokens por imagem
+  e 4.600 **por página** de PDF (um valor fixo por arquivo não cobre PDF longo), com teto próprio de
+  páginas; e sem a capacidade `pdf` nos modelos da xAI direta, cujo pacote recusa PDF em bytes.
 - Texto dentro de imagem ou PDF é conteúdo de terceiros: vale tudo de "Injeção de prompt"
   (`spec-seguranca.md`).
 - Apagar a conversa apaga os arquivos dela. Anexo enviado e nunca usado em mensagem é apagado em
