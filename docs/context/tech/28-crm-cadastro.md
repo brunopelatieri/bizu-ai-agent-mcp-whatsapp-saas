@@ -736,6 +736,7 @@ rate limit `customer-import-google`: 10 buscas por 10 minutos por pessoa e organ
 `nosniff`, `attachment`, `no-store`); a tela o embrulha num `File` (`fetchGoogleSheetFile`, `import-api.ts`) e segue pelo **mesmo** `readSpreadsheetFile`,
 prévia e lotes de `POST /api/customers/import`. A rota não grava nada.
 
+- **Guarda de SSRF:** a regra geral está em `tech/26-seguranca.md` ("Busca de saída a partir de algo que o usuário digitou").
 - **O link colado nunca é buscado.** `parseGoogleSheetLink` (`src/lib/spreadsheet/google-sheets-link.ts`, puro, usado na tela e de novo no servidor) só aceita
   `https://docs.google.com/spreadsheets/d/<id>/...` (também `/u/N/` e o antigo `/a/<domínio>/` do Workspace), sem porta nem credenciais, e extrai o id
   (`[A-Za-z0-9_-]{20,100}`) e o `gid` (só dígitos); `googleSheetExportUrl` monta `https://docs.google.com/spreadsheets/d/<id>/export?format=csv[&gid=N]`.
