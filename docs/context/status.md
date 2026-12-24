@@ -220,8 +220,12 @@
   pgvector compilado, sem `REINDEX`; a suíte de banco roda nela na KB1.
   **Pendente:** a decisão do proprietário sobre os outros sete pontos em que a KB0
   contraria ou completa a spec; a qualidade em português e os vetores pelos provedores (sem
-  chave; roteiro no branch local `proto/kb0`); e o inventário **AG0** (o laço e a delegação na
-  versão instalada do AI SDK). Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
+  chave; roteiro no branch local `proto/kb0`).
+  **AG0 feita** (2026-12-24, `docs/specs/agentes/ag0-inventario.md`): sub-agente como ferramenta,
+  parada e orçamento da árvore, espera por decisão, fila e ouvinte da ingestão provados, com turnos
+  reais em Anthropic, OpenAI, Google e OpenRouter. **Pendente:** dez propostas (P1 a P10) à espera
+  do proprietário, marcadas "Proposta (AG0)" na spec; a P6 pede mudança na spec do chat. A xAI
+  direta foi adiada pelo proprietário. Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`;
   dependem da camada de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 - **Otimização de contexto** (`docs/specs/otimizacao-contexto/`, PRD e SPEC
   **aprovados** em 2026-12-24, **fases CT1, CT3 e CT2 feitas**): item 4 do programa de IA, escrito antes da
