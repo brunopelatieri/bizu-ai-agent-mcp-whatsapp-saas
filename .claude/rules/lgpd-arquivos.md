@@ -1,4 +1,5 @@
 ---
+description: LGPD, arquivos e observabilidade
 paths:
   - "src/lib/lgpd/**"
   - "src/lib/legal/**"

@@ -1,4 +1,5 @@
 ---
+description: API Hono em processo único, com contratos Zod
 paths:
   - "src/api/**"
   - "src/lib/payments/**"

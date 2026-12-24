@@ -35,7 +35,9 @@
     "check:module-removal": "node scripts/check-module-removal.mjs",
     "emoji:sync": "node scripts/sync-emojibase.mjs",
     "context:budget": "node scripts/context-budget.mjs",
-    "context:check": "node scripts/context-budget.mjs --check"
+    "context:check": "node scripts/context-budget.mjs --check",
+    "rules:sync": "node scripts/rules-sync.mjs",
+    "rules:check": "node scripts/rules-sync.mjs --check"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

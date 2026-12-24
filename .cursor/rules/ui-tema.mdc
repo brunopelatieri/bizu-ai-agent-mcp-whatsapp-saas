@@ -4,6 +4,8 @@ globs: src/components/ui/**,src/styles/**,src/index.css,src/lib/theme.ts,src/sto
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/ui-tema.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Componentes shadcn/ui, Tailwind v4, tokens e tema
 
 - Componentes shadcn ficam em `src/components/ui/`; adicione com `npx shadcn@latest add <nome>`.

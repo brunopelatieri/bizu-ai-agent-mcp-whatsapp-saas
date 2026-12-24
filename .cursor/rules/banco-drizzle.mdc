@@ -4,6 +4,8 @@ globs: src/db/**,drizzle/**,drizzle.config.ts
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/banco-drizzle.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Schema, migrations e queries com Drizzle em qualquer Postgres
 
 - Dados da aplicação passam sempre pelo Drizzle.

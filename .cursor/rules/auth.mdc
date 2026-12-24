@@ -4,6 +4,8 @@ globs: src/api/auth.ts,src/api/auth-ext.ts,src/api/login-throttle.ts,src/api/por
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/auth.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Autenticação com Better Auth, sessão em cookie e falha fechada
 
 - Instância `getAuth()` em `src/lib/auth/server.ts`; rotas em `src/api/auth-ext.ts`.

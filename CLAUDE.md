@@ -93,4 +93,5 @@ Mudança de código em um domínio exige atualizar, no mesmo trabalho, o arquivo
 correspondente em `docs/context/`. Se surgir um arquivo ou uma responsabilidade
 nova, atualize também `docs/context/INDEX.md`. Se os paths do domínio mudarem,
 atualize as rules. Se afetar onboarding, atualize `README.md`. Se afetar decisões
-futuras de agentes, atualize as rules em `.claude/rules/` e `.cursor/rules/`.
+futuras de agentes, atualize as rules. Rule se edita só em `.claude/rules/`;
+`npm run rules:sync` gera o `.cursor/rules/`.

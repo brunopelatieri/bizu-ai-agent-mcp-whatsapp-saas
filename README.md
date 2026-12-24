@@ -323,7 +323,7 @@ real cadastrando uma conta e abrindo o link. Detalhes e templates em
   e revise com um advogado (`docs/context/lgpd.md`).
 - **Planos:** edite em `/admin/planos`; para mudar os do seed, `src/db/seed.ts`.
 - **Contexto e agentes:** adapte o [`CLAUDE.md`](CLAUDE.md), `docs/context/` e as rules em
-  `.claude/rules/` e `.cursor/rules/` (sempre em par) ao seu produto. Método e receitas:
+  `.claude/rules/` ao seu produto (o `.cursor/rules/` se gera com `npm run rules:sync`). Método e receitas:
   [`docs/context/ai-engineering.md`](docs/context/ai-engineering.md) e
   [`docs/context/receitas.md`](docs/context/receitas.md).
 - **Repositório derivado:** troque o canal de [`SECURITY.md`](SECURITY.md), o

@@ -1,4 +1,5 @@
 ---
+description: Docker, Portainer, VPS e variáveis de ambiente
 paths:
   - "Dockerfile"
   - "docker-compose.yml"

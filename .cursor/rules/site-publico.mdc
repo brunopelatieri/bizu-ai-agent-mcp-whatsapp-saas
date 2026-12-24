@@ -4,6 +4,8 @@ globs: src/components/landing/**,src/components/contact/**,src/components/projec
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/site-publico.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Landing, páginas públicas e layout compartilhado
 
 - Mobile-first, sem overflow horizontal.

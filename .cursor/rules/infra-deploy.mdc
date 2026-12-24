@@ -4,6 +4,8 @@ globs: Dockerfile,docker-compose.yml,.dockerignore,.env.example,docker/compose.p
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/infra-deploy.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Docker, Portainer, VPS e variáveis de ambiente
 
 - Processo único: `node build/server/index.js`, porta `3000`, healthcheck em `/api/health`.

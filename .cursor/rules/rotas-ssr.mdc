@@ -4,6 +4,8 @@ globs: src/routes/**,src/routes.ts,src/root.tsx,src/lib/content/**,src/lib/const
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/rotas-ssr.md`: edite lá e rode `npm run rules:sync`. -->
+
 # Rotas do React Router Framework Mode, SSR, loaders e meta
 
 - Rotas são declaradas em `src/routes.ts`, com route modules em `src/routes/`.

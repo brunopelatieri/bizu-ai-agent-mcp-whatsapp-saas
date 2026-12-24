@@ -1,8 +1,10 @@
 ---
 description: Caixa de entrada (contatos, conversas, mensagens e ingestão)
-globs: src/lib/inbox/**,src/components/inbox/**,src/db/schema/inbox.ts,src/jobs/inbox.ts,src/api/inbox.ts,src/api/inbox-events.ts,src/api/inbox-media-out.ts,src/api/inbox-shared.ts,src/api/admin-inbox.ts,src/api/admin-retention.ts,src/lib/schemas/retention.ts,src/lib/schemas/inbox.ts
+globs: src/lib/inbox/**,src/components/inbox/**,src/db/schema/inbox.ts,src/jobs/inbox.ts,src/api/inbox-events.ts,src/api/inbox-media-out.ts,src/api/inbox.ts,src/api/inbox-shared.ts,src/api/admin-inbox.ts,src/api/admin-retention.ts,src/lib/schemas/retention.ts,src/lib/schemas/inbox.ts
 alwaysApply: false
 ---
+
+<!-- Gerado de `.claude/rules/inbox.md`: edite lá e rode `npm run rules:sync`. -->
 
 # Caixa de entrada (contatos, conversas, mensagens e ingestão)
 

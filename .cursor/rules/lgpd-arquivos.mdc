@@ -4,6 +4,8 @@ globs: src/lib/lgpd/**,src/lib/legal/**,src/lib/files/**,src/lib/profile/**,src/
 alwaysApply: false
 ---
 
+<!-- Gerado de `.claude/rules/lgpd-arquivos.md`: edite lá e rode `npm run rules:sync`. -->
+
 # LGPD, arquivos e observabilidade
 
 - Consentimento é `consent_log`; versão nova dos textos (`LEGAL_VERSIONS`) pede re-aceite. Nunca grave aceite em nome de quem não está na sessão ou não foi criado agora.

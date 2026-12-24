@@ -1,4 +1,5 @@
 ---
+description: Caixa de entrada (contatos, conversas, mensagens e ingestão)
 paths:
   - "src/lib/inbox/**"
   - "src/components/inbox/**"
