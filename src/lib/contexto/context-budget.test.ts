@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -38,6 +38,8 @@ function git(...args: string[]) {
 
 async function tree(files: Record<string, string>, orcamento: object = budget) {
   for (const [file, content] of Object.entries({
+    // Entrada do fixo nos tetos do repositório: sem ela o medidor acusa erro.
+    "CLAUDE.md": "",
     [BUDGET_FILE]: JSON.stringify(orcamento),
     ...files,
   })) {
@@ -75,6 +77,24 @@ describe("régua", () => {
     expect(data.paths).toEqual(["src/**"]);
     expect(body).toBe("corpo\n");
   });
+
+  it.each([">", ">-", "|"])("mede por inteiro a descrição em bloco `%s`", (indicator) => {
+    const { data } = readFrontmatter(
+      `---\nname: x\ndescription: ${indicator}\n  primeira linha\n  - segunda\nmodel: y\n---\n`,
+    );
+    expect(data.description).toBe("primeira linha - segunda");
+    expect(data.model).toBe("y");
+  });
+
+  it("junta o valor que continua na linha recuada", () => {
+    const { data } = readFrontmatter('---\ndescription: "primeira\n  segunda"\n---\n');
+    expect(data.description).toBe("primeira segunda");
+  });
+
+  it("descarta o comentário do YAML depois de um valor entre aspas", () => {
+    const { data } = readFrontmatter('---\npaths:\n  # rotas\n  - "src/api/**" # API\n---\n');
+    expect(data.paths).toEqual(["src/api/**"]);
+  });
 });
 
 describe("bloco fixo", () => {
@@ -104,6 +124,11 @@ describe("bloco fixo", () => {
     });
     const names = run(root).measurement.fixed.files.map((entry) => entry.file);
     expect(names).toEqual(["CLAUDE.md", "a.md", "b.md", "c.md", "d.md"]);
+  });
+
+  it("recusa entrada do fixo que não existe", async () => {
+    await tree({}, { ...budget, fixo: { ...budget.fixo, arquivos: ["AGENTS.md"] } });
+    expect(() => run(root)).toThrow("o Git ignora: AGENTS.md");
   });
 
   it("soma a rule sem `paths:` e o nome e a descrição das skills, e acusa T2", async () => {
@@ -274,6 +299,22 @@ describe("tetos", () => {
     const broken = check();
     expect(broken.status).toBe(1);
     expect(String(broken.stderr)).toContain("falta a chave `status`");
+  });
+
+  it("roda, e reprova, quando chamado por uma junção ou link simbólico", async () => {
+    await tree(
+      { "CLAUDE.md": "a".repeat(13000) },
+      { ...budget, fixo: { ...budget.fixo, modo: "falha" } },
+    );
+    // Cópia na pasta temporária: a limpeza nunca passa perto de `scripts/` do repositório.
+    await mkdir(path.join(root, "real"));
+    await copyFile(script, path.join(root, "real", "context-budget.mjs"));
+    await symlink(path.join(root, "real"), path.join(root, "atalho"), "junction");
+
+    const linked = path.join(root, "atalho", "context-budget.mjs");
+    const result = spawnSync(process.execPath, [linked, "--check", "--root", root]);
+    expect(result.status).toBe(1);
+    expect(String(result.stderr)).toContain("context:check reprovou: T1");
   });
 
   it("passa na árvore real do repositório", () => {
