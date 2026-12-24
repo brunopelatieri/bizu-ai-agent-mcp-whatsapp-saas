@@ -10,17 +10,17 @@ alwaysApply: false
 
 **Cadeia e autorização**
 - Entrada só por `zValidator`, com o schema de `src/lib/schemas/`.
-- Rota privada: `authRateLimit` + `requireAuth`, usuário em `c.get("user")`. De tenant soma `requireTenant` + `requirePermission`, `validId` e `handleTenantError`; recurso de outro tenant é 404. Do portal: `requirePortalAuth` e `requirePortalTenant`, com o tenant de `c.get("customer")`, nunca da requisição.
+- Rota privada: `authRateLimit` + `requireAuth`, usuário em `c.get("user")`. De tenant soma `requireTenant` + `requirePermission`, `validId` e `handleTenantError`; recurso de outro tenant é 404. Do portal: `authRateLimit` + `requirePortalAuth` e, com dado de tenant, `requirePortalTenant`, com o tenant de `c.get("customer")`, nunca da requisição.
 - `/api/admin/*`: `requireAuth` + `requirePlatform()`; escrita soma `requirePlatform(["platform_owner"])` antes da validação; tabela de tenant só em `withPlatformScope`.
 - Ordem: `securityHeaders` → `csrfGuard` → `rateLimit` → auth → tenant/plataforma → permissão → `blockWhileImpersonating` → `zValidator`. Webhook fica antes do `csrfGuard` e se autentica sozinho.
-- Mutação sensível (dinheiro, propriedade, papéis, credenciais) usa `blockWhileImpersonating`. Excluir conta ou organização pede `confirmIdentity` e `rateLimit` por usuário.
+- Mutação sensível (dinheiro, propriedade, papéis, credenciais) usa `blockWhileImpersonating`. Excluir conta ou organização pede `confirmIdentity` (senha e, com 2FA, o código), `rateLimit` por usuário e `blockWhileImpersonating`.
 - Rota pública que grava usa `rateLimit` (com `name` único) e `bodyLimit`.
 - Etiquetas e campos da plataforma: escrita `ownerOnly` + `blockWhileImpersonating`; a anotação sobre a organização nunca sai em rota de tenant.
 - Rota DELETE ou POST sem corpo é testada em `tests/db/tenant-http.test.ts` (`api.request()` não passa pelo `bodyLimit` do Node).
 
 **Erros, log e saída**
 - Erro interno vai para `logError`, nunca `console.error`; o cliente recebe mensagem genérica. Log só pelo logger ou `logError`; campo novo com dado pessoal entra em `REDACT_PATHS` ou nem é logado.
-- **Nunca busque um endereço que veio do usuário** (SSRF): só identificadores conferidos, em host fixo, com redirecionamento à mão por lista de hosts, IP conferido (`isPublicIp`) e fixado, sem cookie do usuário, com prazo e teto; nada do link em log.
+- **Nunca busque um endereço que veio do usuário** (SSRF): só identificadores conferidos por formato estrito, em host fixo, com redirecionamento à mão por lista de hosts, IP conferido (`isPublicIp`) e fixado, sem cookie nem cabeçalho do usuário, com prazo e teto de tamanho lido; nada do link em log.
 - Segredo e SDK com segredo, só no servidor. E-mail só por `sendEmail` (enfileira). CORS, só em escopo controlado.
 
 **Provedor, webhook e cobrança**
