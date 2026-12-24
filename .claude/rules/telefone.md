@@ -17,7 +17,7 @@ paths:
 **Estado e unicidade**
 - Nunca grave só `phone`: use `phoneValues` (`columns.ts`). Quem grava ou troca `phone_key` grava também o estado (`verifiedPhone(via)` ou `UNVERIFIED_PHONE`), nunca mantém a confirmação do número antigo.
 - "O telefone vale?" só por `confirmed.ts` (`userPhoneConfirmed*`), nunca por `user.phone_verified_at` direto: a liberação de uma organização vale só nela.
-- Nas contas, a unicidade é só entre confirmados (`uniqueness.ts`, com `lockPhoneKey`). A ficha se liga à pessoa da equipe (`customer.user_id`) só por `team-customer.ts`, e só a quem tem o telefone confirmado.
+- Nas contas, a unicidade é por grupo e só entre confirmados (`uniqueness.ts`, com `lockPhoneKey`). A ficha se liga à pessoa da equipe (`customer.user_id`) só por `team-customer.ts`, e só a quem tem o telefone confirmado.
 - Telefone nunca vai a log.
 
 **Pedidos**
@@ -27,7 +27,8 @@ paths:
 - `claim` (D-1) só nasce em `openPortalClaim`: a ficha nova só existe depois do link confirmado na sessão do portal de quem se cadastrou; a liberação à mão nunca o fecha; ficha com conta no portal, ligada à equipe ou bloqueada nunca é apagada por ele; o `payload` (nome e e-mail) só existe com o pedido aberto.
 
 **Portão (`PHONE_VERIFICATION_REQUIRED`, padrão `true`)**
-- `requireAuth` e `requirePortalAuth` barram com 403 `PHONE_UNVERIFIED` pelo predicado de `gate.ts`. Rota nova já nasce bloqueada: a lista do que passa (`phone-gate.ts`) é só para confirmar, trocar o número, sair ou pedir a exclusão da conta, com motivo, e `tests/db/phone-gate.test.ts` percorre todas. Rota que serve dado privado fora desses middlewares aplica o mesmo portão.
+- `requireAuth` e `requirePortalAuth` barram com 403 `PHONE_UNVERIFIED` pelo predicado de `gate.ts`: conta confirmada no sistema; membro comum também pela liberação da organização **ativa**; owner e equipe da plataforma **só** com a confirmação do sistema; no portal, a ficha da organização em uso.
+- Rota nova já nasce bloqueada: a lista do que passa (`phone-gate.ts`) é só para confirmar, trocar o número, sair ou pedir a exclusão da conta, com motivo, e `tests/db/phone-gate.test.ts` percorre todas. Rota que serve dado privado fora desses middlewares aplica o mesmo portão.
 - Nunca abra o portão para contornar falha.
 
 **Envio e tela**

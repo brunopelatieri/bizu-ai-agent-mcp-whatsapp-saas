@@ -21,9 +21,9 @@ paths:
 - Rota nova em `/api/auth/*` confere `Origin`, não passa `c.req.raw` a `new Request()` e tem teste em `tests/db/auth-http.test.ts`.
 
 **Não revelar nem consumir**
-- Cadastro nunca abre sessão (`autoSignIn: false`). Listar os convites do próprio e-mail exige `emailVerified`, com a verificação ligada ou não.
+- Cadastro nunca abre sessão (`autoSignIn: false`). O que depende de provar o e-mail (como listar os convites do próprio e-mail) exige `emailVerified`, com a verificação ligada ou não.
 - `/api/auth/verify-email` (atrás do `verificationGuard`) e `magic-link/verify` do portal só por POST.
-- Token de verificação de telefone (a rota do portal fica em `api/portal.ts`): só hash, uso único, POST **autenticado**, token no corpo; nunca rota pública nem token no caminho. O que uma organização confirma vale só nela (rule `telefone`).
+- Token de verificação de telefone (a rota do portal fica em `api/portal.ts`): só hash, uso único, POST **autenticado**, token no corpo e cadastro tirado da sessão; nunca rota pública nem token no caminho. O que uma organização confirma vale só nela (rule `telefone`).
 - Cadastro, reenvio, reset e troca de e-mail: mesmo status, corpo e cabeçalhos, exista ou não o e-mail; o que depende disso roda em `runInBackground`.
 - Login de conta não verificada responde o 401 de senha errada, byte a byte (`hideUnverified`): a tela não depende de `EMAIL_NOT_VERIFIED`.
 

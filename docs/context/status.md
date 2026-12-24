@@ -254,12 +254,12 @@
   bytes (`CLAUDE.md`, `INDEX.md` e skills), com T1, T3, T4 e T9 em `falha`; skills `ctx-*` no
   formato novo e `ctx-cadastro` nova. A prova de roteamento (`prova-roteamento.md`, na pasta da
   spec) deu 15, 15 e 14 de 15, o mesmo do índice antigo na leva final. Calibração: 2,13 bytes por token.
-  **CT4 (dieta das rules) feita** em 2026-12-24: a maior rule caiu de 11.925 para 3.694 bytes de
-  corpo, a maior carga por arquivo de 19.852 para 7.745 e nenhum arquivo tem duas rules de domínio
+  **CT4 (dieta das rules) feita** em 2026-12-24: a maior rule caiu de 11.925 para 3.978 bytes de
+  corpo, a maior carga por arquivo de 19.852 para 8.230 e nenhum arquivo tem duas rules de domínio
   (eram 26); T5, T6, T7 e T18 em `falha`. `inbox` e `auth` não cabiam sem perder proibição, e foram
-  divididas: nasceram as rules `telefone` e `inbox-tela`. **Falta** a releitura, por modelo
-  diferente, das rules `auth`, `inbox`, `banco-drizzle` e `api-hono` contra as tabelas de destinos
-  dos commits.
+  divididas: nasceram as rules `telefone` e `inbox-tela`. A releitura, feita por modelo
+  diferente, das rules `auth`, `inbox`, `banco-drizzle` e `api-hono`, achou 15 pontos, todos
+  tratados.
   **Pendente:** as fases CT5 e CT6, nesta ordem (sem depender dos outros itens,
   e antes do código deles), CT-M1 a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
   `docs/specs/otimizacao-contexto/spec-plano.md`.

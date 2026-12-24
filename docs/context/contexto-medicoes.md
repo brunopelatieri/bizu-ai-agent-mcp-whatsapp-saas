@@ -13,19 +13,19 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | CT1, sobre `7efa583` | CT1: o medidor | 17.769 | 11.925 | 19.702 | 11.759 | 46.911 | 8.100 (sem as skills) | não existe | Todo teto em `aviso`, menos T2 e T8. A régua de 3,5 fica para a CT-F |
 | 2026-12-24 | CT3, sobre `d847db7` | CT3: fonte única das rules | 17.811 | 11.925 | 19.852 | 11.755 | 48.258 | 8.100 (sem as skills) | não existe | Nenhum teto mudou |
 | 2026-12-24 | CT2, sobre `47b9274` | CT2: corte do fixo | 10.470 | 11.925 | 19.852 | 4.437 | 48.897 | 4.400 (sem as skills) | não existe | T1, T3, T4 e T9 passam a `falha` |
-| 2026-12-24 | CT4, sobre `67b17b8` | CT4: dieta das rules | 10.470 | 3.694 | 7.745 | 4.437 | 49.758 | não medido (o fixo não mudou) | não existe | T5, T6, T7 e T18 passam a `falha`. `inbox` e `auth` divididas: rules novas `telefone` e `inbox-tela` |
+| 2026-12-24 | CT4, sobre `67b17b8` | CT4: dieta das rules | 10.470 | 3.978 | 8.230 | 4.437 | 49.815 | não medido (o fixo não mudou) | não existe | T5, T6, T7 e T18 passam a `falha`. `inbox` e `auth` divididas: rules novas `telefone` e `inbox-tela` |
 
 ## O que mudou da CT2 para a CT4
 
-- **Rules:** a maior (corpo) caiu de 11.925 para 3.694; o total das rules, de 53.701 para 36.278.
+- **Rules:** a maior (corpo) caiu de 11.925 para 3.978; o total das rules, de 53.701 para 37.712.
   São 13 rules (mais duas: `telefone` e `inbox-tela`, divisão prevista em `spec-orcamento.md`,
   "Quando estoura", passo 2).
-- **Carga por arquivo:** a maior caiu de 19.852 (`banco-drizzle` e `inbox`) para 7.745
+- **Carga por arquivo:** a maior caiu de 19.852 (`banco-drizzle` e `inbox`) para 8.230
   (`api-hono` e `auth`, `src/api/auth-ext.ts`). Nenhum arquivo passa de 9.000 (eram 141).
 - **Um dono por arquivo:** arquivos com duas rules de domínio, de 26 para zero; o glob morto saiu.
 - **Cobertura:** nenhum arquivo ficou sem rule; 23 ganharam a primeira (`src/lib/phone/`,
   `src/lib/emoji/`, `inbox-page.tsx` e `team-customer*.ts`).
-- **`status.md`, +861 bytes:** o registro da CT4 (e linhas já somadas desde a CT2).
+- **`status.md`, +918 bytes:** o registro da CT4 (e linhas já somadas desde a CT2).
 
 ## O que mudou da linha de base para a CT1
 
