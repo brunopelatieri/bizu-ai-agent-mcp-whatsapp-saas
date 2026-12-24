@@ -298,7 +298,8 @@ item 3 foi escrito em `docs/specs/agentes/`; onde ele fechou ou mudou uma costur
 - **Do proprietário:** QC1 e QC3 a QC6, no PRD, cada uma com a fase em que fecha. As três decisões que
   a revisão de segurança pediu já foram respondidas (PC9 a PC11).
 - **Técnicas, que dependem de execução:** os 17 itens de "O que a AC0 precisa provar"
-  (`spec-plano.md`) têm resposta em `ac0-inventario.md`. Falta o turno real por provedor.
+  (`spec-plano.md`) têm resposta em `ac0-inventario.md`. Faltam turnos reais na xAI e no Google
+  diretos.
 - **Do proprietário, vindas da AC0:** aceitar ou não cada trecho marcado "Proposta (AC0)".
 - **Medições que só existem com código:** custo de renderização do markdown em respostas longas
   (AC2); custo por turno com a lista inteira de ferramentas em cada provedor (AC3); tempo até a
@@ -386,7 +387,7 @@ supervisiona; `withImpersonator` existe em `src/lib/audit.ts`. No repositório l
 `onError` padrão de `streamText` é `console.error`, e o erro de API carrega `requestBodyValues`.
 
 **O que a revisão não pôde verificar** foi levado à AC0 (itens 3, 4, 7, 16 e 17) e está respondido
-em `ac0-inventario.md`, menos o 403 com chave válida e o turno real por provedor. Era: o
+em `ac0-inventario.md`, menos o 403 com chave válida. Era: o
 comportamento do aborto e do uso informado com `@hono/node-server`, o pacote do OpenRouter, e o
 que cada provedor devolve em 401 e 403. O núcleo de ferramentas continua sem código.
 

@@ -378,7 +378,7 @@ Limites conhecidos, registrados para não surpreender:
 |---|---|---|
 | Falar direto com o provedor | Um modelo do catálogo com `provider` diferente de `openrouter` | AC1 |
 | Cache de prompt | `requestOptions`, quando o modelo tem `prompt_cache`. Instruções e ferramentas em ordem estável, para o prefixo não mudar entre turnos | AC1 (instruções), AC3 (ferramentas) |
-| Raciocínio | `requestOptions`, quando o modelo tem `reasoning`. O texto do raciocínio não é guardado nem exibido (C28). **Proposta (AC0), a decidir pelo proprietário:** a continuação depois de um clique vai **sem** o bloco de raciocínio; para o provedor que recusar, guardar o bloco opaco até a continuação. O plano anterior, continuar com o raciocínio desligado, não vale: vários modelos atuais não o desligam (`ac0-inventario.md`, "Raciocínio na continuação") | AC1 |
+| Raciocínio | `requestOptions`, quando o modelo tem `reasoning`. O texto do raciocínio não é guardado nem exibido (C28). **Proposta (AC0), a decidir pelo proprietário:** a continuação depois de um clique vai **sem** o bloco de raciocínio (aceito nos turnos reais); se a resposta vier vazia, uma repetição com a mensagem "confirmei" do servidor. Esforço baixo por padrão, porque o raciocínio consome `max_output_tokens` e o tempo de resposta. O plano anterior, continuar com o raciocínio desligado, não vale: vários modelos atuais não o desligam (`ac0-inventario.md`, "Raciocínio na continuação") | AC1 |
 | Imagem e PDF anexados | Parte `file` na mensagem, só quando o modelo tem `image` ou `pdf` | AC9 |
 | Busca na web, execução de código, leitura de URL | **Nunca** (C9) | – |
 | Embeddings | **(agentes)** `embedModel`, pelo OpenRouter, pela OpenAI ou pelo Google (PA8 de lá) | KB1 de lá |

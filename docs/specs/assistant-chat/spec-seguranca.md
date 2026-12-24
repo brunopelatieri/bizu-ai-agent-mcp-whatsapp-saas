@@ -163,8 +163,8 @@ plataforma.
 - **Mínimo necessário:** as projeções por lista branca do núcleo; resultado antigo fora do
   histórico; nada além do tipo e do id da tela.
 - **Provedor:** no OpenRouter, roteamento só para fornecedor que não guarda nem treina com os
-  dados (`data_collection: "deny"`; o pacote envia, e a escolha da rota não foi provada, por falta
-  de chave). **Proposta (AC0), a decidir pelo proprietário:** `store: false` na OpenAI e na xAI, que
+  dados (`data_collection: "deny"`; conferido em turno real
+  na AC0: há rota para os 8 modelos da QC2). **Proposta (AC0), a decidir pelo proprietário:** `store: false` na OpenAI e na xAI, que
   guardam a resposta por padrão. O guia avisa que a camada gratuita do Gemini usa os dados para
   melhorar produtos. Nos provedores diretos vale o contrato de API de cada um, que o guia lista com
   a data da conferência; quem publica o produto confirma.
