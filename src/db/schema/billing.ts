@@ -76,6 +76,8 @@ export type PlanLimits = {
   /** Bases e documentos da base de conhecimento. **Ausente ou `null` = zero** (`src/lib/knowledge/`). */
   knowledge_bases?: number | null;
   knowledge_documents?: number | null;
+  /** Conexões de assistentes pelo MCP, ativas ou à espera do aplicativo. Ausente ou `null` = sem limite. */
+  mcp_connections?: number | null;
 };
 
 export const plan = pgTable(

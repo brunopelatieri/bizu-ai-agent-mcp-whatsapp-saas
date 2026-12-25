@@ -35,6 +35,7 @@ pelo outro. 2FA, sessões e personificação estão em `tech/26-seguranca.md`. A
 | `/api/auth/organization/*` | `auth-ext.ts` | 404: as regras de tenant ficam nas rotas próprias; use `auth.api.*` |
 | `/api/auth/admin/*` (leituras) | Better Auth + `phoneGateOnAdminReads` | dados de outras pessoas: com `PHONE_VERIFICATION_REQUIRED`, 403 `PHONE_UNVERIFIED` como em `requireAuth` |
 | `/api/auth/two-factor/*` | Better Auth | `enable`, `disable`, `get-totp-uri`, `verify-totp`, `verify-backup-code`, `generate-backup-codes` |
+| `/api/auth/oauth2/*`, `/api/auth/jwks`, `/api/auth/.well-known/*` | módulo MCP | provedor OAuth dos assistentes, por lista positiva; desligado, 404 (`tech/31-mcp.md`) |
 | demais `/api/auth/*` | Better Auth | `sign-in/email`, `sign-out`, `reset-password`, `change-email`, `get-session`, leituras de `admin/*` |
 
 Desligados por HTTP em `disabledPaths`, disponíveis em `auth.api.*`:
@@ -187,6 +188,10 @@ senha**, que é o que um cadastro nunca confirmado tem.
 - `AuthUser.twoFactorEnabled` e `impersonatedBy` vêm da sessão, e `/api/me` soma
   `security: { tenantRequires2fa, platformRequires2fa }` para a interface levar à tela de ativar.
 - Sessão personificada só usa `/get-session` e `/sign-out` do Better Auth (`closedWhileImpersonating`).
+- **Principal:** dentro de `runAs` (`src/lib/auth/principal.ts`), `requireAuth` responde por ele e não olha o
+  cookie; `requirePlatform` e `blockWhileImpersonating` o negam. Só existe em processo: token OAuth
+  nunca vale como sessão (`tech/31-mcp.md`).
+- Trocar ou redefinir a senha também revoga as conexões de assistentes da pessoa (`revokeConnections`).
 - Em `/api/auth/admin/*`, ninguém escreve por HTTP, nem `platform_owner`: o plugin não compara
   o papel do alvo. No servidor, `platform_support` também não tem `ban` nem `revoke`.
 
@@ -356,8 +361,8 @@ Quem roda o comando tem o banco; a confirmação é dele. O pedido aberto do cad
   criação sem telefone válido, então chamar o Better Auth direto falha fechado. Os `additionalFields`
   de telefone têm `input: false`. Os `INSERT` diretos (convite do portal, seed) gravam o telefone
   eles mesmos. O banco reforça com `CHECK` (`tech/28-crm-cadastro.md`).
-- Schema do Better Auth é escrito à mão a partir de `getAuthTables`. `@better-auth/cli`
-  1.4 não acompanha a 1.7 e traz Prisma e `better-sqlite3` como dependências.
+- Schema do Better Auth é escrito à mão a partir de `getAuthTables`. Para conferir, `npx auth@<versão>
+  generate`, fora das dependências do projeto (passo a passo em `tech/31-mcp.md`).
 
 ## Consentimento e exclusão (fase 10)
 

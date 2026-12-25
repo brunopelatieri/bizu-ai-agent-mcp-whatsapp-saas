@@ -83,6 +83,8 @@ O banner de `/app` (`BillingBanner`) só informa; quem barra é a API.
 - `ai_messages_month` não passa por `checkLimit`: a vaga é reivindicada no banco (`tech/33-ia-modelos.md`).
 - Agentes: features `agents`, `agent_automation`, `agent_auto_reply`; métricas `agents`, `agent_runs_month`, `agent_replies_month` e
   `knowledge_mb`, ausentes = zero, conferidas em `src/lib/agents/`, fora de `checkLimit` (`tech/35-agentes.md`).
+- Assistentes (MCP): feature `mcp` e métrica `mcp_connections`, sob trava. Conta pares de pessoa e aplicativo entre as conexões
+  `active` e as `pending` de até 10 min; reconectar o mesmo não ocupa outra vaga (`ignoreMcpConnection`).
 - `organizations` é da **pessoa**, não do tenant (`organizations.ts`): conta as organizações não
   excluídas em que ela é owner e vale o maior limite entre elas. Só assinatura em dia (`active`
   ou `past_due`, tenant ativo) libera o limite do plano; trial, vencida, cancelada, suspensa ou
@@ -157,7 +159,7 @@ configurações (`trial_plan_id` = `pro`, 14 e 7 dias), `owner@bizu.local` (`pla
 `cliente-em-dia` (pago), `cliente-atrasado` (`past_due`, fatura aberta) e `cliente-vencido`
 (`unpaid` + `read_only`, fatura `failed`). Só cria o que falta: planos e configurações editados em
 `/admin` não são sobrescritos; plano existente sem `organizations`, sem as chaves de canal ou sem `ai_messages_month` ganha só
-essas chaves (e, na última, a feature `ai_chat`). Mensagens de IA: 100, 1.000 e 5.000 (`SEED_AI_MESSAGES`, QC3 em aberto).
+essas chaves (e, na última, a feature `ai_chat`); `mcp_connections` traz a feature `mcp`. Mensagens de IA: 100, 1.000 e 5.000 (`SEED_AI_MESSAGES`, QC3 em aberto).
 Os limites de canal (`free` 1/1, `basic` 2/2, `pro` 3/3, oficial/QR) ainda não são **aplicados**: a contagem
 em `databaseLimitSource.used` e o `assertWithinLimit` na criação entram com a tabela `channel` (B1 de
 `docs/specs/whatsapp-canais/`). A página `/precos` só mostra o limite de canal cujo módulo está em

@@ -13,6 +13,7 @@ import {
   type RoleCatalog,
   roleLabel,
 } from "@/lib/auth/permissions";
+import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { releaseAssignments } from "@/lib/inbox/assignment";
 import { inboxCapabilities } from "@/lib/inbox/visibility";
 import { normalizePhone } from "@/lib/phone/br";
@@ -298,6 +299,11 @@ export async function removeMember(
     await releaseAssignments(tx, target.userId, tenantId);
     // As conversas dele com o assistente **nesta** organização: privadas, ninguém mais as leria.
     aiFileKeys = await eraseAiData(tx, { userId: target.userId, tenantId });
+    await revokeConnectionsInTransaction(
+      tx,
+      { userId: target.userId, tenantId },
+      { reason: "member_removed", by: actor.userId, ip: actor.ip },
+    );
     // D-11: a ficha de cliente ligada à própria pessoa, nesta organização, sai com ela (e só ela;
     // a equipe desfaz a ligação antes para mantê-la). Os objetos saem depois do commit.
     const removedCustomer = await deleteMemberCustomer(tx, tenantId, target.userId, {

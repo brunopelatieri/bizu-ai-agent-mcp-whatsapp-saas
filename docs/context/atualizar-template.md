@@ -105,6 +105,14 @@ banco em que as migrations rodem (um banco de testes, uma cópia). Trocar a vers
 Sem pgvector, o projeto derivado precisa remover o schema e a migration antes de aplicá-la
 (`tech/36-conhecimento.md`).
 
+## Better Auth em versão exata (a partir do MCP)
+
+`better-auth` e os pacotes `@better-auth/*` ficam na mesma versão exata, sem `^`: o provedor OAuth dos
+assistentes depende de detalhes internos dela. No merge, fique com a versão do template em todos e
+regenere o lock. Depois rode os testes de autenticação com banco antes de qualquer outra coisa
+(`npx vitest run --config vitest.db.config.ts tests/db/auth`). Subir a versão por conta própria pede os
+passos de `tech/31-mcp.md`, "Atualizar o Better Auth", mesmo com o módulo desligado.
+
 ## Verificar antes de ir ao ar
 
 ```bash

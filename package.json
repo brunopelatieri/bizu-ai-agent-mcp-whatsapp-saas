@@ -47,17 +47,22 @@
     "@ai-sdk/xai": "5.0.70",
     "@aws-sdk/client-s3": "^3.1164.0",
     "@base-ui/react": "^1.9.0",
-    "@better-auth/drizzle-adapter": "^1.7.18",
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/core": "1.7.32",
+    "@better-auth/drizzle-adapter": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@better-auth/utils": "^0.5.1",
     "@hono/node-server": "^2.1.6",
     "@hono/zod-validator": "^0.9.1",
     "@hookform/resolvers": "^7.0.3",
+    "@modelcontextprotocol/server": "2.6.0",
     "@openrouter/ai-sdk-provider": "3.1.0",
     "@react-router/node": "^8.5.1",
     "@sentry/node": "^11.11.0",
     "@tanstack/react-query": "^5.105.3",
     "ai": "7.1.20",
-    "better-auth": "^1.7.18",
+    "better-auth": "1.7.32",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^18.0.9",
@@ -65,6 +70,7 @@
     "frimousse": "0.4.0",
     "hono": "^4.13.16",
     "isbot": "^5.2.2",
+    "jose": "6.3.1",
     "lucide-react": "^1.68.0",
     "nodemailer": "^10.3.1",
     "pg-boss": "^12.38.1",
@@ -91,6 +97,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.5",
+    "@modelcontextprotocol/client": "2.6.0",
     "@react-router/dev": "^8.5.1",
     "@tailwindcss/vite": "^4.3.4",
     "@types/node": "^24.19.2",
@@ -111,6 +118,11 @@
       "@hono/node-server": "$@hono/node-server",
       "@hono/vite-dev-server": {
         "minimatch": "^11.0.5"
+      }
+    },
+    "better-auth": {
+      "@sveltejs/kit": {
+        "typescript": "$typescript"
       }
     }
   }

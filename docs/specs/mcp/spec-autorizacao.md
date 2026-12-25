@@ -226,7 +226,7 @@ Pontos que não são óbvios:
 3. `currentConnection`: dentro de `withTenant(tenant do token)`, relê a conexão e confere tudo de
    novo: ativa; mesma pessoa e mesmo aplicativo do token; organização com o recurso ligado e sem
    suspensão; `hasFeature(tenant, "mcp")`; a origem do aplicativo ainda em `MCP_ALLOWED_CLIENTS`; a
-   pessoa ainda é membro. Qualquer falha: 401 igual, sem dizer qual.
+   pessoa ainda é membro, com e-mail e telefone que valem nessa organização. Qualquer falha: 401 igual, sem dizer qual.
 4. Escopo `mcp:read` presente; senão 403 `insufficient_scope`.
 5. Limites da conexão (`spec-seguranca.md`).
 6. Monta o `ToolPrincipal` e entrega ao protocolo. `last_used_at` da conexão é atualizado no

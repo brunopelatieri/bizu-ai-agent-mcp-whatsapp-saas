@@ -8,7 +8,12 @@ import {
   normalizePassword,
   PASSWORD_POLICY_MESSAGE,
 } from "@/lib/auth/password-policy";
-import { AGENTS_FEATURE, AI_CHAT_FEATURE, KNOWLEDGE_FEATURE } from "@/lib/billing/constants";
+import {
+  AGENTS_FEATURE,
+  AI_CHAT_FEATURE,
+  KNOWLEDGE_FEATURE,
+  MCP_FEATURE,
+} from "@/lib/billing/constants";
 import { phoneValues } from "@/lib/phone/columns";
 import { verifiedPhone } from "@/lib/phone/verification";
 import { acceptCurrentVersions, pendingConsents } from "@/lib/lgpd/consent";
@@ -61,6 +66,9 @@ export const SEED_KNOWLEDGE = {
   pro: { knowledge_bases: 10, knowledge_documents: 1000 },
 } as const;
 
+/** Conexões de assistentes (MCP) por organização. `null`: sem limite. */
+export const SEED_MCP_CONNECTIONS = { free: 2, basic: 10, pro: null } as const;
+
 export const SEED_PLANS = [
   {
     slug: "free",
@@ -75,8 +83,9 @@ export const SEED_PLANS = [
       ai_messages_month: SEED_AI_MESSAGES.free,
       ...SEED_AGENT_LIMITS.free,
       ...SEED_KNOWLEDGE.free,
+      mcp_connections: SEED_MCP_CONNECTIONS.free,
     },
-    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
+    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE, MCP_FEATURE],
     isFree: true,
     sortOrder: 0,
     prices: [],
@@ -94,8 +103,9 @@ export const SEED_PLANS = [
       ai_messages_month: SEED_AI_MESSAGES.basic,
       ...SEED_AGENT_LIMITS.basic,
       ...SEED_KNOWLEDGE.basic,
+      mcp_connections: SEED_MCP_CONNECTIONS.basic,
     },
-    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
+    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE, MCP_FEATURE],
     isFree: false,
     sortOrder: 1,
     prices: seedPrices(4900, 49000),
@@ -113,8 +123,16 @@ export const SEED_PLANS = [
       ai_messages_month: SEED_AI_MESSAGES.pro,
       ...SEED_AGENT_LIMITS.pro,
       ...SEED_KNOWLEDGE.pro,
+      mcp_connections: SEED_MCP_CONNECTIONS.pro,
     },
-    features: ["audit_export", "custom_roles", AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
+    features: [
+      "audit_export",
+      "custom_roles",
+      AI_CHAT_FEATURE,
+      AGENTS_FEATURE,
+      KNOWLEDGE_FEATURE,
+      MCP_FEATURE,
+    ],
     isFree: false,
     sortOrder: 2,
     prices: seedPrices(9900, 99000),
@@ -268,6 +286,15 @@ export async function runSeed(password: string): Promise<SeedSummary> {
         features: sql`case when ${KNOWLEDGE_FEATURE} = any(${plan.features}) then ${plan.features} else array_append(${plan.features}, ${KNOWLEDGE_FEATURE}) end`,
       })
       .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? 'knowledge_bases')`));
+
+    // E para os assistentes pelo MCP. `null` é ilimitado: a chave fica no plano, com `null`.
+    await db
+      .update(plan)
+      .set({
+        limits: sql`${plan.limits} || jsonb_build_object('mcp_connections', ${values.limits.mcp_connections}::int)`,
+        features: sql`case when ${MCP_FEATURE} = any(${plan.features}) then ${plan.features} else array_append(${plan.features}, ${MCP_FEATURE}) end`,
+      })
+      .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? 'mcp_connections')`));
 
     const [row] = await db.select({ id: plan.id }).from(plan).where(eq(plan.slug, values.slug));
     if (!row) throw new Error(`plano ${values.slug} não foi criado`);

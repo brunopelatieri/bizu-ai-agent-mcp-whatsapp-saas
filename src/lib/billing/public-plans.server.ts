@@ -8,6 +8,7 @@ import {
   AGENTS_FEATURE,
   AI_CHAT_FEATURE,
   KNOWLEDGE_FEATURE,
+  MCP_FEATURE,
   MANUAL_PROVIDER,
   type PriceInterval,
 } from "@/lib/billing/constants";
@@ -65,6 +66,7 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
   ]);
   const knowledgeEnabled = getEnv().KNOWLEDGE_ENABLED;
   const knowledgeMetrics = new Set(["knowledge_bases", "knowledge_documents"]);
+  const mcpEnabled = getEnv().MCP_ENABLED;
   const visible = (metric: string, value: number, features: string[]) => {
     if (metric === "ai_messages_month") return value > 0 && showsAi(features);
     if (agentMetrics.has(metric)) {
@@ -73,6 +75,7 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
     if (knowledgeMetrics.has(metric)) {
       return value > 0 && knowledgeEnabled && features.includes(KNOWLEDGE_FEATURE);
     }
+    if (metric === "mcp_connections") return mcpEnabled && features.includes(MCP_FEATURE);
 
     return !hiddenMetrics.has(metric);
   };
@@ -109,7 +112,8 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
         (feature) =>
           (feature !== AI_CHAT_FEATURE || aiEnabled) &&
           (!agentFeatures.has(feature) || agentsEnabled) &&
-          (feature !== KNOWLEDGE_FEATURE || knowledgeEnabled),
+          (feature !== KNOWLEDGE_FEATURE || knowledgeEnabled) &&
+          (feature !== MCP_FEATURE || mcpEnabled),
       ),
       prices: row.isFree ? {} : cheapest,
     };

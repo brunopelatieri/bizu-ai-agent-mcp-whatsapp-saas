@@ -19,6 +19,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   ai_chat: "Assistente de IA",
   agent: "Agentes",
   knowledge: "Base de conhecimento",
+  assistant: "Assistentes conectados",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -63,4 +64,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "agent:arm": "Armar e desarmar gatilhos de agentes",
   "knowledge:read": "Ver bases de conhecimento e documentos",
   "knowledge:manage": "Criar, alterar e apagar bases e documentos",
+  "assistant:connect": "Conectar um assistente de IA à própria conta",
+  "assistant:manage": "Ligar assistentes na organização e gerir as conexões",
 };

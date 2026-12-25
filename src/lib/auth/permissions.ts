@@ -72,6 +72,12 @@ export const statements = {
   agent: ["read", "run", "manage", "arm"],
   /** Base de conhecimento: `read` lê todas as bases; `manage` cria, envia e apaga. */
   knowledge: ["read", "manage"],
+  /**
+   * Assistentes de terceiros pelo MCP (`docs/specs/mcp/spec-autorizacao.md`): `connect` autoriza um
+   * aplicativo em nome próprio; `manage` liga o recurso, aceita o termo e vê todas as conexões.
+   * `manage` é só do owner: reservada. Nenhuma alarga o que a pessoa já alcança.
+   */
+  assistant: ["connect", "manage"],
 } as const;
 
 export type Resource = keyof typeof statements;
@@ -107,6 +113,7 @@ export const tenantRoles = {
     ai_chat: ["use"],
     agent: ["read", "run", "manage", "arm"],
     knowledge: ["read", "manage"],
+    assistant: ["connect"],
   }),
   member: tenantAccessControl.newRole({
     customer: ["read", "create", "update", "invite"],
@@ -117,6 +124,7 @@ export const tenantRoles = {
     ai_chat: ["use"],
     agent: ["read", "run"],
     knowledge: ["read"],
+    assistant: ["connect"],
   }),
 };
 
@@ -149,6 +157,7 @@ export const reservedPermissions: readonly Permission[] = [
   "support:grant",
   "phone:confirm",
   "ai_chat:manage",
+  "assistant:manage",
 ];
 
 export const assignablePermissions = allPermissions.filter(

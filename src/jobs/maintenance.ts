@@ -19,6 +19,7 @@ import { loadSettings } from "@/lib/billing/settings";
 import { getEnv } from "@/lib/env";
 import { pruneAiData } from "@/lib/lgpd/ai-data";
 import { deleteOldExportRecords, pruneExports } from "@/lib/lgpd/export";
+import { pruneConnections } from "@/lib/lgpd/mcp-data";
 
 /** Prazos de retenção. A tabela com a base legal de cada um está em `docs/context/lgpd.md`. */
 export const EMAIL_MESSAGE_RETENTION_DAYS = 180;
@@ -45,7 +46,9 @@ const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * DAY
  * - `ai_usage` com mais de `AI_USAGE_RETENTION_DAYS` (padrão 400); a linha aberta por um processo que
  *   caiu é fechada antes (`AI_INTERRUPTED`), com o custo do pior caso;
  * - conversas com o assistente (`ai_thread` e as mensagens) sem mensagem nova há mais de
- *   `AI_THREAD_RETENTION_DAYS` (padrão 180; 0 desliga).
+ *   `AI_THREAD_RETENTION_DAYS` (padrão 180; 0 desliga);
+ * - conexões de assistentes (MCP): autorização não concluída em 10 minutos, conexão desligada há mais de
+ *   90 dias, concessões vencidas ou órfãs e aplicativo de registro dinâmico sem conexão em 24 h.
  *
  * Faturas (5 anos) e `consent_log` (prova de consentimento) nunca passam por aqui.
  * Idempotente: rodar duas vezes seguidas não apaga nada a mais.
@@ -142,6 +145,7 @@ export async function pruneOldData(now = new Date()) {
     aiUsageClosed: await closeStaleUsage(now),
     aiUsage: await pruneUsage(now),
     aiThreads: await pruneAiData(now),
+    mcpConnections: await pruneConnections(now),
   };
 }
 

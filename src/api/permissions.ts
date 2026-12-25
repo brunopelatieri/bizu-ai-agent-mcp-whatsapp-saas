@@ -3,6 +3,7 @@ import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "@/api/auth";
 import { logError } from "@/api/log";
 import { clientKey } from "@/api/rate-limit";
+import { ASSISTANT_NOT_ALLOWED, currentPrincipal } from "@/lib/auth/principal";
 import {
   type Action,
   isOwner,
@@ -107,6 +108,10 @@ export function refusal(
  * o papel trocado perde o acesso na hora. Falha fechada: sem banco, a rota não abre.
  */
 export const requireTenant = createMiddleware<TenantEnv>(async (c, next) => {
+  // A conexão da plataforma não tem organização e nunca lê dado de uma.
+  const principal = currentPrincipal();
+  if (principal && principal.scope !== "tenant") return c.json(ASSISTANT_NOT_ALLOWED, 403);
+
   const tenantId = c.get("activeOrganizationId");
   let tenant: Membership | null = null;
   let catalog: RoleCatalog = {};

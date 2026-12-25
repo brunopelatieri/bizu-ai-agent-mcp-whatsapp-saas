@@ -6,6 +6,7 @@ import type { DeletionSubjectType } from "@/db/schema/lgpd";
 import { assertManageableUser, loadPortalPerson, sessionsOf } from "@/lib/admin/people";
 import { type AuditAction, audit, auditInTransaction } from "@/lib/audit";
 import { appLink } from "@/lib/auth/links";
+import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { cancelSubscriptionForDeletion } from "@/lib/billing/checkout";
 import { listTenantOwners } from "@/lib/billing/notify";
 import { normalizeEmail } from "@/lib/email/address";
@@ -290,6 +291,12 @@ export async function adminDeleteUser(targetId: string, input: DeleteUserInput, 
             .where(eq(user.id, target.id));
         }
         await tx.delete(session).where(sessionsOf(target.id));
+        // Como no banimento: cancelar a exclusão não devolve os assistentes conectados.
+        await revokeConnectionsInTransaction(
+          tx,
+          { userId: target.id },
+          { reason: "platform", by: actor.id, actorType: "platform", ip: actor.ip },
+        );
         await auditInTransaction(tx, REQUESTED.user, auditEntry(subject, actor, input.mode));
       },
     });

@@ -98,6 +98,9 @@ quem é da equipe: o que a remoção apaga").
 `knowledge:read` (owner, admin e membro) e `knowledge:manage` (owner e admin; atribuível a papel
 personalizado) são da base de conhecimento (`tech/36-conhecimento.md`).
 
+`assistant:connect` (owner, admin e membro) liga um assistente por MCP em nome da própria pessoa;
+`assistant:manage`, **reservada** ao owner, vai cuidar do teto da organização (`tech/31-mcp.md`).
+
 `inbox:read`, `inbox:reply`, `inbox:assign` e `inbox:supervise` são da caixa de entrada
 (`docs/specs/caixa-de-entrada/spec.md`, `tech/30-caixa-de-entrada.md`): owner e admin têm as quatro,
 membro `read` e `reply`; todas atribuíveis a papel personalizado; `supervise` sem `read` não tem

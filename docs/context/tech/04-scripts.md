@@ -17,7 +17,7 @@
 | `npm run db:migrate` | Aplica migrations |
 | `npm run db:push` | Push direto do schema (só dev) |
 | `npm run db:studio` | Abre Drizzle Studio |
-| `npm run check:module-removal -- <id>` | Tira a pasta do módulo (`stripe` e demais provedores de pagamento, `sentry`, `s3`, `whatsapp_cloud`, `whatsapp_qr`, `ai_<provedor>`, `ai_chat`, `agents` ou `knowledge`), roda typecheck e testes e devolve a pasta |
+| `npm run check:module-removal -- <id>` | Tira a pasta do módulo (`stripe` e demais provedores de pagamento, `sentry`, `s3`, `whatsapp_cloud`, `whatsapp_qr`, `ai_<provedor>`, `ai_chat`, `agents`, `knowledge` ou `mcp`), roda typecheck e testes e devolve a pasta |
 | `npm run emoji:sync` | Copia os dados de emoji do pacote `emojibase-data` (dev) para `public/emojibase/pt/` (`scripts/sync-emojibase.mjs`): confere o formato, so grava o que mudou e deixa um `README.txt` com a versao. Rode ao atualizar o pacote e commite o resultado (o build de producao nao instala devDependencies) |
 | `npm run context:budget` | Mede o que os agentes de código carregam do repositório e compara com os tetos de `docs/context/orcamento.json` (`scripts/context-budget.mjs`); só relata |
 | `npm run context:check` | O mesmo relatório, e sai com 1 se um teto em modo `falha` estourar; roda no CI |

@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { logError } from "@/api/log";
 import { postgresRateLimitStore } from "@/api/rate-limit-postgres";
+import { currentPrincipal } from "@/lib/auth/principal";
 
 type Bucket = { count: number; resetAt: number };
 
@@ -42,8 +43,14 @@ function socketAddress(c: Context) {
  * Usa o IP da conexão. Atrás de proxies, defina `TRUSTED_PROXY_HOPS` com a
  * quantidade deles: cada um acrescenta um IP à direita de `X-Forwarded-For`, e o
  * que vem antes disso é controlado pelo cliente.
+ *
+ * Com um principal, a chave é a dele (a conexão ou a pessoa): em processo não há IP, e "unknown"
+ * poria todos os assistentes no mesmo contador.
  */
 export function clientKey(c: Context) {
+  const principal = currentPrincipal();
+  if (principal) return principal.budgetKey;
+
   const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
 
   if (hops > 0) {
@@ -124,6 +131,29 @@ function defaultStore(maxKeys?: number) {
   return process.env.RATE_LIMIT_STORE === "postgres"
     ? postgresRateLimitStore
     : createMemoryStore(maxKeys);
+}
+
+/**
+ * A mesma janela fixa e o mesmo store, para o que não é uma rota (uma chamada de ferramenta dentro de
+ * um pedido). Lança se o store falhar: quem chama recusa.
+ */
+export function createLimiter({
+  name,
+  limit,
+  windowMs,
+}: Pick<RateLimitOptions, "name" | "limit" | "windowMs">) {
+  let store: RateLimitStore | undefined;
+
+  return async function hit(key: string) {
+    store ??= defaultStore();
+    const now = Date.now();
+    const bucket = await store.hit(`${name}:${key}`, windowMs, now);
+
+    return {
+      allowed: bucket.count <= (typeof limit === "function" ? limit() : limit),
+      retryAfter: Math.ceil((bucket.resetAt - now) / 1000),
+    };
+  };
 }
 
 /** Sem o store, não há limite a aplicar: a rota não abre (falha fechada). */

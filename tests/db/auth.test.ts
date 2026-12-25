@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { BetterAuthPlugin } from "better-auth";
 import postgres from "postgres";
 import {
   afterAll,
@@ -12,9 +13,11 @@ import {
 } from "vitest";
 import { api } from "@/api/app";
 import { waitForBackgroundTasks } from "@/lib/auth/background";
+import { getPortalAuth } from "@/lib/auth/portal";
 import { getAuth } from "@/lib/auth/server";
 import { hashToken } from "@/lib/auth/verification-issue";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
+import { getEnv } from "@/lib/env";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { comparableHeaders } from "./tenant-helpers";
 
@@ -997,7 +1000,8 @@ describe("autenticação", () => {
       const auth = getAuth();
       const plugin = Object.values(auth.api).flatMap((endpoint) => {
         const { path } = endpoint as { path?: string };
-        return path?.startsWith("/admin/") ? [path] : [];
+        // As do provedor OAuth têm a própria lista, logo abaixo.
+        return path?.startsWith("/admin/") && !path.startsWith("/admin/oauth2/") ? [path] : [];
       });
 
       expect([...plugin].sort()).toEqual(
@@ -1006,6 +1010,102 @@ describe("autenticação", () => {
       expect(auth.options.disabledPaths).toEqual(
         expect.arrayContaining([...ADMIN_WRITE_PATHS, ...ADMIN_IMPERSONATION_PATHS]),
       );
+    });
+
+    /** Provedor OAuth dos assistentes (MCP). Rota nova da biblioteca reprova aqui até ser classificada. */
+    const PROVIDER_OPEN_PATHS = [
+      "/jwks",
+      "/oauth2/authorize",
+      "/oauth2/token",
+      "/oauth2/revoke",
+      "/.well-known/oauth-authorization-server",
+    ];
+    const PROVIDER_CLOSED_PATHS = [
+      "/.well-known/openid-configuration",
+      "/admin/oauth2/create-client",
+      "/admin/oauth2/resources",
+      "/admin/oauth2/resources/:identifier",
+      "/admin/oauth2/resources/:identifier/clients/:client_id",
+      "/admin/oauth2/update-client",
+      "/oauth2/client/rotate-keys",
+      "/oauth2/client/rotate-secret",
+      "/oauth2/consent",
+      "/oauth2/continue",
+      "/oauth2/create-client",
+      "/oauth2/delete-client",
+      "/oauth2/delete-consent",
+      "/oauth2/end-session",
+      "/oauth2/end-session/confirm",
+      "/oauth2/get-client",
+      "/oauth2/get-clients",
+      "/oauth2/get-consent",
+      "/oauth2/get-consents",
+      "/oauth2/introspect",
+      "/oauth2/public-client",
+      "/oauth2/public-client-prelogin",
+      "/oauth2/register",
+      "/oauth2/update-client",
+      "/oauth2/update-consent",
+      "/oauth2/userinfo",
+      "/token",
+    ];
+    const providerPlugins = () =>
+      (getAuth().options.plugins as BetterAuthPlugin[]).filter(({ id }) =>
+        ["jwt", "mcp", "oauth-provider", "cimd"].includes(id),
+      );
+
+    it.runIf(getEnv().MCP_ENABLED)("toda rota do provedor OAuth está classificada", () => {
+      const paths = providerPlugins().flatMap(({ endpoints }) =>
+        Object.values(endpoints ?? {}).flatMap(({ path }) => (path ? [path] : [])),
+      );
+      expect([...new Set(paths)].sort()).toEqual(
+        [...PROVIDER_OPEN_PATHS, ...PROVIDER_CLOSED_PATHS].sort(),
+      );
+    });
+
+    it.each(PROVIDER_CLOSED_PATHS)(
+      "%s do provedor não existe por HTTP, nem para o proprietário da plataforma",
+      async (path) => {
+        const { cookie } = await platformOwnerAndTarget();
+        const url = `/api/auth${path.replaceAll(/:\w+/g, "x")}`;
+
+        const posts: number[] = [];
+        const json = "application/json";
+        const form = "application/x-www-form-urlencoded";
+        for (const [method, type] of [
+          ["GET", json],
+          ["POST", json],
+          ["POST", form],
+          ["PATCH", json],
+          ["DELETE", json],
+        ] as const) {
+          const direct = await getAuth().handler(
+            new Request(`http://localhost:5173${url}`, {
+              method,
+              headers: {
+                "Content-Type": type,
+                Origin: "http://localhost:5173",
+                Cookie: cookie,
+              },
+              body: method === "GET" ? undefined : type === json ? "{}" : "token=x",
+            }),
+          );
+          // Sem a borda, quem fecha é o gancho da instância.
+          // 415 é o tipo de corpo recusado antes dele: o outro tipo tem de dar 404.
+          expect([404, 405, 415], `${method} ${type} ${path}`).toContain(direct.status);
+          if (method === "POST") posts.push(direct.status);
+        }
+        expect(posts).not.toEqual([415, 415]);
+        expect((await get(url, { cookie })).status).toBe(404);
+        expect((await post(url, {}, { cookie })).status).toBe(404);
+      },
+    );
+
+    it("a instância do portal não tem nenhuma rota do provedor", () => {
+      const paths = Object.values(getPortalAuth().api).map(
+        (endpoint) => (endpoint as { path?: string }).path ?? "",
+      );
+      expect(paths.filter((path) => /oauth2|jwks|well-known|^\/token$/.test(path))).toEqual([]);
     });
 
     it.each(ADMIN_WRITE_PATHS)(

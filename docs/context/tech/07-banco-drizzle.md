@@ -245,6 +245,12 @@ Assistente de chat (migration `0042_assistente_chat`), detalhe em `tech/34-assis
 - `ai_notice_acceptance`: única por escopo, organização, pessoa e versão (`NULLS NOT DISTINCT`), `scopedPolicy()`.
 - As três com `FORCE` e `GRANT` no fim do SQL. Regras em `tech/33-ia-modelos.md`.
 
+## Tabelas de assistentes por MCP (migration `*_mcp_autorizacao`)
+
+`oauth_*` e `jwks` são do provedor do Better Auth, sem `tenant_id` nem RLS, como as demais dele. `mcp_connection` e
+`mcp_tenant_setting` têm `tenant_id`, policy e `FORCE`; a leitura por id do token atravessa organizações só por
+`withPlatformScope`. Detalhe em `tech/31-mcp.md`.
+
 ## Tabelas de agentes (migration `0043_agentes_cadastro`)
 
 `agent`, `agent_version` (imutável por trigger; `scopedPolicy()`), `agent_tenant_setting` e `agent_usage_month`

@@ -620,6 +620,8 @@ describe("personificação", () => {
       ["POST", "/api/auth/two-factor/disable"],
       ["POST", "/api/auth/two-factor/generate-backup-codes"],
       ["POST", "/api/auth/set-password"],
+      // Autorizar um assistente em nome da pessoa deixaria um acesso que sobrevive ao suporte.
+      ["POST", "/api/me/assistants/authorization"],
       ["POST", "/api/auth/delete-user"],
       // Caixa de entrada: a sessão personificada lê, mas não escreve (RF-29).
       ["POST", `/api/inbox/conversations/${anyId}/claim`],

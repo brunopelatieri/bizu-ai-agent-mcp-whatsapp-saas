@@ -1,8 +1,16 @@
 import { getSessionCookie } from "better-auth/cookies";
+import { eq } from "drizzle-orm";
 import { createMiddleware } from "hono/factory";
 import { logError } from "@/api/log";
+import { getDb } from "@/db";
+import { user as userTable } from "@/db/schema";
 import { withImpersonator } from "@/lib/audit";
 import { AUTH_COOKIE_PREFIX } from "@/lib/auth/constants";
+import {
+  ASSISTANT_NOT_ALLOWED,
+  currentPrincipal,
+  type ToolPrincipal,
+} from "@/lib/auth/principal";
 import { getAuth } from "@/lib/auth/server";
 import { impersonationExpired } from "@/lib/auth/sessions";
 import { getEnv } from "@/lib/env";
@@ -59,6 +67,45 @@ export const resolveSession: ResolveSession = async (headers) => {
   };
 };
 
+/** Banido agora: `ban_expires` vazio é para sempre. */
+export const isBanned = (row: { banned: boolean; banExpires: Date | null }) =>
+  row.banned && (!row.banExpires || row.banExpires > new Date());
+
+/**
+ * O usuário em nome de quem o principal age, lido no banco a cada chamada: banir ou excluir a conta
+ * vale na hora. `null`: não existe, está banido, ou o principal é do portal, que tem outra autenticação.
+ * A organização é a do principal, nunca a última que a pessoa abriu.
+ */
+export async function resolvePrincipal(principal: ToolPrincipal): Promise<ResolvedSession | null> {
+  if (principal.scope === "portal" || !principal.userId) return null;
+  if ((principal.scope === "tenant") !== (principal.tenantId !== null)) return null;
+
+  const [row] = await getDb()
+    .select({
+      id: userTable.id,
+      email: userTable.email,
+      name: userTable.name,
+      emailVerified: userTable.emailVerified,
+      role: userTable.role,
+      twoFactorEnabled: userTable.twoFactorEnabled,
+      banned: userTable.banned,
+      banExpires: userTable.banExpires,
+    })
+    .from(userTable)
+    .where(eq(userTable.id, principal.userId));
+  if (!row || isBanned(row)) return null;
+
+  return {
+    user: toAuthUser({ user: row, session: {} }),
+    session: {
+      id: `${principal.via}:${principal.viaId}`,
+      // Não há sessão a vencer: vale por esta chamada.
+      expiresAt: new Date(Date.now() + 60_000),
+    },
+    activeOrganizationId: principal.tenantId,
+  };
+}
+
 /**
  * O telefone da conta vale para esta sessão? `true` segue. Só é chamado com
  * `PHONE_VERIFICATION_REQUIRED=true` e fora da lista do que passa (`src/api/phone-gate.ts`).
@@ -78,6 +125,9 @@ export const defaultPhoneGate: PhoneGate = async (user, activeOrganizationId) =>
  * `EMAIL_NOT_VERIFIED`; 403 `PHONE_UNVERIFIED`. O e-mail vem antes: quem não provou o e-mail não
  * chega a saber nada do telefone, e nem as rotas que confirmam o telefone abrem sem ele.
  * Falha fechada: se o Auth ou o banco estiverem indisponíveis, a rota não abre.
+ *
+ * Com um principal (`runAs`, só em processo), quem responde é ele, e o cookie nem é olhado: as demais
+ * recusas são as mesmas. `Authorization: Bearer` nunca abre rota nenhuma daqui.
  */
 export function createRequireAuth(
   resolve: ResolveSession,
@@ -88,15 +138,17 @@ export function createRequireAuth(
   return createMiddleware<AuthEnv>(async (c, next) => {
     const { headers } = c.req.raw;
 
+    const principal = currentPrincipal();
+
     // Sem cookie não há o que consultar: o Auth e o banco nem são chamados.
-    if (!getSessionCookie(headers, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
+    if (!principal && !getSessionCookie(headers, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
       return c.json({ error: "Autenticação necessária." }, 401);
     }
 
     let resolved: ResolvedSession | null;
 
     try {
-      resolved = await resolve(headers);
+      resolved = principal ? await resolvePrincipal(principal) : await resolve(headers);
     } catch (error) {
       logError("Falha ao validar sessão", error);
       return c.json({ error: "Autenticação indisponível." }, 503);
@@ -157,9 +209,13 @@ export function missingPlatform2fa(user: AuthUser) {
 /**
  * Vem depois de `requireAuth`. Restrinja a `platform_owner` nas rotas que o suporte
  * não pode usar. As rotas `/api/auth/two-factor/*` ficam de fora, e por elas se ativa o 2FA.
+ *
+ * Nega todo principal: assistente nenhum alcança `/api/admin/*`, mesmo agindo pelo proprietário.
  */
 export function requirePlatform(roles: PlatformRole[] = PLATFORM_STAFF) {
   return createMiddleware<AuthEnv>(async (c, next) => {
+    if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
+
     if (!roles.includes(c.get("user").platformRole)) {
       return c.json(
         { error: "Acesso restrito à plataforma.", code: "PLATFORM_FORBIDDEN" },

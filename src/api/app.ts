@@ -26,6 +26,7 @@ import { invitationRoutes } from "@/api/invitations";
 import { knowledgeRoutes } from "@/api/knowledge"; // módulo:knowledge
 import { lgpdRoutes, portalLgpdRoutes } from "@/api/lgpd";
 import { logError } from "@/api/log";
+import { mcpModule } from "@/api/mcp";
 import { meRoutes } from "@/api/me";
 import { profileRoutes } from "@/api/profile";
 import { portalRoutes } from "@/api/portal";
@@ -79,6 +80,9 @@ api.route("/", evolutionWebhooks);
 // Anexo de saída para a Evolution: autorizado pelo token, sem sessão (`src/api/inbox-media-out.ts`).
 api.route("/", inboxMediaOutRoutes);
 api.route("/", cspReportRoutes);
+// Assistentes pelo MCP: módulo opcional. O aplicativo chega dos servidores dele, sem `Origin` e sem
+// cookie, e o `csrfGuard` recusaria (`docs/context/tech/31-mcp.md`).
+if (mcpModule) api.route("/", mcpModule.publicRoutes);
 
 // Depois dos webhooks e do relatório de CSP, que não vêm de uma página do app.
 api.use("/api/*", csrfGuard);
@@ -113,6 +117,7 @@ api.route("/", auditRoutes);
 // Assistente de chat: módulo opcional. Sem a pasta `src/lib/ai-chat/`, não há rota.
 if (aiChatModule) api.route("/", aiChatModule.appRoutes);
 api.route("/", agentRoutes);
+if (mcpModule) api.route("/", mcpModule.appRoutes);
 // Antes de `adminRoutes`: a saída da personificação vem de quem não tem papel de plataforma.
 api.route("/", impersonationRoutes);
 api.route("/", adminChannelEventRoutes);
