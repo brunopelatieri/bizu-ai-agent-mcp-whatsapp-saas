@@ -31,6 +31,8 @@ export default [
   route("redefinir-senha", "routes/auth/reset-password.tsx"),
   route("convite/:id", "routes/auth/invite.tsx"),
   route("2fa", "routes/auth/two-factor.tsx"),
+  // Aceite de um assistente de IA (MCP): o GET só mostra, o botão autoriza.
+  route("autorizar-assistente", "routes/auth/authorize-assistant.tsx"), // módulo:mcp
   // Link de verificação do WhatsApp (bloco T): o token `c.` (ficha de cliente) segue para a
   // página do portal, que tem a sessão do cliente.
   route("verificar-telefone", "routes/auth/verify-phone.tsx"),
@@ -68,6 +70,7 @@ export default [
       route("configuracoes/campos", "routes/app.settings.fields.tsx"),
       route("configuracoes/canais", "routes/app.settings.channels.tsx"),
       route("configuracoes/agentes", "routes/app.settings.agents.tsx"),
+      route("configuracoes/assistentes", "routes/app.settings.assistants.tsx"), // módulo:mcp
       route("configuracoes/privacidade", "routes/app.settings.privacy.tsx"),
       route("configuracoes/suporte", "routes/app.settings.support.tsx"),
       route("configuracoes/ia", "routes/app.settings.ai.tsx"),
@@ -92,6 +95,7 @@ export default [
       route("assinaturas", "routes/admin/subscriptions.tsx"),
       route("webhooks", "routes/admin/webhooks.tsx"),
       route("ia", "routes/admin/ai.tsx"),
+      route("assistentes", "routes/admin/assistants.tsx"), // módulo:mcp
       route("auditoria", "routes/admin/audit.tsx"),
       route("configuracoes", "routes/admin/settings.tsx"),
       route("configuracoes/seguranca", "routes/admin/security.tsx"),

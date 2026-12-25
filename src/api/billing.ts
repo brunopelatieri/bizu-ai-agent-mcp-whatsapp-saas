@@ -30,6 +30,8 @@ import {
   startCheckout,
 } from "@/lib/billing/checkout";
 import { getInvoice, listInvoices } from "@/lib/billing/invoices";
+import { checkLimit } from "@/lib/billing/limits";
+import { getEnv } from "@/lib/env";
 import {
   billingProfileSchema,
   cancelSchema,
@@ -69,6 +71,14 @@ const actorOf = (c: Context<TenantEnv>) => ({
   ip: clientKey(c),
 });
 
+/** Conexões de assistentes em uso, quando o módulo está ligado e o plano dá um número. */
+async function assistantConnectionsUsage(tenantId: string) {
+  if (!getEnv().MCP_ENABLED) return null;
+  const { used, limit } = await checkLimit(tenantId, "mcp_connections");
+
+  return limit === null ? null : { used, limit };
+}
+
 billingRoutes.get("/api/billing/plans", canRead, async (c) =>
   c.json(await listBillingPlans()),
 );
@@ -77,7 +87,11 @@ billingRoutes.get("/api/billing/subscription", canRead, async (c) => {
   const { id } = c.get("tenant");
   const view = await getSubscriptionView(id);
 
-  return c.json({ ...view, invoices: await listInvoices(id, 5) });
+  return c.json({
+    ...view,
+    invoices: await listInvoices(id, 5),
+    assistantConnections: await assistantConnectionsUsage(id),
+  });
 });
 
 billingRoutes.put(

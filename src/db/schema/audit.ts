@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   jsonb,
   pgTable,
@@ -17,6 +19,9 @@ export const auditActorTypes = [
 ] as const;
 export type AuditActorType = (typeof auditActorTypes)[number];
 
+/** Por onde a pessoa agiu sem estar na tela. Espelha `PrincipalVia` (`src/lib/auth/principal.ts`). */
+export const auditVias = ["mcp", "assistant", "agent"] as const;
+
 /**
  * Trilha de auditoria. `tenant_id` nulo marca evento fora de tenant (autenticação),
  * visível só com `withPlatformScope`. `metadata` guarda ids e enums, nunca dado pessoal.
@@ -31,6 +36,10 @@ export const auditLog = pgTable(
     actorType: text("actor_type", { enum: auditActorTypes }).notNull(),
     actorId: uuid("actor_id"),
     impersonatorId: uuid("impersonator_id"),
+    // Ação feita por um assistente ou agente em nome de `actor_id`. `via_id` é a conexão MCP, a
+    // conversa ou o agente: texto, como `target_id`, porque cada origem tem a sua tabela.
+    via: text("via", { enum: auditVias }),
+    viaId: text("via_id"),
     action: text("action").notNull(),
     targetType: text("target_type"),
     targetId: text("target_id"),
@@ -45,5 +54,7 @@ export const auditLog = pgTable(
     index("audit_log_actor_id_idx").on(table.actorId),
     // Evento da plataforma (`tenant_id` nulo) grava e lê dentro de `withPlatformData`.
     scopedPolicy(),
+    check("audit_log_via_check", sql`${table.via} in ('mcp', 'assistant', 'agent')`),
+    check("audit_log_via_pair_check", sql`(${table.via} is null) = (${table.viaId} is null)`),
   ],
 ).enableRLS();

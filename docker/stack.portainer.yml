@@ -61,6 +61,12 @@ x-app-environment: &app-environment
   AI_CHAT_ENABLED: ${AI_CHAT_ENABLED:-false}
   AI_PROVIDERS: ${AI_PROVIDERS:-}
   AI_OPENROUTER_API_KEY: ${AI_OPENROUTER_API_KEY:-}
+  # Assistentes de terceiros pelo MCP: desligado por padrão (docs/guides/mcp-conexao.md).
+  MCP_ENABLED: ${MCP_ENABLED:-false}
+  MCP_ALLOWED_CLIENTS: ${MCP_ALLOWED_CLIENTS:-}
+  MCP_DCR_ORIGINS: ${MCP_DCR_ORIGINS:-}
+  MCP_RATE_PER_MIN: ${MCP_RATE_PER_MIN:-120}
+  MCP_RATE_WRITE_PER_MIN: ${MCP_RATE_WRITE_PER_MIN:-20}
   STORAGE_PROVIDER: local
   STORAGE_LOCAL_DIR: /data/storage
   CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-true}

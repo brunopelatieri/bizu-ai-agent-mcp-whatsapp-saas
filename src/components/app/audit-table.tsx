@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { auditActionLabel } from "@/lib/constants/audit-labels";
+import { auditActionLabel, auditViaLabel } from "@/lib/constants/audit-labels";
 
 export type AuditItem = {
   id: string;
@@ -18,6 +18,9 @@ export type AuditItem = {
   targetType: string | null;
   targetId: string | null;
   createdAt: string;
+  /** Ação feita por um assistente ou agente em nome de quem aparece em "Quem". */
+  via?: string | null;
+  app?: string | null;
   /** Só em `/app/auditoria`: a ação veio do suporte da plataforma. */
   support?: boolean;
   /** Só em `/admin/auditoria`. */
@@ -68,6 +71,11 @@ export function AuditTable({
             {showTenant ? <TableCell>{item.tenantName ?? "–"}</TableCell> : null}
             <TableCell>
               <span title={item.action}>{auditActionLabel(item.action)}</span>
+              {item.via ? (
+                <span className="block text-xs text-muted-foreground">
+                  {auditViaLabel(item.via, item.app)}
+                </span>
+              ) : null}
             </TableCell>
             <TableCell>
               {actorOf(item)}

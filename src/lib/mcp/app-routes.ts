@@ -2,7 +2,6 @@ import { zValidator } from "@hono/zod-validator";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { and, eq } from "drizzle-orm";
 import { type Context, Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import type { AuthEnv } from "@/api/auth";
 import { requireAuth } from "@/api/auth";
 import { authRateLimit, jsonBodyLimit, sameOrigin, validationError } from "@/api/guards";
@@ -30,25 +29,26 @@ import {
   clientOrigin,
   CONSENT_PAGE,
   isDocumentClient,
+  declaredName,
   issuer,
 } from "@/lib/mcp/config";
 import { phoneAllows } from "@/lib/mcp/connections";
-import { withinCeiling } from "@/lib/mcp/sets";
+import { setOptions, termsView } from "@/lib/mcp/management";
+import { noStore, refusePrincipal, whenEnabled } from "@/lib/mcp/route-guards";
+import { allowedSets, withinCeiling } from "@/lib/mcp/sets";
 import { MCP_TERMS_VERSION } from "@/lib/mcp/terms";
 import {
   type AssistantAuthorization,
   assistantAuthorizationSchema,
+  type AssistantRequestView,
+  assistantRequestQuerySchema,
 } from "@/lib/schemas/assistants";
 import { TenantRuleError } from "@/lib/tenant/errors";
-import { findMembership } from "@/lib/tenant/membership";
+import { findMembership, listMemberships } from "@/lib/tenant/membership";
 import { loadRoleCatalog } from "@/lib/tenant/roles";
 
-/** O botão da tela de autorização. A tela, a lista de conexões e a gestão são da fase M1b. */
+/** A tela de autorização: o que ela mostra (`GET`) e o que o botão grava (`POST`). */
 export const appRoutes = new Hono<AuthEnv>();
-
-export const whenEnabled = createMiddleware(async (c, next) =>
-  getEnv().MCP_ENABLED ? next() : c.json({ error: "Não encontrado." }, 404),
-);
 
 /** A mesma para não membro, sem permissão, desligado e sem o recurso no plano: não diz qual. */
 const notAllowed = () =>
@@ -103,9 +103,43 @@ async function requestedApp(query: URLSearchParams) {
     .where(eq(oauthClient.clientId, clientId));
   if (!allowed || !origin || !client || client.disabled) return null;
 
-  // O nome é declarado pelo aplicativo: só para mostrar, em uma linha.
-  const name = (client.name ?? "").replace(/[\p{C}\p{Z}]+/gu, " ").trim().slice(0, 80);
+  const name = declaredName(client.name);
   return { clientId, origin, name: name || new URL(origin).host };
+}
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Onde a pessoa pode conectar agora, com o teto de cada lugar. Quem não passa não aparece, e o motivo
+ * não é informado. O `POST` confere tudo outra vez: esta lista só monta a tela.
+ */
+async function connectableOrganizations(userId: string, twoFactorEnabled: boolean) {
+  const organizations: AssistantRequestView["organizations"] = [];
+
+  for (const membership of await listMemberships(userId)) {
+    const { id, name, status, accessMode, role, require2fa } = membership;
+    if (status !== "active" || accessMode !== "full") continue;
+    if (require2fa && !twoFactorEnabled) continue;
+    if (!permissionsOf(await loadRoleCatalog(id), role).includes("assistant:connect")) continue;
+
+    const [setting] = await withTenant(id, (tx) =>
+      tx.select().from(mcpTenantSetting).where(eq(mcpTenantSetting.tenantId, id)),
+    );
+    if (!setting?.enabled || !(await hasFeature(id, MCP_FEATURE))) continue;
+    if (!(await phoneAllows(userId, id))) continue;
+
+    organizations.push({
+      id,
+      name,
+      ceiling: {
+        write: setting.writeEnabled,
+        delete: setting.deleteEnabled,
+        sets: allowedSets(setting),
+      },
+    });
+  }
+
+  return organizations;
 }
 
 /** Confere tudo de novo na organização **escolhida**, que pode não ser a aberta na sessão. */
@@ -190,6 +224,45 @@ async function grant(c: Context, request: string) {
   });
   return url && URL.canParse(url) && new URL(url).searchParams.has("code") ? url : null;
 }
+
+// Só lê: o pedido assinado não é consumido aqui. Sem `requireTenant`, porque a pessoa ainda está
+// escolhendo a organização. A sessão personificada não vê a lista de organizações de ninguém.
+appRoutes.get(
+  "/api/me/assistants/authorization",
+  whenEnabled,
+  noStore,
+  refusePrincipal,
+  authRateLimit,
+  requireAuth,
+  blockWhileImpersonating,
+  zValidator("query", assistantRequestQuerySchema, validationError),
+  async (c) => {
+    const { request } = c.req.valid("query");
+    if (!(await verifyOAuthQueryParams(request, getEnv().BETTER_AUTH_SECRET))) throw invalidRequest();
+
+    const query = new URLSearchParams(request);
+    const app = await requestedApp(query);
+    const redirect = query.get("redirect_uri") ?? "";
+    if (!app || !URL.canParse(redirect)) throw invalidRequest();
+
+    const { hostname, host } = new URL(redirect);
+    const selfRegistered = !isDocumentClient(app.clientId);
+    const { id, twoFactorEnabled } = c.get("user");
+    const view: AssistantRequestView = {
+      app: {
+        name: app.name,
+        documentHost: selfRegistered ? null : new URL(app.clientId).host,
+        returnHost: host,
+        loopback: LOOPBACK.has(hostname),
+        selfRegistered,
+      },
+      organizations: await connectableOrganizations(id, twoFactorEnabled),
+      sets: setOptions(),
+      terms: termsView(),
+    };
+    return c.json(view);
+  },
+);
 
 appRoutes.post(
   "/api/me/assistants/authorization",

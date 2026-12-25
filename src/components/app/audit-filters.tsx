@@ -5,7 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { AUDIT_ACTION_GROUPS } from "@/lib/constants/audit-labels";
+import { AUDIT_ACTION_GROUPS, auditViaLabel } from "@/lib/constants/audit-labels";
 
 const ALL = "all";
 
@@ -74,6 +74,31 @@ export function AuditActorFilter({
     <FilterSelect
       label="Todas as pessoas"
       options={options}
+      value={value}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Some enquanto ninguém conectou um assistente: não há o que filtrar. */
+export function AuditOriginFilter({
+  apps,
+  value,
+  onChange,
+}: {
+  apps: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  if (apps.length === 0 && !value) return null;
+
+  return (
+    <FilterSelect
+      label="Qualquer origem"
+      options={[
+        { value: "mcp", label: auditViaLabel("mcp") },
+        ...apps.map((app) => ({ value: `app:${app}`, label: auditViaLabel("mcp", app) })),
+      ]}
       value={value}
       onChange={onChange}
     />

@@ -202,6 +202,8 @@ async function auditOf(tx: Tx, actorId: string) {
       targetType: auditLog.targetType,
       targetId: auditLog.targetId,
       metadata: auditLog.metadata,
+      // Se a ação veio de um assistente ou agente em nome da pessoa.
+      via: auditLog.via,
       createdAt: auditLog.createdAt,
     })
     .from(auditLog)

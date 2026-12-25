@@ -33,6 +33,10 @@ export const allowedClient = (clientId: string) =>
 
 export const isDocumentClient = (clientId: string) => /^https?:/i.test(clientId);
 
+/** O nome é declarado pelo aplicativo: para mostrar, em uma linha, sem caractere de controle ou de direção. */
+export const declaredName = (name: string | null | undefined) =>
+  (name ?? "").replace(/[\p{C}\p{Z}]+/gu, " ").trim().slice(0, 80);
+
 /** Registro dinâmico: só com origem de retorno declarada por quem publica. */
 export const dcrEnabled = () => getEnv().MCP_DCR_ORIGINS.length > 0;
 export const allowedDcrRedirect = (redirect: string) =>

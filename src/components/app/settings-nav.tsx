@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 export function SettingsNav() {
   const can = useCan();
   const { agentsModule, ai } = useAuth();
+  const { mcpModule } = useAuth(); // módulo:mcp
 
   const items = [
     { to: "/app/configuracoes", label: "Geral", end: true, show: true },
@@ -16,6 +17,7 @@ export function SettingsNav() {
     { to: "/app/configuracoes/campos", label: "Campos", show: can("custom_field", "manage") },
     { to: "/app/configuracoes/canais", label: "Canais", show: can("channel", "read") },
     { to: "/app/configuracoes/agentes", label: "Agentes", show: agentsModule && can("agent", "read") },
+    { to: "/app/configuracoes/assistentes", label: "Assistentes", show: mcpModule && (can("assistant", "connect") || can("assistant", "manage")) }, // módulo:mcp
     { to: "/app/configuracoes/privacidade", label: "Privacidade", show: true },
     {
       to: "/app/configuracoes/suporte",

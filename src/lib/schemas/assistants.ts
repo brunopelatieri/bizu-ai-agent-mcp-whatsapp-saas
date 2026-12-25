@@ -1,5 +1,21 @@
 import { z } from "zod";
-import { mcpTenantToolSets } from "@/db/schema/mcp";
+import { type McpTenantToolSet, mcpTenantToolSets } from "@/db/schema/mcp";
+import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
+
+/** Contratos das telas de assistentes, compartilhados com o servidor (`docs/context/tech/31-mcp.md`). */
+
+/** As áreas que uma conexão pode alcançar além do conjunto básico. */
+export const ASSISTANT_SET_LABELS: Record<McpTenantToolSet, string> = {
+  clientes: "Clientes",
+  atendimento: "Atendimento",
+  organizacao: "Organização",
+  conhecimento: "Base de conhecimento",
+};
+
+const toolSets = z
+  .array(z.enum(mcpTenantToolSets))
+  .max(mcpTenantToolSets.length)
+  .transform((sets) => [...new Set(sets)]);
 
 /**
  * A resposta da tela de autorização de um assistente (`POST /api/me/assistants/authorization`).
@@ -15,15 +31,110 @@ export const assistantAuthorizationSchema = z.discriminatedUnion("accept", [
     tenantId: z.uuid(),
     writeEnabled: z.boolean(),
     deleteEnabled: z.boolean(),
-    sets: z
-      .array(z.enum(mcpTenantToolSets))
-      .max(mcpTenantToolSets.length)
-      .transform((sets) => [...new Set(sets)]),
+    sets: toolSets,
     termsVersion: z.string().min(1).max(40),
   }),
 ]);
 
 export type AssistantAuthorization = z.infer<typeof assistantAuthorizationSchema>;
+
+/** `PUT /api/assistants/settings`: o estado inteiro do teto da organização. */
+export const assistantSettingsSchema = z.strictObject({
+  enabled: z.boolean(),
+  writeEnabled: z.boolean(),
+  deleteEnabled: z.boolean(),
+  sets: toolSets,
+  personalDataEnabled: z.boolean(),
+  /** A versão do termo que o owner leu e aceita agora. */
+  termsVersion: z.string().min(1).max(40).optional(),
+  /** Senha (e código do 2FA) para ligar, liberar dado de cliente ou o pedido de exclusão. */
+  identity: confirmIdentitySchema.optional(),
+});
+
+export type AssistantSettingsInput = z.infer<typeof assistantSettingsSchema>;
+
+const page = z.coerce.number().int().min(1).max(10_000).default(1);
+
+export const assistantRequestQuerySchema = z.object({ request: z.string().min(1).max(8000) });
+export const assistantConnectionsQuerySchema = z.object({ page });
+export const adminAssistantsQuerySchema = z.object({
+  page,
+  /** Nome da organização. */
+  q: z.string().trim().max(100).optional(),
+});
+
+export const ASSISTANT_PAGE_SIZE = 25;
+
+export type AssistantSetOption = { id: McpTenantToolSet; label: string; personalData: boolean };
+
+export type AssistantTerms = { version: string; title: string; paragraphs: string[] };
+
+/** O que a tela de autorização mostra antes do clique. */
+export type AssistantRequestView = {
+  app: {
+    /** Declarado pelo aplicativo: os hosts abaixo é que foram conferidos. */
+    name: string;
+    /** Nulo no registro automático, que não tem documento. */
+    documentHost: string | null;
+    returnHost: string;
+    /** O retorno é um programa no próprio computador. */
+    loopback: boolean;
+    selfRegistered: boolean;
+  };
+  organizations: {
+    id: string;
+    name: string;
+    ceiling: { write: boolean; delete: boolean; sets: McpTenantToolSet[] };
+  }[];
+  sets: AssistantSetOption[];
+  terms: AssistantTerms;
+};
+
+/** Uma conexão ativa, com o que vale agora (a interseção dela com o teto da organização). */
+export type AssistantConnection = {
+  id: string;
+  appName: string;
+  appHost: string;
+  canWrite: boolean;
+  canRequestDelete: boolean;
+  sets: ("basico" | McpTenantToolSet)[];
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+export type MyAssistants = {
+  /** O endereço que a pessoa cola no aplicativo. */
+  address: string;
+  /** `off`: desligado na organização; `plan`: o plano não inclui. */
+  status: "on" | "off" | "plan";
+  items: AssistantConnection[];
+};
+
+export type AssistantSettingsView = {
+  settings: {
+    enabled: boolean;
+    writeEnabled: boolean;
+    deleteEnabled: boolean;
+    sets: McpTenantToolSet[];
+    personalDataEnabled: boolean;
+    termsVersion: string | null;
+    termsAcceptedAt: string | null;
+  };
+  terms: AssistantTerms;
+  sets: AssistantSetOption[];
+  planAllows: boolean;
+};
+
+export type AssistantPage<T> = { items: T[]; total: number; page: number; pageSize: number };
+
+export type TeamAssistantConnection = AssistantConnection & { personName: string };
+
+export type AdminAssistantsView = AssistantPage<
+  TeamAssistantConnection & { tenantId: string; tenantName: string }
+> & {
+  installation: { allowedClients: string[]; dcrOrigins: string[] };
+  apps: { name: string; host: string; disabled: boolean }[];
+};
 
 export const ACTIVITY_PAGE_SIZE = 25;
 export const activityPeriods = ["7", "30", "90"] as const;

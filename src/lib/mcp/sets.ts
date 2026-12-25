@@ -11,7 +11,8 @@ export const PERSONAL_DATA_SETS: readonly McpTenantToolSet[] = [
 type Access = { writeEnabled: boolean; deleteEnabled: boolean; sets: string[] };
 type Ceiling = Access & { personalDataEnabled: boolean };
 
-const allowedSets = (ceiling: Ceiling) =>
+/** As áreas que o teto deixa marcar. */
+export const allowedSets = (ceiling: Ceiling) =>
   (ceiling.sets as McpTenantToolSet[]).filter(
     (set) => ceiling.personalDataEnabled || !PERSONAL_DATA_SETS.includes(set),
   );

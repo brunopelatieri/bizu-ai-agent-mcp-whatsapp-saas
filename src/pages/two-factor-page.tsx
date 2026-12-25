@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   AuthShell,
   AuthSpinner,
@@ -9,11 +9,12 @@ import {
   authLinkClassName,
   authSubmitClassName,
 } from "@/components/auth/auth-shell";
+import { GoTo } from "@/components/auth/go-to";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient, toAuthActionError } from "@/lib/auth/client";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { needsPageLoad, safeNextPath } from "@/lib/auth/next-path";
 import { backupCodeSchema, totpCodeSchema } from "@/lib/schemas/security";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -32,7 +33,7 @@ export function TwoFactorPage() {
   const [pending, setPending] = useState(false);
 
   if (loading) return <AuthSpinner />;
-  if (user) return <Navigate to={nextPath} replace />;
+  if (user) return <GoTo to={nextPath} />;
 
   const schema = method === "totp" ? totpCodeSchema : backupCodeSchema;
   const parsed = schema.safeParse({ code, trustDevice });
@@ -63,6 +64,7 @@ export function TwoFactorPage() {
     }
 
     await refresh();
+    if (needsPageLoad(nextPath)) return window.location.replace(nextPath);
     navigate(nextPath, { replace: true });
   }
 

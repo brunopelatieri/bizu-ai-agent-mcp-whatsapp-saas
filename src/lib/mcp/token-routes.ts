@@ -16,6 +16,7 @@ import {
   findRefresh,
   tokenHash,
 } from "@/lib/mcp/connections";
+import { notifyConnected } from "@/lib/mcp/notify";
 import { issuedConnection } from "@/lib/mcp/token";
 
 /**
@@ -160,7 +161,9 @@ async function exchangeCode(c: Context, body: string, code: string) {
     if (!active) await dropGrants(connectionId);
   }
 
-  return active ? response : invalidGrant();
+  if (!active) return invalidGrant();
+  await notifyConnected(connectionId);
+  return response;
 }
 
 export async function tokenRoute(c: Context) {

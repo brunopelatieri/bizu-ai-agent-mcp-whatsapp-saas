@@ -29,7 +29,7 @@ import type {
 import { useAuth } from "@/providers/auth-provider";
 
 /**
- * "Atividade dos assistentes", pronta para entrar em `/app/configuracoes/assistentes`. Só o owner vê
+ * "Atividade dos assistentes", na seção do owner em `/app/configuracoes/assistentes`. Só o owner vê
  * (`assistant:manage`); o servidor confere de novo.
  */
 

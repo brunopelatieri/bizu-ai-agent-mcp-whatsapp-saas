@@ -177,6 +177,7 @@ async function execute(
         ? { type: "portal_user", id: principal.portal.portalUserId }
         : { id: principal.userId },
       tenantId: principal.tenantId,
+      origin: { via: principal.via, viaId: principal.viaId },
       metadata: { tool: tool.name, via: principal.via, viaId: principal.viaId, routes: written },
     });
   }

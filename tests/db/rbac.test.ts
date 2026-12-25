@@ -174,6 +174,13 @@ const endpoints = [
   // Só o proprietário (`requireOwner`): usa uma permissão reservada a ele como régua.
   ["PUT", "/api/agents/settings", "organization:delete"],
   ["POST", "/api/agents/settings/disable", "organization:delete"],
+  // Assistentes pelo MCP (`MCP_ENABLED`); de quem é cada conexão está em `mcp-management.test.ts`.
+  ["GET", "/api/me/assistants/connections", "assistant:connect"],
+  ["DELETE", `/api/me/assistants/connections/${anyId}`, "assistant:connect"],
+  ["GET", "/api/assistants/settings", "assistant:manage"],
+  ["PUT", "/api/assistants/settings", "assistant:manage"],
+  ["GET", "/api/assistants/connections", "assistant:manage"],
+  ["DELETE", `/api/assistants/connections/${anyId}`, "assistant:manage"],
 ] as const;
 
 const catalog = { ...staticRoleCatalog, [CUSTOM_ROLE]: CUSTOM_PERMISSIONS };

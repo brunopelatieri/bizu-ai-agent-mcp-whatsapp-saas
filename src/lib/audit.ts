@@ -4,6 +4,7 @@ import { logError } from "@/api/log";
 import { auditLog } from "@/db/schema";
 import type { AuditActorType } from "@/db/schema/audit";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
+import { currentPrincipal, type PrincipalVia } from "@/lib/auth/principal";
 import { getEnv } from "@/lib/env";
 
 export type AuditAction =
@@ -180,6 +181,8 @@ export type AuditAction =
   | "knowledge.document_retried"
   | "knowledge.pii_confirmed"
   // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
+  | "mcp.setting_updated"
+  | "mcp.terms_accepted"
   | "mcp.connection_authorized"
   | "mcp.connection_revoked"
   // Ferramenta de assistente que escreveu por uma rota que não audita (`src/lib/tools/registry.ts`):
@@ -196,6 +199,11 @@ export type AuditEntry = {
   /** Só ids e enums: nunca e-mail, nome ou texto livre. */
   metadata?: Record<string, string | number | boolean | null>;
   ip?: string | null;
+  /**
+   * Só para o que um assistente fez e é gravado **fora** de `runAs` (o `tool.write_executed`).
+   * Dentro dele o principal vence: nenhuma rota escolhe a própria origem.
+   */
+  origin?: { via: PrincipalVia; viaId: string };
 };
 
 /** O IP nunca é gravado em claro. Sem `AUDIT_SALT`, o hash seria reversível por tabela. */
@@ -226,12 +234,16 @@ export async function countAuditRows<T>(fn: () => Promise<T>) {
 
 function toRow(action: AuditAction, entry: AuditEntry) {
   const ip = entry.ip && entry.ip !== "unknown" ? entry.ip : null;
+  // Lido do principal, sem a rota precisar lembrar; a entrada só vale onde não há principal.
+  const origin = currentPrincipal() ?? entry.origin;
 
   return {
     tenantId: entry.tenantId ?? null,
     actorType: entry.actor.type ?? ("user" as const),
     actorId: entry.actor.id,
     impersonatorId: entry.impersonatorId ?? impersonator.getStore(),
+    via: origin?.via,
+    viaId: origin?.viaId,
     action,
     targetType: entry.target?.type,
     targetId: entry.target?.id,

@@ -49,6 +49,8 @@ export type MeResponse = {
   agents?: true;
   /** Só com a base de conhecimento ligada no servidor. O plano diz se a organização a tem. */
   knowledge?: boolean;
+  /** Módulos opcionais ligados nesta instalação: a tela mostra ou esconde o menu deles. */
+  modules: { mcp: boolean };
   /** Falta 2FA para seguir: a API responde 403 até a pessoa configurar. */
   security: { tenantRequires2fa: boolean; platformRequires2fa: boolean };
   /** Documentos legais com versão nova a aceitar. Vazio: nada pendente (ou sessão de suporte). */

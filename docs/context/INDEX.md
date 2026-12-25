@@ -14,7 +14,7 @@ Procura por nome (função, tabela, variável): Grep em `docs/context/`.
 | Retenção e limpeza de mensagens (bloco R), favoritas | `tech/30-caixa-de-entrada.md`, `docs/specs/pre-producao/spec.md` ("Bloco R") |
 | Fase atual da transformação em SaaS | `status.md`, `docs/specs/saas-foundation/spec-plano.md` |
 | Programa WhatsApp CRM: fases, decisões transversais e modelo recomendado | `docs/specs/whatsapp-crm/plano.md` e a SPEC da feature tocada |
-| MCP: autorização OAuth, conexão, token, principal, `/api/mcp` | `tech/31-mcp.md`; spec: `docs/specs/mcp/spec.md` (índice) |
+| MCP: autorização OAuth, conexão, token, principal, `/api/mcp`, telas de assistentes | `tech/31-mcp.md`; spec: `docs/specs/mcp/spec.md` (índice) |
 | Ferramentas dos assistentes (MCP, chat, agentes): definir, executar, registrar, lista negra | `tech/37-ferramentas.md`; passo a passo: `receitas.md` |
 | Camada de modelo de IA: provedor, catálogo, chave, custo, cota, tetos | `tech/33-ia-modelos.md` |
 | Agentes: cadastro, versões, publicação, teto da organização, permissões, limites | `tech/35-agentes.md` |

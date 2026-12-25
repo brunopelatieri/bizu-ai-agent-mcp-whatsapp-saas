@@ -153,6 +153,14 @@ acontecer em outro aparelho, e assim o convite não se perde.
 `auditInTransaction(tx, ...)` grava dentro de `withTenant`, e a falha desfaz a mudança.
 `metadata` só leva ids e enums. O IP vira `sha256(ip + AUDIT_SALT)`.
 
+**Origem da ação:** `via` (`mcp`, `assistant` ou `agent`) e `via_id` (conexão, conversa ou execução)
+são preenchidos sozinhos a partir do principal de ferramenta (`currentPrincipal()`); os dois juntos ou
+nenhum (`check` no banco). O `tool.write_executed` é gravado fora do principal e passa a origem em
+`AuditEntry.origin`; com principal, ele vence a entrada. A tela mostra "via assistente" ou "via agente" e, no MCP, o nome do
+aplicativo, lido de `mcp_connection` da mesma organização (some quando a conexão revogada é podada).
+`GET /api/audit` e o do admin filtram por `via` e `app`. Eventos do MCP: `mcp.terms_accepted`,
+`mcp.setting_updated`, `mcp.connection_authorized|revoked`.
+
 Eventos: `auth.email_verified`, `auth.password_reset`, `tenant.created`, `tenant.updated`,
 `member.invited`, `member.invitation_canceled`, `member.joined`, `member.role_changed`,
 `member.removed`, `role.created`, `role.updated`, `role.deleted`, `customer.created`,

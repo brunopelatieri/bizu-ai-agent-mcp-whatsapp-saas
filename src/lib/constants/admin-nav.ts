@@ -1,4 +1,5 @@
 import {
+  Bot, // módulo:mcp
   Building2,
   CreditCard,
   LayoutDashboard,
@@ -31,16 +32,21 @@ export const adminMainNav: AppNavItem[] = [
 
 export const adminBottomNav: AppNavItem[] = [
   { href: AI_PATH, label: "IA", icon: Sparkles },
+  { href: "/admin/assistentes", label: "Assistentes", icon: Bot }, // módulo:mcp
   { href: "/admin/configuracoes/canais", label: "Canais", icon: MessageCircle },
   { href: "/admin/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
   { href: "/admin/configuracoes", label: "Configurações", icon: Settings, end: true },
 ];
 
-/** O menu com o módulo de IA ligado ou não (`ai` de `/api/me`). A API responde 404 por conta própria. */
-export const adminNav = (ai: boolean) => ({
-  main: adminMainNav,
-  bottom: ai ? adminBottomNav : adminBottomNav.filter(({ href }) => href !== AI_PATH),
-});
+/** O menu com os módulos ligados ou não (`/api/me`). A API responde 404 por conta própria. */
+export const adminNav = (ai: boolean, mcp = false) => {
+  const hidden = [!ai && AI_PATH, !mcp && "/admin/assistentes"];
+
+  return {
+    main: adminMainNav,
+    bottom: adminBottomNav.filter(({ href }) => !hidden.includes(href)),
+  };
+};
 
 const adminTitles: Record<string, string> = {
   "/admin": "Visão geral",
@@ -52,6 +58,7 @@ const adminTitles: Record<string, string> = {
   "/admin/webhooks": "Webhooks",
   "/admin/auditoria": "Auditoria",
   [AI_PATH]: "IA",
+  "/admin/assistentes": "Assistentes", // módulo:mcp
   "/admin/perfil": "Perfil",
   "/admin/configuracoes": "Configurações da plataforma",
   "/admin/configuracoes/seguranca": "Segurança",

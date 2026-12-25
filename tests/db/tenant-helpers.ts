@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect } from "vitest";
 import { api } from "@/api/app";
+import { TERMS_VERSION } from "@/lib/legal/versions";
 
 /** Cenários de tenant pela API, com Postgres real. Cada chamada usa um IP próprio. */
 
@@ -114,7 +115,7 @@ export async function createUser(
       password: PASSWORD,
       phone: "11987654321",
       acceptTerms: true,
-      termsVersion: "2026-12",
+      termsVersion: TERMS_VERSION,
     },
   });
   expect(signUp.status).toBe(200);

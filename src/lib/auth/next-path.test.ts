@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { needsPageLoad, safeNextPath } from "@/lib/auth/next-path";
 
 describe("safeNextPath", () => {
   it("mantém caminhos internos, com query", () => {
@@ -21,5 +21,14 @@ describe("safeNextPath", () => {
     "/\n/evil.example",
   ])("cai no padrão com %s", (next) => {
     expect(safeNextPath(next)).toBe("/app");
+  });
+});
+
+describe("needsPageLoad", () => {
+  it("só o pedido de autorização sai do roteador", () => {
+    expect(needsPageLoad("/api/auth/oauth2/authorize?client_id=x")).toBe(true);
+    for (const path of ["/app", "/api/me/export", "/api/auth/oauth2/authorized", "/login"]) {
+      expect(needsPageLoad(path)).toBe(false);
+    }
   });
 });

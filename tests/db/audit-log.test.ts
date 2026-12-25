@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { audit } from "@/lib/audit";
+import { runAs } from "@/lib/auth/principal";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { makePlatformUser } from "./billing-helpers";
@@ -22,6 +24,8 @@ type AuditPage = {
     support?: boolean;
     tenantName?: string;
     impersonatorId?: string;
+    via?: string | null;
+    app?: string | null;
   }>;
   total: number;
 };
@@ -170,6 +174,31 @@ describe("leitura da auditoria", () => {
     );
 
     expect(items.length).toBeGreaterThan(0);
+  });
+
+  it("guarda a origem de assistente e de agente, sem nome de aplicativo", async () => {
+    for (const via of ["assistant", "agent"] as const) {
+      await runAs(
+        {
+          via,
+          viaId: `${via}-de-teste`,
+          budgetKey: via,
+          userId: tenantOwner.id,
+          scope: "tenant",
+          tenantId,
+        },
+        () =>
+          audit("knowledge.base_created", {
+            actor: { id: tenantOwner.id },
+            tenantId,
+          }),
+      );
+    }
+
+    const { items } = await page("/api/audit?via=agent", tenantOwner.cookie);
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ via: "agent", app: null, actorId: tenantOwner.id });
   });
 
   it("o suporte lê; quem é só de tenant não", async () => {

@@ -62,13 +62,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - `/api/mcp` passa a listar e chamar seis consultas (contexto da conexão, plano e uso, equipe, etiquetas, campos
     adicionais e números de WhatsApp), pela mesma cadeia de permissões da tela. Nenhuma escreve.
   - Tabela `tool_call`: uma linha por chamada, sem argumento nem resultado, podada em `TOOL_CALL_RETENTION_DAYS` (90).
-  - `GET /api/assistants/activity` (só o proprietário) e o componente "Atividade dos assistentes", que entra na tela da M1b.
+  - `GET /api/assistants/activity` (só o proprietário) e o componente "Atividade dos assistentes", em `/app/configuracoes/assistentes`.
   - Ação de auditoria `tool.write_executed`, para a escrita por ferramenta que a rota não auditou (nenhuma existe ainda).
   - **Migração:** `npm run db:migrate` (`*_nucleo_ferramentas`). Rota nova que grava reprova
     `src/lib/tools/blocked-routes.test.ts` até ser classificada, também em projeto derivado.
 - **Autorização de assistentes por MCP (fase M1a de `docs/specs/mcp/`)**, módulo opcional e desligado (`MCP_ENABLED`).
   - Provedor OAuth 2.1 na instância da equipe, conexão por pessoa, organização e aplicativo, e `/api/mcp` com uma
-    ferramenta, `contexto_da_conexao`. Ainda não há telas: elas vêm na M1b. ChatGPT e Grok reais seguem sem prova.
+    ferramenta, `contexto_da_conexao`. As telas são da M1b, abaixo. ChatGPT e Grok reais seguem sem prova.
   - `requireAuth` reconhece o principal de ferramenta (`src/lib/auth/principal.ts`), que só existe em processo. Permissões
     `assistant:connect` e `assistant:manage`, feature `mcp` e limite `mcp_connections`.
   - Trocar a senha, sair da equipe, ser banido ou excluir a conta revoga as conexões. LGPD e retenção de 90 dias incluídas.
@@ -76,6 +76,15 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - **Migração:** `npm install`, `npm run db:migrate` (migration `mcp_autorizacao`) e `npm run db:seed` para os planos de exemplo
     ganharem a feature `mcp`. Projeto com planos próprios inclui a feature e o limite `mcp_connections` pelo `/admin`. Projeto que
     usa plugin próprio do Better Auth confere o schema dele contra a `1.7.32`. Detalhe em `docs/context/tech/31-mcp.md`.
+
+- **Telas e gestão das conexões de assistentes (fase M1b de `docs/specs/mcp/`).**
+  - `/autorizar-assistente`, `/app/configuracoes/assistentes` e `/admin/assistentes`; e-mail `assistant-connected`;
+    guia `docs/guides/mcp-conexao.md`; uso de `mcp_connections` em `/app/assinatura`.
+  - Auditoria com `via` e `via_id` e o filtro por origem. `/api/me` devolve `modules.mcp`.
+  - Sem sessão, o `authorize` leva ao login por `next`, e a pessoa volta ao pedido depois do 2FA.
+  - A política de privacidade cita os assistentes: `LEGAL_VERSIONS` `2027-01` pede **novo aceite de todos**.
+  - **Migração:** `npm run db:migrate` (migration `mcp_audit_via`). Deploy por stack: as variáveis `MCP_*` entraram em
+    `x-app-environment`; atualize o arquivo da stack.
 
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade

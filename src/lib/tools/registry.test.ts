@@ -424,6 +424,8 @@ describe("runTool", () => {
         {
           action: "tool.write_executed",
           metadata: { tool: "criar_coisa", via: "mcp", viaId: expect.any(String), routes: 1 },
+          // A linha é gravada fora de `runAs`: a origem das colunas vai na entrada.
+          origin: { via: "mcp", viaId: expect.any(String) },
         },
       ]);
     });

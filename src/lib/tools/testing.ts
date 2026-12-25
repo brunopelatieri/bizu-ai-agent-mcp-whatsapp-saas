@@ -57,7 +57,7 @@ export async function runForTest(
 ) {
   const calls: FakeCall[] = [];
   const records: ToolCallRecord[] = [];
-  const audits: { action: string; metadata: unknown }[] = [];
+  const audits: { action: string; metadata: unknown; origin?: unknown }[] = [];
 
   const outcome = await runTool(
     tool,
@@ -67,7 +67,8 @@ export async function runForTest(
       timeoutMs,
       origin: "http://localhost",
       record: async (record) => void records.push(record),
-      audit: async (action, entry) => void audits.push({ action, metadata: entry.metadata }),
+      audit: async (action, entry) =>
+        void audits.push({ action, metadata: entry.metadata, origin: entry.origin }),
       fetch: async (request) => {
         onRequest?.(request);
         const url = new URL(request.url);
