@@ -5,6 +5,7 @@ import { withTenant } from "@/db/rls";
 import { aiMessage, aiUsage } from "@/db/schema";
 import { providerError } from "@/lib/ai/testing";
 import { monthlyMessagesUsed } from "@/lib/ai/usage-store";
+import type { AiChatConfig } from "@/lib/schemas/ai-chat";
 import {
   acceptNotice,
   type ChatTenant,
@@ -24,7 +25,7 @@ import {
   threadOf,
 } from "./ai-chat-helpers";
 import { asPlatform } from "./billing-helpers";
-import { currentDefaultModel, removeTenants, tenantWithLimit } from "./ai-helpers";
+import { currentDefaultModel, overrideEnv, removeTenants, tenantWithLimit } from "./ai-helpers";
 import { createTenantRow } from "./channels-helpers";
 import { addMember, call, connectOwner, signIn } from "./tenant-helpers";
 
@@ -599,6 +600,33 @@ describe("limites da rota", () => {
     await setThread(id, { agent_id: agentId });
     expect((await threadOf(team.member.cookie, id)).thread.writable).toBe(false);
     expect(await codeOf(await send(team.member.cookie, id))).toBe("AI_AGENT_UNAVAILABLE");
+  });
+
+  it("modelo sem preço ou de provedor sem chave não é oferecido nem aceito", async () => {
+    script([{ text: "oi" }]);
+    const unpriced = await insertModel({ label: "Sem preço", inputUsdPerMtok: null });
+    const id = randomUUID();
+    await chunksOf(await send(team.member.cookie, id));
+    await settledThread(team.member.cookie, id);
+
+    const offered = async () => {
+      const response = await call("GET", "/api/ai/config", { cookie: team.member.cookie });
+      return ((await response.json()) as AiChatConfig).models.map((model) => model.id);
+    };
+    expect(await offered()).not.toContain(unpriced.id);
+    expect((await offered()).length).toBeGreaterThan(0);
+    const chosen = await call("PATCH", `/api/ai/threads/${id}`, {
+      cookie: team.member.cookie,
+      body: { modelId: unpriced.id },
+    });
+    expect(await codeOf(chosen)).toBe("AI_MODEL_UNAVAILABLE");
+
+    const restore = overrideEnv({ AI_OPENROUTER_API_KEY: undefined });
+    try {
+      expect(await offered()).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 
   it("modelo escolhido na conversa é o que roda, só se a organização permite", async () => {

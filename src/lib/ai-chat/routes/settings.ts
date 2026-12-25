@@ -15,6 +15,7 @@ import {
   readSettings,
   saveSettings,
   selectableModels,
+  termsRequired,
 } from "@/lib/ai-chat/settings-store";
 import { ownerTerms, TERMS_VERSION } from "@/lib/ai-chat/terms";
 import { AiError } from "@/lib/ai/errors";
@@ -96,9 +97,7 @@ settingsRoutes.put(
     const turningOn = changes.enabled === true && !isOn(current);
 
     if (!(await hasFeature(id, AI_CHAT_FEATURE))) throw new AiError("AI_DISABLED");
-    if (turningOn && acceptTerms !== TERMS_VERSION) {
-      throw new TenantRuleError(409, "AI_TERMS_REQUIRED", "Leia e aceite o termo para ligar.");
-    }
+    if (turningOn && acceptTerms !== TERMS_VERSION) throw termsRequired();
     if (turningOn) {
       if (!identity) {
         throw new TenantRuleError(400, "IDENTITY_REQUIRED", "Informe sua senha para ligar.");

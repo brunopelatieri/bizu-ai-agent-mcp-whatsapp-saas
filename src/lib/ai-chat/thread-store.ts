@@ -44,7 +44,8 @@ export const staleTurn = () =>
 const liveTurn = () =>
   sql<boolean>`(${aiThread.activeTurnId} is not null and not (${staleTurn()}))`;
 
-const itemColumns = {
+/** Função: `liveTurn` lê o ambiente, que só existe na hora da requisição. */
+const itemColumns = () => ({
   id: aiThread.id,
   title: aiThread.title,
   status: aiThread.status,
@@ -52,7 +53,7 @@ const itemColumns = {
   messageCount: aiThread.messageCount,
   lastMessageAt: aiThread.lastMessageAt,
   activeTurn: liveTurn(),
-};
+});
 
 const toItem = ({
   lastMessageAt,
@@ -79,7 +80,7 @@ export async function listThreads(owner: ThreadOwner, query: AiThreadsQuery) {
     }
 
     const rows = await tx
-      .select({ ...itemColumns, cursorAt: cursorTime(aiThread.lastMessageAt) })
+      .select({ ...itemColumns(), cursorAt: cursorTime(aiThread.lastMessageAt) })
       .from(aiThread)
       .where(and(...filters))
       .orderBy(desc(aiThread.lastMessageAt), desc(aiThread.id))
@@ -109,7 +110,7 @@ export async function findThread(owner: ThreadOwner, id: string): Promise<AiThre
 export async function readThread(owner: ThreadOwner, id: string, before?: number) {
   return withTenant(owner.tenantId, async (tx) => {
     const [thread] = await tx
-      .select({ ...itemColumns, agentId: aiThread.agentId })
+      .select({ ...itemColumns(), agentId: aiThread.agentId })
       .from(aiThread)
       .where(ownedBy(owner, id));
     if (!thread) throw notFound(THREAD_NOT_FOUND);
@@ -135,7 +136,7 @@ export async function readThread(owner: ThreadOwner, id: string, before?: number
 
 export async function updateThread(owner: ThreadOwner, id: string, changes: UpdateAiThread) {
   const [row] = await withTenant(owner.tenantId, (tx) =>
-    tx.update(aiThread).set(changes).where(ownedBy(owner, id)).returning(itemColumns),
+    tx.update(aiThread).set(changes).where(ownedBy(owner, id)).returning(itemColumns()),
   );
   if (!row) throw notFound(THREAD_NOT_FOUND);
 

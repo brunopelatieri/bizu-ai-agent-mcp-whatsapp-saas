@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { disableChat, saveSettings } from "@/lib/ai-chat/settings-store";
 import type { MeResponse } from "@/lib/auth/types";
 import {
   acceptNotice,
@@ -153,6 +154,18 @@ describe("ligar e desligar", () => {
       "ai.terms_accepted",
     ]);
     expect(JSON.stringify(audit)).not.toContain("INSTRUCAO");
+  });
+
+  it("sem aceite, `enabled` não religa o que outra sessão desligou depois da conferência da rota", async () => {
+    const { id, user } = await newTenant();
+    await enableChat(user.cookie);
+    const actor = { actor: { id: user.id } };
+    const again = () => saveSettings(id, { enabled: true }, actor, { termsAccepted: false });
+
+    await expect(again()).resolves.toMatchObject({ enabled: true });
+    await disableChat(id, actor);
+    await expect(again()).rejects.toMatchObject({ code: "AI_TERMS_REQUIRED" });
+    expect((await settingsOf(user.cookie)).enabled).toBe(false);
   });
 
   it("termo novo desliga até novo aceite", async () => {

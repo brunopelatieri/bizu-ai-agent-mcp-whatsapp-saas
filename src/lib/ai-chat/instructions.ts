@@ -18,8 +18,12 @@ export type InstructionsInput = {
 
 const TAG = "instrucoes_da_organizacao";
 
-/** O texto do owner não fecha a própria delimitação para se passar por regra da plataforma. */
-const insideTag = (text: string) => text.replaceAll(new RegExp(`<\\s*/?\\s*${TAG}[^>]*>`, "gi"), "");
+/**
+ * O texto do owner não fecha a própria delimitação para se passar por regra da plataforma. Troca em vez
+ * de apagar: apagada, uma marca dentro de outra deixaria a de fora inteira.
+ */
+const insideTag = (text: string) =>
+  text.replaceAll(new RegExp(`<\\s*/?\\s*${TAG}[^>]*>`, "gi"), "[marca removida]");
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 

@@ -5,8 +5,10 @@ import type { AiTenantSettingRow } from "@/db/schema/ai";
 import { NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
 import { listCatalog } from "@/lib/ai/catalog";
 import { AiError } from "@/lib/ai/errors";
+import { platformKey } from "@/lib/ai/keys";
 import { findAiProvider } from "@/lib/ai/registry";
 import type { TenantModelPreferences } from "@/lib/ai/resolve";
+import { hasPrice } from "@/lib/ai/usage";
 import { type AuditEntry, auditInTransaction, hashIp } from "@/lib/audit";
 import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
@@ -74,11 +76,15 @@ export async function modelPreferences(tenantId: string): Promise<TenantModelPre
   return { defaultModelId, portalModelId, allowModelChoice: modelChoiceEnabled };
 }
 
-/** Os modelos do catálogo que rodam na equipe: ligados e de provedor registrado. */
+/**
+ * Os modelos do catálogo que rodam na equipe: ligados, de provedor registrado e com chave, e com preço.
+ * São as condições de `resolveModel` com a chave da plataforma, a única até a fase AC7.
+ */
 export async function selectableModels() {
-  return (await listCatalog()).filter(
-    (model) => model.enabled && findAiProvider(model.provider) !== null,
-  );
+  return (await listCatalog()).filter((model) => {
+    const provider = model.enabled ? findAiProvider(model.provider) : null;
+    return provider !== null && platformKey(provider) !== null && hasPrice(model);
+  });
 }
 
 export async function assertSelectable(modelId: string) {
@@ -87,13 +93,17 @@ export async function assertSelectable(modelId: string) {
   }
 }
 
+export const termsRequired = () =>
+  new TenantRuleError(409, "AI_TERMS_REQUIRED", "Leia e aceite o termo para ligar.");
+
 type Actor = { actor: { id: string }; ip?: string };
 
 export type SettingsChanges = Omit<UpdateAiSettings, "identity" | "acceptTerms">;
 
 /**
- * Grava só os campos recebidos. `acceptTerms` já foi conferido com a versão vigente. A linha é travada:
- * o "ligar" confere o estado que vai mudar.
+ * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade. Sem
+ * isso, `enabled: true` só passa se o chat **ainda** está ligado, conferido com a linha travada: outra
+ * sessão pode tê-lo desligado depois da leitura da rota.
  */
 export async function saveSettings(
   tenantId: string,
@@ -103,6 +113,14 @@ export async function saveSettings(
 ): Promise<AiSettingRow> {
   return withTenant(tenantId, async (tx) => {
     await tx.insert(aiTenantSetting).values({ tenantId }).onConflictDoNothing();
+    if (changes.enabled && !termsAccepted) {
+      const [current] = await tx
+        .select()
+        .from(aiTenantSetting)
+        .where(eq(aiTenantSetting.tenantId, tenantId))
+        .for("update");
+      if (!current || !isOn(current)) throw termsRequired();
+    }
     await tx
       .update(aiTenantSetting)
       .set({
