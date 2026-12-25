@@ -1,15 +1,15 @@
 # MCP: autorização dos assistentes
 
-- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal e `/api/mcp`. As ferramentas são da M2 em diante
+- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal, `/api/mcp`, telas e rotas de gestão. As ferramentas são da M2 em diante
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
-- **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`
+- **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fase M1a)
+## Estado atual (fases M1a e M1b)
 
-Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto
-no servidor: descoberta, autorização, troca e renovação do token, revogação, principal nas guardas e
-`/api/mcp` com **uma** ferramenta, `contexto_da_conexao`. **Ainda não há tela**: sem a M1b ninguém liga
-a organização nem aprova uma conexão pelo navegador. Quem testar antes grava `mcp_tenant_setting` à mão.
+Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
+descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com
+**uma** ferramenta (`contexto_da_conexao`), as telas, o e-mail de conexão, a auditoria "via assistente"
+e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
 pela spec e testados só com clientes simulados. Se um falhar, a autenticação não é afrouxada sem decisão
@@ -20,7 +20,9 @@ do proprietário.
 | Descoberta do módulo | `src/lib/auth/mcp-module.ts`, `src/api/mcp.ts` | `import.meta.glob`: apagar a pasta basta. São duas entradas (`auth.ts` e `index.ts`) para o Better Auth não importar as guardas que o importam |
 | Plugins | `src/lib/mcp/auth.ts` | `jwt`, provedor e `cimd`, só na instância `auth`; `bizu-mcp-guard` fecha o que não está em `OPEN_PROVIDER_ROUTES` |
 | Rotas públicas | `public-routes.ts`, `token-routes.ts` | antes do `csrfGuard`, sem cookie; o `authorize` só é conferido aqui e segue para `authRoutes` |
-| Aceite | `app-routes.ts` | `POST /api/me/assistants/authorization` |
+| Aceite | `app-routes.ts` | `GET` (o que a tela mostra) e `POST /api/me/assistants/authorization` |
+| Gestão | `management-routes.ts`, `management.ts`, `route-guards.ts` | conexões, teto da organização e visão da plataforma |
+| Aviso | `notify.ts` | e-mail `assistant-connected` quando a conexão ativa; falha não desfaz |
 | Conexão | `connections.ts` | claims, ativação e releitura a cada pedido (`currentConnection`) |
 | Token | `token.ts` | assinatura EdDSA, emissor, audiência, validade; chaves em cache de 60 s |
 | Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido) |
@@ -45,6 +47,35 @@ refresh dura 30 dias e troca a cada uso, com 30 s de tolerância para a repetiç
 **Recusas do aceite:** `ASSISTANT_FORBIDDEN` (403) é a mesma para não membro, sem permissão, desligado e
 sem a feature, para não revelar qual; `ASSISTANT_ABOVE_CEILING` (403), `TENANT_2FA_REQUIRED` (403),
 `PHONE_UNVERIFIED` (403), `PLAN_LIMIT_REACHED` (403), `TERMS_OUTDATED` (409), `ASSISTANT_REQUEST_INVALID` (400).
+
+**Retomada depois do login:** a biblioteca manda ao `/login` a consulta assinada, e a rota do
+`authorize` a troca por `next=/api/auth/oauth2/authorize?…`, sem assinatura, `prompt` nem `max_age`.
+Só esse endereço faz o login e o 2FA carregarem a página inteira (`needsPageLoad`).
+
+## Telas e rotas de gestão
+
+| Tela | O que tem |
+|---|---|
+| `/autorizar-assistente` | aplicativo (hosts conferidos), organização, o que pode, áreas, termo, Autorizar e Recusar. O `GET` não grava nada |
+| `/app/configuracoes/assistentes` | "Minhas conexões" (`connect`) e "Organização" (`manage`): seções independentes, para a M2 acrescentar a atividade |
+| `/admin/assistentes` | instalação (só leitura), conexões por organização e aplicativos conhecidos |
+
+| Rota | Quem |
+|---|---|
+| `GET /api/me/assistants/authorization` | sessão; lista só a organização em que a pessoa pode conectar agora |
+| `GET`, `DELETE /api/me/assistants/connections[/:id]` | `assistant:connect`, só as próprias, na organização aberta |
+| `GET`, `PUT /api/assistants/settings`; `GET`, `DELETE /api/assistants/connections[/:id]` | `assistant:manage` (owner) |
+| `GET /api/admin/assistants` | `platform_owner` e `platform_support` |
+| `DELETE /api/admin/assistants/connections/:id` | só `platform_owner` |
+
+Toda rota de gestão: módulo ligado, `no-store`, **sem principal** (assistente não gerencia assistente),
+mesma origem e limite; quem personifica lê, mas não muda nem revoga. Ligar, liberar dado de cliente ou
+o pedido de exclusão pede a senha (e o 2FA), 10 tentativas por minuto. Desligar revoga todas as
+conexões (`owner`). Em `read_only`, `requireTenant` recusa também revogar e desligar: cortam o acesso a
+troca de senha, o aplicativo e o proprietário da plataforma. O texto do termo vem da API, para o
+cliente não importar `src/lib/mcp/`.
+
+`/api/me` devolve `modules.mcp`, que mostra o menu. `audit_log.via`/`via_id`: `tech/21-tenant-rbac.md`.
 
 ## Reuso do refresh e do código
 
@@ -104,4 +135,5 @@ Os pacotes `@better-auth/{mcp,oauth-provider,cimd,core,drizzle-adapter}` andam n
 
 ## Remover o módulo
 
-`npm run check:module-removal -- mcp`. Tabelas, principal, revogação e LGPD são do núcleo e ficam.
+`npm run check:module-removal -- mcp`. Saem a pasta, as telas e as linhas marcadas com `// módulo:mcp`.
+Tabelas, principal, revogação, auditoria (`via`), limite do plano e LGPD são do núcleo e ficam.

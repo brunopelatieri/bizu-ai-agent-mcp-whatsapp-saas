@@ -69,6 +69,15 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     ganharem a feature `mcp`. Projeto com planos próprios inclui a feature e o limite `mcp_connections` pelo `/admin`. Projeto que
     usa plugin próprio do Better Auth confere o schema dele contra a `1.7.32`. Detalhe em `docs/context/tech/31-mcp.md`.
 
+- **Telas e gestão das conexões de assistentes (fase M1b de `docs/specs/mcp/`).**
+  - `/autorizar-assistente`, `/app/configuracoes/assistentes` e `/admin/assistentes`; e-mail `assistant-connected`;
+    guia `docs/guides/mcp-conexao.md`; uso de `mcp_connections` em `/app/assinatura`.
+  - Auditoria com `via` e `via_id` e o filtro por origem. `/api/me` devolve `modules.mcp`.
+  - Sem sessão, o `authorize` leva ao login por `next`, e a pessoa volta ao pedido depois do 2FA.
+  - A política de privacidade cita os assistentes: `LEGAL_VERSIONS` `2027-01` pede **novo aceite de todos**.
+  - **Migração:** `npm run db:migrate` (migration `mcp_audit_via`). Deploy por stack: as variáveis `MCP_*` entraram em
+    `x-app-environment`; atualize o arquivo da stack.
+
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
     no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.

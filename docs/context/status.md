@@ -57,7 +57,7 @@ texto legal, senha forte, bloqueio de login, importação de clientes, atendimen
   `tests/fixtures/channels/` são simuladas).
 - **Depende do proprietário:** o prazo de retenção de conversas encerradas (`lgpd.md`).
 
-### Programa de IA, item 1: servidor MCP (autorização pronta no servidor, sem telas)
+### Programa de IA, item 1: servidor MCP (autorização e telas prontas, sem ferramentas)
 
 `docs/specs/mcp/`, PRD e SPEC aprovados em 2026-12-24: `/api/mcp` para Claude, ChatGPT e Grok, por
 OAuth 2.1, em módulo opcional e desligado.
@@ -67,10 +67,14 @@ OAuth 2.1, em módulo opcional e desligado.
   renovação e revogação (`m0-inventario.md`, "Resultado no Claude").
 - **M1a feita** (`tech/31-mcp.md`, migration `*_mcp_autorizacao`): provedor OAuth só na instância `auth`,
   conexão, principal, revogação, limite e `/api/mcp` com `contexto_da_conexao`. A rota do aceite veio da M1b.
+- **M1b feita:** telas de aceite, de conexões e do admin, rotas de gestão, e-mail, `audit_log.via`,
+  privacidade (`LEGAL_VERSIONS` `2027-01`) e o guia `docs/guides/mcp-conexao.md`.
+- **Depende do proprietário (M1b):** testar com o Claude e o ChatGPT reais; revogar e desligar em
+  organização `read_only` (hoje recusados); o suporte pode revogar conexão? (hoje não).
 - **Sem prova, por decisão do proprietário:** ChatGPT e Grok reais (linhas 4, 5 e 16; a 5 fecha a
   P6). A M1a os fez só com clientes simulados; se um falhar, a autenticação não é afrouxada
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
-- **Próxima:** M1b (telas; sem elas ninguém conecta) ou M2 (núcleo de ferramentas).
+- **Próxima:** M2 (núcleo de ferramentas).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)

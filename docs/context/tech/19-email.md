@@ -135,7 +135,8 @@ export function trialExpiredTemplate(input: TrialExpiredInput) {
 Templates gerais (fase 3): `invite-member`, `portal-invite`, `portal-magic-link`,
 `trial-ending`, `trial-expired`, `invoice-created`, `payment-failed`, `payment-received`,
 `subscription-canceled`, `impersonation-requested`, `impersonation-started`,
-`data-export-ready`, `deletion-scheduled`, `tenant-suspended`. Os de autenticação
+`data-export-ready`, `deletion-scheduled`, `tenant-suspended`. `assistant-connected` (módulo MCP,
+`src/lib/mcp/notify.ts`) avisa a pessoa quando um assistente conecta. Os de autenticação
 (`verify-email`, `reset-password`…) ficam em `templates/auth/` (fase 2).
 
 ## Prévia e Mailpit

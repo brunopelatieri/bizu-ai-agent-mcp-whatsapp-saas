@@ -24,6 +24,7 @@
 | `/app/configuracoes/sessoes` | lista e encerra sessões |
 | `/app/configuracoes/canais` | números de WhatsApp (`channel:read`): estado, tipo, padrão; conectar, gerenciar e remover com `channel:manage` (`tech/29-canais-whatsapp.md`) |
 | `/app/assistente`, `/app/assistente/:threadId` | assistente de IA em página inteira (lista e conversa); o painel lateral (botão na barra superior, `Ctrl+J`) é o mesmo miolo. Só com `ai.chat.enabled` em `/api/me` (`tech/34-assistente-chat.md`) |
+| `/app/configuracoes/assistentes` | módulo MCP: as próprias conexões e, para o owner, o teto e as da equipe (`tech/31-mcp.md`) |
 | `/app/configuracoes/ia` | só owner: ligar (termo e senha), modelo, instruções e uso do assistente |
 | `/app/configuracoes/suporte` | só owner: libera o suporte por 24 h, lista e revoga |
 
