@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import { buildHistory, type StoredMessage } from "@/lib/ai-chat/history";
+import { HISTORY_MAX_MESSAGES } from "@/lib/ai-chat/limits";
+import { toModelMessages } from "@/lib/ai/ui-stream";
+
+const message = (
+  role: "user" | "assistant",
+  text: string,
+  values: Partial<StoredMessage> = {},
+): StoredMessage => ({ role, text, parts: [{ type: "text", text }], status: "complete", ...values });
+
+const tool = (values: object = {}) => ({
+  type: "tool-listar_clientes",
+  toolCallId: "c1",
+  state: "output-available",
+  input: { q: "ana" },
+  output: { nomes: ["Ana"] },
+  ...values,
+});
+
+const big = { contextTokens: 200_000 };
+const texts = (rows: StoredMessage[], options = big) =>
+  buildHistory(rows, options).map(({ parts }) => (parts[0] as { text: string }).text);
+
+describe("histórico do modelo", () => {
+  it("mantém a ordem e ignora a resposta aberta deste turno e a que falhou sem dizer nada", () => {
+    expect(
+      texts([
+        message("user", "um"),
+        message("assistant", "", { parts: [], status: "error" }),
+        message("user", "dois"),
+        message("assistant", "", { parts: [], status: "streaming" }),
+      ]),
+    ).toEqual(["um", "dois"]);
+  });
+
+  it("corta de trás para a frente, por mensagens, e começa por uma pergunta", () => {
+    const rows = Array.from({ length: 101 }, (_, index) =>
+      message(index % 2 === 0 ? "user" : "assistant", `m${index}`),
+    );
+    const kept = texts(rows);
+
+    expect(kept.length).toBeLessThanOrEqual(HISTORY_MAX_MESSAGES);
+    expect(kept.at(-1)).toBe("m100");
+    expect(buildHistory(rows, big)[0]?.role).toBe("user");
+  });
+
+  it("corta por tamanho, na janela do modelo, e nunca o último turno", () => {
+    const long = "palavra ".repeat(2_000);
+    const rows = [
+      message("user", `antiga ${long}`),
+      message("assistant", `resposta ${long}`),
+      message("user", `atual ${long}`),
+    ];
+
+    const kept = texts(rows, { contextTokens: 1_000 });
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatch(/^atual/);
+    expect(texts(rows)).toHaveLength(3);
+  });
+
+  it("teto fixo mesmo em modelo de janela enorme", () => {
+    const rows = Array.from({ length: 30 }, (_, index) =>
+      message(index % 2 === 0 ? "user" : "assistant", "x".repeat(20_000)),
+    );
+
+    expect(texts([...rows, message("user", "agora")], { contextTokens: 2_000_000 }).length).toBeLessThan(15);
+  });
+
+  it("resultado de ferramenta: inteiro nos dois últimos turnos, marcador nos anteriores", () => {
+    const answer = message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] });
+    const rows = [
+      message("user", "1"), answer,
+      message("user", "2"), answer,
+      message("user", "3"),
+    ];
+    const outputs = buildHistory(rows, big)
+      .flatMap(({ parts }) => parts as Array<{ type: string; output?: unknown }>)
+      .filter(({ type }) => type.startsWith("tool-"))
+      .map(({ output }) => output);
+
+    expect(outputs).toEqual([
+      expect.objectContaining({ resultado_omitido: true }),
+      { nomes: ["Ana"] },
+    ]);
+  });
+
+  it("chamada sem desfecho recebe um de erro, e o provedor aceita a conversa", async () => {
+    const rows = [
+      message("user", "1"),
+      message("assistant", "", {
+        status: "stopped",
+        parts: [tool({ state: "input-available", output: undefined })],
+      }),
+      message("user", "2"),
+    ];
+    const converted = await toModelMessages(buildHistory(rows, big));
+    const results = converted.filter(({ role }) => role === "tool");
+
+    expect(results).toHaveLength(1);
+    expect(JSON.stringify(results)).toContain("interrompida");
+  });
+
+  it("raciocínio e metadados do provedor nunca voltam ao modelo", () => {
+    const history = buildHistory(
+      [
+        message("user", "1"),
+        message("assistant", "ok", {
+          parts: [
+            { type: "reasoning", text: "SEGREDO" },
+            { type: "text", text: "ok", providerMetadata: { x: { reasoning: "SEGREDO" } } },
+            { type: "file", url: "https://exemplo.com" },
+          ],
+        }),
+      ],
+      big,
+    );
+
+    expect(JSON.stringify(history)).not.toContain("SEGREDO");
+    expect(history[1]?.parts).toEqual([{ type: "text", text: "ok" }]);
+  });
+});

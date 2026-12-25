@@ -37,16 +37,45 @@ describe("arquitetura da camada de IA", () => {
     expect(where(({ file }) => file === "lib/ai/run.ts")).toHaveLength(1);
   });
 
-  it("só src/lib/ai importa o AI SDK", () => {
+  it("só src/lib/ai importa o AI SDK no servidor, e só a pasta do chat o importa na tela", () => {
     expect(
-      where(({ file, text }) => !file.startsWith("lib/ai/") && importsOf(text).some(isSdk)),
+      where(
+        ({ file, text }) =>
+          !file.startsWith("lib/ai/") &&
+          !file.startsWith("components/ai-chat/") &&
+          importsOf(text).some(isSdk),
+      ),
+    ).toEqual([]);
+    // Na tela, só o hook, o transporte e os tipos: provedor e chamada de modelo, nunca.
+    const screen = where(({ file, text }) => file.startsWith("components/ai-chat/") && importsOf(text).some(isSdk));
+    for (const file of screen) {
+      const names = importsOf(files.find((item) => item.file === file)?.text ?? "").filter(isSdk);
+      expect(names.filter((name) => name !== "ai" && name !== "@ai-sdk/react"), file).toEqual([]);
+    }
+  });
+
+  it("o markdown da IA só é desenhado em um lugar", () => {
+    expect(
+      where(({ text }) => importsOf(text).some((name) => /^(react-markdown|remark-|rehype-)/.test(name))).filter(
+        (file) => file !== "components/ai/markdown.tsx",
+      ),
+    ).toEqual([]);
+  });
+
+  it("a tela não importa o módulo do chat, que sai apagando a pasta", () => {
+    expect(
+      where(
+        ({ file, text }) =>
+          !file.startsWith("lib/ai-chat/") &&
+          importsOf(text).some((name) => name.startsWith("@/lib/ai-chat") || name.includes("lib/ai-chat/")),
+      ),
     ).toEqual([]);
   });
 
   it("só a pasta do provedor importa o pacote dele, e nenhum pacote fica de fora desta lista", () => {
     for (const { file, text } of files) {
       for (const name of importsOf(text).filter(isSdk)) {
-        if (name === "ai" || name.startsWith("ai/")) continue;
+        if (name === "ai" || name.startsWith("ai/") || name === "@ai-sdk/react") continue;
         expect(`${name} em ${file}`).toBe(
           `${name} em lib/ai/providers/${PROVIDER_PACKAGES[name]}/${path.basename(file)}`,
         );
@@ -112,6 +141,11 @@ describe("arquitetura da camada de IA", () => {
       aiModel: ["lib/ai/catalog.ts", "lib/ai/seed.ts"],
       aiUsage: ["lib/ai/usage-store.ts"],
       aiUsageMonth: ["lib/ai/usage-store.ts"],
+      // A conversa é privada da pessoa, e a RLS só separa organizações: o dono vai em cada consulta.
+      aiThread: ["lib/ai-chat/thread-store.ts", "lib/ai-chat/turn-lock.ts", "lib/lgpd/ai-data.ts"],
+      aiMessage: ["lib/ai-chat/thread-store.ts", "lib/lgpd/ai-data.ts"],
+      aiTenantSetting: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
+      aiNoticeAcceptance: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
     };
 
     for (const [table, allowed] of Object.entries(owners)) {

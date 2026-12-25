@@ -1,0 +1,280 @@
+import { randomUUID } from "node:crypto";
+import { logError } from "@/api/log";
+import type { AiThreadRow } from "@/db/schema/ai";
+import { stillAllowed } from "@/lib/ai-chat/authority";
+import { turnComposer, type TurnPlan } from "@/lib/ai-chat/composer";
+import { agentLocked, agentUnavailable, THREAD_NOT_FOUND } from "@/lib/ai-chat/errors";
+import { buildHistory } from "@/lib/ai-chat/history";
+import { buildInstructions } from "@/lib/ai-chat/instructions";
+import { TURN_POLL_MS } from "@/lib/ai-chat/limits";
+import { type AiSettingRow, modelPreferences } from "@/lib/ai-chat/settings-store";
+import {
+  abandonTurn,
+  addQuestion,
+  findThread,
+  finishAnswer,
+  recentMessages,
+  reopenAnswer,
+  saveAnswerProgress,
+  type ThreadOwner,
+  type TurnRef,
+} from "@/lib/ai-chat/thread-store";
+import { acquireTurn, registerTurn, turnMustStop, unregisterTurn } from "@/lib/ai-chat/turn-lock";
+import { assertDailyBudget } from "@/lib/ai/budget";
+import { listCatalog } from "@/lib/ai/catalog";
+import { AiError, releasesMessage } from "@/lib/ai/errors";
+import { modelRef, resolveModel } from "@/lib/ai/resolve";
+import { streamModel, type ModelStream } from "@/lib/ai/run";
+import { toModelMessages, uiStreamResponse } from "@/lib/ai/ui-stream";
+import { claimMessage, type MessageClaim, releaseMessage } from "@/lib/ai/usage-store";
+import { roleLabel } from "@/lib/auth/permissions";
+import type { AiMessageMetadata, ChatRequest } from "@/lib/schemas/ai-chat";
+import { notFound, TenantRuleError } from "@/lib/tenant/errors";
+
+/**
+ * O motor do turno: do pedido já autorizado ao stream e à gravação. A rota confere antes a sessão, o
+ * plano, a permissão, o aviso e as mensagens por minuto.
+ *
+ * O turno não depende do navegador: quem fecha a aba no meio encontra a resposta inteira ao voltar
+ * (C16). Parar é outro pedido (`requestStop`).
+ */
+
+export type TurnInput = {
+  owner: ThreadOwner;
+  sessionId: string;
+  tenant: { name: string; role: string };
+  setting: AiSettingRow;
+  request: ChatRequest;
+};
+
+const STREAM_HEADERS = {
+  "Cache-Control": "no-store",
+  // Proxy que junta a resposta entregaria tudo no fim.
+  "X-Accel-Buffering": "no",
+};
+
+/** O que o navegador recebe: a mensagem da tabela de erros e o código. Nada do provedor. */
+const errorText = (error: unknown) => {
+  const { message, code } = error instanceof TenantRuleError ? error : new AiError("AI_ERROR");
+  return JSON.stringify({ error: message, code });
+};
+
+/** O que vai rodar. Só leitura: nada foi gravado, contado nem enviado. */
+async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<TurnPlan> {
+  const { owner, tenant, setting, request } = input;
+  if (thread && request.agentId) throw agentLocked();
+
+  const agentId = thread ? thread.agentId : request.agentId;
+  if (agentId) {
+    const compose = turnComposer();
+    if (!compose) throw agentUnavailable();
+    return compose({ ...owner, agentId, thread });
+  }
+
+  const chosen =
+    thread?.modelId && (await listCatalog()).find((model) => model.id === thread.modelId);
+  const resolved = await resolveModel(
+    { tenantId: owner.tenantId, surface: "app", threadModel: chosen ? modelRef(chosen) : null },
+    { preferences: modelPreferences },
+  );
+
+  return {
+    resolved,
+    instructions: buildInstructions({
+      tenantName: tenant.name,
+      roleLabel: roleLabel(tenant.role),
+      tenantInstructions: setting.instructions,
+      areas: [],
+    }),
+  };
+}
+
+export async function runTurn(input: TurnInput): Promise<Response> {
+  const { owner, request } = input;
+  const thread = await findThread(owner, request.threadId);
+  if (!thread && request.kind === "continue") throw notFound(THREAD_NOT_FOUND);
+
+  const plan = await planTurn(input, thread);
+  const platformPays = plan.resolved.key.origin === "platform";
+  if (platformPays) await assertDailyBudget(owner.tenantId);
+
+  const turnId = randomUUID();
+  const turn: TurnRef = { ...owner, threadId: request.threadId, turnId };
+  await acquireTurn(owner, {
+    threadId: request.threadId,
+    kind: request.kind,
+    turnId,
+    text: request.message?.text ?? "",
+    agentId: request.agentId,
+  });
+
+  // A continuação não gasta cota, e quem decide que é uma é `acquireTurn`, não o corpo do pedido.
+  const spends = platformPays && request.kind === "message";
+  const model = modelRef(plan.resolved.model);
+  let claim: MessageClaim | null = null;
+  let answer: { id: string; parts: unknown[] };
+
+  try {
+    // A última trava: nenhuma recusa anterior gasta a vaga.
+    if (spends) claim = await claimMessage(owner.tenantId);
+    answer = await openAnswer(turn, request, model);
+  } catch (error) {
+    await quietly("Falha ao soltar a conversa", abandonTurn(turn));
+    await giveBack(claim);
+    throw error;
+  }
+
+  return new RunningTurn(input, plan, turn, answer, claim).start();
+}
+
+async function openAnswer(turn: TurnRef, { message }: ChatRequest, model: string) {
+  if (message) return { id: await addQuestion(turn, message.text, model), parts: [] };
+
+  const reopened = await reopenAnswer(turn, model);
+  if (!reopened) throw notFound(THREAD_NOT_FOUND);
+  return reopened;
+}
+
+const quietly = (what: string, work: Promise<unknown>) =>
+  work.catch((error: unknown) => logError(what, error));
+
+const giveBack = (claim: MessageClaim | null) =>
+  claim && quietly("Falha ao devolver a vaga da mensagem", releaseMessage(claim));
+
+/** Da pergunta gravada à resposta gravada. Em todo desfecho a conversa é solta uma vez. */
+class RunningTurn {
+  private readonly controller: AbortController;
+  private readonly poll: NodeJS.Timeout;
+  private checking: Promise<void> | null = null;
+  /** O que já dá para gravar se o fim não chegar pelo caminho normal. */
+  private parts: unknown[];
+  private model: string;
+  private settled = false;
+
+  constructor(
+    private readonly input: TurnInput,
+    private readonly plan: TurnPlan,
+    private readonly turn: TurnRef,
+    private readonly answer: { id: string; parts: unknown[] },
+    private readonly claim: MessageClaim | null,
+  ) {
+    this.parts = answer.parts;
+    this.model = modelRef(plan.resolved.model);
+    this.controller = registerTurn(turn.turnId);
+    this.poll = setInterval(() => void this.checkpoint(), TURN_POLL_MS);
+    this.poll.unref();
+  }
+
+  async start(): Promise<Response> {
+    const { plan, turn, input, answer } = this;
+
+    try {
+      if (!(await stillAllowed(this.authority))) throw new AiError("AI_DISABLED");
+
+      const { contextTokens } = plan.resolved.model;
+      const rows = await recentMessages(input.owner, turn.threadId);
+      const running = await streamModel({
+        purpose: "chat",
+        kind: input.request.kind,
+        actor: { userId: input.owner.userId },
+        threadId: turn.threadId,
+        resolved: plan.resolved,
+        instructions: plan.instructions,
+        messages: await toModelMessages(buildHistory(rows, { contextTokens })),
+        tools: plan.tools,
+        stopWhen: plan.stopWhen,
+        abortSignal: this.controller.signal,
+        onStepEnd: () => this.checkpoint(),
+      });
+      this.model = `${running.model.provider}:${running.model.modelId}`;
+
+      return this.respond(running, answer);
+    } catch (error) {
+      // Antes do primeiro pedaço: a rota ainda responde o código HTTP certo.
+      if (!(error instanceof AiError)) logError("Falha ao começar o turno do assistente", error);
+      const failure = error instanceof AiError ? error : new AiError("AI_ERROR");
+      await this.settle("error", failure.aiCode);
+      if (releasesMessage(failure)) await giveBack(this.claim);
+      throw failure;
+    }
+  }
+
+  private get authority() {
+    return { ...this.input.owner, sessionId: this.input.sessionId };
+  }
+
+  private respond(running: ModelStream, answer: { id: string; parts: unknown[] }) {
+    const metadata: AiMessageMetadata = {
+      modelLabel: running.model.label,
+      fallback: running.model.fallback,
+    };
+
+    return uiStreamResponse({
+      stream: running.stream,
+      messageId: answer.id,
+      continued: this.input.request.kind === "continue" ? answer.parts : undefined,
+      metadata,
+      errorText,
+      headers: STREAM_HEADERS,
+      onStep: async (parts) => {
+        this.parts = parts;
+        await quietly(
+          "Falha ao gravar o passo do assistente",
+          saveAnswerProgress(this.turn, answer.id, parts),
+        );
+      },
+      onEnd: async (parts) => {
+        this.parts = parts;
+        await this.settleWith(running);
+      },
+      // Rede de segurança: se o stream quebrou antes de `onEnd`, a conversa não fica presa.
+      onConsumed: () => void this.settleWith(running),
+    });
+  }
+
+  private async settleWith(running: ModelStream) {
+    const { outcome, errorCode } = await running.done;
+
+    if (outcome === "ok") await this.settle("complete", null);
+    else if (outcome === "stopped") await this.settle("stopped", null);
+    else await this.settle("error", errorCode ?? "AI_ERROR");
+  }
+
+  /** Grava a resposta e solta a conversa. Só a primeira chamada vale. */
+  private async settle(status: "complete" | "stopped" | "error", errorCode: string | null) {
+    if (this.settled) return;
+    this.settled = true;
+    clearInterval(this.poll);
+    unregisterTurn(this.turn.turnId);
+
+    // Se a gravação falhar, a próxima leitura solta o turno vencido e marca a resposta.
+    await quietly(
+      "Falha ao gravar a resposta do assistente",
+      finishAnswer(this.turn, this.answer.id, {
+        parts: this.parts,
+        status,
+        errorCode,
+        model: this.model,
+      }),
+    );
+  }
+
+  /** Entre os passos e a cada 2 s. Quem chega com uma conferência em curso espera a mesma. */
+  private checkpoint(): Promise<void> {
+    this.checking ??= this.recheck().finally(() => {
+      this.checking = null;
+    });
+    return this.checking;
+  }
+
+  /** Pediram para parar? O que autorizou o turno ainda vale? Não deu para saber: para. */
+  private async recheck() {
+    if (this.settled) return;
+
+    const stop = await turnMustStop(this.turn).catch((error: unknown) => {
+      logError("Falha ao conferir a parada do turno", error);
+      return true;
+    });
+    if (stop || !(await stillAllowed(this.authority))) this.controller.abort();
+  }
+}

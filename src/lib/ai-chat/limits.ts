@@ -1,0 +1,25 @@
+/** Limites fixos do chat. Os que mudam por instalação estão em `src/lib/env.ts` (`AI_*`). */
+
+/** O texto vai até 8.000 caracteres; o resto do corpo é um id e um enum. */
+export const CHAT_BODY_MAX_BYTES = 64 * 1024;
+
+export const MAX_TURNS_PER_PERSON = 2;
+
+export const THREAD_MAX_MESSAGES = 500;
+
+/** Continuações que uma mensagem da pessoa rende. Sem o teto, uma vaga do plano renderia turnos sem fim. */
+export const MAX_CONTINUES = 5;
+
+export const HISTORY_MAX_MESSAGES = 40;
+export const HISTORY_MAX_TOKENS = 48_000;
+/** Parte da janela do modelo que o histórico pode ocupar. */
+export const HISTORY_CONTEXT_SHARE = 0.6;
+
+export const THREADS_PAGE = 30;
+export const MESSAGES_PAGE = 50;
+
+/** De quanto em quanto tempo o turno procura um pedido de parada feito em outro processo. */
+export const TURN_POLL_MS = 2_000;
+
+/** Folga sobre `AI_TURN_TIMEOUT_S` antes de um turno contar como abandonado. */
+export const TURN_STALE_GRACE_S = 30;
