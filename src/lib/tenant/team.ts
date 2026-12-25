@@ -3,6 +3,7 @@ import { invitation, member, organization, session, user } from "@/db/schema";
 import { logError } from "@/api/log";
 import { getDb } from "@/db";
 import { type Tx, withTenant } from "@/db/rls";
+import { eraseAiData } from "@/lib/lgpd/ai-data";
 import { auditInTransaction } from "@/lib/audit";
 import {
   canActOnRole,
@@ -293,6 +294,8 @@ export async function removeMember(
     await tx.delete(member).where(eq(member.id, memberId));
     // As conversas dele voltam à fila (caixa de entrada, RF-25).
     await releaseAssignments(tx, target.userId, tenantId);
+    // As conversas dele com o assistente **nesta** organização: privadas, ninguém mais as leria.
+    await eraseAiData(tx, { userId: target.userId, tenantId });
     // D-11: a ficha de cliente ligada à própria pessoa, nesta organização, sai com ela (e só ela;
     // a equipe desfaz a ligação antes para mantê-la). Os objetos saem depois do commit.
     const removedCustomer = await deleteMemberCustomer(tx, tenantId, target.userId, {

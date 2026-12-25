@@ -20,6 +20,7 @@ import { isOwner } from "@/lib/auth/permissions";
 import { sendEmail } from "@/lib/email/send";
 import { conversationsForExport } from "@/lib/inbox/privacy";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
+import { exportAiData } from "@/lib/lgpd/ai-data";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
 import { getStorage, newStorageKey } from "@/lib/storage";
@@ -254,6 +255,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       memberships,
       consents: await consentsOf(tx, subject),
       audit: await auditOf(tx, userId),
+      assistant: await exportAiData(tx, { userId }),
     };
   });
 
@@ -262,6 +264,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
     { name: "organizacoes-e-papeis.json", data: json(base.memberships) },
     { name: "consentimentos.json", data: json(base.consents) },
     { name: "auditoria.json", data: json(base.audit) },
+    { name: "conversas-com-o-assistente.json", data: json(base.assistant) },
   ];
 
   // A foto de perfil, como foi guardada (bloco F).
@@ -320,6 +323,7 @@ async function portalFiles(portalUserId: string): Promise<ZipEntry[]> {
       records,
       consents: await consentsOf(tx, subject),
       audit: await auditOf(tx, portalUserId),
+      assistant: await exportAiData(tx, { portalUserId }),
       // As mensagens trocadas com cada organização pelos cadastros desta pessoa: pela conta ou pelo
       // e-mail, o mesmo critério da anonimização (`anonymizePortalUser`), que as apagaria.
       whatsapp: await conversationsForExport(
@@ -344,6 +348,7 @@ async function portalFiles(portalUserId: string): Promise<ZipEntry[]> {
     { name: "consentimentos.json", data: json(base.consents) },
     { name: "auditoria.json", data: json(base.audit) },
     { name: "conversas-whatsapp.json", data: json(base.whatsapp) },
+    { name: "conversas-com-o-assistente.json", data: json(base.assistant) },
   ];
 }
 
@@ -366,6 +371,8 @@ export async function buildExportFiles(
     "- organizacoes-e-papeis.json / cadastros-nas-organizacoes.json: onde você aparece e com qual papel ou status.",
     "- consentimentos.json: aceites e recusas dos textos legais, com a versão.",
     "- auditoria.json: ações registradas em seu nome.",
+    "- conversas-com-o-assistente.json: suas conversas com o assistente de IA, com o nome das",
+    "  ferramentas usadas. Com `truncated` verdadeiro, só as 20.000 mensagens mais recentes vieram.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
     "- foto-de-perfil.<png|jpg|webp> (equipe): a foto do seu perfil, se houver.",
     "- conversas-whatsapp.json (portal): conversas de WhatsApp das organizações com os seus",

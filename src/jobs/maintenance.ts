@@ -17,6 +17,7 @@ import { pruneLoginThrottle } from "@/lib/auth/login-throttle-store";
 import { prunePhoneVerifications } from "@/lib/phone/requests";
 import { loadSettings } from "@/lib/billing/settings";
 import { getEnv } from "@/lib/env";
+import { pruneAiData } from "@/lib/lgpd/ai-data";
 import { deleteOldExportRecords, pruneExports } from "@/lib/lgpd/export";
 
 /** Prazos de retenção. A tabela com a base legal de cada um está em `docs/context/lgpd.md`. */
@@ -42,7 +43,9 @@ const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * DAY
  * - pedidos de verificação de telefone encerrados há mais de 30 dias (o link vencido volta a
  *   esperar a liberação);
  * - `ai_usage` com mais de `AI_USAGE_RETENTION_DAYS` (padrão 400); a linha aberta por um processo que
- *   caiu é fechada antes (`AI_INTERRUPTED`), com o custo do pior caso.
+ *   caiu é fechada antes (`AI_INTERRUPTED`), com o custo do pior caso;
+ * - conversas com o assistente (`ai_thread` e as mensagens) sem mensagem nova há mais de
+ *   `AI_THREAD_RETENTION_DAYS` (padrão 180; 0 desliga).
  *
  * Faturas (5 anos) e `consent_log` (prova de consentimento) nunca passam por aqui.
  * Idempotente: rodar duas vezes seguidas não apaga nada a mais.
@@ -138,6 +141,7 @@ export async function pruneOldData(now = new Date()) {
     phoneVerifications: await prunePhoneVerifications(now),
     aiUsageClosed: await closeStaleUsage(now),
     aiUsage: await pruneUsage(now),
+    aiThreads: await pruneAiData(now),
   };
 }
 
