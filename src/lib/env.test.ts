@@ -257,6 +257,65 @@ describe("parseEnv", () => {
     });
   });
 
+  describe("assistente de IA", () => {
+    it("ausente: desligado, sem provedor e com os tetos padrão", () => {
+      expect(parseEnv(base)).toMatchObject({
+        AI_CHAT_ENABLED: false,
+        AI_PROVIDERS: [],
+        AI_DAILY_BUDGET_USD: 5,
+        AI_TENANT_DAILY_SHARE_PCT: 25,
+        AI_TURN_BUDGET_USD: 0.5,
+        AI_RATE_PER_MIN: 10,
+        AI_MAX_STEPS: 8,
+        AI_MAX_OUTPUT_TOKENS: 4096,
+        AI_MAX_INPUT_CHARS: 8000,
+        AI_TURN_TIMEOUT_S: 120,
+        AI_THREAD_RETENTION_DAYS: 180,
+        AI_USAGE_RETENTION_DAYS: 400,
+      });
+    });
+
+    it.each(["TRUE", "1", "sim", "", "false"])("AI_CHAT_ENABLED=%s não liga o módulo", (value) => {
+      const source = { ...base, AI_CHAT_ENABLED: value };
+      const enabled = problemsOf(source).length === 0 && parseEnv(source).AI_CHAT_ENABLED;
+      expect(enabled).toBe(false);
+    });
+
+    it("lê provedores e teto zero, e vazio é o padrão", () => {
+      expect(
+        parseEnv({
+          ...base,
+          AI_CHAT_ENABLED: "true",
+          AI_PROVIDERS: "openrouter, xai",
+          AI_DAILY_BUDGET_USD: "0",
+          AI_TURN_BUDGET_USD: "",
+          AI_OPENROUTER_API_KEY: "",
+        }),
+      ).toMatchObject({
+        AI_CHAT_ENABLED: true,
+        AI_PROVIDERS: ["openrouter", "xai"],
+        AI_DAILY_BUDGET_USD: 0,
+        AI_TURN_BUDGET_USD: 0.5,
+        AI_OPENROUTER_API_KEY: undefined,
+      });
+    });
+
+    it.each([
+      ["AI_DAILY_BUDGET_USD", "-1"],
+      ["AI_DAILY_BUDGET_USD", "cinco"],
+      ["AI_TENANT_DAILY_SHARE_PCT", "101"],
+      ["AI_TURN_BUDGET_USD", "0"],
+      ["AI_MAX_STEPS", "0"],
+      ["AI_MAX_INPUT_CHARS", "8001"],
+      ["AI_USAGE_RETENTION_DAYS", "30"],
+      ["AI_SEED_MODEL", "sem-provedor"],
+    ])("%s=%s derruba a subida", (key, value) => {
+      const problems = problemsOf({ ...base, [key]: value });
+
+      expect(problems.some((problem) => problem.startsWith(`${key}:`))).toBe(true);
+    });
+  });
+
   describe("retenção de mensagens (bloco R)", () => {
     it("ausente: desligada, sem limites, piso de 72 h e lote de 5000", () => {
       const env = parseEnv(base);
