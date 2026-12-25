@@ -91,6 +91,9 @@ x-app-environment: &app-environment
   AGENT_MAX_DEPTH: ${AGENT_MAX_DEPTH:-2}
   AGENT_RUN_TIMEOUT_S: ${AGENT_RUN_TIMEOUT_S:-300}
   AGENT_RUN_BUDGET_USD: ${AGENT_RUN_BUDGET_USD:-1}
+  KNOWLEDGE_ENABLED: ${KNOWLEDGE_ENABLED:-false}
+  KNOWLEDGE_MAX_DOC_CHARS: ${KNOWLEDGE_MAX_DOC_CHARS:-500000}
+  KNOWLEDGE_MAX_CHUNKS_PER_BASE: ${KNOWLEDGE_MAX_CHUNKS_PER_BASE:-20000}
   STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
   STORAGE_LOCAL_DIR: /data/storage
   S3_BUCKET: ${S3_BUCKET:-}
@@ -115,8 +118,12 @@ services:
   # bizu_backup, se BIZU_BACKUP_PASSWORD existir) com as senhas do .env e o banco `bizu`.
   # Sem porta publicada: só a rede da stack enxerga o banco. Para um Postgres gerenciado,
   # apague este serviço, rode docker/postgres/init.sql com o psql e ajuste as URLs.
+  # A imagem é construída aqui, de docker/postgres/: a oficial alpine com o pgvector (base de
+  # conhecimento). POSTGRES_IMAGE aponta para um registry se você publicar em vez de construir na VPS.
   postgres:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:-bizu-saas-postgres:16-pgvector}
+    build: ./postgres
+    shm_size: 256mb
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres

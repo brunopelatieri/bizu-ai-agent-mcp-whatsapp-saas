@@ -44,6 +44,7 @@ export function toAdminModel(row: AiModelRow): AdminAiModel {
   return {
     id: row.id,
     provider: row.provider,
+    kind: row.kind,
     modelId: row.modelId,
     label: row.label,
     enabled: row.enabled,
@@ -51,21 +52,54 @@ export function toAdminModel(row: AiModelRow): AdminAiModel {
     capabilities: row.capabilities,
     contextTokens: row.contextTokens,
     maxOutputTokens: row.maxOutputTokens,
+    dimensions: row.dimensions,
     inputUsdPerMtok: asNumber(row.inputUsdPerMtok),
     outputUsdPerMtok: asNumber(row.outputUsdPerMtok),
     cacheReadUsdPerMtok: asNumber(row.cacheReadUsdPerMtok),
     cacheWriteUsdPerMtok: asNumber(row.cacheWriteUsdPerMtok),
     fallbackModelId: row.fallbackModelId,
     portalAllowed: row.portalAllowed,
-    available: findAiProvider(row.provider) !== null,
+    available: runsKind(row.provider, row.kind),
     priced: hasPrice(row),
   };
 }
 
 const rule = (code: string, message: string) => new TenantRuleError(400, code, message);
 
+/** O provedor está registrado e tem modelos deste tipo? */
+function runsKind(providerId: string, kind: AiModelRow["kind"]) {
+  const provider = findAiProvider(providerId);
+  return provider !== null && (kind !== "embedding" || Boolean(provider.createEmbeddingModel));
+}
+
+/**
+ * Só o que faz sentido para o tipo é gravado. Modelo de vetores não tem saída, capacidades nem preço de
+ * cache, e o preço de saída dele é zero (sem isso ele contaria como "sem preço"). Os campos que são uma
+ * decisão (padrão, portal, reserva) não se apagam em silêncio: `assertRules` os recusa.
+ */
+function normalize(model: AiModelFields): AiModelFields {
+  if (model.kind !== "embedding") return { ...model, dimensions: null };
+
+  return {
+    ...model,
+    capabilities: [],
+    maxOutputTokens: 0,
+    outputUsdPerMtok: model.inputUsdPerMtok === null ? null : 0,
+    cacheReadUsdPerMtok: null,
+    cacheWriteUsdPerMtok: null,
+  };
+}
+
 /** Regras que dependem da linha inteira; valem no cadastro e na edição, já com os campos juntos. */
 function assertRules(model: AiModelFields, id: string | null, others: AiModelRow[]) {
+  if (model.kind === "embedding") {
+    if (model.isDefault || model.portalAllowed || model.fallbackModelId) {
+      throw rule("AI_EMBEDDING_NOT_CHAT", "Modelo de vetores não é padrão, nem do portal, nem tem reserva.");
+    }
+    if (!model.dimensions) throw rule("AI_DIMENSIONS_REQUIRED", "Informe o tamanho do vetor.");
+  } else if (model.maxOutputTokens < 1) {
+    throw rule("AI_OUTPUT_REQUIRED", "Informe a saída máxima.");
+  }
   if (model.isDefault && !model.enabled) {
     throw rule("AI_DEFAULT_DISABLED", "O modelo padrão precisa estar ligado.");
   }
@@ -80,7 +114,8 @@ function assertRules(model: AiModelFields, id: string | null, others: AiModelRow
     throw new TenantRuleError(409, "AI_MODEL_EXISTS", "Este modelo já está cadastrado.");
   }
 
-  const byId = new Map(others.map((row) => [row.id, row]));
+  // Só modelo de conversa serve de reserva.
+  const byId = new Map(others.filter((row) => row.kind === "chat").map((row) => [row.id, row]));
   let next = model.fallbackModelId;
 
   if (next && next !== id && !byId.has(next)) {
@@ -129,10 +164,14 @@ const clearDefault = (tx: Tx, exceptId?: string) =>
     .set({ isDefault: false })
     .where(exceptId ? ne(aiModel.id, exceptId) : eq(aiModel.isDefault, true));
 
-export async function createModel(input: AiModelFields, by: Actor): Promise<AdminAiModel> {
-  if (!findAiProvider(input.provider)) {
+export async function createModel(fields: AiModelFields, by: Actor): Promise<AdminAiModel> {
+  if (!findAiProvider(fields.provider)) {
     throw rule("AI_PROVIDER_NOT_REGISTERED", "Este provedor não está em AI_PROVIDERS.");
   }
+  if (!runsKind(fields.provider, fields.kind)) {
+    throw rule("AI_CAPABILITY_UNSUPPORTED", "Este provedor não tem modelos de vetores.");
+  }
+  const input = normalize(fields);
 
   const row = await write(async (tx) => {
     assertRules(input, null, await readAll(tx));
@@ -159,7 +198,7 @@ export async function updateModel(
     if (!current) throw notFound("Modelo não encontrado.");
 
     const { id: _id, available: _available, priced: _priced, ...before } = toAdminModel(current);
-    const next = { ...before, ...changes };
+    const next = normalize({ ...before, ...changes });
     assertRules(
       next,
       id,

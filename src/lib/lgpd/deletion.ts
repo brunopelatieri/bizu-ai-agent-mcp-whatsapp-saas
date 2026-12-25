@@ -53,6 +53,7 @@ import { sendEmail } from "@/lib/email/send";
 import { deletionConfirmTemplate } from "@/lib/email/templates/deletion-confirm";
 import { deletionScheduledTemplate } from "@/lib/email/templates/deletion-scheduled";
 import { purgeTenantChannelEvents } from "@/lib/channels/events";
+import { deleteKnowledgeOfTenant, detachUserFromKnowledge } from "@/lib/lgpd/knowledge-data";
 import { releaseAssignments } from "@/lib/inbox/assignment";
 import {
   detachUserFromInbox,
@@ -797,6 +798,7 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   await eraseAiData(tx, { userId: id });
   // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela.
   await detachUserFromAgents(tx, id);
+  await detachUserFromKnowledge(tx, id);
   // Pedidos de verificação de telefone da conta e o que as organizações atestaram sobre o
   // número dela: o número saiu, e a linha de `user` fica (o `cascade` não dispara).
   await deleteVerificationsOf(tx, "user", [id]);
@@ -941,6 +943,9 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
   await tx.update(user).set({ lastTenantId: null }).where(eq(user.lastTenantId, id));
   await tx.update(session).set({ activeOrganizationId: null }).where(eq(session.activeOrganizationId, id));
   await tx.update(portalSession).set({ activeTenantId: null }).where(eq(portalSession.activeTenantId, id));
+
+  // Base de conhecimento: antes dos arquivos, que os documentos apontam.
+  await deleteKnowledgeOfTenant(tx, id);
 
   const files = await tx
     .delete(file)

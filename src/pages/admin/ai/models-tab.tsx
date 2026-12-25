@@ -56,8 +56,8 @@ export function ModelsTab() {
       mutation.mutate({ path: "/api/admin/ai/models", method: "POST", body }, done);
       return;
     }
-    // O provedor não muda na edição, e a API recusa a chave.
-    const { provider: _provider, ...changes } = pending.values;
+    // O provedor e o tipo não mudam na edição, e a API recusa as chaves.
+    const { provider: _provider, kind: _kind, ...changes } = pending.values;
     mutation.mutate(
       {
         path: `/api/admin/ai/models/${pending.id}`,
@@ -121,6 +121,7 @@ export function ModelsTab() {
                         </p>
                       </TableCell>
                       <TableCell className="space-x-1">
+                        {model.kind === "embedding" ? <Badge variant="outline">Vetores</Badge> : null}
                         {model.isDefault ? <Badge>Padrão</Badge> : null}
                         <Badge variant={model.enabled ? "secondary" : "outline"}>
                           {model.enabled ? "Ligado" : "Desligado"}

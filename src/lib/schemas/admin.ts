@@ -44,6 +44,9 @@ export const planLimitsSchema = z.strictObject({
   agent_runs_month: optionalLimit,
   agent_triggers: optionalLimit,
   agent_replies_month: optionalLimit,
+  /** Os da base de conhecimento também: ausente = **zero**. */
+  knowledge_bases: optionalLimit,
+  knowledge_documents: optionalLimit,
 });
 
 const featureSchema = z

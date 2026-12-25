@@ -31,11 +31,13 @@ const TWO_FACTOR_PATH = "/admin/configuracoes/seguranca";
  * interface: quem barra os dados é `requirePlatform`, em toda rota de `/api/admin/*`.
  */
 export function AdminLayout() {
-  const { user, loading, security, ai } = useAuth();
+  const { user, loading, security, ai, knowledge } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { pathname } = useLocation();
-  const nav = useMemo(() => adminNav(Boolean(ai?.admin)), [ai?.admin]);
+  // A tela de IA serve ao chat e à base de conhecimento (catálogo de modelos de vetores).
+  const showAi = Boolean(ai?.admin || knowledge);
+  const nav = useMemo(() => adminNav(showAi), [showAi]);
 
   if (loading) {
     return (

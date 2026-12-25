@@ -22,6 +22,7 @@ import { conversationsForExport } from "@/lib/inbox/privacy";
 import { agentsForExport } from "@/lib/lgpd/agent-data";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
 import { exportAiData } from "@/lib/lgpd/ai-data";
+import { knowledgeForExport } from "@/lib/lgpd/knowledge-data";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
 import { getStorage, newStorageKey } from "@/lib/storage";
@@ -295,6 +296,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
     // Com o módulo de agentes desligado o dado continua no banco, e sai do mesmo jeito.
     const agents = await withTenant(owned.tenantId, (tx) => agentsForExport(tx, owned.tenantId));
     if (agents) entries.push({ name: `agentes-${owned.tenantSlug}.json`, data: json(agents) });
+    entries.push(...(await knowledgeForExport(owned)));
   }
 
   return entries;
@@ -371,7 +373,7 @@ export async function buildExportFiles(
     "Exportação de dados pessoais (LGPD)",
     `Gerada em ${now.toISOString()}.`,
     "",
-    "Cada arquivo é JSON:",
+    "Os arquivos .json são dados; a pasta conhecimento-<organizacao> traz os originais.",
     "- perfil.json: seus dados de cadastro.",
     "- organizacoes-e-papeis.json / cadastros-nas-organizacoes.json: onde você aparece e com qual papel ou status.",
     "- consentimentos.json: aceites e recusas dos textos legais, com a versão.",
@@ -380,6 +382,8 @@ export async function buildExportFiles(
     "  ferramentas usadas. Com `truncated` verdadeiro, só as 20.000 mensagens mais recentes vieram.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
     "- agentes-<organizacao>.json: agentes, versões e configuração das mesmas organizações.",
+    "- conhecimento-<organizacao>.json e a pasta de mesmo nome: bases e documentos das",
+    "  organizações de que você é proprietário, com os arquivos originais.",
     "- foto-de-perfil.<png|jpg|webp> (equipe): a foto do seu perfil, se houver.",
     "- conversas-whatsapp.json (portal): conversas de WhatsApp das organizações com os seus",
     "  cadastros, com as mensagens trocadas (anexos por nome, tipo e tamanho). Com",

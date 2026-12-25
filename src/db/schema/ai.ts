@@ -75,7 +75,10 @@ export const aiModel = pgTable(
     isDefault: boolean("is_default").notNull().default(false),
     capabilities: json("capabilities").$type<AiCapability[]>().notNull().default([]),
     contextTokens: integer("context_tokens").notNull(),
+    /** Zero em modelo de vetores, que não gera texto. */
     maxOutputTokens: integer("max_output_tokens").notNull(),
+    /** Tamanho do vetor, só em `kind = embedding`. */
+    dimensions: integer("dimensions"),
     /** Sem preço de entrada e de saída, o modelo não roda com a chave da plataforma. */
     inputUsdPerMtok: price("input_usd_per_mtok"),
     outputUsdPerMtok: price("output_usd_per_mtok"),
@@ -102,7 +105,17 @@ export const aiModel = pgTable(
     ),
     check(
       "ai_model_tokens_positive",
-      sql`${table.contextTokens} > 0 and ${table.maxOutputTokens} > 0`,
+      sql`${table.contextTokens} > 0 and (${table.maxOutputTokens} > 0 or (${table.kind} = 'embedding' and ${table.maxOutputTokens} = 0))`,
+    ),
+    check(
+      "ai_model_dimensions_by_kind",
+      sql`(${table.kind} = 'embedding' and ${table.dimensions} is not null and ${table.dimensions} > 0) or (${table.kind} <> 'embedding' and ${table.dimensions} is null)`,
+    ),
+    // Modelo de vetores não é padrão do chat nem tem reserva: trocar de modelo no meio misturaria
+    // dois espaços de vetores.
+    check(
+      "ai_model_embedding_not_chat",
+      sql`${table.kind} <> 'embedding' or (not ${table.isDefault} and not ${table.portalAllowed} and ${table.fallbackModelId} is null)`,
     ),
     check(
       "ai_model_prices_not_negative",

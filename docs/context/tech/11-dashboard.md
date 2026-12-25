@@ -59,7 +59,8 @@ shell com outro menu; `/portal/**` é client-only como elas, com layout e sessã
 - `AccountCard` (`src/components/app/account-card.tsx`) é o exemplo de dados
   privados: `useQuery` + `apiFetch` -> `GET /api/me` -> `requireAuth` -> Drizzle.
 - Navegação em `src/lib/constants/app-nav.ts`; tela nova entra lá e em
-  `src/routes.ts`.
+  `src/routes.ts`. Item de módulo opcional leva `module` e some quando `/api/me` não o devolve
+  (`knowledge`, telas em `/app/conhecimento`, `tech/36-conhecimento.md`).
 
 ## Privacidade e re-aceite (fase 10)
 

@@ -1,4 +1,4 @@
-import type { LanguageModel, streamText } from "ai";
+import type { EmbeddingModel, LanguageModel, streamText } from "ai";
 import type { AiModelRow } from "@/db/schema/ai";
 import type { AiErrorCode } from "@/lib/ai/errors";
 import type { AiKey } from "@/lib/ai/keys";
@@ -9,6 +9,9 @@ export type ProviderOptions = NonNullable<Parameters<typeof streamText>[0]["prov
 
 /** `provedor:id-do-modelo`, como a conversa guarda (C4). */
 export type ModelRef = `${string}:${string}`;
+
+/** Vetor de um documento a indexar ou de uma pergunta a procurar. Há provedor que distingue. */
+export type EmbeddingKind = "document" | "query";
 
 export type KeyCheck = "ok" | "invalid" | "unavailable";
 
@@ -50,6 +53,14 @@ export type AiProviderModule = {
   validateKey(apiKey: string): Promise<KeyCheck>;
   /** Custo real informado pelo provedor em um passo, em milionésimos de dólar. */
   readCost?(providerMetadata: unknown): bigint | null;
+  /**
+   * Modelo de vetores, com chave e endereço explícitos como em `createModel`. Ausente: o provedor não
+   * tem. `dimensions` é o tamanho pedido; `embedMany` o repassa, e o módulo cujo provedor ignora a
+   * opção da chamada o fixa aqui.
+   */
+  createEmbeddingModel?(input: { apiKey: string; modelId: string; dimensions: number }): EmbeddingModel;
+  /** Opções de cada chamada de vetores (a dica de documento ou pergunta). */
+  embeddingOptions?(input: { kind: EmbeddingKind }): ProviderOptions;
 };
 
 /** O modelo, o provedor e a chave que vão rodar. Sai só de `resolve.ts`. */
@@ -59,4 +70,12 @@ export type ResolvedModel = {
   key: AiKey;
   surface: AiSurface;
   tenantId: string | null;
+};
+
+/** O modelo de vetores, o provedor e a chave que vão rodar. Sai só de `resolveEmbedding`. */
+export type ResolvedEmbedding = {
+  model: AiModelRow;
+  provider: AiProviderModule & Required<Pick<AiProviderModule, "createEmbeddingModel">>;
+  key: AiKey;
+  tenantId: string;
 };

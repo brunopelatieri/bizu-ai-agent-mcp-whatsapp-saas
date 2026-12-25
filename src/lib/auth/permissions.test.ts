@@ -60,6 +60,9 @@ const specMatrix: Record<string, [owner: boolean, admin: boolean, member: boolea
   "agent:run": [true, true, true],
   "agent:manage": [true, true, false],
   "agent:arm": [true, true, false],
+  // docs/specs/agentes/spec-conhecimento.md, "Rotas".
+  "knowledge:read": [true, true, true],
+  "knowledge:manage": [true, true, false],
 };
 
 describe("catálogo de permissões", () => {

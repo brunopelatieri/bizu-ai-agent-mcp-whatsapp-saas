@@ -136,18 +136,19 @@ const PERSONAL: readonly Personal[] = [
   },
 ];
 
-const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) =>
-  a.start < b.end && b.start < a.end;
-
 export function findPersonalData(text: string): Found<PersonalDataKind>[] {
   const scanned = text.slice(0, PATTERN_INPUT_LIMIT);
   const found: Found<PersonalDataKind>[] = [];
+  // Posições já tomadas: comparar cada achado com todos os outros é quadrático, e um texto hostil
+  // prenderia o processo por segundos.
+  const taken = new Uint8Array(scanned.length);
 
   for (const { kind, pattern, valid } of PERSONAL) {
     for (const match of matches(scanned, kind, pattern)) {
       if (valid && !valid(scanned.slice(match.start, match.end))) continue;
-      if (found.some((other) => overlaps(other, match))) continue;
+      if (taken.subarray(match.start, match.end).includes(1)) continue;
 
+      taken.fill(1, match.start, match.end);
       found.push(match);
     }
   }

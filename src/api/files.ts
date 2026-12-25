@@ -11,7 +11,13 @@ import {
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { getEnv } from "@/lib/env";
-import { deleteFile, openFile, uploadFile } from "@/lib/files";
+import {
+  assertGenericFile,
+  deleteFile,
+  openFile,
+  RESERVED_OWNER_TYPES,
+  uploadFile,
+} from "@/lib/files";
 import { attachmentHeader } from "@/lib/files/types";
 import { ownerSchema } from "@/lib/schemas/files";
 import { TenantRuleError } from "@/lib/tenant/errors";
@@ -55,7 +61,7 @@ fileRoutes.post(
       ownerType: typeof form?.ownerType === "string" ? form.ownerType : undefined,
       ownerId: typeof form?.ownerId === "string" ? form.ownerId : undefined,
     });
-    if (!owner.success) {
+    if (!owner.success || RESERVED_OWNER_TYPES.includes(owner.data.ownerType ?? "")) {
       throw new TenantRuleError(400, "INVALID_OWNER", "Dono do arquivo inválido.");
     }
 
@@ -94,6 +100,7 @@ fileRoutes.get(
   requirePermission("file", "read"),
   validId,
   async (c) => {
+    await assertGenericFile(c.get("tenant").id, c.req.valid("param").id);
     const { record, stream } = await openFile(
       c.get("tenant").id,
       c.req.valid("param").id,
@@ -118,6 +125,7 @@ fileRoutes.delete(
   requirePermission("file", "delete"),
   validId,
   async (c) => {
+    await assertGenericFile(c.get("tenant").id, c.req.valid("param").id);
     await deleteFile(c.get("tenant").id, c.req.valid("param").id, {
       userId: c.get("user").id,
       ip: clientKey(c),

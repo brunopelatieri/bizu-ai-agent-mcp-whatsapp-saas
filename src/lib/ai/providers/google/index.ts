@@ -17,6 +17,11 @@ const google: AiProviderModule = {
   label: "Google",
   envKey: "AI_GOOGLE_API_KEY",
   createModel: ({ apiKey, modelId }) => createGoogle({ apiKey, baseURL: BASE_URL })(modelId),
+  createEmbeddingModel: ({ apiKey, modelId }) =>
+    createGoogle({ apiKey, baseURL: BASE_URL }).embeddingModel(modelId),
+  embeddingOptions: ({ kind }) => ({
+    google: { taskType: kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
+  }),
   requestOptions: ({ model }) => ({
     google: model.capabilities.includes("reasoning")
       ? { thinkingConfig: { thinkingLevel: "low" } }

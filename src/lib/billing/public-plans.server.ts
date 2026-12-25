@@ -7,6 +7,7 @@ import {
   agentLimitMetrics,
   AGENTS_FEATURE,
   AI_CHAT_FEATURE,
+  KNOWLEDGE_FEATURE,
   MANUAL_PROVIDER,
   type PriceInterval,
 } from "@/lib/billing/constants";
@@ -62,10 +63,15 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
     AGENT_AUTOMATION_FEATURE,
     AGENT_AUTO_REPLY_FEATURE,
   ]);
+  const knowledgeEnabled = getEnv().KNOWLEDGE_ENABLED;
+  const knowledgeMetrics = new Set(["knowledge_bases", "knowledge_documents"]);
   const visible = (metric: string, value: number, features: string[]) => {
     if (metric === "ai_messages_month") return value > 0 && showsAi(features);
     if (agentMetrics.has(metric)) {
       return value > 0 && agentsEnabled && features.includes(AGENTS_FEATURE);
+    }
+    if (knowledgeMetrics.has(metric)) {
+      return value > 0 && knowledgeEnabled && features.includes(KNOWLEDGE_FEATURE);
     }
 
     return !hiddenMetrics.has(metric);
@@ -102,7 +108,8 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
       features: row.features.filter(
         (feature) =>
           (feature !== AI_CHAT_FEATURE || aiEnabled) &&
-          (!agentFeatures.has(feature) || agentsEnabled),
+          (!agentFeatures.has(feature) || agentsEnabled) &&
+          (feature !== KNOWLEDGE_FEATURE || knowledgeEnabled),
       ),
       prices: row.isFree ? {} : cheapest,
     };

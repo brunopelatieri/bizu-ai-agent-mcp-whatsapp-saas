@@ -114,6 +114,7 @@ export const agentLimitMetrics = [
   "agent_replies_month",
 ] as const;
 export type AgentLimitMetric = (typeof agentLimitMetrics)[number];
+export const KNOWLEDGE_FEATURE = "knowledge";
 
 /** Limites que um plano pode fixar (`plan.limits`). */
 export const limitMetrics = [
@@ -129,6 +130,9 @@ export const limitMetrics = [
   // ilimitado, e a vaga é reivindicada no banco: não passa por `checkLimit`.
   "ai_messages_month",
   ...agentLimitMetrics,
+  // Base de conhecimento (`src/lib/knowledge/limits.ts`). **Ausente vale zero**, como o de cima.
+  "knowledge_bases",
+  "knowledge_documents",
 ] as const;
 export type LimitMetric = (typeof limitMetrics)[number];
 
@@ -145,6 +149,8 @@ export const LIMIT_LABELS: Record<LimitMetric, string> = {
   agent_runs_month: "execuções de agentes por mês",
   agent_triggers: "gatilhos de agentes armados",
   agent_replies_month: "respostas automáticas por mês",
+  knowledge_bases: "bases de conhecimento",
+  knowledge_documents: "documentos na base de conhecimento",
 };
 
 export function formatMoney(cents: number, currency = "BRL") {
