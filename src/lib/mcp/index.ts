@@ -1,0 +1,12 @@
+import type { McpModule } from "@/api/mcp";
+import { appRoutes } from "@/lib/mcp/app-routes";
+import { publicRoutes } from "@/lib/mcp/public-routes";
+
+/**
+ * Assistentes de terceiros pelo MCP (`docs/context/tech/31-mcp.md`). Módulo opcional: o núcleo descobre
+ * as rotas por `src/api/mcp.ts` e o provedor OAuth por `src/lib/auth/mcp-module.ts`, e apagar esta pasta
+ * o remove. As tabelas, a revogação e a LGPD delas ficam no núcleo.
+ */
+const module: McpModule = { publicRoutes, appRoutes: appRoutes as unknown as McpModule["appRoutes"] };
+
+export default module;
