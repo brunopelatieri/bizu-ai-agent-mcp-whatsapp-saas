@@ -97,11 +97,15 @@ async function callTool(token: string, name: string, args: unknown = {}) {
 const listed = async (token: string) =>
   (await rpc<{ tools: { name: string }[] }>(await mcp(token))).tools.map(({ name }) => name);
 
-/** As ferramentas com campo de id (36 caracteres), inclusive em lista. */
+/**
+ * As ferramentas com campo de id (36 caracteres), inclusive em lista. A busca na base de conhecimento
+ * fica fora: o `base_id` de outra organização é coberto em `knowledge-isolation.test.ts`.
+ */
 const takesId = () =>
-  TOOLS.filter(({ jsonSchema }) => JSON.stringify(jsonSchema).includes('"minLength":36')).map(
-    ({ name }) => name,
-  );
+  TOOLS.filter(
+    ({ set, jsonSchema }) =>
+      set !== "conhecimento" && JSON.stringify(jsonSchema).includes('"minLength":36'),
+  ).map(({ name }) => name);
 
 /** O pedido de cada ferramenta com id, apontando para a outra organização. */
 const CROSSED: Record<string, { args: () => Record<string, unknown>; expected: RegExp }> = {

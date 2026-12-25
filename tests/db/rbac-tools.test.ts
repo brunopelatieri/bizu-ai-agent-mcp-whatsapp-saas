@@ -88,6 +88,13 @@ const accessWith = (permissions: readonly string[]): ToolAccess => ({
   sets: TOOL_SETS,
 });
 
+/**
+ * As ferramentas de organização do núcleo. As da base de conhecimento são de módulo opcional e pedem um
+ * modelo de vetores: papel, permissão e isolamento delas ficam em `knowledge-isolation.test.ts`.
+ */
+const ofTenant = () =>
+  TOOLS.filter(({ scope, set }) => scope === "tenant" && set !== "conhecimento");
+
 const argsOf = (tool: DefinedTool) => ARGS[tool.name]?.({ customer: customerId }) ?? {};
 
 /** O status de cada rota declarada, chamada pela pessoa como a tela chama. */
@@ -108,7 +115,7 @@ describe.each(ROLES)("papel %s", (role) => {
     const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
     const listed = selectTools(TOOLS, accessWith(permissions));
 
-    for (const tool of TOOLS.filter(({ scope }) => scope === "tenant")) {
+    for (const tool of ofTenant()) {
       const answered = await statuses(tool, person);
       expect(answered, tool.name).toEqual(
         listed.includes(tool) ? answered.map(() => 200) : expect.arrayContaining([403]),
@@ -121,7 +128,7 @@ describe.each(ROLES)("papel %s", (role) => {
     const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
     const listed = selectTools(TOOLS, accessWith(permissions));
 
-    for (const tool of TOOLS.filter(({ scope }) => scope === "tenant")) {
+    for (const tool of ofTenant()) {
       // `allPermissions`: como se o adaptador mentisse. Quem decide continua sendo a rota.
       const outcome = await runTool(tool, argsOf(tool), {
         principal: principalOf(person.id),
