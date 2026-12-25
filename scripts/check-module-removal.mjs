@@ -5,6 +5,7 @@
 //   npm run check:module-removal -- stripe   (pagamento: providers/<id>/)
 //   npm run check:module-removal -- sentry   (monitoramento: src/lib/monitoring/sentry/)
 //   npm run check:module-removal -- s3       (arquivos: src/lib/storage/providers/s3/)
+//   npm run check:module-removal -- ai_openrouter   (IA: src/lib/ai/providers/<id>/)
 //   npm run check:module-removal -- whatsapp_cloud | whatsapp_qr   (canais: src/lib/channels/providers/<id>/)
 
 import { spawnSync } from "node:child_process";
@@ -35,6 +36,14 @@ for (const channel of ["whatsapp_cloud", "whatsapp_qr"]) {
   OTHER_MODULES[channel] = {
     dir: path.join("src", "lib", "channels", "providers", channel),
     env: { CHANNEL_PROVIDERS: "" },
+  };
+}
+
+// Provedores de IA: a pasta sai e AI_PROVIDERS volta a ficar vazio.
+for (const provider of ["openrouter", "anthropic", "openai", "xai", "google"]) {
+  OTHER_MODULES[`ai_${provider}`] = {
+    dir: path.join("src", "lib", "ai", "providers", provider),
+    env: { AI_PROVIDERS: "" },
   };
 }
 
