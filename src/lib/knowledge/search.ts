@@ -1,4 +1,5 @@
 import { logError } from "@/api/log";
+import { sqlState } from "@/db/errors";
 import { withTenant } from "@/db/rls";
 import type { KnowledgeAudience } from "@/db/schema/knowledge";
 import { KNOWLEDGE_DIMENSIONS } from "@/lib/ai/constants";
@@ -112,9 +113,10 @@ function withinCeiling(bases: SearchableBase[]) {
 
 const searchFailed = (error: unknown) => {
   if (!(error instanceof AiError)) {
-    // Erro novo, só com o nome: o do banco traz o vetor e o conteúdo nos parâmetros.
+    // Erro novo, só com o nome e o código: o do banco traz o vetor e o conteúdo nos parâmetros.
     const name = error instanceof Error ? error.name : "?";
-    logError("Falha na busca da base de conhecimento", new Error(`knowledge.search (${name})`));
+    const cause = [name, sqlState(error)].filter(Boolean).join(" ");
+    logError("Falha na busca da base de conhecimento", new Error(`knowledge.search (${cause})`));
 
     return new TenantRuleError(
       503,

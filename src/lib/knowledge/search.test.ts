@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { logError } from "@/api/log";
 import { AiError } from "@/lib/ai/errors";
 import { SEARCH_MAX_CHARS, SEARCH_MAX_CHUNKS, SEARCH_MAX_DISTANCE } from "@/lib/knowledge/limits";
 import { createSearch, type SearchDeps } from "@/lib/knowledge/search";
 import { SEARCH_DEFAULT_RESULTS } from "@/lib/schemas/knowledge";
 import { TenantRuleError } from "@/lib/tenant/errors";
+
+vi.mock("@/api/log", () => ({ logError: vi.fn() }));
 
 /** A busca sem banco nem provedor: falha diferente de vazio, limiar, teto e corte do texto. */
 
@@ -186,6 +189,23 @@ describe("falha não é vazio", () => {
 
     expect(error).toMatchObject({ code: "KNOWLEDGE_SEARCH_FAILED", status: 503 });
     expect(error.message).not.toContain("secreto");
+  });
+
+  it("o log leva o código do Postgres, e nada do que veio no erro", async () => {
+    vi.mocked(logError).mockClear();
+    const { search } = scenario({
+      nearest: async () => {
+        throw new Error("params: trecho secreto", {
+          cause: Object.assign(new Error("trecho secreto"), { code: "42501" }),
+        });
+      },
+    });
+
+    await failure(search(input));
+
+    const [, logged] = vi.mocked(logError).mock.calls[0] ?? [];
+    expect((logged as Error).message).toBe("knowledge.search (Error 42501)");
+    expect((logged as Error).cause).toBeUndefined();
   });
 });
 

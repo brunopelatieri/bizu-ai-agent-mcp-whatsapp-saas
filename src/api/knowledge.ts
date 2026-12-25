@@ -86,6 +86,18 @@ const blockWhenReadOnly = createMiddleware<TenantEnv>(async (c, next) => {
   await next();
 });
 
+/**
+ * A busca é `GET` e gasta: numa navegação vinda de outro site o cookie vai junto e não há `Origin`,
+ * então `csrfGuard` e `sameOrigin` não veem. Sem o cabeçalho (chamada de dentro do servidor), segue.
+ */
+const blockFromOtherSites = createMiddleware(async (c, next) => {
+  const site = c.req.header("Sec-Fetch-Site");
+  if (site === "cross-site" || site === "same-site") {
+    return c.json({ error: "Origem não permitida." }, 403);
+  }
+  await next();
+});
+
 /** A falha também conta: a chamada ao provedor já pode ter sido cobrada. */
 const searchLimit = rateLimit({
   name: "knowledge-search",
@@ -139,6 +151,7 @@ knowledgeRoutes.get("/api/knowledge/options", ...manage, async (c) =>
  */
 knowledgeRoutes.get(
   "/api/knowledge/search",
+  blockFromOtherSites,
   ...read,
   blockWhileImpersonating,
   blockWhenReadOnly,

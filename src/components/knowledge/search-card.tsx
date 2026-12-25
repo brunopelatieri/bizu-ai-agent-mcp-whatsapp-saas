@@ -25,14 +25,17 @@ function useSearchBlock() {
 }
 
 function Results({ baseId, result }: { baseId: string; result: KnowledgeSearchResult }) {
+  // A tela busca só nesta base: fora do teto, nada foi consultado, e "nada encontrado" seria mentira.
+  if (result.skippedBases.length > 0) {
+    return (
+      <p className="text-destructive">
+        Esta base passa do teto de trechos por busca e não foi consultada.
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-3">
-      {result.skippedBases.length > 0 ? (
-        <p className="text-destructive">
-          Ficou de fora, por passar do teto de trechos por busca:{" "}
-          {result.skippedBases.map((base) => base.name).join(", ")}.
-        </p>
-      ) : null}
       {result.matches.length === 0 ? (
         <p className="text-muted-foreground">Nenhum trecho desta base responde a essa pergunta.</p>
       ) : (

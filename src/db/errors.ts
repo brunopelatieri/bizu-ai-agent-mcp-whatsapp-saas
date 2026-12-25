@@ -8,6 +8,13 @@ function pgCode(error: unknown) {
   return code(error) ?? code((error as { cause?: unknown } | null)?.cause);
 }
 
+/** O SQLSTATE, para o log de quem não pode registrar a mensagem do erro. */
+export function sqlState(error: unknown) {
+  const code = pgCode(error);
+
+  return typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+}
+
 /** `23505`: índice único (e-mail, slug, preço por provedor e intervalo). */
 export const isUniqueViolation = (error: unknown) => pgCode(error) === "23505";
 

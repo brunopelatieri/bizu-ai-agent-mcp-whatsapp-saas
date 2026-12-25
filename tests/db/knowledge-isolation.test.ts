@@ -2,6 +2,7 @@ import postgres from "postgres";
 import type { MockEmbeddingModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { api } from "@/api/app";
 import { withPlatformData, withPlatformScope, withTenant } from "@/db/rls";
 import { aiModel, aiUsage } from "@/db/schema";
 import { resetBudgetCache } from "@/lib/ai/budget";
@@ -433,6 +434,17 @@ describe("busca na base de conhecimento", () => {
       } finally {
         await call("POST", "/api/admin/stop-impersonating", { cookie, body: {} });
       }
+    });
+
+    it.each(["cross-site", "same-site"])("navegação vinda de fora (%s) não gasta vetor", async (site) => {
+      const before = provider.embeddingCalls.length;
+      // Como o navegador numa navegação: cookie, sem `Origin`.
+      const response = await api.request(searchUrl("férias", [base]), {
+        headers: { Cookie: boss.cookie, "Sec-Fetch-Site": site, "X-Forwarded-For": "10.9.8.7" },
+      });
+
+      expect(response.status).toBe(403);
+      expect(provider.embeddingCalls.length).toBe(before);
     });
 
     it("o custo do vetor da pergunta fica na conta da organização, sem o texto", async () => {
