@@ -122,7 +122,7 @@ descartado e a sessão nunca se forma. Fora de `localhost`, só HTTPS.
   `docker/postgres/init.sql` roda no primeiro start do volume (senhas de desenvolvimento por
   padrão) e cria o banco `bizu` e os papéis `bizu_owner` (migrations) e `bizu_app` (runtime, sem
   `BYPASSRLS`).
-- `axllent/mailpit`: SMTP `1025`, interface `8025`; captura todo e-mail de dev.
+- `axllent/mailpit`: SMTP `42025`, interface `42825`; captura todo e-mail de dev.
 - Perfil `backup` e MinIO comentado, opcionais.
 - Porta ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado pelo git)
   com `ports: !override` e ajuste `.env.local`.

@@ -141,8 +141,8 @@ Templates gerais (fase 3): `invite-member`, `portal-invite`, `portal-magic-link`
 ## Prévia e Mailpit
 
 - `npm run email:preview` grava `.tmp/emails/*.html` (+ `index.html`) com os dados fictícios.
-- `docker compose up -d` sobe o Mailpit: SMTP `localhost:1025`, interface
-  `http://localhost:8025`. Com `EMAIL_PROVIDER=smtp` e `SMTP_HOST=localhost`, nada sai
+- `docker compose up -d` sobe o Mailpit: SMTP `localhost:42025`, interface
+  `http://localhost:42825`. Com `EMAIL_PROVIDER=smtp` e `SMTP_HOST=localhost`, nada sai
   para a internet. Para ver o fluxo completo: `npm run dev` (JOBS_MODE=inline) ou um
   worker separado, e um `sendEmail` real; o e-mail aparece no Mailpit pela fila.
 

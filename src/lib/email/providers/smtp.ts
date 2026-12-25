@@ -13,7 +13,7 @@ export type SmtpOptions = {
 
 /**
  * Envio por SMTP com nodemailer. Em desenvolvimento aponta para o Mailpit do
- * docker-compose (localhost:1025, interface em http://localhost:8025).
+ * docker-compose (localhost:42025, interface em http://localhost:42825).
  */
 export function createSmtpProvider(options: SmtpOptions): EmailProvider {
   const transport = nodemailer.createTransport({

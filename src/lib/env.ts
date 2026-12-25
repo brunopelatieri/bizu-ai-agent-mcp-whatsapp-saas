@@ -138,7 +138,7 @@ export const envSchema = z
     EMAIL_FROM: z.string().min(3).default("Bizu SaaS <no-reply@localhost>"),
     EMAIL_REPLY_TO: optionalString,
     SMTP_HOST: optionalString,
-    SMTP_PORT: integerString(1025),
+    SMTP_PORT: integerString(42025),
     SMTP_USER: optionalString,
     SMTP_PASS: optionalString,
     SMTP_SECURE: booleanString(false),

@@ -174,7 +174,7 @@ npm run dev
 |---|---|
 | App em desenvolvimento | `http://localhost:5173` |
 | Postgres | `localhost:42432`, banco `bizu` |
-| Mailpit (e-mails capturados) | `http://localhost:8025` |
+| Mailpit (e-mails capturados) | `http://localhost:42825` |
 
 **Se algo falhar:**
 
@@ -221,7 +221,7 @@ a falta dele.
   cai no Mailpit e abre `/portal/entrar`. Depois, a pessoa pede um link de 10 minutos em
   `/portal/login?org=<slug>` ou define uma senha em `/portal/conta`. Quem é cliente de mais de um
   tenant escolhe em `/portal/escolher`.
-- **Mailpit:** todo e-mail do app aparece em `http://localhost:8025`. Para revisar os templates sem
+- **Mailpit:** todo e-mail do app aparece em `http://localhost:42825`. Para revisar os templates sem
   enviar nada: `npm run email:preview` (grava `.tmp/emails/index.html`).
 
 Detalhes em [`docs/context/tech/08-auth.md`](docs/context/tech/08-auth.md),
@@ -240,7 +240,7 @@ padrão.
 Para exigir a confirmação, ponha `EMAIL_VERIFICATION_REQUIRED=true` no `.env.local` e reinicie:
 
 1. Cadastre-se em `/cadastro`.
-2. Abra o Mailpit em `http://localhost:8025` e clique no link recebido.
+2. Abra o Mailpit em `http://localhost:42825` e clique no link recebido.
 3. Na página aberta, clique em **Confirmar meu e-mail**. O link vale 1 hora e só pode ser usado
    uma vez; abrir a página não o consome.
 

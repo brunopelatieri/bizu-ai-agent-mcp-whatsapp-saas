@@ -59,7 +59,7 @@ CI (`ci.yml`): serviço `postgres:16` com `init.sql` montado; `npm ci`, `lint`,
 | `AUDIT_SALT` | sim | aleatório | hash de IP |
 | `EMAIL_PROVIDER` | sim | `smtp` | `smtp`, `resend`, `memory` |
 | `EMAIL_FROM`, `EMAIL_REPLY_TO` | sim/não | `Bizu <no-reply@localhost>` | |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | se smtp | `localhost`, `1025` | Mailpit |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | se smtp | `localhost`, `42025` | Mailpit |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET` | se resend | | |
 | `JOBS_MODE` | não | `inline` | `inline`, `worker`, `off` |
 | `RATE_LIMIT_STORE` | não | `postgres` | `memory` em dev |
@@ -89,7 +89,7 @@ derruba o processo com mensagem clara (sem imprimir valores).
    `npm run db:migrate`, `npm run jobs:install`, `npm run db:seed`, `npm run dev`.
 5. Primeiro acesso: `/login` como `owner@bizu.local`; `/admin`; depois
    `acme.owner@bizu.local` em `/app`; `julia@cliente.local` em `/portal/login?org=acme`.
-   Mailpit em `http://localhost:8025`.
+   Mailpit em `http://localhost:42825`.
 6. Testar o fluxo de verificação: cadastrar em `/cadastro`, abrir o Mailpit,
    confirmar.
 7. Configurar pagamentos: criar conta sandbox Stripe e Asaas, preencher chaves,

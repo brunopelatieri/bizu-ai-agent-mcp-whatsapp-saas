@@ -15,6 +15,11 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     sem `docker-compose.override.yml`. Projeto derivado novo herda a `42432`; se tiver outro na máquina, troque a porta dele.
   - **Migração:** troque a porta em `DATABASE_URL` e `DIRECT_URL` do `.env.local` e rode `docker compose up -d`, que recria o
     contêiner com o mesmo volume (os dados ficam). Quem já usa `docker-compose.override.yml` para a porta não precisa mudar nada.
+- **Portas locais do Mailpit: SMTP de `1025` para `42025` e interface de `8025` para `42825`** (`docker-compose.yml`,
+  `.env.example`, o padrão de `SMTP_PORT` em `src/lib/env.ts` e documentação), pelo mesmo motivo. Produção não muda: o
+  `compose.prod.yml` já define `SMTP_PORT`.
+  - **Migração:** troque `SMTP_PORT` no `.env.local` para `42025`, rode `docker compose up -d` e abra a caixa de e-mails em
+    `http://localhost:42825`.
 - **Trava contra corrida nos limites de clientes e membros (bloco Q de `docs/specs/pre-producao/spec.md`, Q1)**.
   - A conferência do limite e a gravação de `customers` e `members` correm na mesma transação, sob `pg_advisory_xact_lock` por
     organização e métrica (`withinLimit`, `src/lib/billing/limits.ts`): com uma vaga só e pedidos simultâneos, passa um e os outros

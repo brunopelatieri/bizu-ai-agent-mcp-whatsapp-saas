@@ -10,7 +10,7 @@
 nvm use                           # lê .nvmrc (Node 24); sem nvm, confira node -v >= 24.19
 npm install
 cp .env.example .env.local        # gere BETTER_AUTH_SECRET, CREDENTIALS_ENCRYPTION_KEY e AUDIT_SALT
-docker compose up -d              # Postgres em localhost:42432 e Mailpit em localhost:8025
+docker compose up -d              # Postgres em localhost:42432 e Mailpit em localhost:42825
 npm run db:migrate
 npm run dev
 ```
@@ -27,8 +27,8 @@ npm run dev
 - Porta `42432` ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado
   pelo git) com `services.postgres.ports: !override ["42433:5432"]` e troque a porta em
   `.env.local`.
-- Mailpit captura todo e-mail enviado por SMTP em `localhost:1025`; a interface fica em
-  `http://localhost:8025`. Nada sai para a internet com `EMAIL_PROVIDER=smtp` apontando
+- Mailpit captura todo e-mail enviado por SMTP em `localhost:42025`; a interface fica em
+  `http://localhost:42825`. Nada sai para a internet com `EMAIL_PROVIDER=smtp` apontando
   para ele.
 - `src/lib/env.ts` valida as variáveis na inicialização. Falta de variável obrigatória
   derruba o processo com a lista do que falta, sem imprimir valores. Em produção,
@@ -40,7 +40,7 @@ npm run dev
 - Dados de exemplo: defina `SEED_PASSWORD` em `.env.local` (10+ caracteres, com maiúscula, minúscula, número e especial) e rode
   `npm run db:seed`. Entre com `owner@bizu.local` (vai a `/admin`) ou `acme.owner@bizu.local`
   (vai a `/app`). Pode rodar de novo sem duplicar nada.
-- Para testar login: cadastre-se em `/cadastro`, abra o Mailpit em `http://localhost:8025` e
+- Para testar login: cadastre-se em `/cadastro`, abra o Mailpit em `http://localhost:42825` e
   confirme pelo link. Sem o seed, o primeiro proprietário é promovido por SQL (`tech/08-auth.md`).
 
 ## `.env.local` criado antes da fase 9
