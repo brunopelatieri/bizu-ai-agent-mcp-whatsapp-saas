@@ -20,6 +20,7 @@ import { isOwner } from "@/lib/auth/permissions";
 import { sendEmail } from "@/lib/email/send";
 import { conversationsForExport } from "@/lib/inbox/privacy";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
+import { knowledgeForExport } from "@/lib/lgpd/knowledge-data";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
 import { getStorage, newStorageKey } from "@/lib/storage";
@@ -287,6 +288,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       name: `clientes-${owned.tenantSlug}.json`,
       data: json(customers),
     });
+    entries.push(...(await knowledgeForExport(owned)));
   }
 
   return entries;
@@ -361,12 +363,14 @@ export async function buildExportFiles(
     "Exportação de dados pessoais (LGPD)",
     `Gerada em ${now.toISOString()}.`,
     "",
-    "Cada arquivo é JSON:",
+    "Os arquivos .json são dados; a pasta conhecimento-<organizacao> traz os originais.",
     "- perfil.json: seus dados de cadastro.",
     "- organizacoes-e-papeis.json / cadastros-nas-organizacoes.json: onde você aparece e com qual papel ou status.",
     "- consentimentos.json: aceites e recusas dos textos legais, com a versão.",
     "- auditoria.json: ações registradas em seu nome.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
+    "- conhecimento-<organizacao>.json e a pasta de mesmo nome: bases e documentos das",
+    "  organizações de que você é proprietário, com os arquivos originais.",
     "- foto-de-perfil.<png|jpg|webp> (equipe): a foto do seu perfil, se houver.",
     "- conversas-whatsapp.json (portal): conversas de WhatsApp das organizações com os seus",
     "  cadastros, com as mensagens trocadas (anexos por nome, tipo e tamanho). Com",
