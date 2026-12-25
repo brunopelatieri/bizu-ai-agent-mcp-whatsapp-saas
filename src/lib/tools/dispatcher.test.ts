@@ -250,6 +250,16 @@ describe("tempo e escrita", () => {
     expect(onWritten).not.toHaveBeenCalled();
   });
 
+  it("2xx com corpo ilegível: a escrita conta, e o erro não leva trecho da resposta", async () => {
+    const broken = () =>
+      new Response('{"nome":Maria 11999990000}', { headers: { "content-type": "application/json" } });
+    const { call, onWritten } = setup(broken);
+    const error = await call("criar", { body: {} }).catch((reason: unknown) => reason);
+    expect(onWritten).toHaveBeenCalledTimes(1);
+    expect(error).toBeInstanceOf(Error);
+    expect(`${(error as Error).stack} ${String((error as Error).cause)}`).not.toMatch(/Maria|11999/);
+  });
+
   it("escrita recusada pela rota não conta como feita", async () => {
     const { call, onWritten } = setup(() => json({}, 409));
     await call("criar", { body: {} });

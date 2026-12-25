@@ -99,7 +99,12 @@ async function readJson(response: Response): Promise<unknown> {
     }
     chunks.push(value);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    // A mensagem do `JSON.parse` traz um trecho do texto, e este erro vai para o log.
+    throw new Error("A rota respondeu um JSON inválido");
+  }
 }
 
 async function answer(response: Response): Promise<ApiResult> {
@@ -157,9 +162,11 @@ export function createDispatcher({
         resolve({ ok: false, status: 504, failure: toolError("tempo_esgotado") });
       }, timeoutMs);
     });
-    const work = runAs(principal, async () => answer(await send(outgoing))).then((result) => {
-      if (writes && result.status >= 200 && result.status < 300) onWritten();
-      return result;
+    const work = runAs(principal, async () => {
+      const response = await send(outgoing);
+      // Antes de ler o corpo: a rota já gravou, mesmo que a leitura falhe.
+      if (writes && response.ok) onWritten();
+      return answer(response);
     });
 
     try {
