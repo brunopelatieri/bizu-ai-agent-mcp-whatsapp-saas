@@ -1,5 +1,7 @@
 import { BASICO } from "@/lib/tools/catalog/basico";
+import { CLIENTES } from "@/lib/tools/catalog/clientes";
+import { ORGANIZACAO } from "@/lib/tools/catalog/organizacao";
 import { buildCatalog } from "@/lib/tools/define-tool";
 
 /** Todas as ferramentas, na ordem em que os modelos as leem. Conjunto novo: uma linha. */
-export const TOOLS = buildCatalog(BASICO);
+export const TOOLS = buildCatalog(BASICO, CLIENTES, ORGANIZACAO);

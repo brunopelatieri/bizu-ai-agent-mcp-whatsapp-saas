@@ -4,10 +4,10 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
 - **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
 
-## Estado atual (fase M2)
+## Estado atual (fases M2 e M3)
 
-Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e o conjunto `basico`, com seis
-consultas. É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de três conjuntos:
+`basico` (seis), `clientes` (duas) e `organizacao` (quatro). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Quem o usa hoje é só o `/api/mcp`.
 
 Ainda fechado de propósito: confirmação por código e por clique (M5), pedido de exclusão (M6) e conexão da
@@ -55,8 +55,10 @@ chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error`
 | `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas` | recusa |
 | `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
 
-Texto escrito por gente de fora sai só em `thirdParty()`. Lista sai por `pageOf` (50 por página, com `total` e
-`tem_mais`) ou `pickList`; formato inesperado é erro, nunca lista vazia.
+Texto escrito por gente de fora sai só em `thirdParty()` (em lista, `third_party_content` por item e um `aviso` só).
+Lista sai por `pageOf` (50 por página, ou o tamanho pedido), por `routePage` (a página que a própria rota já cortou) ou
+`pickList`, com `total` e `tem_mais`; formato inesperado é erro, nunca lista vazia. Documento sai por `maskDocument`
+(só os dois últimos caracteres).
 
 ## Conjunto `basico`
 
@@ -74,6 +76,36 @@ Vale em toda conexão e não pede consentimento novo: não entra nele nada que s
 - `ler_plano_e_uso` sem `billing:read` diz só o que o aviso do topo da tela (`BillingBanner`) diz a todos.
 - `GET /api/me` responde também a quem está bloqueado; `loadMe` aplica as recusas de `requireTenant`. Com um principal,
   a rota não escorrega para outra organização nem grava a escolha.
+
+## Conjunto `clientes`
+
+Dado pessoal de terceiros: só aparece com o interruptor do owner (`personal_data_enabled`), a área no teto e marcada na
+conexão, relidos a cada pedido.
+
+| Ferramenta | Rota | Permissão | Devolve |
+|---|---|---|---|
+| `buscar_clientes` | `GET /api/customers` | `customer:read` | 20 por página: id, situação, data e, como texto de terceiros, nome e etiquetas |
+| `ler_cliente` | `GET /api/customers/:id` e `GET /api/custom-fields` | `customer:read` | situação, documento mascarado, sinais (tem e-mail, telefone confirmado, portal, equipe) e, como texto de terceiros, nome, etiquetas, observações e campos adicionais |
+
+- **Nunca saem** telefone, e-mail, documento inteiro, troca de número em andamento nem a contagem de conversas.
+- Só os campos adicionais **ativos**, como a ficha na tela: valor de campo arquivado fica de fora.
+- A busca é a da tela: casa também com telefone, e-mail e documento, embora nenhum deles volte. Por isso dá para
+  deduzir um deles por tentativa de trechos: a máscara reduz o que sai sozinho, não o que se pergunta.
+- O nome de etiqueta vai como texto de terceiros porque a importação cria etiqueta a partir da planilha.
+  `listar_etiquetas` (`basico`) ainda o devolve solto.
+- Observações e campos adicionais são texto livre e vão como estão: o que a equipe escrever ali sai, inclusive um
+  documento ou telefone.
+
+## Conjunto `organizacao`
+
+Só consulta, sem o interruptor.
+
+| Ferramenta | Rota | Permissão | Devolve |
+|---|---|---|---|
+| `ler_organizacao` | `GET /api/tenant` | – | nome, identificador, situação, acesso, exigência de 2FA |
+| `ler_assinatura` | `GET /api/billing/subscription` | `billing:read` | plano, situação, prazos; nome de cobrança e documento mascarado (sem e-mail nem endereço) |
+| `listar_faturas` | `GET /api/billing/invoices` | `billing:read` | 20 por página, das 50 da rota: valor, situação, forma e datas; nunca link, Pix ou boleto |
+| `listar_auditoria` | `GET /api/audit` | `audit:read` | 25 por página (a da rota): ação, quando, origem, tipo do alvo e, como texto de terceiros, autor e aplicativo; nunca o `metadata` nem o id do alvo (a tela não o mostra) |
 
 ## `tool_call`
 

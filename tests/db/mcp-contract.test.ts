@@ -266,14 +266,14 @@ describe("recusas", () => {
     await enableAssistants(owner, wide.tenant.id, {
       write: true,
       delete: true,
-      sets: ["clientes", "organizacao"],
+      sets: ["atendimento"],
       personalData: true,
     });
     const { tokens } = await connect(CLAUDE, wide.person.cookie, {
       tenantId: wide.tenant.id,
       writeEnabled: true,
       deleteEnabled: true,
-      sets: ["clientes", "organizacao"],
+      sets: ["atendimento"],
     });
     const { tools } = await rpc<{ tools: { name: string }[] }>(
       await newForm("tools/list", {}, tokens.access_token),
