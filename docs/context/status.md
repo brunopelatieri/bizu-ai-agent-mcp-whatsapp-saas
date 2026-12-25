@@ -70,7 +70,9 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Sem prova, por decisão do proprietário:** ChatGPT e Grok reais (linhas 4, 5 e 16; a 5 fecha a
   P6). A M1a os fez só com clientes simulados; se um falhar, a autenticação não é afrouxada
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
-- **Próxima:** M1b (telas; sem elas ninguém conecta) ou M2 (núcleo de ferramentas).
+- **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
+  consultas do `basico` no `/api/mcp` e a "Atividade", que espera a tela da M1b. Destrava M3, M4, AC3, AG2 e KB2.
+- **Próxima:** M1b (telas; sem elas ninguém conecta), M3 e M4 (consultas).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)

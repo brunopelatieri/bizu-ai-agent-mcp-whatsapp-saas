@@ -1,0 +1,91 @@
+# Núcleo de ferramentas
+
+- **Escopo:** Como uma ferramenta de assistente é definida, escolhida, executada e registrada. Serve ao MCP, ao chat e aos agentes
+- **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
+- **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
+
+## Estado atual (fase M2)
+
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e o conjunto `basico`, com seis
+consultas. É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+Quem o usa hoje é só o `/api/mcp`.
+
+Ainda fechado de propósito: confirmação por código e por clique (M5), pedido de exclusão (M6) e conexão da
+plataforma (M7). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
+
+| Arquivo | Papel |
+|---|---|
+| `sets.ts` | Listas fechadas (conjuntos, categorias, origens, desfechos). Módulo folha: os `CHECK` saem daqui |
+| `define-tool.ts` | `defineTool` e `buildCatalog`. Invariante quebrada impede o processo de subir |
+| `routes.ts` | Lista negra, `DELETE` nominais e o que portal e plataforma leem |
+| `fields.ts`, `portable-schema.ts` | Campos prontos e o JSON Schema que todo provedor aceita |
+| `registry.ts` | `selectTools` (o que aparece) e `runTool` (a execução) |
+| `dispatcher.ts` | O único que chama `runAs`: leva o pedido à API, em processo |
+| `outcome.ts`, `errors.ts` | O que o modelo lê |
+| `call-store.ts` | O único que insere em `tool_call` |
+| `testing.ts` | `runForTest`: roda uma ferramenta com a API respondida à mão |
+| `catalog/` | As ferramentas, um arquivo por conjunto |
+
+## O caminho de uma chamada
+
+`runTool(tool, args, { principal, access, budget })` nunca lança e devolve o desfecho já limpo:
+
+1. **Entrada.** `null` vale ausente e caractere invisível sai antes. Inválida: `entrada_invalida` com o campo e a dica,
+   sem gastar limite e sem linha em `tool_call`.
+2. **Limite.** O da origem (`budget`, do adaptador) e o `hourlyLimit` da ferramenta.
+3. **Acesso, de novo.** Conjunto, trava, permissão, `only` e `audience`: chamar pelo nome o que não foi listado é recusa.
+4. **Simulação.** Com `principal.run.dryRun`, escrita responde `simulado` e não chama nada.
+5. **Execução.** `ctx.call("rota", { params, query, body })` só alcança rota declarada e passa por **toda** a cadeia da
+   API (`requireAuth`, tenant, permissão, plano, `read_only`). A permissão da ferramenta só decide se ela aparece.
+6. **Registro.** Escrita em que nenhuma rota auditou grava `tool.write_executed`; toda chamada grava uma linha em `tool_call`.
+
+O despachante monta o pedido do zero (nenhum cabeçalho de fora), confere o tipo de cada `:param`, espera 50 s e lê até
+2 MB. Escrita que passa do prazo conta como feita na auditoria, porque a rota pode ter terminado.
+
+**Cuidado com `runAs`:** o que nasce lá dentro herda o principal (`AsyncLocalStorage`). O despachante aquece antes os
+módulos que carrega sob demanda; singleton novo com temporizador ou conexão (fila, pool) precisa do mesmo.
+
+## Desfechos
+
+`ok(dados)`, `refused(codigo)` (um portão não deixou) e `fail(codigo)` (não deu certo). Resposta da API que não é 2xx já
+chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error` e `code`; de 5xx, nada.
+
+| Código | Quando |
+|---|---|
+| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas` | recusa |
+| `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
+
+Texto escrito por gente de fora sai só em `thirdParty()`. Lista sai por `pageOf` (50 por página, com `total` e
+`tem_mais`) ou `pickList`; formato inesperado é erro, nunca lista vazia.
+
+## Conjunto `basico`
+
+Vale em toda conexão e não pede consentimento novo: não entra nele nada que seja dado pessoal de cliente.
+
+| Ferramenta | Rota | Permissão | Devolve |
+|---|---|---|---|
+| `contexto_da_conexao` | `GET /api/me` | – | organização, papel, aplicativo, o que pode, áreas |
+| `ler_plano_e_uso` | `GET /api/me` | – | situação; com `billing:read`, também plano, recursos, limites e uso |
+| `listar_equipe` | `GET /api/team` | – | nome e papel |
+| `listar_etiquetas` | `GET /api/tags` | `customer:read` | id, nome, cor e uso |
+| `listar_campos_adicionais` | `GET /api/custom-fields` | `customer:read` | id, rótulo, tipo e opções |
+| `listar_numeros_de_whatsapp` | `GET /api/channels` | `channel:read` | id, nome, tipo, situação, padrão; nunca o número |
+
+- `ler_plano_e_uso` sem `billing:read` diz só o que o aviso do topo da tela (`BillingBanner`) diz a todos.
+- `GET /api/me` responde também a quem está bloqueado; `loadMe` aplica as recusas de `requireTenant`. Com um principal,
+  a rota não escorrega para outra organização nem grava a escolha.
+
+## `tool_call`
+
+Uma linha por chamada: origem (`via`, `via_id`), pessoa, ferramenta, categoria, desfecho, código, duração e
+`run_id` dos agentes. **Nunca** argumento nem resultado. RLS por `scopedPolicy` com `FORCE`; retenção em
+`TOOL_CALL_RETENTION_DAYS` (90). Pessoa excluída sai da linha; organização excluída leva as linhas dela.
+
+## Peso da lista
+
+O `tools/list` entra em toda conversa. Régua de 3,5 bytes por token, com teto em `registry.test.ts`: `basico` e
+`plataforma` 2.500, consultas de um conjunto 3.000, conjunto com as travas 5.000, conexão completa 11.000.
+
+## Criar uma ferramenta
+
+Passo a passo em `docs/context/receitas.md`, "Criar uma ferramenta de assistente".

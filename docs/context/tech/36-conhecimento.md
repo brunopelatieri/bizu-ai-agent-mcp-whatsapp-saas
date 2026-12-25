@@ -105,5 +105,5 @@ chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada
 - Excluir documento ou base apaga as linhas de `file` na mesma transação; os objetos saem depois do commit.
 - Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
 
-Falta: as rotas `/api/knowledge/*` entrarem na lista negra do núcleo de ferramentas, quando ele existir (fase M2
-do MCP).
+As rotas `/api/knowledge/*` estão na lista negra do núcleo de ferramentas (`37-ferramentas.md`), menos os `GET` de
+listar bases e de buscar (`/api/knowledge/search`, da KB2).

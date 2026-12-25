@@ -1,0 +1,24 @@
+---
+description: Núcleo de ferramentas dos assistentes (MCP, chat e agentes)
+paths:
+  - "src/lib/tools/**"
+  - "src/db/schema/tools.ts"
+---
+
+# Ferramentas: o que não quebrar
+
+- Ação de saída ou de compromisso (enviar, convidar, cobrar, exclusão da LGPD, personificar) nunca vira ferramenta sem spec própria. Exclusão é pedido que a pessoa aprova na tela.
+- `runAs` só em `dispatcher.ts`. Nenhum outro caminho cria principal.
+- A ferramenta só fala por `ctx.call`, em rota que ela declarou: sem banco, `fetch`, `getEnv`, sessão nem `node:*` em `catalog/`.
+- Quem autoriza é a rota da API. `permission` só decide se a ferramenta aparece: use a mesma que a rota exige, e nunca devolva o que a tela não mostra a essa pessoa.
+- Organização nunca é argumento. Ela é a do principal.
+- Resposta por lista branca de campos, montada à mão: nunca repasse o objeto da API. Sem e-mail, telefone ou credencial.
+- Texto escrito por terceiros sai só em `thirdParty()`.
+- Falha vem de `response.failure`; não invente mensagem com corpo de erro, e não engula o erro.
+- Nada de argumento ou resultado em `tool_call`, log ou auditoria. Só `call-store.ts` insere em `tool_call`.
+- O núcleo não importa `src/lib/{mcp,ai,ai-chat,agents,knowledge}/` nem lê variável deles.
+- Lista negra (`routes.ts`) e listas de teste são escritas à mão. Rota nova que grava reprova `blocked-routes.test.ts` até alguém a classificar; tirar linha pede spec.
+- Ferramenta nova entra em `EXPECTED` (`registry.test.ts`), com o snapshot e o peso conferidos.
+- Categoria, conjunto ou desfecho novo muda `sets.ts` **e** o `CHECK`, por migration.
+
+Detalhe e motivo: `docs/context/tech/37-ferramentas.md`.
