@@ -51,6 +51,9 @@ export const AUDIT_PAGE_SIZE = 25;
 export const auditQuerySchema = z.object({
   actor: z.uuid().optional(),
   action,
+  /** Só o que assistentes e agentes fizeram: a origem e, nas conexões, o nome do aplicativo. */
+  via: z.enum(["mcp", "assistant", "agent"]).optional(),
+  app: z.string().trim().min(1).max(80).optional(),
   page,
 });
 export type AuditQuery = z.infer<typeof auditQuerySchema>;

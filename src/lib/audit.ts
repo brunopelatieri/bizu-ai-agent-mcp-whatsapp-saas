@@ -4,6 +4,7 @@ import { logError } from "@/api/log";
 import { auditLog } from "@/db/schema";
 import type { AuditActorType } from "@/db/schema/audit";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
+import { currentPrincipal } from "@/lib/auth/principal";
 import { getEnv } from "@/lib/env";
 
 export type AuditAction =
@@ -180,6 +181,8 @@ export type AuditAction =
   | "knowledge.document_retried"
   | "knowledge.pii_confirmed"
   // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
+  | "mcp.setting_updated"
+  | "mcp.terms_accepted"
   | "mcp.connection_authorized"
   | "mcp.connection_revoked";
 
@@ -214,12 +217,16 @@ export function withImpersonator<T>(id: string, fn: () => Promise<T>) {
 
 function toRow(action: AuditAction, entry: AuditEntry) {
   const ip = entry.ip && entry.ip !== "unknown" ? entry.ip : null;
+  // Lido do principal, e nunca passado por quem audita: nenhuma rota esquece nem escolhe a origem.
+  const principal = currentPrincipal();
 
   return {
     tenantId: entry.tenantId ?? null,
     actorType: entry.actor.type ?? ("user" as const),
     actorId: entry.actor.id,
     impersonatorId: entry.impersonatorId ?? impersonator.getStore(),
+    via: principal?.via,
+    viaId: principal?.viaId,
     action,
     targetType: entry.target?.type,
     targetId: entry.target?.id,

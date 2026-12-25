@@ -3,10 +3,11 @@ import type { MetaFunction } from "react-router";
 import { type Page, useAdminQuery } from "@/components/admin/admin-api";
 import { Pager } from "@/components/admin/pager";
 import { PageTitle, QueryState } from "@/components/admin/query-state";
-import { AuditActionFilter } from "@/components/app/audit-filters";
+import { AuditActionFilter, AuditOriginFilter } from "@/components/app/audit-filters";
 import { type AuditItem, AuditTable } from "@/components/app/audit-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { auditOriginParams } from "@/lib/constants/audit-labels";
 import { z } from "zod";
 
 export const meta: MetaFunction = () => [
@@ -20,9 +21,11 @@ export default function AdminAudit() {
   const [action, setAction] = useState("");
   const [tenant, setTenant] = useState("");
   const [actor, setActor] = useState("");
+  const [origin, setOrigin] = useState("");
   const [page, setPage] = useState(1);
-  const query = useAdminQuery<Page<AuditItem>>("/api/admin/audit", {
+  const query = useAdminQuery<Page<AuditItem> & { apps: string[] }>("/api/admin/audit", {
     action,
+    ...auditOriginParams(origin),
     // admin-crud A: a organização se busca pelo nome, não pelo id.
     tenantQ: tenant.trim() || undefined,
     actor: validId(actor) ? actor.trim() : undefined,
@@ -42,6 +45,14 @@ export default function AdminAudit() {
               value={action}
               onChange={(next) => {
                 setAction(next);
+                setPage(1);
+              }}
+            />
+            <AuditOriginFilter
+              apps={query.data?.apps ?? []}
+              value={origin}
+              onChange={(next) => {
+                setOrigin(next);
                 setPage(1);
               }}
             />

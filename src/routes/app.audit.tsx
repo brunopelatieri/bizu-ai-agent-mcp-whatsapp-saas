@@ -6,12 +6,14 @@ import { PageTitle, QueryState } from "@/components/admin/query-state";
 import {
   AuditActionFilter,
   AuditActorFilter,
+  AuditOriginFilter,
 } from "@/components/app/audit-filters";
 import { type AuditItem, AuditTable } from "@/components/app/audit-table";
 import { useTeam } from "@/components/app/team/team-api";
 import { Can } from "@/components/auth/can";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api/client";
+import { auditOriginParams } from "@/lib/constants/audit-labels";
 import { useAuth } from "@/providers/auth-provider";
 
 export const meta: MetaFunction = () => [
@@ -24,21 +26,23 @@ type AuditPage = {
   total: number;
   page: number;
   pageSize: number;
+  apps: string[];
 };
 
 function AuditLog() {
   const { tenant } = useAuth();
   const [action, setAction] = useState("");
   const [actor, setActor] = useState("");
+  const [origin, setOrigin] = useState("");
   const [page, setPage] = useState(1);
   const team = useTeam();
-  const params = new URLSearchParams({ page: String(page) });
+  const params = new URLSearchParams({ page: String(page), ...auditOriginParams(origin) });
 
   if (action) params.set("action", action);
   if (actor) params.set("actor", actor);
 
   const query = useQuery({
-    queryKey: ["audit", tenant?.id, action, actor, page],
+    queryKey: ["audit", tenant?.id, action, actor, origin, page],
     queryFn: () => apiFetch<AuditPage>(`/api/audit?${params}`),
     placeholderData: keepPreviousData,
     retry: false,
@@ -64,6 +68,14 @@ function AuditLog() {
             value={actor}
             onChange={(next) => {
               setActor(next);
+              setPage(1);
+            }}
+          />
+          <AuditOriginFilter
+            apps={query.data?.apps ?? []}
+            value={origin}
+            onChange={(next) => {
+              setOrigin(next);
               setPage(1);
             }}
           />

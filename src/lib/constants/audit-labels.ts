@@ -71,10 +71,32 @@ const AUDIT_LABELS: Record<string, string> = {
   "knowledge.document_deleted": "Documento excluído da base de conhecimento",
   "knowledge.document_retried": "Preparação de documento repetida",
   "knowledge.pii_confirmed": "Documento com dado pessoal liberado para respostas a clientes",
+  "mcp.setting_updated": "Configuração dos assistentes alterada",
+  "mcp.terms_accepted": "Termo de conexão de assistentes aceito",
+  "mcp.connection_authorized": "Assistente conectado",
+  "mcp.connection_revoked": "Conexão de assistente revogada",
 };
 
 export function auditActionLabel(action: string) {
   return AUDIT_LABELS[action] ?? action;
+}
+
+/** Por onde a ação foi feita, quando não foi a pessoa na tela. */
+const AUDIT_VIA_LABELS: Record<string, string> = {
+  mcp: "via assistente",
+  assistant: "via assistente",
+  agent: "via agente",
+};
+
+export function auditViaLabel(via: string, app?: string | null) {
+  const label = AUDIT_VIA_LABELS[via] ?? via;
+  return app ? `${label} · ${app}` : label;
+}
+
+/** Valor do filtro de origem da tela (`mcp` ou `app:<nome>`) como parâmetros da API. */
+export function auditOriginParams(origin: string): { via?: string; app?: string } {
+  if (!origin) return {};
+  return origin.startsWith("app:") ? { via: "mcp", app: origin.slice(4) } : { via: origin };
 }
 
 /** Grupos do filtro: a API busca pelo prefixo de `action`. */
@@ -90,4 +112,5 @@ export const AUDIT_ACTION_GROUPS = [
   { value: "admin.", label: "Administração" },
   { value: "agent.", label: "Agentes" },
   { value: "knowledge.", label: "Base de conhecimento" },
+  { value: "mcp.", label: "Assistentes" },
 ];
