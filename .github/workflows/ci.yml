@@ -21,20 +21,6 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,6 +33,14 @@ jobs:
       - run: npm run rules:check
       - run: npm run typecheck
       - run: npm test
+      # Um `services:` do Actions não constrói imagem: o Postgres sobe aqui, da mesma pasta dos
+      # compose (com pgvector). O pg_isready por TCP espera o servidor definitivo, não o do init.
+      - name: Subir o Postgres com pgvector
+        run: |
+          docker build -t bizu-saas-postgres:ci docker/postgres
+          docker run -d --name postgres --shm-size=256mb -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_PASSWORD=postgres bizu-saas-postgres:ci
+          timeout 90 sh -c 'until docker exec postgres pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
       # Mesmo SQL do docker-compose: cria o banco `bizu` e os papéis bizu_owner/bizu_app.
       - name: Criar papéis do Postgres
         run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d postgres -f docker/postgres/init.sql
