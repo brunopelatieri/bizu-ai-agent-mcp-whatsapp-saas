@@ -136,6 +136,8 @@ export const oauthRefreshToken = pgTable(
     index("oauth_refresh_token_reference_idx").on(table.referenceId),
     index("oauth_refresh_token_user_idx").on(table.userId),
     index("oauth_refresh_token_session_idx").on(table.sessionId),
+    // Todo código recusado procura aqui os tokens que ele teria emitido, antes de saber quem pede.
+    index("oauth_refresh_token_code_idx").on(table.authorizationCodeId),
   ],
 );
 
@@ -163,7 +165,10 @@ export const oauthAccessToken = pgTable(
     confirmation: jsonb("confirmation"),
     scopes: text("scopes").array().notNull(),
   },
-  (table) => [index("oauth_access_token_refresh_idx").on(table.refreshId)],
+  (table) => [
+    index("oauth_access_token_refresh_idx").on(table.refreshId),
+    index("oauth_access_token_code_idx").on(table.authorizationCodeId),
+  ],
 );
 
 /** `reference_id` é a conexão: revogar apaga a linha. */

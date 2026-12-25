@@ -1,5 +1,5 @@
 {
-  "id": "4b98910b-0fb0-4e9b-84db-0ec4f8763394",
+  "id": "8256ecb3-e669-43df-8363-9df612798c43",
   "prevId": "7e12de6b-ae4b-488f-b3a4-98062fb7a450",
   "version": "7",
   "dialect": "postgresql",
@@ -11336,6 +11336,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "oauth_access_token_code_idx": {
+          "name": "oauth_access_token_code_idx",
+          "columns": [
+            {
+              "expression": "authorization_code_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -12031,6 +12046,21 @@
           "columns": [
             {
               "expression": "session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "oauth_refresh_token_code_idx": {
+          "name": "oauth_refresh_token_code_idx",
+          "columns": [
+            {
+              "expression": "authorization_code_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
