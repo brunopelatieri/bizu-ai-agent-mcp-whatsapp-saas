@@ -1,15 +1,20 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
+import { attachmentQueueFull } from "@/lib/ai-chat/errors";
+import { AI_ATTACHMENTS_MAX } from "@/lib/schemas/ai-chat";
 
 /**
  * Quantas páginas tem um PDF, para o teto e para o custo de entrada dele. O arquivo vem de quem envia,
  * então **nunca** é aberto na thread principal, que é o servidor web: abre em um worker com prazo,
- * vigia de memória e um por vez. A extração da base de conhecimento faz o mesmo para o texto, mas é
+ * vigia de memória e um por vez, em uma fila curta: uma pessoa não a ocupa inteira. A extração da base de conhecimento faz o mesmo para o texto, mas é
  * outro módulo, que sai do projeto sem levar este.
  */
 
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 5_000;
+/** Contagens em espera ou em curso, no processo e por pessoa. */
+const QUEUE_MAX = 16;
+const QUEUE_PER_PERSON_MAX = AI_ATTACHMENTS_MAX;
 /** Quanto o processo pode crescer enquanto o PDF é aberto (bomba de descompressão). */
 const MEMORY_BYTES = 256 * 1024 * 1024;
 const WATCH_MS = 25;
@@ -69,13 +74,31 @@ function open(content: Uint8Array) {
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+const waitingOf = new Map<string, number>();
 
-/** `null`: não abre (corrompido, cifrado, grande demais para ler). O motivo não sai daqui. */
-export function countPdfPages(content: Uint8Array): Promise<number | null> {
+/**
+ * `null`: não abre (corrompido, cifrado, grande demais para ler). O motivo não sai daqui. Fila cheia é
+ * 429 (`AI_RATE_LIMITED`), antes de gastar qualquer coisa.
+ */
+export async function countPdfPages(content: Uint8Array, person: string): Promise<number | null> {
+  const mine = waitingOf.get(person) ?? 0;
+  if (waiting >= QUEUE_MAX || mine >= QUEUE_PER_PERSON_MAX) throw attachmentQueueFull();
+  waiting += 1;
+  waitingOf.set(person, mine + 1);
+
   const next = queue.then(
     () => open(content),
     () => open(content),
   );
   queue = next.catch(() => {});
-  return next;
+
+  try {
+    return await next;
+  } finally {
+    waiting -= 1;
+    const left = (waitingOf.get(person) ?? 1) - 1;
+    if (left > 0) waitingOf.set(person, left);
+    else waitingOf.delete(person);
+  }
 }

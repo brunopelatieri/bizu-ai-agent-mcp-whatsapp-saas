@@ -40,6 +40,9 @@ export const attachmentUnsupported = () =>
     "O modelo desta conversa não recebe este tipo de arquivo. Tire o anexo ou escolha outro modelo.",
   );
 
+export const attachmentQueueFull = () =>
+  new TenantRuleError(429, "AI_RATE_LIMITED", "Espere um instante e envie de novo.");
+
 export const attachmentType = () =>
   new TenantRuleError(415, "UNSUPPORTED_FILE_TYPE", "Anexe PNG, JPEG, WebP ou PDF.");
 

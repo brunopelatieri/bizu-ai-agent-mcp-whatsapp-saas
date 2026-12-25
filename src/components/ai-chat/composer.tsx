@@ -89,9 +89,11 @@ export function Composer({
           className="max-h-[calc(8lh+1rem)] min-h-11 resize-none"
           onChange={(event) => setDraft(id, event.target.value)}
           onPaste={(event) => {
-            if (event.clipboardData.files.length === 0) return;
+            const { files: pasted, types } = event.clipboardData;
+            // Word e Excel põem também uma imagem na área de transferência: ali, o que vale é o texto.
+            if (pasted.length === 0 || types.includes("text/plain")) return;
             event.preventDefault();
-            attach(event.clipboardData.files);
+            attach(pasted);
           }}
           onKeyDown={(event) => {
             // Composição de IME (acento, japonês): o Enter confirma o caractere, não envia.

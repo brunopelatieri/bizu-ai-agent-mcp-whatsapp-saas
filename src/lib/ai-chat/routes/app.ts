@@ -218,6 +218,9 @@ const uploadRateLimit = rateLimit({
 });
 
 chatRoutes.post("/api/ai/threads/:id/attachments", uploadRateLimit, validId, async (c) => {
+  // Nada da pessoa é guardado antes de ela ler o que acontece com o que manda.
+  if (!(await noticeAccepted(ownerOf(c)))) throw noticeRequired();
+
   const form = await c.req.parseBody().catch(() => null);
   const upload = form?.file;
   if (!(upload instanceof File)) {

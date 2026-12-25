@@ -57,7 +57,7 @@ export async function storeAttachment(
 
   let pages: number | undefined;
   if (mime === "application/pdf") {
-    pages = (await countPdfPages(content)) ?? undefined;
+    pages = (await countPdfPages(content, owner.userId)) ?? undefined;
     if (pages === undefined) throw attachmentUnreadable();
     if (pages > ATTACHMENT_PDF_PAGES_MAX) throw attachmentPages();
   }
@@ -117,7 +117,7 @@ export async function resolveAttachments(
   for (const { id, name, mime } of records) {
     const part: AiFilePart = { type: "file", fileId: id, filename: name, mediaType: mime };
     if (mime === "application/pdf") {
-      const pages = await countPdfPages(await readBytes(owner, id));
+      const pages = await countPdfPages(await readBytes(owner, id), owner.userId);
       if (pages === null) throw attachmentUnreadable();
       total += pages;
       if (total > ATTACHMENT_PDF_PAGES_MAX) throw attachmentPages();

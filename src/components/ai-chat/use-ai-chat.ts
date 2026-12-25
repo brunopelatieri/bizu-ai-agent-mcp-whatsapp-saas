@@ -19,7 +19,12 @@ import {
 } from "@/components/ai-chat/store";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type { AiMessageStatus } from "@/lib/ai/constants";
-import { type AiFilePart, type AiThreadDetail, isFilePart } from "@/lib/schemas/ai-chat";
+import {
+  AI_ATTACHMENTS_MAX,
+  type AiFilePart,
+  type AiThreadDetail,
+  isFilePart,
+} from "@/lib/schemas/ai-chat";
 import { useAuth } from "@/providers/auth-provider";
 
 export type ViewMessage = {
@@ -82,7 +87,11 @@ function reconcile(id: string, data: InfiniteData<AiThreadDetail> | undefined) {
     if (failures[id]?.code === "NETWORK") setFailure(id, undefined);
   } else {
     setDraft(id, turn.text);
-    setFiles(id, (current) => [...turn.files, ...current]);
+    // Sem repetir e sem passar do limite: a pessoa pode ter escolhido outros enquanto isso.
+    const restored = new Set(turn.files.map(({ key }) => key));
+    setFiles(id, (current) =>
+      [...turn.files, ...current.filter(({ key }) => !restored.has(key))].slice(0, AI_ATTACHMENTS_MAX),
+    );
   }
   chat.messages = [];
 }

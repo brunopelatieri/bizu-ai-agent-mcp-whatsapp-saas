@@ -30,6 +30,8 @@ const EXPORT_MESSAGE_LIMIT = 20_000;
 const DAY_MS = 86_400_000;
 /** Anexo enviado e nunca usado em mensagem. */
 const PENDING_FILE_HOURS = 24;
+/** Quantos anexos sem mensagem saem por rodada; o resto fica para a próxima. */
+const PENDING_FILE_BATCH = 5_000;
 
 /**
  * Os anexos das conversas que `threads` escolhe: os das mensagens e os ainda por enviar, cujo dono é a
@@ -219,22 +221,27 @@ export async function eraseAiData(tx: Tx, who: AiErasure): Promise<string[]> {
   return keys;
 }
 
-/** O anexo que ficou sem mensagem. A trava pula o que um turno está usando agora. */
+/**
+ * O anexo que ficou sem mensagem. Trava primeiro e apaga em outro comando, que repete a condição: o envio
+ * que confirmou entre os dois já aparece, e o anexo que ele acabou de usar fica.
+ */
 async function pruneUnusedFiles(tx: Tx, now: Date): Promise<string[]> {
   const limit = new Date(now.getTime() - PENDING_FILE_HOURS * 3_600_000);
-  const unused = tx
+  const unused = and(
+    eq(file.ownerType, AI_ATTACHMENT_OWNER),
+    lt(file.createdAt, sql`${limit.toISOString()}::timestamptz`),
+    notExists(tx.select({ one: sql`1` }).from(aiMessage).where(eq(aiMessage.id, file.ownerId))),
+  ) as SQL;
+  const locked = await tx
     .select({ id: file.id })
     .from(file)
-    .where(
-      and(
-        eq(file.ownerType, AI_ATTACHMENT_OWNER),
-        lt(file.createdAt, sql`${limit.toISOString()}::timestamptz`),
-        notExists(tx.select({ one: sql`1` }).from(aiMessage).where(eq(aiMessage.id, file.ownerId))),
-      ),
-    )
+    .where(unused)
+    .limit(PENDING_FILE_BATCH)
     .for("update", { skipLocked: true });
+  if (locked.length === 0) return [];
 
-  return deleteAiFiles(tx, inArray(file.id, unused));
+  const ids = locked.map(({ id }) => id);
+  return deleteAiFiles(tx, and(inArray(file.id, ids), unused) as SQL);
 }
 
 /**
@@ -252,16 +259,14 @@ export async function pruneAiData(now = new Date()): Promise<number> {
 
       const limit = new Date(now.getTime() - days * DAY_MS);
       // Travadas antes dos arquivos: a que receber mensagem neste instante não é podada pela metade.
-      const stale = await tx
-        .select({ id: aiThread.id })
-        .from(aiThread)
-        .where(lt(aiThread.lastMessageAt, sql`${limit.toISOString()}::timestamptz`))
-        .for("update");
-      if (stale.length === 0) return { threads: 0, keys };
+      // A condição, e não a lista de ids, vai nos comandos seguintes: uma lista longa estoura o limite
+      // de parâmetros do Postgres.
+      const stale = lt(aiThread.lastMessageAt, sql`${limit.toISOString()}::timestamptz`);
+      const locked = await tx.select({ id: aiThread.id }).from(aiThread).where(stale).for("update");
+      if (locked.length === 0) return { threads: 0, keys };
 
-      const ids = stale.map(({ id }) => id);
-      keys.push(...(await deleteThreads(tx, inArray(aiThread.id, ids))));
-      return { threads: ids.length, keys };
+      keys.push(...(await deleteThreads(tx, stale)));
+      return { threads: locked.length, keys };
     },
   );
   await removeStoredObjects(keys);

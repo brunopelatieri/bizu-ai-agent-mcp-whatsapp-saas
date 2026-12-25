@@ -324,6 +324,21 @@ describe("envio do anexo", () => {
     );
   });
 
+  it("sem o aviso aceito, nada é guardado", async () => {
+    const newcomer = await createUser(owner);
+    await addMember(owner, a.tenantId, newcomer, "member");
+
+    const response = await attach(newcomer, randomUUID());
+
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(await response.json()).toMatchObject({ code: "AI_NOTICE_REQUIRED" });
+    const rows = await asPlatform(
+      owner,
+      (tx) => tx`select 1 from file where created_by = ${newcomer.id}`,
+    );
+    expect(rows).toHaveLength(0);
+  });
+
   it("limita os envios por pessoa", async () => {
     const user = await colleague(a);
     const statuses: number[] = [];
