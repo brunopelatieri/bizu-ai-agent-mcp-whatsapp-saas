@@ -46,6 +46,13 @@ Em **Settings → Billing → Customer portal**, ative o portal e salve uma vez,
 Ative cartão e boleto em **Settings → Payment methods**. O boleto exige conta brasileira. O
 Checkout coleta sozinho o CPF/CNPJ que o boleto pede.
 
+**CNPJ alfanumérico no boleto: suporte não confirmado.** Em 2026-12-25, a
+[documentação do boleto](https://docs.stripe.com/payments/boleto/accept-a-payment?payment-ui=direct-api)
+dizia que "o CNPJ precisa ter 14 dígitos" e não citava letras. O template aceita o formato novo nos
+dados de faturamento, mas quem valida o campo na tela do Checkout é o Stripe, e uma empresa com CNPJ
+alfanumérico pode não conseguir pagar por boleto. Antes de contar com isso, teste na área restrita
+ou pergunte ao suporte do Stripe. O cartão não pede o documento.
+
 ## Webhook em produção
 
 Em **Developers → Webhooks**, crie um endpoint apontando para

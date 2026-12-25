@@ -108,7 +108,9 @@ export function BillingProfileForm({
                 id={id}
                 value={document}
                 maxLength={20}
-                inputMode="numeric"
+                // O CNPJ pode ter letras; só o CPF abre o teclado numérico.
+                inputMode={documentType === "cpf" ? "numeric" : "text"}
+                autoCapitalize="characters"
                 disabled={readOnly}
                 onChange={(event) => setDocument(event.target.value)}
               />

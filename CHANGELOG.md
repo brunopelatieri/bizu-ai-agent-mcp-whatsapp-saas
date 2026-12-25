@@ -10,6 +10,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Alterado
 
+- **Correção: CNPJ alfanumérico aceito nos dados de faturamento** (formato da Receita Federal em vigor desde julho de 2026).
+  - `isValidCnpj` (`src/lib/schemas/billing.ts`) aceita letras `A-Z` nas 12 primeiras posições, com valor ASCII menos 48 no módulo 11;
+    os 2 dígitos verificadores seguem numéricos e os CNPJs numéricos continuam valendo. O documento é gravado sem máscara e em maiúsculas.
+  - CPF e CNPJ com letra ou palavra sobrando (`CNPJ 11.222…`) passam a ser recusados: antes as letras eram descartadas em silêncio.
+  - No `/app/assinatura`, o campo do documento abre o teclado de texto quando o tipo é CNPJ.
+  - O boleto do Checkout do Stripe pode não aceitar o formato novo (não confirmado na documentação deles): ver o README do módulo.
+  - **Migração:** nenhuma (a coluna `billing_profile.document` é `text` sem restrição).
 - **Porta local do Postgres: de `15437` para `42432`** (`docker-compose.yml`, `.env.example` e documentação).
   - A `15437` é a porta dos projetos já derivados do template: com um deles de pé na mesma máquina, o template não subia
     sem `docker-compose.override.yml`. Projeto derivado novo herda a `42432`; se tiver outro na máquina, troque a porta dele.
