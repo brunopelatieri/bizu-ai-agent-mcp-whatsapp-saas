@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { disableChat, saveSettings } from "@/lib/ai-chat/settings-store";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { MeResponse } from "@/lib/auth/types";
 import {
   acceptNotice,
@@ -159,12 +158,28 @@ describe("ligar e desligar", () => {
   it("sem aceite, `enabled` não religa o que outra sessão desligou depois da conferência da rota", async () => {
     const { id, user } = await newTenant();
     await enableChat(user.cookie);
-    const actor = { actor: { id: user.id } };
-    const again = () => saveSettings(id, { enabled: true }, actor, { termsAccepted: false });
+    const again = () =>
+      call("PUT", "/api/ai/settings", { cookie: user.cookie, body: { enabled: true } });
+    expect((await again()).status).toBe(200);
 
-    await expect(again()).resolves.toMatchObject({ enabled: true });
-    await disableChat(id, actor);
-    await expect(again()).rejects.toMatchObject({ code: "AI_TERMS_REQUIRED" });
+    // A rota lê "ligado", e a gravação fica presa na linha até o desligamento ser confirmado.
+    let late: ReturnType<typeof again> | undefined;
+    await asPlatform(owner, async (tx) => {
+      await tx`update ai_tenant_setting set enabled = false where tenant_id = ${id}`;
+      late = again();
+      await vi.waitFor(
+        async () => {
+          const waiting = await tx`
+            select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+          expect(waiting.length).toBeGreaterThan(0);
+        },
+        { timeout: 5_000 },
+      );
+    });
+
+    const response = await (late as ReturnType<typeof again>);
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe("AI_TERMS_REQUIRED");
     expect((await settingsOf(user.cookie)).enabled).toBe(false);
   });
 
