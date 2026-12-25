@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/app";
 import { withPlatformData, withPlatformScope, withTenant } from "@/db/rls";
-import { aiModel, aiUsage } from "@/db/schema";
+import { aiModel, aiUsage, knowledgeBase } from "@/db/schema";
 import { resetBudgetCache } from "@/lib/ai/budget";
 import { resetCatalogCache } from "@/lib/ai/catalog";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
@@ -327,11 +327,14 @@ describe("busca na base de conhecimento", () => {
     });
 
     it("base que vira interna enquanto o vetor é gerado não chega à consulta", async () => {
-      const audience = (value: string) =>
-        owner`update knowledge_base set audience = ${value} where id = ${external}`;
-      duringEmbed = async () => {
-        await audience("internal");
+      // Pelo `withTenant`: o RLS é forçado, e um `update` sem a organização não muda linha nenhuma.
+      const audience = async (value: "internal" | "external") => {
+        const changed = await withTenant(tenantId, (tx) =>
+          tx.update(knowledgeBase).set({ audience: value }).where(eq(knowledgeBase.id, external)).returning(),
+        );
+        expect(changed).toHaveLength(1);
       };
+      duringEmbed = () => audience("internal");
       try {
         expect(await outside()).toEqual([]);
       } finally {
