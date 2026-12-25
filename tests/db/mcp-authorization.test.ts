@@ -111,6 +111,29 @@ describe("authorize", () => {
     expect(signed.headers.get("location")).toContain("/autorizar-assistente?");
   });
 
+  it("o login recebe o pedido em `next`, sem assinatura, `prompt` nem `max_age`", async () => {
+    const request = authorizeRequest(CLAUDE, { prompt: "login", max_age: "0" });
+    const response = await openAuthorize(request);
+
+    const location = new URL(response.headers.get("location") ?? "", APP_ORIGIN);
+    expect(location.pathname).toBe("/login");
+    expect([...location.searchParams.keys()]).toEqual(["next"]);
+    const next = new URL(location.searchParams.get("next") ?? "", APP_ORIGIN);
+    expect(next.pathname).toBe("/api/auth/oauth2/authorize");
+    expect(next.searchParams.get("client_id")).toBe(CLAUDE);
+    expect(next.searchParams.get("state")).toBe(request.query.get("state"));
+    for (const dropped of ["prompt", "max_age", "sig", "exp"]) {
+      expect(next.searchParams.has(dropped)).toBe(false);
+    }
+
+    // Depois de entrar, o mesmo pedido leva à tela.
+    const signed = await openAuthorize(
+      { ...request, query: next.searchParams },
+      world.person.cookie,
+    );
+    expect(signed.headers.get("location")).toContain("/autorizar-assistente?");
+  });
+
   it("quem já autorizou vê a tela de novo: não há aprovação silenciosa", async () => {
     await connect(CLAUDE, world.person.cookie, { tenantId: world.tenant.id });
     const again = await openAuthorize(authorizeRequest(CLAUDE), world.person.cookie);

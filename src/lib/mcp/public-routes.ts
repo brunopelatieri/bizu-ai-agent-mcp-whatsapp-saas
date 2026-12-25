@@ -108,6 +108,26 @@ async function authorizeProblem(query: URLSearchParams) {
 }
 
 /**
+ * Sem sessão, a biblioteca manda ao `/login` a consulta assinada, que o login do Bizu descartaria.
+ * Ele retoma pelo `next` de sempre, com o pedido original: sem assinatura (nada vence no meio do 2FA)
+ * e sem `prompt` nem `max_age`, que com a sessão já aberta voltariam ao login para sempre.
+ */
+function resumeByNext(c: Context) {
+  const location = c.res.headers.get("Location");
+  if (!location) return;
+  const target = new URL(location, appOrigin());
+  if (target.origin !== appOrigin() || target.pathname !== "/login") return;
+
+  const query = new URL(c.req.url).searchParams;
+  for (const name of [...query.keys()]) {
+    if (["prompt", "max_age", "exp", "sig"].includes(name) || name.startsWith("ba_")) {
+      query.delete(name);
+    }
+  }
+  c.header("Location", `/login?next=${encodeURIComponent(`${AUTHORIZE}?${query}`)}`);
+}
+
+/**
  * Confere e limita. Erro aqui é sempre 400, nunca redirecionamento: o endereço de volta ainda não foi
  * provado. O pedido segue para `authRoutes`, com as guardas de `/api/auth/*`.
  */
@@ -134,7 +154,8 @@ publicRoutes.get(AUTHORIZE, async (c, next) => {
     return c.json({ error: "Autenticação indisponível." }, 503);
   }
 
-  return next();
+  await next();
+  resumeByNext(c);
 });
 
 const tooManyRequests = (retryAfter: number) =>

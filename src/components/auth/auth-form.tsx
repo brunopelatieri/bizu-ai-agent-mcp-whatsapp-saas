@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PhoneField } from "@/components/ui/phone-field";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { needsPageLoad, safeNextPath } from "@/lib/auth/next-path";
 import { passwordChecklist } from "@/lib/auth/password-checklist";
 import { TERMS_VERSION } from "@/lib/legal/versions";
 import {
@@ -108,6 +108,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
     try {
       const { twoFactor } = await signIn(values);
 
+      if (!twoFactor && needsPageLoad(nextPath)) return window.location.assign(nextPath);
       navigate(
         twoFactor ? `/2fa?next=${encodeURIComponent(nextPath)}` : nextPath,
       );
