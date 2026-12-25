@@ -98,8 +98,8 @@ OAuth 2.1, em módulo opcional e desligado.
   `0042`). Nenhum agente roda.
 - **Entra com a M2 do MCP:** as ferramentas dos conjuntos, a lista negra de rotas do núcleo e
   `tools/blocked-routes.test.ts`.
-- **Decidir (AG1):** organização que perde a feature ou desliga os agentes não arquiva nem exclui os que
-  tem, inclusive em `read_only` por assinatura encerrada (a spec manda deixar); números do plano em
+- **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
+  arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
   `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
 - **Depende do proprietário:** os sete pontos em que a KB0 contraria ou completa a spec
   (`kb0-inventario.md`):

@@ -47,7 +47,8 @@ ligados (403 `AGENTS_DISABLED`) → corpo.
 | `GET /usage`, `/options`, criar, editar, rascunho, publicar, restaurar, duplicar, arquivar, excluir | `agent:manage` |
 
 Em `read_only` continuam abertas desligar tudo, arquivar e excluir (`isOpenWhenReadOnly`,
-`src/api/permissions.ts`).
+`src/api/permissions.ts`). A assinatura encerrada já tirou a feature do plano, então, em `read_only`,
+ler o cadastro, arquivar e excluir não exigem a feature nem os agentes ligados (`usableOrReadOnly`).
 
 ## Regras que moram no código
 

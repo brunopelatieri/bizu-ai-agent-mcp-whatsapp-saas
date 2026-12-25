@@ -66,7 +66,8 @@ import {
 /**
  * `/api/agents/*`: o cadastro dos agentes e o teto da organização (AG1; nada aqui executa um agente).
  * Com `AGENTS_ENABLED` desligado, tudo responde 404. Fora as rotas de configuração, é preciso a
- * feature `agents` no plano e os agentes ligados pelo proprietário.
+ * feature `agents` no plano e os agentes ligados pelo proprietário. Exceção: em somente leitura, a
+ * organização vê, arquiva e exclui o que é dela (`usableOrReadOnly`).
  */
 export const agentRoutes = new Hono<TenantEnv>();
 
@@ -108,8 +109,21 @@ const usable = createMiddleware<TenantEnv>(async (c, next) => {
   await next();
 });
 
+/**
+ * Para ver, arquivar e excluir. Em `read_only` a assinatura encerrada já tirou a feature, e a
+ * organização ainda precisa alcançar o que é dela. Criar e editar seguem recusados por
+ * `requireTenant`.
+ */
+const usableOrReadOnly = createMiddleware<TenantEnv>(async (c, next) => {
+  if (c.get("tenant").accessMode === "read_only") return next();
+
+  return usable(c, next);
+});
+
 // A personificação é recusada antes de olhar o plano: o suporte nunca escreve aqui.
 const writes = [manage, blockWhileImpersonating, usable, jsonBodyLimit] as const;
+/** Arquivar e excluir: as escritas que valem em somente leitura. */
+const removals = [manage, blockWhileImpersonating, usableOrReadOnly, jsonBodyLimit] as const;
 /** A definição inteira passa dos 16 KB das outras rotas: instruções de até 16.000 caracteres. */
 const draftLimit = jsonBodyLimitOf(96 * 1024);
 
@@ -203,13 +217,13 @@ agentRoutes.get("/api/agents/usage", manage, usable, async (c) => {
   });
 });
 
-agentRoutes.get("/api/agents/options", manage, usable, async (c) => {
+agentRoutes.get("/api/agents/options", manage, usableOrReadOnly, async (c) => {
   const exclude = z.uuid().safeParse(c.req.query("agentId"));
 
   return c.json(await readOptions(c.get("tenant").id, exclude.data));
 });
 
-agentRoutes.get("/api/agents", read, usable, async (c) =>
+agentRoutes.get("/api/agents", read, usableOrReadOnly, async (c) =>
   c.json({ agents: await listAgents(c.get("tenant").id) }),
 );
 
@@ -221,7 +235,7 @@ agentRoutes.post(
     c.json({ id: await createAgent(c.get("tenant").id, c.req.valid("json"), actorOf(c)) }, 201),
 );
 
-agentRoutes.get("/api/agents/:id", read, usable, agentParams, async (c) =>
+agentRoutes.get("/api/agents/:id", read, usableOrReadOnly, agentParams, async (c) =>
   c.json({
     agent: await readAgent(c.get("tenant").id, c.req.valid("param").id, {
       withDraft: canManage(c),
@@ -275,11 +289,11 @@ agentRoutes.post(
     }),
 );
 
-agentRoutes.get("/api/agents/:id/versions", read, usable, agentParams, async (c) =>
+agentRoutes.get("/api/agents/:id/versions", read, usableOrReadOnly, agentParams, async (c) =>
   c.json({ versions: await listVersions(c.get("tenant").id, c.req.valid("param").id) }),
 );
 
-agentRoutes.get("/api/agents/:id/versions/:versionId", read, usable, versionParams, async (c) => {
+agentRoutes.get("/api/agents/:id/versions/:versionId", read, usableOrReadOnly, versionParams, async (c) => {
   const { id, versionId } = c.req.valid("param");
 
   return c.json({ version: await readVersion(c.get("tenant").id, id, versionId) });
@@ -304,7 +318,7 @@ agentRoutes.post("/api/agents/:id/duplicate", ...writes, agentParams, async (c) 
   ),
 );
 
-agentRoutes.post("/api/agents/:id/archive", ...writes, agentParams, async (c) => {
+agentRoutes.post("/api/agents/:id/archive", ...removals, agentParams, async (c) => {
   await archiveAgent(c.get("tenant").id, c.req.valid("param").id, actorOf(c));
 
   return c.json({ ok: true });
@@ -316,13 +330,13 @@ agentRoutes.post("/api/agents/:id/restore", ...writes, agentParams, async (c) =>
   return c.json({ ok: true });
 });
 
-agentRoutes.delete("/api/agents/:id", ...writes, agentParams, async (c) => {
+agentRoutes.delete("/api/agents/:id", ...removals, agentParams, async (c) => {
   await deleteAgent(c.get("tenant").id, c.req.valid("param").id, actorOf(c));
 
   return c.json({ ok: true });
 });
 
-agentRoutes.get("/api/agents/:id/reach", read, usable, agentParams, async (c) => {
+agentRoutes.get("/api/agents/:id/reach", read, usableOrReadOnly, agentParams, async (c) => {
   const query = agentReachQuerySchema.safeParse(c.req.query());
   if (!query.success) return c.json({ error: "Não encontrado." }, 404);
 

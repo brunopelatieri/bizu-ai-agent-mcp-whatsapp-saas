@@ -34,8 +34,7 @@ const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 /**
  * Organização inadimplente não usa agente, mas **desliga** o que é dela. Aqui é por método e caminho
- * exatos: nada de prefixo. Com a assinatura encerrada, a rota de agente ainda recusa pela feature do
- * plano e só o desligar tudo passa (pendência do proprietário em `docs/context/status.md`).
+ * exatos: nada de prefixo.
  */
 const OPEN_EXACT: ReadonlyArray<readonly [method: string, path: RegExp]> = [
   ["POST", /^\/api\/agents\/settings\/disable$/],

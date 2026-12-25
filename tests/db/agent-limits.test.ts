@@ -122,14 +122,51 @@ describe("limites do plano dos agentes", () => {
     expect((await send(boss, "POST", "/settings/disable")).status).toBe(200);
   });
 
+  it("com a assinatura encerrada, a organização vê, arquiva e exclui os agentes, e nada mais", async () => {
+    const { boss, tenantId } = await org({ limits: { agents: 3 } });
+    const archived = await createAgent(boss);
+    const removed = await createAgent(boss);
+    // O que a cobrança deixa quando o período de teste vence.
+    await owner.begin(async (tx) => {
+      await tx`select set_config('app.bypass_tenant', 'on', true)`;
+      await tx`update subscription set status = 'expired' where tenant_id = ${tenantId}`;
+      await tx`update organization set access_mode = 'read_only' where id = ${tenantId}`;
+    });
+
+    for (const path of ["", "/options", `/${archived}`, `/${archived}/versions`]) {
+      expect([path, (await send(boss, "GET", path)).status]).toEqual([path, 200]);
+    }
+    for (const [method, path] of [
+      ["POST", ""],
+      ["POST", `/${archived}/duplicate`],
+      ["POST", `/${archived}/restore`],
+    ] as const) {
+      const response = await send(boss, method, path, { name: "Não" });
+      expect([path, response.status]).toEqual([path, 403]);
+      expect(await bodyOf(response)).toMatchObject({ code: "TENANT_READ_ONLY" });
+    }
+
+    expect((await send(boss, "POST", `/${archived}/archive`)).status).toBe(200);
+    expect((await send(boss, "DELETE", `/${removed}`)).status).toBe(200);
+  });
+
   it("quando o plano perde a feature, o módulo fecha mesmo com os agentes ligados", async () => {
     const { boss, tenantId } = await org();
-    await createAgent(boss);
+    const id = await createAgent(boss);
     await setPlan(owner, tenantId, { features: [], limits: {} });
 
     const response = await send(boss, "GET", "");
 
     expect(await bodyOf(response)).toMatchObject({ code: "FEATURE_NOT_IN_PLAN" });
+    // Sem `read_only`, arquivar e excluir continuam pedindo a feature.
+    for (const [method, path] of [
+      ["POST", `/${id}/archive`],
+      ["DELETE", `/${id}`],
+    ] as const) {
+      expect(await bodyOf(await send(boss, method, path))).toMatchObject({
+        code: "FEATURE_NOT_IN_PLAN",
+      });
+    }
   });
 
   it("o plano que perde a automação não trava o resto do teto, e não deixa religar", async () => {
