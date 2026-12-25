@@ -50,3 +50,13 @@ modelo prefixou `docs/context/` a um caminho de `docs/specs/`, e isso contou com
 - Na terceira rodada da versão entregue, a tarefa 3 abriu `receitas.md`, que o gabarito aceita.
 - Para observar: a tarefa 1 pode cair na linha de login, que fala em "verificação de e-mail".
   Se voltar a acontecer, a linha do cadastro passa a dizer "link de verificação".
+
+## Repetição na CT5
+
+A CT5 mudou a linha do `status.md` no `INDEX.md`. Mesmas tarefas, gabarito, modelo e desenho,
+em 2026-12-24; "antes" é o `CLAUDE.md` e o `INDEX.md` do commit `a64ee4a`. **Passou.**
+
+| Variante | Rodadas | Placar | Erros |
+|---|---|---|---|
+| Antes | 3 | 15, 15, 15 | – |
+| Novo (CT5) | 3 | 15, 15, 15 | – |

@@ -7,7 +7,7 @@ Procura por nome (função, tabela, variável): Grep em `docs/context/`.
 | Tarefa | Ler |
 |---|---|
 | Decisão de arquitetura ou regra | `core.md` |
-| O que está pronto ou pendente; em que fase está um programa (MCP, chat, agentes) | `status.md` |
+| O que está pronto ou pendente; em que fase está um programa (MCP, chat, agentes) | `status.md` (relato das fases feitas: `status-historico.md`) |
 | Erro de setup local | `onboarding.md` |
 | Criar tabela, rota, tela ou página | `receitas.md` |
 | PRD/SPEC, modelo, tokens, novo projeto | `ai-engineering.md`, `docs/specs/README.md` |

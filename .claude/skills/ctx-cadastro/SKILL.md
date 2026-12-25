@@ -5,8 +5,7 @@ description: Use ao planejar mudança no cadastro de clientes (telefone verifica
 
 Leia nesta ordem, só o que a tarefa pede:
 
-1. `docs/context/tech/28-crm-cadastro.md`: só a seção da tarefa (se houver "Mapa do arquivo",
-   comece por ele).
+1. `docs/context/tech/28-crm-cadastro.md`: o "Mapa do arquivo" e só a seção da tarefa.
 2. `docs/specs/pre-producao/spec.md`: o bloco T (telefone) ou o "Bloco I" (importação).
 3. `docs/context/tech/23-billing-planos.md`, se a tarefa mexer no limite de clientes do plano.
 

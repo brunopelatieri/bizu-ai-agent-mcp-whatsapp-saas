@@ -50,12 +50,12 @@
   "semMapa": {
     "teto": 0,
     "limiteBytes": 30000,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "30.000 bytes são 8.600 tokens, mais que o dobro do fixo. O NexWei usa o mesmo corte."
   },
   "status": {
     "teto": 15000,
-    "modo": "aviso",
+    "modo": "falha",
     "motivo": "É lido no começo de quase toda sessão de feature. 15.000 comportam a tabela de fases e uma linha por programa."
   },
   "partilha": {
