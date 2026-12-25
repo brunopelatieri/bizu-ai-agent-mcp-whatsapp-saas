@@ -37,6 +37,8 @@ export default defineConfig({
       AI_PROVIDERS: "",
       // O mesmo para os agentes.
       AGENTS_ENABLED: "true",
+      // Base de conhecimento ligada pelo mesmo motivo (exige o Postgres com pgvector).
+      KNOWLEDGE_ENABLED: "true",
     },
     // Testes compartilham um banco: nada de paralelismo entre arquivos.
     fileParallelism: false,

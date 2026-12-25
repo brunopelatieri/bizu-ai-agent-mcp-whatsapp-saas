@@ -26,10 +26,12 @@ age --decrypt --identity "$IDENTITY" --output "$WORK/db.dump" "$DUMP"
 psql -d postgres -qc "DROP DATABASE IF EXISTS $TARGET"
 psql -d postgres -qc "CREATE DATABASE $TARGET"
 
-# As entradas `DEFAULT ACL` são de `ALTER DEFAULT PRIVILEGES FOR ROLE bizu_owner`: o papel do backup
-# não pode recriá-las (e elas só valem para tabelas futuras). Pulá-las deixa o código de saída do
-# pg_restore significar o que deve: qualquer outro erro derruba o teste.
-pg_restore --list "$WORK/db.dump" | grep -v ' DEFAULT ACL ' > "$WORK/db.list"
+# Duas entradas o papel do backup não pode recriar, e são puladas para o código de saída do
+# pg_restore significar o que deve (qualquer outro erro derruba o teste): `DEFAULT ACL`, de
+# `ALTER DEFAULT PRIVILEGES FOR ROLE bizu_owner` (só vale para tabelas futuras), e o
+# `COMMENT` da extensão `vector`, que é do superusuário (a extensão já vem do `template1`).
+pg_restore --list "$WORK/db.dump" \
+  | grep -v -e ' DEFAULT ACL ' -e ' COMMENT - EXTENSION ' > "$WORK/db.list"
 pg_restore --no-owner --use-list="$WORK/db.list" --dbname="$TARGET" "$WORK/db.dump"
 
 tables="$(psql -d "$TARGET" -Atc "select count(*) from information_schema.tables where table_schema = 'public'")"

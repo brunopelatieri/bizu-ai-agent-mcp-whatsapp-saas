@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Bot,
+  BookOpen, // módulo:knowledge
   CreditCard,
   LayoutDashboard,
   MessagesSquare,
@@ -21,7 +22,7 @@ export type AppNavItem = {
   /** Sem permissão, o item some do menu. A rota da API recusa por conta própria. */
   permission?: Permission;
   /** Só com o módulo ligado no servidor (`/api/me`). */
-  module?: "agents";
+  module?: "agents" | "knowledge";
   /** Ponto de não lidas ao lado do rótulo (hoje só o atendimento). */
   badge?: "inbox";
   /** Só com o assistente ligado para a pessoa (`ai.chat.enabled` de `/api/me`). */
@@ -46,6 +47,7 @@ export const appMainNav: AppNavItem[] = [
   },
   { href: "/app/assistente", label: ASSISTANT_NAME, icon: Sparkles, aiChat: true },
   { href: "/app/agentes", label: "Agentes", icon: Bot, permission: "agent:read", module: "agents" },
+  { href: "/app/conhecimento", label: "Conhecimento", icon: BookOpen, permission: "knowledge:read", module: "knowledge" }, // módulo:knowledge
   { href: "/app/equipe", label: "Equipe", icon: UserCog },
   {
     href: "/app/assinatura",
@@ -71,6 +73,7 @@ export const appTitles: Record<string, string> = {
   "/app/clientes": "Clientes",
   "/app/agentes": "Agentes",
   "/app/equipe": "Equipe",
+  "/app/conhecimento": "Conhecimento", // módulo:knowledge
   "/app/assinatura": "Assinatura",
   "/app/assinatura/faturas": "Faturas",
   "/app/assinatura/retorno": "Pagamento",
@@ -94,6 +97,7 @@ export function appTitleFromPath(pathname: string): string {
   if (pathname.startsWith("/app/agentes/")) return "Agente";
 
   if (pathname.startsWith("/app/assistente/")) return ASSISTANT_NAME;
+  if (pathname.startsWith("/app/conhecimento/")) return "Conhecimento"; // módulo:knowledge
 
   return appTitles[pathname] ?? "Visão geral";
 }

@@ -11,6 +11,13 @@ const openrouter: AiProviderModule = {
   label: "OpenRouter",
   envKey: "AI_OPENROUTER_API_KEY",
   createModel: ({ apiKey, modelId }) => createOpenRouter({ apiKey, baseURL: BASE_URL })(modelId),
+  createEmbeddingModel: ({ apiKey, modelId, dimensions }) =>
+    createOpenRouter({ apiKey, baseURL: BASE_URL }).textEmbeddingModel(modelId, {
+      // O pacote ignora a opção `dimensions` da chamada: o tamanho só chega pelo corpo.
+      extraBody: { dimensions },
+      // A mesma regra da conversa: só fornecedor que não guarda nem treina com os dados.
+      provider: { data_collection: "deny" },
+    }),
   requestOptions: ({ model, hasTools, tenantTag }) => ({
     openrouter: {
       provider: {

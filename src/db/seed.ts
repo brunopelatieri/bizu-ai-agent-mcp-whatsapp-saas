@@ -8,7 +8,7 @@ import {
   normalizePassword,
   PASSWORD_POLICY_MESSAGE,
 } from "@/lib/auth/password-policy";
-import { AGENTS_FEATURE, AI_CHAT_FEATURE } from "@/lib/billing/constants";
+import { AGENTS_FEATURE, AI_CHAT_FEATURE, KNOWLEDGE_FEATURE } from "@/lib/billing/constants";
 import { phoneValues } from "@/lib/phone/columns";
 import { verifiedPhone } from "@/lib/phone/verification";
 import { acceptCurrentVersions, pendingConsents } from "@/lib/lgpd/consent";
@@ -54,6 +54,13 @@ export const SEED_AGENT_LIMITS = {
   pro: { agents: 20, agent_runs_month: 2000 },
 } as const;
 
+/** Bases e documentos em cada plano de exemplo. Proposta: troque aqui, ou em `/admin/planos`. */
+export const SEED_KNOWLEDGE = {
+  free: { knowledge_bases: 1, knowledge_documents: 20 },
+  basic: { knowledge_bases: 3, knowledge_documents: 200 },
+  pro: { knowledge_bases: 10, knowledge_documents: 1000 },
+} as const;
+
 export const SEED_PLANS = [
   {
     slug: "free",
@@ -67,8 +74,9 @@ export const SEED_PLANS = [
       channels_whatsapp_qr: 1,
       ai_messages_month: SEED_AI_MESSAGES.free,
       ...SEED_AGENT_LIMITS.free,
+      ...SEED_KNOWLEDGE.free,
     },
-    features: [AI_CHAT_FEATURE, AGENTS_FEATURE],
+    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
     isFree: true,
     sortOrder: 0,
     prices: [],
@@ -85,8 +93,9 @@ export const SEED_PLANS = [
       channels_whatsapp_qr: 2,
       ai_messages_month: SEED_AI_MESSAGES.basic,
       ...SEED_AGENT_LIMITS.basic,
+      ...SEED_KNOWLEDGE.basic,
     },
-    features: [AI_CHAT_FEATURE, AGENTS_FEATURE],
+    features: [AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
     isFree: false,
     sortOrder: 1,
     prices: seedPrices(4900, 49000),
@@ -103,8 +112,9 @@ export const SEED_PLANS = [
       channels_whatsapp_qr: 3,
       ai_messages_month: SEED_AI_MESSAGES.pro,
       ...SEED_AGENT_LIMITS.pro,
+      ...SEED_KNOWLEDGE.pro,
     },
-    features: ["audit_export", "custom_roles", AI_CHAT_FEATURE, AGENTS_FEATURE],
+    features: ["audit_export", "custom_roles", AI_CHAT_FEATURE, AGENTS_FEATURE, KNOWLEDGE_FEATURE],
     isFree: false,
     sortOrder: 2,
     prices: seedPrices(9900, 99000),
@@ -249,6 +259,15 @@ export async function runSeed(password: string): Promise<SeedSummary> {
         features: sql`case when ${AGENTS_FEATURE} = any(${plan.features}) then ${plan.features} else array_append(${plan.features}, ${AGENTS_FEATURE}) end`,
       })
       .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? 'agents')`));
+    // O mesmo para a base de conhecimento: só plano que nunca teve o limite de bases.
+    const { knowledge_bases, knowledge_documents } = values.limits;
+    await db
+      .update(plan)
+      .set({
+        limits: sql`${plan.limits} || jsonb_build_object('knowledge_bases', ${knowledge_bases}::int, 'knowledge_documents', ${knowledge_documents}::int)`,
+        features: sql`case when ${KNOWLEDGE_FEATURE} = any(${plan.features}) then ${plan.features} else array_append(${plan.features}, ${KNOWLEDGE_FEATURE}) end`,
+      })
+      .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? 'knowledge_bases')`));
 
     const [row] = await db.select({ id: plan.id }).from(plan).where(eq(plan.slug, values.slug));
     if (!row) throw new Error(`plano ${values.slug} não foi criado`);

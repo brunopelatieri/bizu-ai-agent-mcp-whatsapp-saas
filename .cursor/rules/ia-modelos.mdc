@@ -8,7 +8,7 @@ alwaysApply: false
 
 # Camada de modelo de IA
 
-- Todo modelo é chamado por `streamModel` ou `generateModel` (`run.ts`). Só `src/lib/ai/providers/` importa pacote de provedor. Prova: `architecture.test.ts`.
+- Todo modelo é chamado por `streamModel`, `generateModel` ou `embedModel` (`run.ts`). Só `src/lib/ai/providers/` importa pacote de provedor. Prova: `architecture.test.ts`.
 - Chave de provedor só em `keys.ts`, e só `run.ts` chama `reveal()`. Nenhuma resposta, log, erro ou auditoria traz a chave, nem parte dela.
 - O erro do provedor não sai de `src/lib/ai/`, nem para o log: vira `AiError`. A mensagem dele pode trazer a conversa ou a chave.
 - Módulo de provedor: não lê o ambiente, passa chave e endereço explícitos, desliga guarda e treino de dados, não registra ferramenta executada pelo provedor. Sai apagando a pasta: `npm run check:module-removal -- ai_<provedor>`.

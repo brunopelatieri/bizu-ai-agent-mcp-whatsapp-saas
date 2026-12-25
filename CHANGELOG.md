@@ -78,6 +78,11 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
     "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
     (`scripts/rules-sync.mjs`).
+- **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão. Ainda não há busca: nada lê a base.
+  - `/app/conhecimento` e `/api/knowledge/*`: bases, envio de TXT, Markdown, CSV, JSON, PDF ou texto digitado, preparo em job (trechos de texto, aviso de dado pessoal, vetores), conferência dos trechos, busca literal e exclusão.
+  - Permissões `knowledge:read` e `knowledge:manage`; feature de plano `knowledge` e limites `knowledge_bases` e `knowledge_documents`, em que **vazio vale zero**; exportação e exclusão LGPD.
+  - Vetores na camada de modelo (`embedModel`, `ai_model.kind = embedding`) em `openrouter`, `openai` e `google`.
+  - **Migração (obrigatória, mesmo com o módulo desligado):** o Postgres passa a ser a imagem de `docker/postgres/` (`postgres:16-alpine` com pgvector). Volume que já existe: reconstrua o serviço, rode `CREATE EXTENSION IF NOT EXISTS vector;` no `template1` e no banco, **e só então** `0044_base_conhecimento` (`docs/context/atualizar-template.md`). Postgres gerenciado precisa oferecer o pgvector. Variáveis `KNOWLEDGE_*` e `POSTGRES_IMAGE`, opcionais. Dependência nova: `unpdf`.
 - **Camada de modelo de IA (fase AC1 de `docs/specs/assistant-chat/`)**, módulo opcional e desligado por padrão. Ainda não há conversa: é a base do assistente.
   - `src/lib/ai/`: provedores `openrouter`, `anthropic`, `openai`, `xai` e `google` em pastas removíveis, chamada única ao modelo com reserva, medição de custo, cota de mensagens por
     mês e tetos de gasto por dia, por organização e por resposta.

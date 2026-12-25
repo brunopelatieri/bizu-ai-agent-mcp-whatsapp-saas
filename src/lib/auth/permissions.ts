@@ -70,6 +70,8 @@ export const statements = {
    * escreve o que o agente faz, `arm` arma gatilhos. Nenhuma alarga o que o agente alcança.
    */
   agent: ["read", "run", "manage", "arm"],
+  /** Base de conhecimento: `read` lê todas as bases; `manage` cria, envia e apaga. */
+  knowledge: ["read", "manage"],
 } as const;
 
 export type Resource = keyof typeof statements;
@@ -104,6 +106,7 @@ export const tenantRoles = {
     inbox: ["read", "reply", "assign", "supervise"],
     ai_chat: ["use"],
     agent: ["read", "run", "manage", "arm"],
+    knowledge: ["read", "manage"],
   }),
   member: tenantAccessControl.newRole({
     customer: ["read", "create", "update", "invite"],
@@ -113,6 +116,7 @@ export const tenantRoles = {
     inbox: ["read", "reply"],
     ai_chat: ["use"],
     agent: ["read", "run"],
+    knowledge: ["read"],
   }),
 };
 

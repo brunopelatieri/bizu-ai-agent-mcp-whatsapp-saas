@@ -70,9 +70,10 @@ export function AppNav({
   onNavigate,
   className,
 }: AppNavProps) {
-  const { permissions, agentsModule, ai } = useAuth();
+  const { permissions, knowledge, agentsModule, ai } = useAuth();
+  const modules = { knowledge, agents: agentsModule };
   const allowed = (item: AppNavItem) =>
-    (!item.module || agentsModule) &&
+    (!item.module || modules[item.module]) &&
     (!item.permission || permissions.includes(item.permission)) &&
     (!item.aiChat || Boolean(ai?.chat?.enabled));
 

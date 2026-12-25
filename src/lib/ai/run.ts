@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  embedMany,
   isStepCount,
   type ModelMessage,
   type StepResult,
@@ -12,8 +13,8 @@ import { logError } from "@/api/log";
 import { assertDailyBudget, dailyBudgetReached, turnCeiling } from "@/lib/ai/budget";
 import type { AiOutcome, AiPurpose, AiUsageKind } from "@/lib/ai/constants";
 import { AiError, type AiErrorCode, readFailure } from "@/lib/ai/errors";
-import { resolveFallback } from "@/lib/ai/resolve";
-import type { ResolvedModel } from "@/lib/ai/types";
+import { resolveEmbedding, resolveFallback } from "@/lib/ai/resolve";
+import type { EmbeddingKind, ResolvedEmbedding, ResolvedModel } from "@/lib/ai/types";
 import {
   addStep,
   byteLength,
@@ -36,8 +37,8 @@ import {
 import { getEnv } from "@/lib/env";
 
 /**
- * `streamModel` e `generateModel`: o **único** caminho até um provedor de IA. Cuidam de nova
- * tentativa e reserva, tradução de erro, tempo limite, medição e tetos; quem chama não repete nada
+ * `streamModel`, `generateModel` e `embedModel`: o **único** caminho até um provedor de IA. Os dois
+ * primeiros cuidam de nova tentativa e reserva, tradução de erro, tempo limite, medição e tetos; quem chama não repete nada
  * disso. Quem chama decide antes: feature, permissão, vaga do mês.
  *
  * Nada do provedor sai daqui: nem o texto do erro, nem o corpo do pedido, nem para o log.
@@ -685,3 +686,214 @@ export async function generateModel(
 
   return { ...(await done), text, usageId };
 }
+
+// --- Vetores ------------------------------------------------------------------------------------
+
+/** Textos por chamada ao provedor, e chamadas ao mesmo tempo (o padrão do AI SDK é ilimitado). */
+export const EMBEDDING_BATCH = 64;
+const EMBEDDING_PARALLEL = 2;
+
+export type EmbedModelInput = {
+  purpose: "embedding";
+  /** `provedor:id` de um `ai_model` com `kind = embedding`. */
+  modelRef: string;
+  values: string[];
+  kind: EmbeddingKind;
+  tenantId: string;
+  /** `null`: trabalho sem pessoa na frente, como um job. */
+  userId: string | null;
+  runId?: string;
+  abortSignal?: AbortSignal;
+};
+
+export type EmbedResult = {
+  /** Um vetor por texto, na ordem. */
+  vectors: number[][];
+  tokens: number;
+  /** Milionésimos de dólar. `null`: chave da organização em modelo sem preço. */
+  costMicroUsd: bigint | null;
+};
+
+export type EmbedDeps = {
+  resolveEmbedding(input: { tenantId: string; modelRef: string }): Promise<ResolvedEmbedding>;
+  assertDailyBudget(tenantId: string | null): Promise<void>;
+  dailyBudgetReached(tenantId: string | null, options: { fresh: boolean }): Promise<boolean>;
+  openUsage: typeof openUsage;
+  saveUsageProgress: typeof saveUsageProgress;
+  closeUsage: typeof closeUsage;
+};
+
+const realEmbedDeps: EmbedDeps = {
+  resolveEmbedding,
+  assertDailyBudget,
+  dailyBudgetReached,
+  openUsage,
+  saveUsageProgress,
+  closeUsage,
+};
+
+/** Do erro do provedor ao código estável, como em um turno. O original morre aqui. */
+async function embeddingFailure({ provider, key }: ResolvedEmbedding, error: unknown) {
+  let code = provider.classifyError(error);
+
+  if (provider.suspectsKey(error)) {
+    const check = await provider.validateKey(key.reveal()).catch(() => "unavailable" as const);
+
+    if (check === "invalid") code = key.origin === "tenant" ? "AI_KEY_INVALID" : "AI_NO_KEY";
+    else if (code === "AI_KEY_INVALID") code = "AI_ERROR";
+  } else if (code === "AI_KEY_INVALID") {
+    code = "AI_ERROR";
+  }
+
+  const { status } = readFailure(error);
+  logError(
+    "Falha no provedor de vetores",
+    new Error(`${provider.id}: ${code} (HTTP ${status ?? "desconhecido"}, chave ${key.origin})`),
+  );
+
+  return code;
+}
+
+/** O banco aceita o vetor zero, e a distância até ele vira `NaN`: aqui é a única barreira. */
+const usableVector = (vector: number[], dimensions: number) =>
+  vector.length === dimensions && vector.every(Number.isFinite) && vector.some((value) => value !== 0);
+
+async function embed(input: EmbedModelInput, deps: EmbedDeps): Promise<EmbedResult> {
+  if (input.values.length === 0) return { vectors: [], tokens: 0, costMicroUsd: 0n };
+
+  const { tenantId } = input;
+  const resolved = await deps.resolveEmbedding({ tenantId, modelRef: input.modelRef });
+  const { model, provider, key } = resolved;
+  const dimensions = model.dimensions as number;
+  const platformPays = key.origin === "platform";
+  if (platformPays) await deps.assertDailyBudget(tenantId);
+
+  let usageId: string;
+  try {
+    usageId = await deps.openUsage({
+      tenantId,
+      actor: input.userId ? { userId: input.userId } : { userId: null },
+      purpose: input.purpose,
+      surface: input.kind === "document" ? "job" : "app",
+      kind: "message",
+      threadId: null,
+      runId: input.runId ?? null,
+      provider: model.provider,
+      modelId: model.modelId,
+      keyOrigin: key.origin,
+    });
+  } catch (error) {
+    logError("Falha ao abrir o uso de IA", error);
+    throw new AiError("AI_ERROR");
+  }
+
+  const startedAt = Date.now();
+  let totals = emptyTotals();
+  const progress = () => ({ provider: model.provider, modelId: model.modelId, totals });
+
+  /** O provedor cobrou, informando ou não quanto: sem número dele, estima pelo tamanho. */
+  const account = (values: string[], reported: number | undefined, metadata?: unknown) => {
+    const measured = reported !== undefined && Number.isFinite(reported);
+    const count = measured ? reported : tokensFromBytes(byteLength(values.join("")));
+    const tokens = estimatedTokens(count, 0);
+    const cost = provider.readCost?.(metadata) ?? null;
+    const estimate = estimateCost(model, tokens) ?? (platformPays ? turnCeiling() : null);
+
+    totals = addStep(totals, {
+      tokens,
+      cost:
+        cost === null
+          ? { micro: estimate, source: "estimated" }
+          : { micro: cost, source: "provider" },
+      toolCalls: 0,
+    });
+  };
+
+  const batch = async (values: string[]) => {
+    const timeout = AbortSignal.timeout(getEnv().AI_TURN_TIMEOUT_S * 1000);
+    const signal = input.abortSignal ? AbortSignal.any([timeout, input.abortSignal]) : timeout;
+
+    try {
+      const result = await embedMany({
+        model: provider.createEmbeddingModel({ apiKey: key.reveal(), modelId: model.modelId, dimensions }),
+        values,
+        dimensions,
+        providerOptions: provider.embeddingOptions?.({ kind: input.kind }),
+        maxParallelCalls: 1,
+        maxRetries: 0,
+        abortSignal: signal,
+        telemetry: { isEnabled: false },
+      });
+      account(values, result.usage.tokens, result.providerMetadata);
+
+      if (!result.embeddings.every((vector) => usableVector(vector, dimensions))) {
+        throw new AiError("AI_ERROR");
+      }
+      return result.embeddings;
+    } catch (error) {
+      if (error instanceof AiError) throw error;
+      // Cortada no meio: o provedor pode ter cobrado sem dizer quanto.
+      if (signal.aborted) {
+        account(values, undefined);
+        throw new AiError(timeout.aborted ? "AI_TIMEOUT" : "AI_INTERRUPTED");
+      }
+      throw new AiError(await embeddingFailure(resolved, error));
+    }
+  };
+
+  const finish = (outcome: "ok" | "error", errorCode: AiErrorCode | null) =>
+    deps
+      .closeUsage(tenantId, usageId, {
+        ...progress(),
+        outcome,
+        errorCode,
+        durationMs: Date.now() - startedAt,
+        firstTokenMs: null,
+      })
+      .catch((error) => logError("Falha ao fechar o uso de IA", error));
+
+  const batches: string[][] = [];
+  for (let start = 0; start < input.values.length; start += EMBEDDING_BATCH) {
+    batches.push(input.values.slice(start, start + EMBEDDING_BATCH));
+  }
+
+  const vectors: number[][] = [];
+  try {
+    for (let next = 0; next < batches.length; next += EMBEDDING_PARALLEL) {
+      if (next > 0 && platformPays && (await deps.dailyBudgetReached(tenantId, { fresh: true }))) {
+        throw new AiError("AI_BUDGET_REACHED");
+      }
+
+      // `allSettled`: o lote que deu certo entra no custo mesmo que o vizinho falhe.
+      const window = await Promise.allSettled(
+        batches.slice(next, next + EMBEDDING_PARALLEL).map(batch),
+      );
+      await deps.saveUsageProgress(tenantId, usageId, progress());
+
+      for (const result of window) {
+        if (result.status === "rejected") throw result.reason;
+        vectors.push(...result.value);
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof AiError)) logError("Falha ao gerar vetores", error);
+    const failure = error instanceof AiError ? error : new AiError("AI_ERROR");
+    await finish("error", failure.aiCode);
+    throw failure;
+  }
+
+  await finish("ok", null);
+
+  return { vectors, tokens: totals.tokens.input, costMicroUsd: totals.costMicroUsd };
+}
+
+/** Só para testes: troca o banco e o orçamento por versões de mentira. */
+export const createEmbedModel = (deps: EmbedDeps) => (input: EmbedModelInput) => embed(input, deps);
+
+/**
+ * Vetores de uma lista de textos, o **único** caminho até um modelo de vetores: lotes, dois ao mesmo
+ * tempo, uma linha de `ai_usage` por chamada e o teto do dia relido entre lotes. Falha é `AiError`;
+ * não há nova tentativa aqui (quem prepara documento é o job). **Nunca chame dentro de uma
+ * transação.**
+ */
+export const embedModel = createEmbedModel(realEmbedDeps);

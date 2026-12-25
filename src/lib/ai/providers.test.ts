@@ -1,4 +1,4 @@
-import { jsonSchema, tool } from "ai";
+import { embedMany, jsonSchema, tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStreamModel, type RunDeps } from "@/lib/ai/run";
 import { buildRegistry } from "@/lib/ai/registry";
@@ -35,7 +35,11 @@ type Expected = {
   body: object;
   /** Status e corpo de uma chave recusada por este provedor. */
   refused: [number, string];
+  /** Só em quem tem vetores: para onde o pedido vai, o que leva e o que o provedor responde. */
+  vectors?: { url: string; body: object; answer: object; tokens: number };
 };
+
+const VECTOR = [0.1, 0.2];
 
 const EXPECTED: Record<string, Expected> = {
   openrouter: {
@@ -49,6 +53,21 @@ const EXPECTED: Record<string, Expected> = {
       user: expect.stringMatching(/^[0-9a-f]{32}$/),
     },
     refused: [401, '{"error":{"message":"User not found.","code":401}}'],
+    vectors: {
+      url: "https://openrouter.ai/api/v1/embeddings",
+      // O OpenRouter ignora a opção da chamada: a dimensão só sai pelo corpo (KB0).
+      body: { model: "modelo/x", input: ["a", "b"], dimensions: 1536, provider: { data_collection: "deny" } },
+      answer: {
+        object: "list",
+        model: "modelo/x",
+        data: [
+          { object: "embedding", index: 0, embedding: VECTOR },
+          { object: "embedding", index: 1, embedding: VECTOR },
+        ],
+        usage: { prompt_tokens: 4, total_tokens: 4 },
+      },
+      tokens: 4,
+    },
   },
   anthropic: {
     base: "https://api.anthropic.com/v1/",
@@ -63,6 +82,20 @@ const EXPECTED: Record<string, Expected> = {
     probe: "https://api.openai.com/v1/models",
     body: { store: false, reasoning: { effort: "low" } },
     refused: [401, '{"error":{"message":"Incorrect API key","code":"invalid_api_key"}}'],
+    vectors: {
+      url: "https://api.openai.com/v1/embeddings",
+      body: { model: "modelo/x", input: ["a", "b"], dimensions: 1536 },
+      answer: {
+        object: "list",
+        model: "modelo/x",
+        data: [
+          { object: "embedding", index: 0, embedding: VECTOR },
+          { object: "embedding", index: 1, embedding: VECTOR },
+        ],
+        usage: { prompt_tokens: 4, total_tokens: 4 },
+      },
+      tokens: 4,
+    },
   },
   xai: {
     base: "https://api.x.ai/v1/",
@@ -77,6 +110,18 @@ const EXPECTED: Record<string, Expected> = {
     probe: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
     body: { generationConfig: { thinkingConfig: { thinkingLevel: "low" } } },
     refused: [400, '{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}'],
+    vectors: {
+      url: "https://generativelanguage.googleapis.com/v1beta/models/modelo/x:batchEmbedContents",
+      body: {
+        requests: [
+          { outputDimensionality: 1536, taskType: "RETRIEVAL_DOCUMENT" },
+          { outputDimensionality: 1536, taskType: "RETRIEVAL_DOCUMENT" },
+        ],
+      },
+      answer: { embeddings: [{ values: VECTOR }, { values: VECTOR }] },
+      // Sem contagem: quem mede estima pelo tamanho.
+      tokens: Number.NaN,
+    },
   },
 };
 
@@ -201,6 +246,33 @@ describe.each(modules.filter(({ folder }) => EXPECTED[folder]))("$folder", ({ fo
       expect(module.suspectsKey(providerError(status))).toBe(false);
       expect(module.classifyError(providerError(status))).toBe("AI_PROVIDER_UNAVAILABLE");
     }
+  });
+
+  it("vetores: quem tem pede 1536 ao endereço do provedor; quem não tem não traz o método", async () => {
+    const { vectors } = expected;
+    if (!vectors) {
+      expect(module.createEmbeddingModel).toBeUndefined();
+      return;
+    }
+    if (!module.createEmbeddingModel) throw new Error("provedor sem createEmbeddingModel");
+    answer = () => Response.json(vectors.answer);
+
+    const result = await embedMany({
+      model: module.createEmbeddingModel({ apiKey: KEY, modelId: "modelo/x", dimensions: 1536 }),
+      values: ["a", "b"],
+      dimensions: 1536,
+      providerOptions: module.embeddingOptions?.({ kind: "document" }),
+      maxRetries: 0,
+    });
+
+    const [call] = requests;
+    expect(requests).toHaveLength(1);
+    expect(call?.url).toBe(vectors.url);
+    expect(call?.headers.get(expected.keyHeader)).toContain(KEY);
+    expect(call?.body).toMatchObject(vectors.body);
+    expect(JSON.stringify(call?.body)).not.toContain(KEY);
+    expect(result.embeddings).toEqual([VECTOR, VECTOR]);
+    expect(result.usage.tokens).toBe(vectors.tokens);
   });
 
   it("readCost, se existe, não aceita custo zero nem texto", () => {

@@ -59,6 +59,8 @@ const EMPTY_LIMIT: Partial<Record<LimitMetric, string>> = {
   agent_runs_month: "0",
   agent_triggers: "0",
   agent_replies_month: "0",
+  knowledge_bases: "0",
+  knowledge_documents: "0",
 };
 
 /** "99,90" ou "99.90" em centavos; `null` se não for um valor. */
