@@ -79,5 +79,5 @@ admin).
 
 `src/lib/lgpd/agent-data.ts` é do núcleo: exporta (`agentes-<organizacao>.json` para o proprietário), solta o
 nome de quem escreveu e apaga com a organização, com o módulo ligado ou não.
-`npm run check:module-removal -- agents` tira `src/lib/agents/`, a rota, as telas e os testes do módulo;
+`npm run check:module-removal -- agents` tira `src/lib/agents/`, a rota, as telas, os testes e a rule do módulo;
 schema, migration, permissões, features e LGPD ficam.

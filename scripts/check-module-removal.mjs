@@ -74,6 +74,9 @@ OTHER_MODULES.agents = {
     "tests/db/agent-data.test.ts",
     "tests/db/agent-isolation.test.ts",
     "tests/db/agent-limits.test.ts",
+    // A rule aponta para os arquivos acima: fica órfã sem eles.
+    ".claude/rules/agentes.md",
+    ".cursor/rules/agentes.mdc",
   ],
   lines: {
     "src/api/app.ts": /\bagentRoutes\b/,
