@@ -12,6 +12,7 @@ import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { getEnv } from "@/lib/env";
 import {
+  AI_ATTACHMENT_OWNER,
   assertGenericFile,
   deleteFile,
   openFile,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/files";
 import { attachmentHeader } from "@/lib/files/types";
 import { ownerSchema } from "@/lib/schemas/files";
-import { TenantRuleError } from "@/lib/tenant/errors";
+import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 
 /**
  * Módulo de arquivos do tenant. Sem tela genérica: a exportação LGPD usa o `StorageProvider`
@@ -61,6 +62,8 @@ fileRoutes.post(
       ownerType: typeof form?.ownerType === "string" ? form.ownerType : undefined,
       ownerId: typeof form?.ownerId === "string" ? form.ownerId : undefined,
     });
+    // Anexo de conversa nem se cria por aqui: a resposta é a mesma da leitura e da exclusão.
+    if (owner.data?.ownerType === AI_ATTACHMENT_OWNER) throw notFound("Arquivo não encontrado.");
     if (!owner.success || RESERVED_OWNER_TYPES.includes(owner.data.ownerType ?? "")) {
       throw new TenantRuleError(400, "INVALID_OWNER", "Dono do arquivo inválido.");
     }

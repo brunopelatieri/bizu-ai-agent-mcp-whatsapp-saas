@@ -1,14 +1,17 @@
 import { zValidator } from "@hono/zod-validator";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { Readable } from "node:stream";
 import { jsonBodyLimit, jsonBodyLimitOf, MINUTE, validationError, validId } from "@/api/guards";
 import { blockWhileImpersonating } from "@/api/impersonation";
 import { requirePermission } from "@/api/permissions";
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import type { AiMessageRow } from "@/db/schema/ai";
+import { ownAttachment, storeAttachment } from "@/lib/ai-chat/attachments";
 import { turnComposer } from "@/lib/ai-chat/composer";
 import { noticeRequired } from "@/lib/ai-chat/errors";
-import { CHAT_BODY_MAX_BYTES } from "@/lib/ai-chat/limits";
+import { ATTACHMENT_UPLOADS_PER_WINDOW, CHAT_BODY_MAX_BYTES } from "@/lib/ai-chat/limits";
 import { currentDefault, labelsByRef, toOption } from "@/lib/ai-chat/models";
 import { type ChatEnv, ownerOf, requireChatOn, teamGuards } from "@/lib/ai-chat/routes/guards";
 import {
@@ -29,6 +32,8 @@ import { abortTurn, releaseStaleTurn, requestStop } from "@/lib/ai-chat/turn-loc
 import { listCatalog } from "@/lib/ai/catalog";
 import { monthlyMessageLimit, monthlyMessagesUsed } from "@/lib/ai/usage-store";
 import { getEnv } from "@/lib/env";
+import { openFile } from "@/lib/files";
+import { attachmentHeader } from "@/lib/files/types";
 import {
   type AiChatConfig,
   type AiMessageItem,
@@ -38,6 +43,8 @@ import {
   type AiThreadList,
   aiThreadQuerySchema,
   aiThreadsQuerySchema,
+  type AiAttachment,
+  attachmentParamSchema,
   chatRequestSchema,
   updateAiThreadSchema,
 } from "@/lib/schemas/ai-chat";
@@ -55,13 +62,26 @@ const mayUse = requirePermission("ai_chat", "use");
 
 chatRoutes.use("/api/ai/config", ...teamGuards, mayUse, requireChatOn);
 
+/** O envio de anexo é o único pedido de `threads` com arquivo: o limite dele é o do arquivo. */
+const uploadBodyLimit: MiddlewareHandler = (c, next) =>
+  bodyLimit({
+    // Os poucos KB a mais são do envelope do multipart.
+    maxSize: getEnv().MAX_UPLOAD_MB * 1024 * 1024 + 16 * 1024,
+    onError: (ctx) => ctx.json({ error: "Arquivo grande demais.", code: "FILE_TOO_LARGE" }, 413),
+  })(c, next);
+
+const threadBodyLimit: MiddlewareHandler = (c, next) =>
+  c.req.method === "POST" && c.req.path.endsWith("/attachments")
+    ? uploadBodyLimit(c, next)
+    : jsonBodyLimit(c, next);
+
 // Conversa, leitura também, e toda escrita: nunca em nome de outra pessoa.
-for (const [path, bodyLimit] of [
+for (const [path, limit] of [
   ["/api/ai/notice", jsonBodyLimit],
-  ["/api/ai/threads/*", jsonBodyLimit],
+  ["/api/ai/threads/*", threadBodyLimit],
   ["/api/ai/chat", jsonBodyLimitOf(CHAT_BODY_MAX_BYTES)],
 ] as const) {
-  chatRoutes.use(path, ...teamGuards, bodyLimit, mayUse, blockWhileImpersonating, requireChatOn);
+  chatRoutes.use(path, ...teamGuards, limit, mayUse, blockWhileImpersonating, requireChatOn);
 }
 
 chatRoutes.get("/api/ai/config", async (c) => {
@@ -187,6 +207,54 @@ chatRoutes.post(
   "/api/ai/threads/:id/stop",
   validId,
   async (c) => c.json({ stopped: await requestStop(ownerOf(c), c.req.valid("param").id) }),
+);
+
+// --- Anexos (AC9) -------------------------------------------------------------------------------
+
+const uploadRateLimit = rateLimit({
+  name: "ai-attachment",
+  limit: ATTACHMENT_UPLOADS_PER_WINDOW,
+  windowMs: 10 * MINUTE,
+  key: (c) => c.get("user").id,
+});
+
+chatRoutes.post("/api/ai/threads/:id/attachments", uploadRateLimit, validId, async (c) => {
+  // Nada da pessoa é guardado antes de ela ler o que acontece com o que manda.
+  if (!(await noticeAccepted(ownerOf(c)))) throw noticeRequired();
+
+  const form = await c.req.parseBody().catch(() => null);
+  const upload = form?.file;
+  if (!(upload instanceof File)) {
+    throw new TenantRuleError(400, "FILE_REQUIRED", "Envie o arquivo no campo file.");
+  }
+
+  const { id } = c.req.valid("param");
+  return c.json<{ attachment: AiAttachment }>(
+    { attachment: await storeAttachment(ownerOf(c), id, upload, clientKey(c)) },
+    201,
+  );
+});
+
+/** O próprio anexo, sempre como arquivo para baixar. `/api/files` não o abre. */
+chatRoutes.get(
+  "/api/ai/threads/:id/attachments/:fileId",
+  zValidator("param", attachmentParamSchema, validationError),
+  async (c) => {
+    const { id, fileId } = c.req.valid("param");
+    const owner = ownerOf(c);
+    await ownAttachment(owner, id, fileId);
+    const { record, stream } = await openFile(owner.tenantId, fileId);
+
+    return new Response(Readable.toWeb(stream) as ReadableStream, {
+      headers: {
+        "Content-Type": record.mime,
+        "Content-Length": String(record.size),
+        "Content-Disposition": attachmentHeader(record.name),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      },
+    });
+  },
 );
 
 /**

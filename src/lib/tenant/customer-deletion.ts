@@ -55,7 +55,7 @@ export async function deleteCustomerIn(
   await deleteVerificationsOf(tx, "customer", [found.id]);
   // As conversas deste cadastro com o assistente do portal, só nesta organização. Antes de apagar a
   // ficha: depois, o `set null` já teria tirado o cliente da linha de uso.
-  await eraseAiData(tx, { customerId: found.id });
+  const aiFileKeys = await eraseAiData(tx, { customerId: found.id });
   const [removed] = await tx
     .delete(customer)
     .where(byId(tenantId, customerId))
@@ -74,7 +74,10 @@ export async function deleteCustomerIn(
     metadata: audit.metadata,
   });
 
-  return { portalUserId: removed.portalUserId, storageKeys: inbox.storageKeys };
+  return {
+    portalUserId: removed.portalUserId,
+    storageKeys: [...inbox.storageKeys, ...aiFileKeys],
+  };
 }
 
 /** Depois do commit: os objetos saem do armazenamento (falha vira log) e a identidade órfã do portal cai. */

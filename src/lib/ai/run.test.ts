@@ -660,3 +660,53 @@ describe("continuação com resposta vazia", () => {
     expect(errorCodeOf(parts)).toBe("AI_BUDGET_REACHED");
   });
 });
+
+describe("arquivos na entrada", () => {
+  const photo = new Uint8Array(600 * 1024).fill(7);
+  const withPhoto: StreamModelInput["messages"] = [
+    {
+      role: "user",
+      content: [
+        { type: "file", mediaType: "image/png", data: photo },
+        { type: "text", text: "veja" },
+      ],
+    },
+  ];
+
+  it("o turno cortado cobra o custo fixo do anexo, não o tamanho do arquivo", async () => {
+    const provider = fakeProvider([{ text: "começo", hang: true }]);
+    const { stream, closed } = setup();
+    const controller = new AbortController();
+    const running = await stream(
+      inputFor(provider, {
+        messages: withPhoto,
+        attachments: { tokens: 5_000, requires: ["image"] },
+        abortSignal: controller.signal,
+      }),
+    );
+    const reading = collect(running);
+    controller.abort();
+    await reading;
+
+    const { input } = closed[0]?.totals.tokens ?? { input: 0 };
+    expect(input).toBeGreaterThanOrEqual(5_000);
+    expect(input).toBeLessThan(6_000);
+  });
+
+  it("o reserva sem a capacidade não recebe o arquivo", async () => {
+    const provider = fakeProvider([{ throws: providerError(503) }, { throws: providerError(503) }]);
+    const spare = fakeProvider([{ text: "não devia" }], { id: "reserva" });
+    const fallback = fakeResolved(spare);
+    const { stream } = setup({ resolveFallback: vi.fn(async () => fallback) });
+
+    await expect(
+      stream(
+        inputFor(provider, {
+          messages: withPhoto,
+          attachments: { tokens: 5_000, requires: ["image"] },
+        }),
+      ),
+    ).rejects.toBeInstanceOf(AiError);
+    expect(spare.calls).toHaveLength(0);
+  });
+});

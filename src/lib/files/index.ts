@@ -16,10 +16,16 @@ import { TenantRuleError, notFound } from "@/lib/tenant/errors";
 const MB = 1024 * 1024;
 
 /**
+ * Anexo de conversa com o assistente: só a rota do chat o lê, para o dono da conversa. `ownerId` é a
+ * conversa, até a mensagem que o usa nascer; daí em diante, a mensagem.
+ */
+export const AI_ATTACHMENT_OWNER = "ai_message";
+
+/**
  * Donos cujo arquivo pertence a um módulo com permissão própria: as rotas genéricas de `/api/files`
  * não o criam, não o leem e não o apagam.
  */
-export const RESERVED_OWNER_TYPES: readonly string[] = ["knowledge_document"];
+export const RESERVED_OWNER_TYPES: readonly string[] = ["knowledge_document", AI_ATTACHMENT_OWNER];
 
 export type FileRecord = typeof file.$inferSelect;
 

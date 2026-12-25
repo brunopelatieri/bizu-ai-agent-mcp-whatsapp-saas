@@ -15,6 +15,24 @@ import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
 export const AI_THREAD_TITLE_MAX = 80;
 export const AI_INSTRUCTIONS_MAX = 2_000;
 
+/** Anexos do chat (AC9): o que o servidor aceita e a tela oferece. */
+export const AI_ATTACHMENT_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "application/pdf",
+] as const;
+export const AI_ATTACHMENTS_MAX = 4;
+
+export type AiAttachmentType = (typeof AI_ATTACHMENT_TYPES)[number];
+
+export const isAttachmentType = (mime: string): mime is AiAttachmentType =>
+  (AI_ATTACHMENT_TYPES as readonly string[]).includes(mime);
+
+/** A capacidade que o modelo precisa ter, no catálogo, para receber o tipo. */
+export const attachmentCapability = (mime: string): "image" | "pdf" =>
+  mime === "application/pdf" ? "pdf" : "image";
+
 export const chatRequestSchema = z
   .strictObject({
     threadId: z.uuid(),
@@ -29,6 +47,14 @@ export const chatRequestSchema = z
           .pipe(
             z.string().trim().min(1, "Escreva uma mensagem.").max(8_000, "Mensagem longa demais."),
           ),
+        /** Só o id: o servidor confere de quem é o arquivo e lê os bytes. */
+        attachments: z
+          .array(z.strictObject({ fileId: z.uuid() }))
+          .max(AI_ATTACHMENTS_MAX, `Anexe até ${AI_ATTACHMENTS_MAX} arquivos.`)
+          .refine((list) => new Set(list.map(({ fileId }) => fileId)).size === list.length, {
+            message: "Pedido inválido.",
+          })
+          .optional(),
       })
       .optional(),
     /** O agente da conversa. Só no pedido que a cria; depois, 400. */
@@ -37,6 +63,8 @@ export const chatRequestSchema = z
   .refine(({ kind, message }) => (kind === "message") === (message !== undefined), {
     message: "Pedido inválido.",
   });
+
+export const attachmentParamSchema = z.object({ id: z.uuid(), fileId: z.uuid() });
 
 export const aiNoticeSchema = z.strictObject({ version: z.string().min(1).max(32) });
 
@@ -193,6 +221,30 @@ export type AiTenantUsage = {
     messages: number;
   }>;
 };
+
+/** `POST /api/ai/threads/:id/attachments`. `pages`: só de PDF. */
+export type AiAttachment = {
+  fileId: string;
+  name: string;
+  mime: string;
+  size: number;
+  pages?: number;
+};
+
+/** A parte `file` como a mensagem guarda: referência, nunca os bytes. */
+export type AiFilePart = {
+  type: "file";
+  fileId: string;
+  filename: string;
+  mediaType: string;
+  pages?: number;
+};
+
+export const isFilePart = (part: unknown): part is AiFilePart =>
+  typeof part === "object" &&
+  part !== null &&
+  (part as AiFilePart).type === "file" &&
+  typeof (part as AiFilePart).fileId === "string";
 
 /**
  * Chave própria da organização (`/api/ai/keys`). Sem espaço nem acento: a chave vai em um cabeçalho

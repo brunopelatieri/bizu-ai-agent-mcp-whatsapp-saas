@@ -58,6 +58,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
+  - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
+    no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.
+  - O anexo é privado como a conversa: sai só por rota própria, e `/api/files*` passa a recusar `owner_type = ai_message`.
+    Sai junto na exclusão, na poda e na retenção. Projeto derivado que já usava esse `owner_type` precisa renomeá-lo.
+  - **Migração:** nenhuma. O arquivo conta no limite `storage_mb` do plano.
+
 - **Chave própria da organização para a IA (fase AC7 de `docs/specs/assistant-chat/`)**.
   - Em `/app/configuracoes/ia`, o owner cadastra, troca e remove a chave de cada provedor, com senha e 2FA. A chave é testada antes de
     salvar, fica cifrada e presa à organização, e a tela só mostra os quatro últimos caracteres.

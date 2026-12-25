@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { RefObject } from "react";
 import { Link } from "react-router";
 import { QueryState } from "@/components/admin/query-state";
+import { acceptedTypes } from "@/components/ai-chat/attachments";
 import { Composer } from "@/components/ai-chat/composer";
 import { labels } from "@/components/ai-chat/labels";
 import { ModelPicker } from "@/components/ai-chat/model-picker";
@@ -127,6 +128,7 @@ export function Conversation({
         ready={chat.ready}
         maxChars={config.maxInputChars}
         closed={closed}
+        accepted={acceptedTypes(config, chat.threadId ? chat.thread : undefined)}
         inputRef={inputRef}
         onSend={chat.send}
         onStop={chat.stop}

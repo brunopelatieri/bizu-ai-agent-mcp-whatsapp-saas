@@ -50,6 +50,10 @@ A tabela de retenção e a base legal estão em `docs/context/lgpd.md`.
 - Segurança: `bodyLimit` de `MAX_UPLOAD_MB`; lista fechada de MIME (`src/lib/files/types.ts`: sem HTML nem SVG) e conferência da assinatura de PNG, JPEG, GIF, WebP e PDF; download sempre `Content-Disposition: attachment` com `nosniff`; id de outro tenant é 404.
 - `storage_mb` do plano soma `file.size` (`assertStorageAvailable` confere os bytes do upload antes de gravar; corrida de dois uploads simultâneos pode passar um arquivo do limite, como em `members`). Sem tela genérica de upload.
 - **Base de conhecimento:** o original é `file` `knowledge_document`, tipo reservado (`RESERVED_OWNER_TYPES`): `/api/files` não o lê, apaga nem cria. A exportação do owner leva os documentos e os originais, e a exclusão apaga tudo (`src/lib/lgpd/knowledge-data.ts`, do núcleo; `tech/36-conhecimento.md`).
+- **Anexo do assistente:** `file` `ai_message`, tipo reservado: a conversa é privada, então `/api/files` não o cria, lê
+  nem apaga (404), e ele só sai por `GET /api/ai/threads/:id/attachments/:fileId`, ao dono. Conta no `storage_mb`.
+  `src/lib/lgpd/ai-data.ts` (núcleo) o apaga com a conversa e nas exclusões, e poda o que ficou 24 h sem mensagem
+  (`tech/34-assistente-chat.md`).
 - A exportação usa o `StorageProvider` direto, não a tabela `file`.
 - **Foto de perfil da equipe (bloco F, F1):** `file` com `owner_type = 'user_avatar'`, `owner_id` = a conta e
   **`tenant_id` nulo**, chave `avatars/<userId>/<aleatória>`, gravada com `withPlatformScope` (a pessoa é global; não
