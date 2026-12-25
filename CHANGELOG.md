@@ -58,6 +58,15 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Chave própria da organização para a IA (fase AC7 de `docs/specs/assistant-chat/`)**.
+  - Em `/app/configuracoes/ia`, o owner cadastra, troca e remove a chave de cada provedor, com senha e 2FA. A chave é testada antes de
+    salvar, fica cifrada e presa à organização, e a tela só mostra os quatro últimos caracteres.
+  - Com ela, as mensagens não gastam a cota do plano nem o teto diário da plataforma. Recusada pelo provedor, ela para as conversas
+    com aviso: nunca cai para a chave da plataforma, nem no modelo reserva. Vale também para os vetores da base de conhecimento.
+  - `rotateCredentials()` recifra as chaves, e a exclusão da organização as apaga.
+  - Correção: modelo de vetores não é mais oferecido como modelo de conversa.
+  - **Migração:** `npm run db:migrate` (migration `0045`).
+
 - **Cadastro de agentes (fase AG1 de `docs/specs/agentes/`)**, módulo opcional e desligado (`AGENTS_ENABLED`).
   - Telas em `/app/agentes` (lista, editor com salvamento automático, versões) e `/app/configuracoes/agentes`
     (termo, teto da organização e uso). Nenhum agente roda ainda, e não há ferramentas até o núcleo do MCP.
