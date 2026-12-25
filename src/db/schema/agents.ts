@@ -16,7 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { agentStatuses } from "../../lib/agents/limits";
+import { agentStatuses } from "../../lib/constants/agent-statuses";
 import { scopedPolicy, tenantPolicy } from "../tenant-policy";
 import { user } from "./auth";
 import { organization } from "./tenant";

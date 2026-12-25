@@ -59,14 +59,14 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
-  # Prova que Stripe, Sentry, S3, os canais de WhatsApp e os provedores de IA saem apagando a pasta: typecheck e testes sem ela.
+  # Prova que Stripe, Sentry, S3, os canais de WhatsApp, os provedores de IA e os agentes saem: typecheck e testes sem eles.
   # Não precisa de banco (npm test roda sem Postgres).
   module-removal:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        module: [stripe, sentry, s3, whatsapp_cloud, whatsapp_qr, ai_openrouter, ai_anthropic, ai_openai, ai_xai, ai_google]
+        module: [stripe, sentry, s3, whatsapp_cloud, whatsapp_qr, ai_openrouter, ai_anthropic, ai_openai, ai_xai, ai_google, agents]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

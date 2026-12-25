@@ -1,3 +1,5 @@
+import { type AgentStatus, agentStatuses } from "@/lib/constants/agent-statuses";
+
 /**
  * Listas e tetos fechados dos agentes, sem dependência de servidor: o schema do Drizzle, os
  * contratos Zod e a tela importam daqui. Importe por caminho relativo no schema, porque o Drizzle
@@ -5,8 +7,7 @@
  * ficam em `getEnv()`.
  */
 
-export const agentStatuses = ["draft", "published", "archived"] as const;
-export type AgentStatus = (typeof agentStatuses)[number];
+export { type AgentStatus, agentStatuses };
 
 export const AGENT_STATUS_LABELS: Record<AgentStatus, string> = {
   draft: "Rascunho",

@@ -1,15 +1,23 @@
 #!/usr/bin/env node
-// Prova que um módulo opcional sai apagando a pasta: tira a pasta do lugar, roda typecheck
-// e testes sem ela e devolve a pasta, mesmo se algo falhar.
+// Prova que um módulo opcional sai apagando a pasta (os agentes: pastas e linhas de registro):
+// tira do lugar, roda typecheck e testes sem ele e devolve tudo, mesmo se algo falhar.
 //
 //   npm run check:module-removal -- stripe   (pagamento: providers/<id>/)
 //   npm run check:module-removal -- sentry   (monitoramento: src/lib/monitoring/sentry/)
 //   npm run check:module-removal -- s3       (arquivos: src/lib/storage/providers/s3/)
 //   npm run check:module-removal -- ai_openrouter   (IA: src/lib/ai/providers/<id>/)
 //   npm run check:module-removal -- whatsapp_cloud | whatsapp_qr   (canais: src/lib/channels/providers/<id>/)
+//   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 const id = process.argv[2] ?? "stripe";
@@ -47,20 +55,57 @@ for (const provider of ["openrouter", "anthropic", "openai", "xai", "google"]) {
   };
 }
 
+// Agentes: o módulo é maior que uma pasta. Saem os caminhos abaixo e as linhas que o registram
+// (`lines`). Schema, migration, LGPD, permissões e features do plano são do núcleo e ficam.
+OTHER_MODULES.agents = {
+  paths: [
+    "src/lib/agents",
+    "src/lib/schemas/agent.ts",
+    "src/api/agents.ts",
+    "src/components/agents",
+    "src/pages/app/agentes-page.tsx",
+    "src/pages/app/agentes-editor-page.tsx",
+    "src/pages/app/agentes-settings-page.tsx",
+    "src/routes/app.agents.tsx",
+    "src/routes/app.agents.$id.tsx",
+    "src/routes/app.settings.agents.tsx",
+    "tests/db/agent-helpers.ts",
+    "tests/db/agent-crud.test.ts",
+    "tests/db/agent-data.test.ts",
+    "tests/db/agent-isolation.test.ts",
+    "tests/db/agent-limits.test.ts",
+  ],
+  lines: {
+    "src/api/app.ts": /\bagentRoutes\b/,
+    "src/routes.ts": /routes\/app(\.settings)?\.agents[.$]/,
+  },
+  env: { AGENTS_ENABLED: "false" },
+};
+
 const other = OTHER_MODULES[id];
-const moduleDir =
-  other?.dir ?? path.join("src", "lib", "payments", "providers", id);
+const modulePaths = other?.paths ?? [
+  other?.dir ?? path.join("src", "lib", "payments", "providers", id),
+];
+const moduleLines = other?.lines ?? {};
+const moduleName = other?.paths ? `módulo ${id}` : modulePaths[0];
 const moduleEnv = other?.env ?? { PAYMENT_PROVIDERS: "" };
 const parkingDir = ".tmp-module-removal";
-const parked = path.join(parkingDir, id);
+const parked = (index) => path.join(parkingDir, `${id}-${index}`);
 
-if (!existsSync(moduleDir)) {
-  console.error(`Módulo não encontrado: ${moduleDir}`);
+const missing = modulePaths.filter((item) => !existsSync(item));
+if (missing.length > 0) {
+  console.error(`Módulo não encontrado: ${missing.join(", ")}`);
   process.exit(1);
 }
 
+/** Conteúdo original dos arquivos de registro, para devolver byte a byte. */
+const originals = new Map();
+
 function restore() {
-  if (existsSync(parked)) renameSync(parked, moduleDir);
+  for (const [file, content] of originals) writeFileSync(file, content);
+  modulePaths.forEach((item, index) => {
+    if (existsSync(parked(index))) renameSync(parked(index), item);
+  });
   rmSync(parkingDir, { recursive: true, force: true });
 }
 
@@ -72,7 +117,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 function run(script) {
-  console.log(`\n> npm run ${script}, sem ${moduleDir}`);
+  console.log(`\n> npm run ${script}, sem ${moduleName}`);
 
   const { status } = spawnSync(`npm run ${script}`, {
     stdio: "inherit",
@@ -83,11 +128,19 @@ function run(script) {
   return status === 0;
 }
 
-mkdirSync(parkingDir, { recursive: true });
-renameSync(moduleDir, parked);
-
 let ok = false;
 try {
+  mkdirSync(parkingDir, { recursive: true });
+  modulePaths.forEach((item, index) => {
+    renameSync(item, parked(index));
+  });
+  for (const [file, pattern] of Object.entries(moduleLines)) {
+    const content = readFileSync(file, "utf8");
+    originals.set(file, content);
+    const kept = content.split("\n").filter((line) => !pattern.test(line));
+    writeFileSync(file, kept.join("\n"));
+  }
+
   ok = run("typecheck") && run("test");
 } finally {
   restore();
@@ -96,6 +149,6 @@ try {
 console.log(
   ok
     ? `\nOK: o sistema compila e passa nos testes sem o módulo ${id}.`
-    : `\nFALHOU: algo fora de ${moduleDir} ainda depende do módulo.`,
+    : `\nFALHOU: algo fora de ${moduleName} ainda depende do módulo.`,
 );
 process.exit(ok ? 0 : 1);
