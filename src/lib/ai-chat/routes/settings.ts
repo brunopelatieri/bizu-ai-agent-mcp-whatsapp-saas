@@ -46,10 +46,10 @@ settingsRoutes.use("/api/ai/settings/*", ...teamGuards, jsonBodyLimit, mayManage
 settingsRoutes.use("/api/ai/usage", ...teamGuards, mayManage);
 
 async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings> {
-  const [featureInPlan, monthlyLimit, models, defaultModel] = await Promise.all([
+  const [featureInPlan, monthlyLimit, models, { defaultModel, keyRefused }] = await Promise.all([
     hasFeature(tenantId, AI_CHAT_FEATURE),
     monthlyMessageLimit(tenantId),
-    selectableModels(),
+    selectableModels(tenantId),
     currentDefault(tenantId),
   ]);
 
@@ -67,6 +67,7 @@ async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings
     },
     models: models.map(toOption),
     configured: defaultModel !== null,
+    keyRefused,
   };
 }
 
@@ -104,7 +105,7 @@ settingsRoutes.put(
       }
       await confirmIdentity(c.get("user"), identity);
     }
-    if (changes.defaultModelId) await assertSelectable(changes.defaultModelId);
+    if (changes.defaultModelId) await assertSelectable(id, changes.defaultModelId);
 
     const saved = await saveSettings(id, changes, actorOf(c), { termsAccepted: turningOn });
     return c.json<AiSettings>(await view(id, saved));

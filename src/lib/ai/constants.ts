@@ -35,6 +35,10 @@ export type AiUsageKind = (typeof aiUsageKinds)[number];
 export const aiKeyOrigins = ["platform", "tenant"] as const;
 export type AiKeyOrigin = (typeof aiKeyOrigins)[number];
 
+/** Chave própria da organização. `invalid`: o provedor a recusou, e ela não roda até o owner trocar. */
+export const aiProviderKeyStatuses = ["active", "invalid"] as const;
+export type AiProviderKeyStatus = (typeof aiProviderKeyStatuses)[number];
+
 export const aiCostSources = ["provider", "estimated"] as const;
 export type AiCostSource = (typeof aiCostSources)[number];
 

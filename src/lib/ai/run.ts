@@ -13,6 +13,7 @@ import { logError } from "@/api/log";
 import { assertDailyBudget, dailyBudgetReached, turnCeiling } from "@/lib/ai/budget";
 import type { AiOutcome, AiPurpose, AiUsageKind } from "@/lib/ai/constants";
 import { AiError, type AiErrorCode, readFailure } from "@/lib/ai/errors";
+import { type AiKey, markKeyInvalid } from "@/lib/ai/keys";
 import { resolveEmbedding, resolveFallback } from "@/lib/ai/resolve";
 import type { EmbeddingKind, ResolvedEmbedding, ResolvedModel } from "@/lib/ai/types";
 import {
@@ -103,6 +104,7 @@ export type RunDeps = {
   saveUsageProgress: typeof saveUsageProgress;
   closeUsage: typeof closeUsage;
   resolveFallback(resolved: ResolvedModel): Promise<ResolvedModel | null>;
+  markKeyInvalid: typeof markKeyInvalid;
 };
 
 const realDeps: RunDeps = {
@@ -112,6 +114,7 @@ const realDeps: RunDeps = {
   saveUsageProgress,
   closeUsage,
   resolveFallback,
+  markKeyInvalid,
 };
 
 /** Partes de controle: chegam antes de o modelo dizer qualquer coisa. */
@@ -125,6 +128,17 @@ const CONTROL_PARTS: ReadonlySet<string> = new Set([
 
 /** Desfechos esperados: não são falha da plataforma e não poluem o log. */
 const QUIET_CODES: ReadonlySet<AiErrorCode> = new Set(["AI_REFUSED", "AI_CONTEXT_TOO_LONG"]);
+
+/**
+ * O teste confirmou a recusa. A chave da organização fica marcada, e os próximos turnos param antes do
+ * provedor; se a marca falhar, o turno seguinte descobre de novo. A da plataforma é assunto do log.
+ */
+async function refusedKey(key: AiKey, mark: typeof markKeyInvalid): Promise<AiErrorCode> {
+  if (key.origin !== "tenant") return "AI_NO_KEY";
+
+  await mark(key).catch((error) => logError("Falha ao marcar a chave de IA recusada", error));
+  return "AI_KEY_INVALID";
+}
 
 /** Hash do id da organização, para separar o uso no painel do provedor sem dizer quem é. */
 const tenantTag = (tenantId: string | null) =>
@@ -584,7 +598,7 @@ class Turn {
     if (provider.suspectsKey(error)) {
       const check = await provider.validateKey(key.reveal()).catch(() => "unavailable" as const);
 
-      if (check === "invalid") code = key.origin === "tenant" ? "AI_KEY_INVALID" : "AI_NO_KEY";
+      if (check === "invalid") code = await refusedKey(key, this.deps.markKeyInvalid);
       else if (code === "AI_KEY_INVALID") code = "AI_ERROR";
     } else if (code === "AI_KEY_INVALID") {
       code = "AI_ERROR";
@@ -721,6 +735,7 @@ export type EmbedDeps = {
   openUsage: typeof openUsage;
   saveUsageProgress: typeof saveUsageProgress;
   closeUsage: typeof closeUsage;
+  markKeyInvalid: typeof markKeyInvalid;
 };
 
 const realEmbedDeps: EmbedDeps = {
@@ -730,16 +745,21 @@ const realEmbedDeps: EmbedDeps = {
   openUsage,
   saveUsageProgress,
   closeUsage,
+  markKeyInvalid,
 };
 
 /** Do erro do provedor ao código estável, como em um turno. O original morre aqui. */
-async function embeddingFailure({ provider, key }: ResolvedEmbedding, error: unknown) {
+async function embeddingFailure(
+  { provider, key }: ResolvedEmbedding,
+  error: unknown,
+  mark: EmbedDeps["markKeyInvalid"],
+) {
   let code = provider.classifyError(error);
 
   if (provider.suspectsKey(error)) {
     const check = await provider.validateKey(key.reveal()).catch(() => "unavailable" as const);
 
-    if (check === "invalid") code = key.origin === "tenant" ? "AI_KEY_INVALID" : "AI_NO_KEY";
+    if (check === "invalid") code = await refusedKey(key, mark);
     else if (code === "AI_KEY_INVALID") code = "AI_ERROR";
   } else if (code === "AI_KEY_INVALID") {
     code = "AI_ERROR";
@@ -837,7 +857,7 @@ async function embed(input: EmbedModelInput, deps: EmbedDeps): Promise<EmbedResu
         account(values, undefined);
         throw new AiError(timeout.aborted ? "AI_TIMEOUT" : "AI_INTERRUPTED");
       }
-      throw new AiError(await embeddingFailure(resolved, error));
+      throw new AiError(await embeddingFailure(resolved, error, deps.markKeyInvalid));
     }
   };
 

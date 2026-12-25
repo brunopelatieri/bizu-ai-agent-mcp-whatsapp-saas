@@ -41,6 +41,8 @@ export const labels = {
   model: "Modelo",
   modelDefault: (label: string | null) => (label ? `Padrão da organização (${label})` : "Padrão da organização"),
 
+  modelMissing: "Modelo indisponível",
+
   search: "Buscar conversas",
   active: "Ativas",
   archived: "Arquivadas",
@@ -64,6 +66,11 @@ export const labels = {
   configure: "Escolher o modelo nas configurações",
   limitReached: (used: number, limit: number) => `As mensagens do mês acabaram (${used} de ${limit}).`,
   changePlan: "Ver planos",
+  keyRefused: "A chave de IA da organização foi recusada.",
+  fixKey: "Trocar a chave nas configurações",
+  askOwner: "Avise o responsável.",
+  or: "ou",
+  useOwnKey: "usar a chave da organização",
 };
 
 /** Texto por código de erro. Vale para o erro do turno e para o gravado na mensagem. */
@@ -72,7 +79,7 @@ export const errorLabels: Record<string, string> = {
   AI_NOTICE_REQUIRED: "Leia e aceite o aviso antes de conversar.",
   AI_NO_MODEL: labels.notConfigured,
   AI_NO_KEY: labels.notConfigured,
-  AI_KEY_INVALID: "A chave de IA da organização foi recusada. Avise o responsável.",
+  AI_KEY_INVALID: `${labels.keyRefused} ${labels.askOwner}`,
   AI_NO_CREDIT: "O provedor de IA está sem crédito.",
   PLAN_LIMIT_REACHED: "As mensagens do mês acabaram. Mude de plano para continuar.",
   AI_BUDGET_REACHED: "O assistente volta amanhã.",

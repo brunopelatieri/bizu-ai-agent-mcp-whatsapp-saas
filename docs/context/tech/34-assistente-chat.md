@@ -2,13 +2,13 @@
 
 - **Escopo:** conversa da equipe com a IA em `/app`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
-- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
 
 ## Estado
 
-Fase AC2 feita: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
+Fases AC2 e AC7 (chave própria) feitas: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
 organização, e as instruções dizem isso a ele. Faltam ferramentas (AC3), confirmação de escrita (AC4), chat do
-`/admin` (AC5), chave própria (AC7), portal (AC8) e anexos (AC9).
+`/admin` (AC5), portal (AC8) e anexos (AC9).
 
 ## O que precisa estar ligado para conversar
 
@@ -16,12 +16,13 @@ Tudo falha fechado, nesta ordem: `AI_CHAT_ENABLED` (404) → sessão e organiza�
 personificação → feature `ai_chat` no plano, chat ligado pelo owner e **termo na versão vigente** (`AI_DISABLED`) → aviso
 aceito pela pessoa naquela organização (`AI_NOTICE_REQUIRED`) → mensagens por minuto (`AI_RATE_LIMITED`) → modelo e chave
 → teto do dia → conversa livre → vaga do mês. A vaga é a última: nenhuma recusa anterior a gasta.
+Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 
 ## Arquivos de `src/lib/ai-chat/`
 
 | Arquivo | Faz |
 |---|---|
-| `routes/app.ts`, `routes/settings.ts` | `/api/ai/*` da equipe e da gestão |
+| `routes/app.ts`, `routes/settings.ts`, `routes/keys.ts` | `/api/ai/*` da equipe, da gestão e da chave própria |
 | `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação |
 | `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
@@ -63,12 +64,18 @@ Tempo de resposta medido e roteiro manual: `docs/guides/assistente-ia.md`.
 |---|---|
 | `GET /api/ai/config`, `POST notice`, `GET threads`, `GET`, `PATCH` e `DELETE threads/:id`, `POST threads/:id/stop`, `POST chat` | `ai_chat:use` |
 | `GET` e `PUT settings`, `POST settings/disable`, `GET usage` | `ai_chat:manage` (reservada ao owner) |
+| `GET keys`, `PUT` e `DELETE keys/:provider` | `ai_chat:manage` |
 
 - Em `read_only`: ler, apagar conversa, parar e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
 - Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
 - `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
 - `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.
-- Só é oferecido, e aceito, modelo que pode responder: ligado, com preço e de provedor com chave (`selectableModels`).
+- Só é oferecido, e aceito, modelo de conversa que pode responder **naquela organização** (`selectableModels(tenantId)`): ligado e, com a
+  chave própria ativa, mesmo sem preço (`ownKey: true`); com a da plataforma, com preço. Chave própria recusada tira os modelos do provedor.
+- `keyRefused` em `config` e `settings`: o modelo padrão depende de uma chave própria recusada. A tela diz isso, e não "ainda não configurada".
+- `PUT` e `DELETE keys/:provider` pedem `confirmIdentity`, fora da personificação, 5 por minuto por organização e por pessoa (a falha também conta).
+  Provedor fora de `AI_PROVIDERS` é 404. `PUT` exige a feature no plano; `DELETE`, não. As duas ficam fechadas em `read_only`.
+  Nenhuma resposta traz a chave: só os quatro últimos caracteres, a situação e as datas.
 - O corpo de `/chat` não aceita modelo: a pessoa o troca depois da primeira mensagem (`PATCH threads/:id`).
 
 ## LGPD
@@ -80,6 +87,7 @@ anonimizada, não apagada, então o `cascade` não dispara: cada exclusão chama
 
 - `src/components/ai-chat/` é carregada sob demanda e é a única pasta que importa `@ai-sdk/react`; `src/components/ai/markdown.tsx` é o
   único que importa `react-markdown`. Os textos legais vêm pela API: a tela não importa de `src/lib/ai-chat/`.
+- A caixa de texto fecha pela cota só quando o modelo que responderia usa a chave da plataforma (`closedReason`, `conversation.tsx`).
 - Markdown da IA: sem HTML, sem imagem (vira texto alternativo e endereço); só link interno é clicável, o externo vira texto com o endereço e "copiar".
 - O stream vive no `store.ts` e sobrevive à navegação; trocar de organização ou sair o zera.
 

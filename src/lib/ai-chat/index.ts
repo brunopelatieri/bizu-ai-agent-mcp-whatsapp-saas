@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AiChatModule } from "@/api/ai-chat";
 import { chatRoutes } from "@/lib/ai-chat/routes/app";
+import { keysRoutes } from "@/lib/ai-chat/routes/keys";
 import { settingsRoutes } from "@/lib/ai-chat/routes/settings";
 import { chatIsOn } from "@/lib/ai-chat/settings-store";
 
@@ -11,6 +12,7 @@ import { chatIsOn } from "@/lib/ai-chat/settings-store";
 const appRoutes = new Hono();
 appRoutes.route("/", settingsRoutes);
 appRoutes.route("/", chatRoutes);
+appRoutes.route("/", keysRoutes);
 
 const module: AiChatModule = {
   appRoutes,
