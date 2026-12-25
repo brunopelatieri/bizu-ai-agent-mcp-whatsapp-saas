@@ -1,5 +1,10 @@
 import { z } from "zod";
-import type { AiMessageRole, AiMessageStatus, AiThreadStatus } from "@/lib/ai/constants";
+import type {
+  AiMessageRole,
+  AiMessageStatus,
+  AiProviderKeyStatus,
+  AiThreadStatus,
+} from "@/lib/ai/constants";
 import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
 
 /**
@@ -98,6 +103,8 @@ export type AiModelOption = {
   id: string;
   label: string;
   capabilities: string[];
+  /** Roda com a chave da organização: não gasta a cota do mês. */
+  ownKey: boolean;
 };
 
 /** Texto versionado (termo do owner ou aviso da pessoa), em parágrafos de texto puro. */
@@ -109,6 +116,8 @@ export type AiChatConfig = {
   models: AiModelOption[];
   /** O que responde uma conversa sem modelo escolhido. `null`: a IA ainda não foi configurada. */
   defaultModel: AiModelOption | null;
+  /** O provedor recusou a chave da organização, e o modelo padrão depende dela. */
+  keyRefused: boolean;
   modelChoiceEnabled: boolean;
   usage: { used: number; limit: number };
   maxInputChars: number;
@@ -167,6 +176,8 @@ export type AiSettings = AiSettingsFields & {
   models: AiModelOption[];
   /** Existe modelo com chave para responder agora? */
   configured: boolean;
+  /** O provedor recusou a chave da organização, e o modelo padrão depende dela. */
+  keyRefused: boolean;
 };
 
 /** `GET /api/ai/usage`: contagem, sem conteúdo. */
@@ -180,5 +191,37 @@ export type AiTenantUsage = {
     /** `null`: a pessoa saiu da equipe. */
     name: string | null;
     messages: number;
+  }>;
+};
+
+/**
+ * Chave própria da organização (`/api/ai/keys`). Sem espaço nem acento: a chave vai em um cabeçalho
+ * HTTP. As mensagens nunca repetem o que foi digitado.
+ */
+export const aiKeySecretSchema = z
+  .string()
+  .trim()
+  .min(16, "A chave está incompleta.")
+  .max(512, "A chave é longa demais.")
+  .regex(/^[\x21-\x7e]+$/, "A chave não pode ter espaços nem acentos.");
+
+export const saveAiKeySchema = z.strictObject({
+  apiKey: aiKeySecretSchema,
+  identity: confirmIdentitySchema,
+});
+
+export const removeAiKeySchema = z.strictObject({ identity: confirmIdentitySchema });
+
+/** `GET /api/ai/keys`: um item por provedor registrado. A chave nunca volta. */
+export type AiKeys = {
+  providers: Array<{
+    id: string;
+    label: string;
+    key: {
+      last4: string;
+      status: AiProviderKeyStatus;
+      validatedAt: string | null;
+      invalidAt: string | null;
+    } | null;
   }>;
 };

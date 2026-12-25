@@ -4,22 +4,38 @@ import { AiError } from "@/lib/ai/errors";
 import { modelRef, resolveModel } from "@/lib/ai/resolve";
 import type { AiModelOption } from "@/lib/schemas/ai-chat";
 
-export const toOption = ({ id, label, capabilities }: AiModelRow): AiModelOption => ({
+export const toOption = ({
   id,
   label,
   capabilities,
+  ownKey,
+}: AiModelRow & { ownKey: boolean }): AiModelOption => ({
+  id,
+  label,
+  capabilities,
+  ownKey,
 });
 
-/** O modelo que responderia agora uma conversa sem escolha. `null`: falta modelo ou chave. */
-export async function currentDefault(tenantId: string): Promise<AiModelOption | null> {
+/**
+ * O modelo que responderia agora uma conversa sem escolha. `null`: falta modelo ou chave, ou, com
+ * `keyRefused`, o provedor recusou a chave da organização.
+ */
+export async function currentDefault(
+  tenantId: string,
+): Promise<{ defaultModel: AiModelOption | null; keyRefused: boolean }> {
   try {
-    const { model } = await resolveModel(
+    const { model, key } = await resolveModel(
       { tenantId, surface: "app" },
       { preferences: modelPreferences },
     );
-    return toOption(model);
+    return {
+      defaultModel: toOption({ ...model, ownKey: key.origin === "tenant" }),
+      keyRefused: false,
+    };
   } catch (error) {
-    if (error instanceof AiError) return null;
+    if (error instanceof AiError) {
+      return { defaultModel: null, keyRefused: error.aiCode === "AI_KEY_INVALID" };
+    }
     throw error;
   }
 }
