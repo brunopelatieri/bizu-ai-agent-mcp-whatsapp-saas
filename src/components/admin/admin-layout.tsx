@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { AppNav } from "@/components/app/app-nav";
 import {
@@ -15,8 +15,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
-  adminBottomNav,
-  adminMainNav,
+  adminNav,
   adminTitleFromPath,
 } from "@/lib/constants/admin-nav";
 import { ConsentGate } from "@/components/app/consent-gate";
@@ -25,7 +24,6 @@ import { TeamPhonePendingBanner } from "@/components/phone/phone-verification-pa
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/auth-provider";
 
-const NAV = { main: adminMainNav, bottom: adminBottomNav };
 const TWO_FACTOR_PATH = "/admin/configuracoes/seguranca";
 
 /**
@@ -33,10 +31,11 @@ const TWO_FACTOR_PATH = "/admin/configuracoes/seguranca";
  * interface: quem barra os dados é `requirePlatform`, em toda rota de `/api/admin/*`.
  */
 export function AdminLayout() {
-  const { user, loading, security } = useAuth();
+  const { user, loading, security, ai } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { pathname } = useLocation();
+  const nav = useMemo(() => adminNav(Boolean(ai?.admin)), [ai?.admin]);
 
   if (loading) {
     return (
@@ -62,7 +61,7 @@ export function AdminLayout() {
       <InboxEvents mode="platform" />
       <AppSidebar
         collapsed={collapsed}
-        nav={NAV}
+        nav={nav}
         header={
           <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {collapsed ? "Adm" : "Plataforma"}
@@ -79,8 +78,8 @@ export function AdminLayout() {
 
           <AppMobileNavHeader />
           <AppNav
-            main={NAV.main}
-            bottom={NAV.bottom}
+            main={nav.main}
+            bottom={nav.bottom}
             onNavigate={() => setMobileNavOpen(false)}
             className="min-h-0"
           />

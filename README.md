@@ -336,6 +336,7 @@ continua compilando e passando nos testes sem ele:
 npm run check:module-removal -- stripe   # pagamento: src/lib/payments/providers/stripe/
 npm run check:module-removal -- sentry   # monitoramento: src/lib/monitoring/sentry/
 npm run check:module-removal -- s3       # arquivos: src/lib/storage/providers/s3/
+npm run check:module-removal -- ai_openrouter   # IA: src/lib/ai/providers/openrouter/ (ou anthropic, openai, xai, google)
 ```
 
 ---
@@ -455,6 +456,7 @@ Variáveis, topologia e riscos: [`docs/context/infra-deploy.md`](docs/context/in
 | `TRUSTED_PROXY_HOPS` | Proxies na frente do app; `1` atrás do Caddy |
 | `RATE_LIMIT_STORE` | `memory` em dev; `postgres` é obrigatório em produção |
 | `LOGIN_LOCKOUT_SCOPE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_MINUTES`, `LOGIN_LOCKOUT_MINUTES` | Bloqueio de login por tentativas: escopo (`email`, `email_ip` ou `off`), falhas até bloquear, janela e duração em minutos |
+| `AI_CHAT_ENABLED`, `AI_PROVIDERS`, `AI_*_API_KEY` | Opcional: camada de modelo de IA e a tela `/admin/ia`; desligada por padrão. Tetos de gasto em `.env.example` |
 | `PHONE_VERIFICATION_REQUIRED` | `true` (padrão): a conta com WhatsApp pendente só vê "Confirme seu WhatsApp" (403 `PHONE_UNVERIFIED` na API); `false`: entra com um aviso |
 | `PHONE_VERIFICATION_TTL_MINUTES` | Validade, em minutos, do link de verificação de telefone (padrão 30) |
 | `PHONE_VERIFICATION_CHANNELS` | Ordem dos tipos de canal que enviam o link de verificação (`whatsapp_cloud,whatsapp_qr`); vazio: todo pedido espera a liberação à mão |

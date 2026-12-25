@@ -80,6 +80,7 @@ tenant levam o `tenant_id`. Tabelas de tenant são lidas com `withPlatformScope(
 | `/admin/planos`, `/admin/planos/:id` | `plans-page.tsx`, `plan-detail-page.tsx`: arquivar/reativar em botão, "Excluir plano" (desabilitado com uso, pede arquivar) e excluir preço, ambos com `confirm-dialog.tsx` |
 | `/admin/assinaturas` | `subscriptions-page.tsx`; menu por linha em `components/admin/subscription-actions.tsx`: editar datas e status (só os destinos de `allowedTargets`, motivo obrigatório), trocar plano, marcar pago/não pago (o mesmo `manual-billing-card`, com os dados de `GET /api/admin/tenants/:id`), buscar do provedor e cancelar |
 | `/admin/webhooks` | `webhooks-page.tsx`: abas "Pagamentos" e "Canais" (`?tab=canais`, em `channel-events-tab.tsx`, que abre nos avisos de canal com falha) |
+| `/admin/ia` | `pages/admin/ai/ai-page.tsx`: abas "Provedores", "Modelos" (escrita pede a senha) e "Uso e custo"; o suporte vê só a última. Item "IA" no menu só com o módulo ligado (`ai` de `/api/me`). Ver `tech/33-ia-modelos.md` |
 | `/admin/configuracoes/etiquetas`, `/admin/configuracoes/campos` | `routes/admin/crm-tags.tsx`, `crm-fields.tsx`: `TagManager` e `CustomFieldManager` com a API da plataforma por props (suporte só lê); links em `/admin/configuracoes` |
 | `/admin/configuracoes/canais` | `routes/admin/channels.tsx`: `ChannelManager` de `src/components/channels/` com `basePath = /api/admin/channels` (suporte só lê) e o aviso das variáveis que faltam no servidor; link em `/admin/configuracoes` e item "Canais" no menu |
 | `/admin/auditoria` | `routes/admin/audit.tsx`: log global, por ação, nome da organização (`tenantQ`, `ilike` em `organization.name`) e pessoa |
@@ -90,7 +91,7 @@ Reaproveitam o shell de `/app`: `AppSidebar`, `AppNav` e `AppTopbar` recebem o m
 (`admin-nav.ts`) por props. Dados por `useAdminQuery`/`useAdminMutation` (`admin-api.ts`);
 escrita só aparece para `platform_owner` (`useIsPlatformOwner`). Listagem que cita organização usa `components/admin/org-list.tsx` (nome com link, "+N") sobre `lib/admin/org-links.ts`, que lê `member`, `customer` e `subscription` com função de janela em `withPlatformScope`: uma consulta por página, sem N+1. O menu do usuário mostra
 "Administração" para quem tem papel de plataforma. Formulários validam com os schemas de
-`src/lib/schemas/admin.ts`; `limits` vazio vira `null` (ilimitado).
+`src/lib/schemas/admin.ts`; `limits` vazio vira `null` (ilimitado; em organizações vale 1 e em mensagens de IA, 0).
 
 ## Retenção de mensagens (bloco R, R3b)
 

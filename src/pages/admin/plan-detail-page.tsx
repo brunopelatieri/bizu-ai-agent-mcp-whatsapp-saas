@@ -34,6 +34,7 @@ import {
   formatMoney,
   INTERVAL_LABELS,
   LIMIT_LABELS,
+  type LimitMetric,
   limitMetrics,
   PROVIDER_LABELS,
   billingProviderIds,
@@ -49,6 +50,12 @@ const intervalItems = priceIntervals.map((value) => ({
   value,
   label: `Por ${INTERVAL_LABELS[value]}`,
 }));
+
+/** O que o campo vazio vale nas métricas em que ele não é ilimitado. */
+const EMPTY_LIMIT: Partial<Record<LimitMetric, string>> = {
+  organizations: "1",
+  ai_messages_month: "0",
+};
 
 /** "99,90" ou "99.90" em centavos; `null` se não for um valor. */
 function toCents(text: string) {
@@ -227,7 +234,7 @@ function PlanForm({ plan, readOnly }: { plan: AdminPlan; readOnly: boolean }) {
             <legend className="mb-1 text-sm font-medium">
               Limites{" "}
               <span className="font-normal text-muted-foreground">
-                (vazio = ilimitado; organizações vazio = 1)
+                (vazio = ilimitado; organizações vazio = 1; mensagens de IA vazio = 0)
               </span>
             </legend>
             {limitMetrics.map((metric) => (
@@ -237,8 +244,8 @@ function PlanForm({ plan, readOnly }: { plan: AdminPlan; readOnly: boolean }) {
                     id={id}
                     type="number"
                     min={0}
-                    // Organizações por dono: vazio vale 1, nunca ilimitado (`organizations.ts`).
-                    placeholder={metric === "organizations" ? "1" : undefined}
+                    // Vazio nunca é ilimitado em organizações (vale 1) nem em mensagens de IA (vale 0).
+                    placeholder={EMPTY_LIMIT[metric]}
                     value={limits[metric] ?? ""}
                     onChange={(e) => setLimits({ ...limits, [metric]: e.target.value })}
                     readOnly={readOnly}
@@ -254,7 +261,7 @@ function PlanForm({ plan, readOnly }: { plan: AdminPlan; readOnly: boolean }) {
                 id={id}
                 value={features}
                 onChange={(e) => setFeatures(e.target.value)}
-                placeholder="audit_export, custom_roles"
+                placeholder="ai_chat, audit_export, custom_roles"
                 readOnly={readOnly}
               />
             )}

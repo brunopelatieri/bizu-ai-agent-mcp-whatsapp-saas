@@ -58,6 +58,11 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
     "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
     (`scripts/rules-sync.mjs`).
+- **Camada de modelo de IA (fase AC1 de `docs/specs/assistant-chat/`)**, módulo opcional e desligado por padrão. Ainda não há conversa: é a base do assistente.
+  - `src/lib/ai/`: provedores `openrouter`, `anthropic`, `openai`, `xai` e `google` em pastas removíveis, chamada única ao modelo com reserva, medição de custo, cota de mensagens por
+    mês e tetos de gasto por dia, por organização e por resposta.
+  - Tela `/admin/ia` e rotas `/api/admin/ai/{providers,models,usage}`. Feature de plano `ai_chat` e limite `ai_messages_month`, em que **vazio vale zero**. `GET /api/me` ganha `usage` e `ai`.
+  - **Migração:** `0041_camada_modelo_ia` (tabelas `ai_model`, `ai_usage`, `ai_usage_month`). Variáveis `AI_*`, todas opcionais. Dependências novas: `ai` e cinco pacotes de provedor.
 
 - **Atendimento: continuar a conversa por outro número (bloco X de `docs/specs/pre-producao/spec.md`, fase X2)**.
   - Botão "Continuar por outro número" na faixa "Janela de 24 horas encerrada" e em "Também neste contato", em `/app/atendimento` e `/admin/atendimento`: o diálogo mostra o nome do número de

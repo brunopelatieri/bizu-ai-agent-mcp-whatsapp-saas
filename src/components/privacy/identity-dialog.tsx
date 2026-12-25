@@ -25,6 +25,7 @@ export function IdentityDialog({
   confirmLabel,
   needsTotp = false,
   needsPassword = true,
+  confirmVariant = "destructive",
   pending,
   onConfirm,
   onCancel,
@@ -35,6 +36,8 @@ export function IdentityDialog({
   confirmLabel: string;
   needsTotp?: boolean;
   needsPassword?: boolean;
+  /** `default` quando a ação confirmada não apaga nada. */
+  confirmVariant?: "destructive" | "default";
   pending: boolean;
   onConfirm: (values: IdentityValues) => void;
   onCancel: () => void;
@@ -100,7 +103,7 @@ export function IdentityDialog({
             <Button type="button" variant="outline" onClick={cancel}>
               Cancelar
             </Button>
-            <Button type="submit" variant="destructive" disabled={!ready || pending}>
+            <Button type="submit" variant={confirmVariant} disabled={!ready || pending}>
               {confirmLabel}
             </Button>
           </DialogFooter>

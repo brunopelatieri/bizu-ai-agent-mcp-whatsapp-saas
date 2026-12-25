@@ -8,10 +8,13 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
   Webhook,
 } from "lucide-react";
 import type { AppNavItem } from "@/lib/constants/app-nav";
+
+const AI_PATH = "/admin/ia";
 
 /** Navegação da área da plataforma (`/admin/**`). Só `platform_owner` e `platform_support`. */
 export const adminMainNav: AppNavItem[] = [
@@ -27,10 +30,17 @@ export const adminMainNav: AppNavItem[] = [
 ];
 
 export const adminBottomNav: AppNavItem[] = [
+  { href: AI_PATH, label: "IA", icon: Sparkles },
   { href: "/admin/configuracoes/canais", label: "Canais", icon: MessageCircle },
   { href: "/admin/configuracoes/seguranca", label: "Segurança", icon: ShieldCheck },
   { href: "/admin/configuracoes", label: "Configurações", icon: Settings, end: true },
 ];
+
+/** O menu com o módulo de IA ligado ou não (`ai` de `/api/me`). A API responde 404 por conta própria. */
+export const adminNav = (ai: boolean) => ({
+  main: adminMainNav,
+  bottom: ai ? adminBottomNav : adminBottomNav.filter(({ href }) => href !== AI_PATH),
+});
 
 const adminTitles: Record<string, string> = {
   "/admin": "Visão geral",
@@ -41,6 +51,7 @@ const adminTitles: Record<string, string> = {
   "/admin/assinaturas": "Assinaturas",
   "/admin/webhooks": "Webhooks",
   "/admin/auditoria": "Auditoria",
+  [AI_PATH]: "IA",
   "/admin/perfil": "Perfil",
   "/admin/configuracoes": "Configurações da plataforma",
   "/admin/configuracoes/seguranca": "Segurança",

@@ -1,3 +1,4 @@
+import { planApplies } from "@/lib/billing/features";
 import { type BillingState, billingState } from "@/lib/billing/state";
 import { loadTenantPlan } from "@/lib/billing/subscription";
 import { daysLeft } from "@/lib/billing/trial";
@@ -19,7 +20,7 @@ export type TenantBilling = {
   billing: BillingSummary;
   /** Features do plano. */
   features: string[];
-  /** Só os limites definidos; chave ausente = ilimitado. */
+  /** Só os limites definidos; chave ausente = ilimitado, menos `ai_messages_month`, sempre presente. */
   limits: Record<string, number>;
 };
 
@@ -33,13 +34,8 @@ export async function loadTenantBilling(
     accessMode: tenant.accessMode,
     subscriptionStatus: current?.subscription.status ?? null,
   });
-  // Assinatura encerrada não dá as features do plano, mesmo antes do `read_only` chegar: um
-  // checkout abandonado nasce `expired` com o plano escolhido.
-  const planApplies =
-    state !== "locked" &&
-    !["expired", "canceled", "unpaid", "paused"].includes(
-      current?.subscription.status ?? "",
-    );
+  // Assinatura encerrada não dá as features do plano, mesmo antes do `read_only` chegar.
+  const applies = planApplies(state, current?.subscription.status ?? null);
   const trialEndsAt =
     state === "trialing" ? (current?.subscription.trialEndsAt ?? null) : null;
 
@@ -64,7 +60,11 @@ export async function loadTenantBilling(
           ? (current?.subscription.graceUntil?.toISOString() ?? null)
           : null,
     },
-    features: planApplies ? (current?.plan.features ?? []) : [],
-    limits: state === "locked" ? {} : limits,
+    features: applies ? (current?.plan.features ?? []) : [],
+    // Na IA, ausente é zero: a chave vem sempre, para a tela nunca a ler como ilimitada.
+    limits: {
+      ...(state === "locked" ? {} : limits),
+      ai_messages_month: applies ? (limits.ai_messages_month ?? 0) : 0,
+    },
   };
 }

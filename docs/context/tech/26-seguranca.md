@@ -107,6 +107,13 @@ teto real é N vezes o limite. O rate limit do Better Auth é outro, na tabela `
 bloqueio de login por tentativas é um terceiro mecanismo, por e-mail e sempre no banco
 (`login_throttle`, `tech/08-auth.md`).
 
+## Provedores de IA
+
+- Chave da plataforma só no ambiente, lida só em `src/lib/ai/keys.ts`; nenhuma rota a devolve, nem mascarada.
+- Erro de provedor não é repassado nem registrado: traz o pedido (dados de clientes) e, na OpenAI, parte da chave.
+- Gasto tem teto por dia, por organização e por turno; o catálogo só muda com senha e 2FA de `platform_owner`.
+- Detalhe em `tech/33-ia-modelos.md`.
+
 ## Criptografia de credenciais
 
 `encryptSecret`/`decryptSecret` (`src/lib/crypto/secrets.ts`): AES-256-GCM, nonce de 12 bytes por

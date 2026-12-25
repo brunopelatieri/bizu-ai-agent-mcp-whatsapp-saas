@@ -83,6 +83,7 @@ export default [
       route("planos/:id", "routes/admin/plan.tsx"),
       route("assinaturas", "routes/admin/subscriptions.tsx"),
       route("webhooks", "routes/admin/webhooks.tsx"),
+      route("ia", "routes/admin/ai.tsx"),
       route("auditoria", "routes/admin/audit.tsx"),
       route("configuracoes", "routes/admin/settings.tsx"),
       route("configuracoes/seguranca", "routes/admin/security.tsx"),

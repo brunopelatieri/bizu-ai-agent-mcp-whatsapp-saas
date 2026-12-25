@@ -135,6 +135,10 @@ export type AuditAction =
   | "admin.tenant_profile_updated"
   // retenção de mensagens (bloco R): sem `tenant_id`, só o tipo de canal e os três números.
   | "admin.retention_policy_updated"
+  // catálogo de modelos de IA (AC1): sem `tenant_id`; só o id do provedor e dois booleanos.
+  | "ai.model_created"
+  | "ai.model_updated"
+  | "ai.model_deleted"
   // caixa-de-entrada (C2): só ids e enums em `metadata`, nunca texto, nome ou telefone.
   | "inbox.conversation_claimed"
   | "inbox.conversation_assigned"
