@@ -7,7 +7,7 @@ import { auditLog } from "@/db/schema";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
 import { resolveModel } from "@/lib/ai/resolve";
 import { seedAiModel } from "@/lib/ai/seed";
-import { fakeProvider } from "@/lib/ai/testing";
+import { fakeEmbeddingProvider, fakeProvider } from "@/lib/ai/testing";
 import {
   clearAi,
   currentDefaultModel,
@@ -80,7 +80,7 @@ describe("/api/admin/ai", () => {
     common = await createUser(owner);
     restores.push(overrideEnv({ AI_OPENROUTER_API_KEY: SECRET }));
     setAiProvidersForTests([
-      fakeProvider([], { id: "alfa" }),
+      fakeEmbeddingProvider({}, "alfa"),
       { ...fakeProvider([], { id: "xai" }), envKey: "AI_XAI_API_KEY" },
     ]);
   });
@@ -263,6 +263,70 @@ describe("/api/admin/ai", () => {
       identity,
     });
     expect(change.status).toBe(400);
+  });
+
+  /** Um modelo de vetores como a tela o manda: sem saída, sem reserva, fora do portal. */
+  const vectorModel = (values: object = {}) =>
+    model({
+      kind: "embedding",
+      dimensions: 1536,
+      capabilities: [],
+      maxOutputTokens: 0,
+      inputUsdPerMtok: 0.02,
+      outputUsdPerMtok: null,
+      ...values,
+    });
+
+  it("cadastra modelo de vetores: saída zero, preço de saída zero e fora da conversa", async () => {
+    const user = await newOwner();
+    const chat = await create(user, { isDefault: true });
+    const response = await send(user, "POST", "/models", {
+      ...vectorModel({ capabilities: ["tools"], cacheReadUsdPerMtok: 1 }),
+      identity,
+    });
+    const body = await bodyOf(response);
+
+    expect(response.status, body.error).toBe(201);
+    expect(body.model).toMatchObject({
+      kind: "embedding",
+      dimensions: 1536,
+      maxOutputTokens: 0,
+      outputUsdPerMtok: 0,
+      cacheReadUsdPerMtok: null,
+      capabilities: [],
+      priced: true,
+      available: true,
+    });
+    // Escolhido ou não, ele nunca conversa: vale o padrão.
+    const stored = body.model as { id: string; modelId: string };
+    const resolved = await resolveModel({
+      tenantId: null,
+      surface: "admin",
+      threadModel: `alfa:${stored.modelId}`,
+    });
+    expect(resolved.model.id).toBe(chat.id);
+  });
+
+  it("modelo de vetores não é padrão, nem do portal, nem reserva, e pede a dimensão", async () => {
+    const [first, second] = [await newOwner(), await newOwner()];
+    const refused = async (user: TestUser, values: object, code: string) => {
+      const response = await send(user, "POST", "/models", { ...values, identity });
+      expect([response.status, (await bodyOf(response)).code]).toEqual([400, code]);
+    };
+
+    await refused(first, vectorModel({ isDefault: true }), "AI_EMBEDDING_NOT_CHAT");
+    await refused(first, vectorModel({ portalAllowed: true }), "AI_EMBEDDING_NOT_CHAT");
+    await refused(first, vectorModel({ dimensions: null }), "AI_DIMENSIONS_REQUIRED");
+    await refused(first, vectorModel({ provider: "xai" }), "AI_CAPABILITY_UNSUPPORTED");
+    await refused(first, model({ maxOutputTokens: 0 }), "AI_OUTPUT_REQUIRED");
+
+    const vectors = await create(second, vectorModel());
+    await refused(second, model({ fallbackModelId: vectors.id }), "AI_FALLBACK_NOT_FOUND");
+    await refused(second, vectorModel({ fallbackModelId: vectors.id }), "AI_EMBEDDING_NOT_CHAT");
+
+    // O tipo não muda na edição: os vetores já gravados são de um modelo de vetores.
+    const patch = await send(second, "PATCH", `/models/${vectors.id}`, { kind: "chat", identity });
+    expect(patch.status).toBe(400);
   });
 
   it("o que está no catálogo é o que roda", async () => {

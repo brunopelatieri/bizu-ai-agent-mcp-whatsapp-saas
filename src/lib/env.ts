@@ -263,6 +263,18 @@ export const envSchema = z
         .default("false")
         .transform((value) => value === "true"),
     ),
+    // Base de conhecimento (`docs/context/tech/34-conhecimento.md`). Só o texto `true` liga. Exige a
+    // extensão `vector` no banco.
+    KNOWLEDGE_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
+    ),
+    // Texto extraído de um documento (`TOO_LONG`) e trechos de uma base (`BASE_FULL`).
+    KNOWLEDGE_MAX_DOC_CHARS: boundedInteger(500_000, 1_000, 5_000_000),
+    KNOWLEDGE_MAX_CHUNKS_PER_BASE: boundedInteger(20_000, 100, 200_000),
     // Provedores de IA registrados, como PAYMENT_PROVIDERS. Vazio: nenhum modelo roda.
     AI_PROVIDERS: csvList,
     // Chaves da plataforma. O prefixo `AI_` é de propósito: o AI SDK lê sozinho `OPENAI_API_KEY` e
@@ -466,4 +478,10 @@ export function getEnv(): Env {
 /** Descarta o cache. Só para testes. */
 export function resetEnvForTests() {
   cached = undefined;
+}
+
+/** A camada de modelo (catálogo em `/admin/ia`) serve a algum módulo ligado? */
+export function aiLayerEnabled() {
+  const env = getEnv();
+  return env.AI_CHAT_ENABLED || env.KNOWLEDGE_ENABLED;
 }

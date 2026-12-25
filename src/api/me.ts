@@ -9,7 +9,7 @@ import { blockWhileImpersonating } from "@/api/impersonation";
 import { clientKey } from "@/api/rate-limit";
 import { monthlyMessagesUsed } from "@/lib/ai/usage-store";
 import { audit } from "@/lib/audit";
-import { getEnv } from "@/lib/env";
+import { aiLayerEnabled, getEnv } from "@/lib/env";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import {
   acceptCurrentVersions,
@@ -117,7 +117,8 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     features: billing?.features ?? [],
     limits: billing?.limits ?? {},
     usage: tenant && { ai_messages_month: await monthlyMessagesUsed(tenant.id) },
-    ...(getEnv().AI_CHAT_ENABLED && { ai: { admin: user.platformRole !== "user" } }),
+    ...(aiLayerEnabled() && { ai: { admin: user.platformRole !== "user" } }),
+    ...(getEnv().KNOWLEDGE_ENABLED && { knowledge: true }),
     security: {
       tenantRequires2fa: Boolean(tenant?.require2fa && !user.twoFactorEnabled),
       platformRequires2fa: missingPlatform2fa(user),

@@ -18,7 +18,8 @@ export type AiActor = { userId: string } | { portalUserId: string; customerId: s
 
 export type OpenUsageInput = {
   tenantId: string | null;
-  actor: AiActor;
+  /** `userId: null`: trabalho sem pessoa na frente, como os vetores de um documento. */
+  actor: AiActor | { userId: null };
   purpose: AiPurpose;
   surface: AiSurface;
   kind: AiUsageKind;

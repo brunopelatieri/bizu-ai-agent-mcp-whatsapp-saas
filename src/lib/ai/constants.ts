@@ -4,8 +4,8 @@
  * Kit carrega `src/db/schema.ts` sem o alias `@/`.
  */
 
-/** `embedding` entra na fase KB1 da spec dos agentes, com a coluna `dimensions`. */
-export const aiModelKinds = ["chat"] as const;
+/** `embedding` é modelo de vetores: só `embedModel` o usa, e ele nunca é padrão nem reserva. */
+export const aiModelKinds = ["chat", "embedding"] as const;
 export type AiModelKind = (typeof aiModelKinds)[number];
 
 export const aiCapabilities = ["tools", "image", "pdf", "reasoning", "prompt_cache"] as const;
@@ -19,11 +19,12 @@ export const AI_CAPABILITY_LABELS: Record<AiCapability, string> = {
   prompt_cache: "Cache de prompt",
 };
 
-/** `agent`, `playground`, `eval` e `embedding` entram com a spec dos agentes (AG2 e KB1). */
-export const aiPurposes = ["chat"] as const;
+/** `agent`, `playground` e `eval` entram com a spec dos agentes (AG2). */
+export const aiPurposes = ["chat", "embedding"] as const;
 export type AiPurpose = (typeof aiPurposes)[number];
 
-export const aiSurfaces = ["app", "admin", "portal"] as const;
+/** `job`: chamada sem tela, como os vetores de um documento em preparação. */
+export const aiSurfaces = ["app", "admin", "portal", "job"] as const;
 export type AiSurface = (typeof aiSurfaces)[number];
 
 /** `message` consome a cota do plano; `continue` é a continuação depois de um clique. */
@@ -39,3 +40,9 @@ export type AiCostSource = (typeof aiCostSources)[number];
 
 export const aiOutcomes = ["running", "ok", "stopped", "error", "timeout"] as const;
 export type AiOutcome = (typeof aiOutcomes)[number];
+
+/**
+ * Dimensão única dos vetores gravados (A24): cabe em qualquer índice futuro sem trocar a coluna.
+ * Mora aqui, e não no módulo da base, porque o schema e a tela do catálogo a leem.
+ */
+export const KNOWLEDGE_DIMENSIONS = 1536;

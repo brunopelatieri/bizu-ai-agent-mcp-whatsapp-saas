@@ -10,6 +10,9 @@ const openai: AiProviderModule = {
   label: "OpenAI",
   envKey: "AI_OPENAI_API_KEY",
   createModel: ({ apiKey, modelId }) => createOpenAI({ apiKey, baseURL: BASE_URL })(modelId),
+  // O `dimensions` vai em cada chamada. Modelo que não aceita reduzir o tamanho recusa o pedido.
+  createEmbeddingModel: ({ apiKey, modelId }) =>
+    createOpenAI({ apiKey, baseURL: BASE_URL }).embeddingModel(modelId),
   requestOptions: ({ model }) => ({
     openai: {
       // O padrão do pacote pede que o provedor guarde a resposta.

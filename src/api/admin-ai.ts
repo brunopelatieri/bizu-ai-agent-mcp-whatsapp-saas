@@ -13,7 +13,7 @@ import { platformKey } from "@/lib/ai/keys";
 import { getAiProviders } from "@/lib/ai/registry";
 import { microToUsd } from "@/lib/ai/usage";
 import { readUsageReport } from "@/lib/ai/usage-store";
-import { getEnv } from "@/lib/env";
+import { aiLayerEnabled } from "@/lib/env";
 import { confirmIdentity } from "@/lib/lgpd/identity";
 import {
   type AdminAiModel,
@@ -26,8 +26,8 @@ import {
 } from "@/lib/schemas/ai";
 
 /**
- * `/api/admin/ai/*`: provedores, catálogo de modelos e uso da IA. Com `AI_CHAT_ENABLED` desligado, tudo
- * responde 404.
+ * `/api/admin/ai/*`: provedores, catálogo de modelos e uso da IA. Sem nenhum módulo que use modelo
+ * (`aiLayerEnabled`), tudo responde 404.
  *
  * - provedores e catálogo: só `platform_owner`; escrita pede senha (e código, com 2FA), é barrada na
  *   personificação e auditada sem `tenant_id`;
@@ -39,7 +39,7 @@ import {
 export const adminAiRoutes = new Hono<AuthEnv>();
 
 const aiModuleEnabled = createMiddleware(async (c, next) => {
-  if (!getEnv().AI_CHAT_ENABLED) return c.json({ error: "Não encontrado." }, 404);
+  if (!aiLayerEnabled()) return c.json({ error: "Não encontrado." }, 404);
   c.header("Cache-Control", "no-store");
   await next();
 });

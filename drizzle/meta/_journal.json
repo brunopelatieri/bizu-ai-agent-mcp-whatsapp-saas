@@ -295,6 +295,13 @@
       "when": 1798160700708,
       "tag": "0041_camada_modelo_ia",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798177110767,
+      "tag": "0042_base_conhecimento",
+      "breakpoints": true
     }
   ]
 }
