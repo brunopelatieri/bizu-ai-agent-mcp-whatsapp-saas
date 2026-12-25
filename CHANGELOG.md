@@ -66,7 +66,6 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Ação de auditoria `tool.write_executed`, para a escrita por ferramenta que a rota não auditou (nenhuma existe ainda).
   - **Migração:** `npm run db:migrate` (`*_nucleo_ferramentas`). Rota nova que grava reprova
     `src/lib/tools/blocked-routes.test.ts` até ser classificada, também em projeto derivado.
-
 - **Autorização de assistentes por MCP (fase M1a de `docs/specs/mcp/`)**, módulo opcional e desligado (`MCP_ENABLED`).
   - Provedor OAuth 2.1 na instância da equipe, conexão por pessoa, organização e aplicativo, e `/api/mcp` com uma
     ferramenta, `contexto_da_conexao`. Ainda não há telas: elas vêm na M1b. ChatGPT e Grok reais seguem sem prova.
