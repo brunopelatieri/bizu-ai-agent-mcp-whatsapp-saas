@@ -39,3 +39,16 @@ export type AiCostSource = (typeof aiCostSources)[number];
 
 export const aiOutcomes = ["running", "ok", "stopped", "error", "timeout"] as const;
 export type AiOutcome = (typeof aiOutcomes)[number];
+
+/** De quem é a conversa: equipe de uma organização, administração da plataforma ou cliente do portal. */
+export const aiThreadScopes = ["tenant", "platform", "portal"] as const;
+export type AiThreadScope = (typeof aiThreadScopes)[number];
+
+export const aiThreadStatuses = ["active", "archived"] as const;
+export type AiThreadStatus = (typeof aiThreadStatuses)[number];
+
+export const aiMessageRoles = ["user", "assistant"] as const;
+export type AiMessageRole = (typeof aiMessageRoles)[number];
+
+export const aiMessageStatuses = ["complete", "streaming", "stopped", "error"] as const;
+export type AiMessageStatus = (typeof aiMessageStatuses)[number];

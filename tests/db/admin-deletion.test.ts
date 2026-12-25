@@ -572,7 +572,7 @@ describe("usuários de equipe e suporte", () => {
         password: "Senha-do-intruso-1",
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       },
     });
     expect(signup.status).toBe(200);

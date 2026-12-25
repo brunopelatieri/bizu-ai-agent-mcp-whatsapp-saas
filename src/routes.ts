@@ -48,6 +48,7 @@ export default [
       route("clientes/:id", "routes/app.customers.$id.tsx"),
       // Caixa de entrada (C3): o id da conversa é opcional na mesma rota.
       route("atendimento/:conversationId?", "routes/app.inbox.tsx"),
+      route("assistente/:threadId?", "routes/app.assistant.tsx"),
       route("equipe", "routes/app.team.tsx"),
       route("agentes", "routes/app.agents.tsx"),
       route("agentes/:id", "routes/app.agents.$id.tsx"),
@@ -66,6 +67,7 @@ export default [
       route("configuracoes/agentes", "routes/app.settings.agents.tsx"),
       route("configuracoes/privacidade", "routes/app.settings.privacy.tsx"),
       route("configuracoes/suporte", "routes/app.settings.support.tsx"),
+      route("configuracoes/ia", "routes/app.settings.ai.tsx"),
     ]),
 
     // Plataforma (proprietário e suporte). O gate de papel é do `AdminLayout` e da

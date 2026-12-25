@@ -52,6 +52,9 @@ const specMatrix: Record<string, [owner: boolean, admin: boolean, member: boolea
   "inbox:supervise": [true, true, false],
   // docs/specs/pre-producao/spec.md, bloco T: liberar telefone à mão é só do owner.
   "phone:confirm": [true, false, false],
+  // docs/specs/assistant-chat/spec-conversa.md, "Rotas".
+  "ai_chat:use": [true, true, true],
+  "ai_chat:manage": [true, false, false],
   // docs/specs/agentes/spec-seguranca.md, "Permissões".
   "agent:read": [true, true, true],
   "agent:run": [true, true, true],

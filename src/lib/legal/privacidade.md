@@ -16,6 +16,7 @@ Quando uma organização cadastra os próprios clientes no {{APP_NAME}} ou atend
 - **Clientes e leads da organização:** nome, e-mail (opcional), telefone, documento e anotações que a organização informar, inclusive etiquetas e campos adicionais que ela mesma criar.
 - **Atendimento por WhatsApp:** quando uma organização conecta um número de WhatsApp ao {{APP_NAME}}, tratamos o telefone de quem escreve ou recebe mensagens, o nome do perfil dele no WhatsApp, o nome que a equipe der ao contato, as conversas, o texto das mensagens, o nome do modelo de mensagem usado, a situação de entrega e as imagens, áudios, vídeos e documentos enviados e recebidos. Quem escreve ao número da organização **sem ser cliente cadastrado** também vira contato: guardamos só o número, o nome do perfil e a conversa.
 - **Avisos recebidos do WhatsApp:** cada mensagem que chega passa antes por um registro técnico do aviso, que contém o telefone, o nome e o texto da mensagem, usado só para processá-la.
+- **Assistente de IA**, quando a organização o liga: o que você escreve na conversa, as respostas geradas e a contagem de uso (modelo, tamanho e custo, sem o conteúdo).
 - **Cobrança da organização:** razão social, CPF ou CNPJ e faturas. Dados de cartão ficam com o provedor de pagamento, nunca conosco.
 
 ## 3. Para que usamos e em qual base legal
@@ -26,6 +27,7 @@ Quando uma organização cadastra os próprios clientes no {{APP_NAME}} ou atend
 | Atendimento por WhatsApp pedido pela organização | Execução de contrato (entre você e a organização, ou entre ela e nós) |
 | Confirmar que o telefone é seu, por um link enviado por WhatsApp | Execução de contrato e segurança |
 | Segurança, prevenção a fraude e auditoria | Legítimo interesse |
+| Responder às suas perguntas no assistente de IA, ligado pela organização | Execução de contrato |
 | Cobrança e guarda de faturas | Obrigação legal e execução de contrato |
 | E-mails sobre novidades (opcional) | Consentimento, que você pode retirar quando quiser |
 
@@ -36,7 +38,8 @@ Compartilhamos o mínimo necessário com provedores que operam o serviço:
 - hospedagem e armazenamento de arquivos (onde ficam as imagens, os áudios e os documentos das conversas e as exportações de dados);
 - envio de e-mail e, se você contratar um plano pago, pagamento;
 - **Meta (WhatsApp Business Platform, a "Cloud API"):** quando a organização usa o número oficial, as mensagens, o telefone e o nome do perfil passam pela Meta, que trata esses dados conforme os próprios termos e a própria política de privacidade;
-- **servidor Evolution operado pela plataforma:** quando a organização conecta o número por **QR Code**, as mensagens passam por esse servidor, que mantém a conexão com o WhatsApp.
+- **servidor Evolution operado pela plataforma:** quando a organização conecta o número por **QR Code**, as mensagens passam por esse servidor, que mantém a conexão com o WhatsApp;
+- **provedores de inteligência artificial** (OpenRouter e os fornecedores atrás dele, Anthropic, OpenAI, xAI ou Google, conforme a configuração da plataforma): quando o proprietário da organização liga o assistente e você conversa com ele, o texto da conversa, o nome da organização e o seu papel nela são enviados ao provedor, **fora do Brasil**, só para gerar a resposta. O seu nome e o seu e-mail não são enviados, a menos que você os escreva na conversa. O assistente nasce desligado, e um aviso aparece antes do seu primeiro uso em cada organização.
 
 Não vendemos dados pessoais.
 
@@ -59,6 +62,8 @@ Se a organização usa um número conectado por QR Code, esse número é o Whats
 | Mensagens e arquivos do atendimento por WhatsApp | apagados automaticamente, uma vez por dia, quando passam do prazo ou do limite de quantidade definidos pela plataforma para cada organização e tipo de número (padrão: 90 dias ou as 5.000 mensagens mais recentes); as mensagens marcadas como favoritas ficam fora dessa limpeza até o limite de favoritas (padrão: as 200 mais recentes); mensagens das últimas 72 horas nunca são apagadas por essa regra (o mínimo configurável é 24 horas). Antes disso, saem quando o cliente, a conta ou a organização são excluídos (seção 7) |
 | Contatos e conversas do atendimento por WhatsApp | sem prazo automático: ficam enquanto a organização os mantiver (a conversa continua na lista mesmo sem as mensagens antigas), e saem quando o cliente, a conta ou a organização são excluídos (seção 7) |
 | Foto de perfil | até você trocá-la ou removê-la, ou até a conta ser excluída |
+| Conversas com o assistente de IA | até você apagá-las ou, no máximo, 180 dias sem mensagem nova (configurável pela plataforma); saem também quando você deixa a organização ou exclui a conta |
+| Uso do assistente de IA (sem o conteúdo) | 400 dias (configurável pela plataforma); a contagem mensal da organização fica enquanto ela existir |
 | Faturas | 5 anos, anonimizadas se a conta for excluída |
 | Arquivos de exportação | 7 dias |
 | Cópias de segurança | até 14 dias (configurável por quem opera); cifradas |
@@ -71,8 +76,8 @@ O que cada exclusão apaga:
 
 - **Excluir um cliente** (pela organização) apaga a ficha, os contatos de WhatsApp ligados a ela, **as conversas, as mensagens e os arquivos** do atendimento, sem volta.
 - **Excluir a conta de um cliente do portal** anonimiza os cadastros dela em todas as organizações e apaga os contatos de WhatsApp ligados a eles, com as conversas, as mensagens e os arquivos.
-- **Excluir a conta de equipe** anonimiza a conta, remove a foto de perfil e as sessões. As conversas que a pessoa atendia ficam com a organização, sem o nome dela como autora; elas não são apagadas por causa da conta da equipe. **Uma exceção:** se a pessoa também é cliente da organização em que trabalha e a ficha de cliente está ligada à conta dela, essa ficha e as conversas do número dela são apagadas junto com a conta, em todas as organizações; **remover a pessoa da equipe** de uma organização apaga a ficha dela naquela organização, do mesmo jeito. Antes, a organização pode desfazer a ligação para manter a ficha. Fichas de outros clientes nunca são apagadas por isso.
-- **Excluir a organização** apaga os membros, as credenciais, os arquivos, todos os contatos, conversas e mensagens do atendimento e os avisos do WhatsApp. Os números de WhatsApp conectados **não são desconectados** por isso: a organização deve removê-los antes de pedir a exclusão, para que as credenciais e a conexão com o provedor também sejam encerradas.
+- **Excluir a conta de equipe** anonimiza a conta, remove a foto de perfil e as sessões. As conversas que a pessoa atendia ficam com a organização, sem o nome dela como autora; elas não são apagadas por causa da conta da equipe. **Uma exceção:** se a pessoa também é cliente da organização em que trabalha e a ficha de cliente está ligada à conta dela, essa ficha e as conversas do número dela são apagadas junto com a conta, em todas as organizações; **remover a pessoa da equipe** de uma organização apaga a ficha dela naquela organização, do mesmo jeito. Antes, a organização pode desfazer a ligação para manter a ficha. Fichas de outros clientes nunca são apagadas por isso. **As conversas da pessoa com o assistente de IA** são apagadas nos dois casos: todas, ao excluir a conta; as daquela organização, ao ser removida da equipe.
+- **Excluir a organização** apaga os membros, as credenciais, os arquivos, todos os contatos, conversas e mensagens do atendimento, os avisos do WhatsApp e as conversas, a configuração e o uso do assistente de IA. Os números de WhatsApp conectados **não são desconectados** por isso: a organização deve removê-los antes de pedir a exclusão, para que as credenciais e a conexão com o provedor também sejam encerradas.
 - **Ficam**, sem apontar para ninguém: faturas (pela obrigação fiscal), o registro de aceite dos termos e a auditoria.
 - Cópias de segurança já feitas continuam com o que existia no dia, até vencerem o prazo acima; ao restaurar uma, reaplicamos as exclusões feitas depois dela.
 

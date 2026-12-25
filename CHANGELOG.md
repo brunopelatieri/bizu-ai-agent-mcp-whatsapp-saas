@@ -10,6 +10,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Alterado
 
+- **Correção: CNPJ alfanumérico aceito nos dados de faturamento** (formato da Receita Federal em vigor desde julho de 2026).
+  - `isValidCnpj` (`src/lib/schemas/billing.ts`) aceita letras `A-Z` nas 12 primeiras posições, com valor ASCII menos 48 no módulo 11;
+    os 2 dígitos verificadores seguem numéricos e os CNPJs numéricos continuam valendo. O documento é gravado sem máscara e em maiúsculas.
+  - CPF e CNPJ com letra ou palavra sobrando (`CNPJ 11.222…`) passam a ser recusados: antes as letras eram descartadas em silêncio.
+  - No `/app/assinatura`, o campo do documento abre o teclado de texto quando o tipo é CNPJ.
+  - O boleto do Checkout do Stripe pode não aceitar o formato novo (não confirmado na documentação deles): ver o README do módulo.
+  - **Migração:** nenhuma (a coluna `billing_profile.document` é `text` sem restrição).
 - **Porta local do Postgres: de `15437` para `42432`** (`docker-compose.yml`, `.env.example` e documentação).
   - A `15437` é a porta dos projetos já derivados do template: com um deles de pé na mesma máquina, o template não subia
     sem `docker-compose.override.yml`. Projeto derivado novo herda a `42432`; se tiver outro na máquina, troque a porta dele.
@@ -57,7 +64,7 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Permissões `agent:read`, `agent:run`, `agent:manage` e `agent:arm`; features `agents`, `agent_automation` e
     `agent_auto_reply`; limites de plano novos.
   - Exportação e exclusão de dados (LGPD) cobrem os agentes com o módulo ligado ou não.
-  - **Migração:** `npm run db:migrate` (migration `0042`) e `npm run db:seed` para os planos de exemplo ganharem a feature
+  - **Migração:** `npm run db:migrate` (migration `0043`) e `npm run db:seed` para os planos de exemplo ganharem a feature
     `agents`. Projeto com planos próprios inclui a feature e o limite `agents` pelo `/admin`. Detalhe em
     `docs/context/tech/35-agentes.md`.
 
@@ -76,6 +83,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     mês e tetos de gasto por dia, por organização e por resposta.
   - Tela `/admin/ia` e rotas `/api/admin/ai/{providers,models,usage}`. Feature de plano `ai_chat` e limite `ai_messages_month`, em que **vazio vale zero**. `GET /api/me` ganha `usage` e `ai`.
   - **Migração:** `0041_camada_modelo_ia` (tabelas `ai_model`, `ai_usage`, `ai_usage_month`). Variáveis `AI_*`, todas opcionais. Dependências novas: `ai` e cinco pacotes de provedor.
+
+- **Assistente de IA em `/app` (fase AC2 de `docs/specs/assistant-chat/`)**, módulo opcional e desligado por padrão. Conversa sem ferramentas: ainda não consulta nem altera dados.
+  - Painel (Ctrl/Cmd+J) e página `/app/assistente`, com conversas privadas de cada pessoa. A resposta termina no servidor mesmo com a aba fechada. O owner liga em `/app/configuracoes/ia`,
+    aceitando um termo com a senha; cada pessoa aceita um aviso no primeiro uso.
+  - Rotas `/api/ai/*`, permissões `ai_chat:use` e `ai_chat:manage` (só owner), `ai.chat` em `GET /api/me`. Remoção: `npm run check:module-removal -- ai_chat`.
+  - LGPD: conversas na exportação, na exclusão (conta, cliente, organização e saída da equipe) e na poda (`AI_THREAD_RETENTION_DAYS`). A exclusão passa a limpar também o uso de IA.
+  - **Migração:** `0042_assistente_chat` (tabelas `ai_thread`, `ai_message`, `ai_tenant_setting`, `ai_notice_acceptance`). Dependências novas: `@ai-sdk/react`, `react-markdown` e `remark-gfm`.
+    `LEGAL_VERSIONS` subiu para `2026-12`: **todas as pessoas aceitam os textos de novo** no próximo acesso. Quem tem Caddyfile próprio: tire `/api/ai/chat` da compressão.
 
 - **Atendimento: continuar a conversa por outro número (bloco X de `docs/specs/pre-producao/spec.md`, fase X2)**.
   - Botão "Continuar por outro número" na faixa "Janela de 24 horas encerrada" e em "Também neste contato", em `/app/atendimento` e `/admin/atendimento`: o diálogo mostra o nome do número de

@@ -40,7 +40,10 @@ O Postgres do projeto é `postgres:16-alpine` e **não tem pgvector** (conferido
   mediu na imagem Debian; a KB1 roda a suíte e refaz as medidas nela.
 - **Extensão:** `CREATE EXTENSION IF NOT EXISTS vector` entra em `docker/postgres/init.sql`,
   que roda como superusuário na criação do volume. **Não cabe em migration:** `bizu_owner` é
-  `NOSUPERUSER` (conferido).
+  `NOSUPERUSER` (conferido). **No `template1` e no `bizu` (KB0):** só no `bizu`, a restauração
+  do backup falha. A KB1 ajusta também o `restore-test.sh` e o guia de restauração.
+- **Memória compartilhada (KB0):** `shm_size: 256mb` no serviço `postgres` dos dois `compose`.
+  Com os 64 MB padrão do Docker, a manutenção paralela de tabela grande falha.
 - **Volume que já existe:** o `init.sql` não roda de novo. O guia de atualização traz o comando
   manual, por banco, como superusuário. A migration da fatia começa conferindo `pg_extension`
   e falha com a mensagem do que falta, em vez de falhar no `CREATE TABLE`.
@@ -102,8 +105,12 @@ Três tabelas de tenant, com `tenantPolicy()`, `enableRLS()` e `FORCE ROW LEVEL 
 Índice: btree (`tenant_id`, `base_id`). **Sem índice vetorial** (A25).
 
 Tamanho: um vetor de 1536 números ocupa cerca de 6 KB. Uma base cheia (20.000 trechos) pesa
-perto de 150 MB com o texto, e o dobro durante a troca de modelo. Entra no backup do Postgres
-como qualquer tabela; restaurar exige a extensão no destino.
+perto de 169 MB com o texto (medido na KB0), e o dobro durante a troca de modelo. Entra no
+backup do Postgres como qualquer tabela; restaurar exige a extensão no destino.
+
+**Armazenamento (KB0):** a migration põe `STORAGE PLAIN` **só na coluna `embedding`**: a busca
+leva metade do tempo. `embedding_next` fica no padrão; com as duas em `PLAIN` o `INSERT` falha
+por tamanho de linha.
 
 ## Limites
 
@@ -147,8 +154,11 @@ acontecem fora, sem conexão presa. Só o passo 7 é uma transação, e ela não
    tamanho. PDF: por biblioteca a escolher na KB0 (o projeto **não tem** extração de PDF hoje;
    a escolha olha licença, tamanho, se roda no Node sem binário nativo e se resiste a PDF
    malicioso). PDF sem texto: `NO_TEXT`. **A extração de PDF nunca roda na thread principal:**
-   roda em worker thread (`resourceLimits`, com teto de memória) ou em processo filho, e quem
-   chamou a encerra à força (`terminate` ou `kill`) passado o limite de tempo. Um temporizador
+   roda em worker thread ou em processo filho, e quem chamou a encerra à força (`terminate` ou
+   `kill`) passado o limite de tempo **ou de memória**. O teto de memória é um **vigia de RSS**
+   na thread que chamou (KB0): `resourceLimits` não limita a descompressão, e um PDF de 10 MB
+   pode pedir cerca de 10 GB. Como o RSS é do processo inteiro, roda **uma extração por vez**
+   em cada processo. Biblioteca: `unpdf` (KB0). Um temporizador
    no mesmo processo não interrompe código síncrono, e com `JOBS_MODE=inline` esse processo é
    o servidor web: um PDF malformado pararia o atendimento de todas as organizações. Estouro de
    tempo ou de memória vira `EXTRACT_FAILED`, sem nova tentativa automática.
@@ -196,7 +206,11 @@ embedModel(input: {
   SDK; os módulos deles não implementam o método.
 - **Dimensão:** o catálogo guarda `dimensions`. Uma base só aceita modelo que entrega 1536, de
   fábrica ou por redução (o parâmetro `dimensions` da OpenAI nos modelos da geração 3, e
-  `outputDimensionality` no Google). Quem aplica a redução é o módulo do provedor.
+  `outputDimensionality` no Google). Quem aplica a redução é o módulo do provedor. **Pelo
+  OpenRouter (KB0):** `providerOptions` é ignorado; o 1536 só sai por
+  `extraBody: { dimensions: 1536 }` na criação do modelo.
+- **Vetor inválido (KB0):** `embedModel` recusa vetor todo zero ou com número não finito, antes
+  de gravar e antes de buscar. O banco aceita o vetor zero, e a distância vira `NaN`.
 - **Mesma origem de chave** que o resto da camada (C6 do chat): plataforma ou organização.
 - **Medição:** uma linha de `ai_usage` por chamada, `purpose = embedding`. O Google não devolve
   a contagem de tokens de vetores pelo SDK (lido no código do AI SDK); nesse caso o uso é
@@ -282,8 +296,13 @@ Em `src/lib/tools/catalog/conhecimento.ts`, conjunto `conhecimento` (Impacto no 
 - A ferramenta **não recebe organização** nem lista de bases por fora: o filtro vem do
   principal. `base_id` do modelo só escolhe **entre** as permitidas.
 - No chat sem agente, a pessoa busca em todas as bases que pode ler (até o limite
-  `knowledge_bases` do plano; a KB0, item 4, mede a busca exata com 100.000 trechos). Em
-  agente, só nas da versão (até 5). Em resposta automática, só nas `external` da versão.
+  `knowledge_bases` do plano). Em agente, só nas da versão (até 5). Em resposta automática, só
+  nas `external` da versão.
+- **Teto de trechos por consulta (KB0):** uma busca soma no máximo **100.000 trechos**, o que a
+  KB0 mediu em cerca de 1 s (é o que um agente já alcança, com 5 bases de 20.000). Passando
+  disso, a busca fica com as bases atualizadas por último que cabem no teto, e o resultado diz
+  quais ficaram de fora: nunca corta em silêncio. O número fica em um lugar só. **O valor e a
+  regra de corte são proposta da sessão principal, a confirmar pelo proprietário.**
 - O conjunto `conhecimento` entra no teto das três origens como qualquer conjunto: o owner o
   liga para o chat (`ai_tenant_setting.sets`; Impacto no assistente de chat, item 10), para os
   agentes (`agent_tenant_setting.tool_sets`) e, se quiser, em uma conexão MCP. A tela

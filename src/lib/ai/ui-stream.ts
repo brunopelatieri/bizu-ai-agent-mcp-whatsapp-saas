@@ -1,0 +1,140 @@
+import {
+  consumeStream,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  type ModelMessage,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
+import type { StreamPart } from "@/lib/ai/run";
+
+/**
+ * A ponte entre o stream do modelo e o protocolo de UI do AI SDK. Mora aqui porque só `src/lib/ai/`
+ * importa o SDK.
+ *
+ * O raciocínio e os metadados do provedor **não passam** (C28): nem para o navegador, nem para o
+ * banco. `sendReasoning: false` não basta, porque há provedor que copia o texto do raciocínio para os
+ * metadados da parte de texto ou de ferramenta. A lista é do que passa, não do que sai: um tipo novo
+ * do SDK fica de fora até alguém decidir.
+ */
+
+const STREAM_TYPES: ReadonlySet<string> = new Set([
+  "start",
+  "start-step",
+  "reset-step",
+  "text-start",
+  "text-delta",
+  "text-end",
+  "tool-input-start",
+  "tool-input-delta",
+  "tool-input-end",
+  "tool-call",
+  "tool-result",
+  "tool-error",
+  "finish-step",
+  "finish",
+  "abort",
+  "error",
+]);
+
+const PROVIDER_KEYS: ReadonlySet<string> = new Set([
+  "providerMetadata",
+  "callProviderMetadata",
+  "resultProviderMetadata",
+  "providerOptions",
+  "toolMetadata",
+  "citations",
+]);
+
+const withoutProviderKeys = <T extends object>(value: T): T =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => !PROVIDER_KEYS.has(key))) as T;
+
+function onlyVisible() {
+  return new TransformStream<StreamPart, StreamPart>({
+    transform(part, controller) {
+      if (STREAM_TYPES.has(part.type)) controller.enqueue(withoutProviderKeys(part));
+    },
+  });
+}
+
+const isStoredType = (type: unknown): type is string =>
+  typeof type === "string" &&
+  (type === "text" || type === "step-start" || type === "dynamic-tool" || type.startsWith("tool-"));
+
+/** As partes que podem ir ao banco: segunda barreira, para quem monta a mensagem por outro caminho. */
+export function storableParts(parts: readonly unknown[]): unknown[] {
+  return parts
+    .filter(
+      (part): part is { type: string } =>
+        typeof part === "object" && part !== null && "type" in part && isStoredType(part.type),
+    )
+    .map((part) =>
+      // Um texto cortado no meio chega marcado como `streaming`: gravado, ele já terminou.
+      part.type === "text"
+        ? // O Postgres não guarda o caractere nulo.
+          { type: "text", text: String((part as { text?: unknown }).text ?? "").replaceAll("\u0000", "") }
+        : withoutProviderKeys(part),
+    );
+}
+
+/** O texto visível de uma mensagem, para a busca. */
+export const textOf = (parts: readonly unknown[]) =>
+  (parts as Array<{ type?: string; text?: string }>)
+    .filter((part) => part.type === "text" && part.text)
+    .map((part) => part.text)
+    .join("\n\n")
+    .trim();
+
+export type UiStreamInput = {
+  stream: ReadableStream<StreamPart>;
+  /** O id da mensagem do assistente: vai no início do stream, para a tela e o banco concordarem. */
+  messageId: string;
+  /** Na continuação, as partes já gravadas: a resposta segue na mesma mensagem. */
+  continued?: unknown[];
+  metadata: Record<string, unknown>;
+  /** O texto que o navegador recebe no erro. Nunca o erro original. */
+  errorText(error: unknown): string;
+  /** Depois de cada passo, com a mensagem até ali. */
+  onStep(parts: unknown[]): Promise<void>;
+  /** No fim, também com o turno cortado: aí a mensagem é parcial. */
+  onEnd(parts: unknown[]): Promise<void>;
+  /**
+   * O stream foi consumido até o fim **no servidor**, ou quebrou. O turno não depende do navegador:
+   * quem o puxa até o fim é esta cópia (C16).
+   */
+  onConsumed(): void;
+  headers: Record<string, string>;
+};
+
+export function uiStreamResponse(input: UiStreamInput): Response {
+  const { messageId, continued } = input;
+  const original: UIMessage[] = continued
+    ? [{ id: messageId, role: "assistant", parts: continued as UIMessage["parts"] }]
+    : [];
+
+  const stream = toUIMessageStream({
+    stream: input.stream.pipeThrough(onlyVisible()),
+    sendReasoning: false,
+    sendSources: false,
+    originalMessages: original,
+    generateMessageId: () => messageId,
+    messageMetadata: ({ part }) => (part.type === "start" ? input.metadata : undefined),
+    onError: input.errorText,
+    onStepEnd: ({ responseMessage }) => input.onStep(storableParts(responseMessage.parts)),
+    onEnd: ({ responseMessage }) => input.onEnd(storableParts(responseMessage.parts)),
+  });
+
+  return createUIMessageStreamResponse({
+    stream,
+    headers: input.headers,
+    consumeSseStream: ({ stream: copy }) => {
+      // O erro já virou desfecho em `run.ts`; aqui só interessa que acabou.
+      void consumeStream({ stream: copy, onError: () => {} }).finally(input.onConsumed);
+    },
+  });
+}
+
+export type HistoryMessage = { role: "user" | "assistant"; parts: unknown[] };
+
+export const toModelMessages = (messages: HistoryMessage[]): Promise<ModelMessage[]> =>
+  convertToModelMessages(messages as Array<Omit<UIMessage, "id">>);

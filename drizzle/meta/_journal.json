@@ -299,8 +299,15 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1798171526323,
-      "tag": "0042_agentes_cadastro",
+      "when": 1798171453870,
+      "tag": "0042_assistente_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798180334085,
+      "tag": "0043_agentes_cadastro",
       "breakpoints": true
     }
   ]

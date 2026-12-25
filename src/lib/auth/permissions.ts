@@ -61,6 +61,11 @@ export const statements = {
    */
   phone: ["confirm"],
   /**
+   * Assistente de IA (`docs/specs/assistant-chat/spec.md`): `use` conversa; `manage` liga, aceita o
+   * termo e configura. `manage` é só do owner: reservada, nunca entra em papel personalizado.
+   */
+  ai_chat: ["use", "manage"],
+  /**
    * Agentes (`docs/specs/agentes/spec-agente.md`): `read` vê o cadastro, `run` usa, `manage`
    * escreve o que o agente faz, `arm` arma gatilhos. Nenhuma alarga o que o agente alcança.
    */
@@ -97,6 +102,7 @@ export const tenantRoles = {
     tag: ["manage"],
     custom_field: ["manage"],
     inbox: ["read", "reply", "assign", "supervise"],
+    ai_chat: ["use"],
     agent: ["read", "run", "manage", "arm"],
   }),
   member: tenantAccessControl.newRole({
@@ -105,6 +111,7 @@ export const tenantRoles = {
     file: ["read", "upload"],
     channel: ["read"],
     inbox: ["read", "reply"],
+    ai_chat: ["use"],
     agent: ["read", "run"],
   }),
 };
@@ -137,6 +144,7 @@ export const reservedPermissions: readonly Permission[] = [
   "billing:manage",
   "support:grant",
   "phone:confirm",
+  "ai_chat:manage",
 ];
 
 export const assignablePermissions = allPermissions.filter(

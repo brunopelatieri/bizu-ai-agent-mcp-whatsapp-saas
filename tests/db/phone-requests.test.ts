@@ -1073,7 +1073,7 @@ describe("portal: o que uma organização atesta não vale em outra", () => {
         org: facade.slug,
         phone: uniquePhone(),
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       },
     });
     expect(signup.status).toBe(200);

@@ -70,9 +70,11 @@ export function AppNav({
   onNavigate,
   className,
 }: AppNavProps) {
-  const { permissions, agentsModule } = useAuth();
+  const { permissions, agentsModule, ai } = useAuth();
   const allowed = (item: AppNavItem) =>
-    (!item.module || agentsModule) && (!item.permission || permissions.includes(item.permission));
+    (!item.module || agentsModule) &&
+    (!item.permission || permissions.includes(item.permission)) &&
+    (!item.aiChat || Boolean(ai?.chat?.enabled));
 
   return (
     <div className={cn("flex flex-1 flex-col", className)}>

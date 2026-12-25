@@ -644,6 +644,16 @@ describe("personificação", () => {
       ["PATCH", "/api/me"],
       ["POST", "/api/me/avatar"],
       ["DELETE", "/api/me/avatar"],
+      // Assistente de IA (C27): nem a leitura da conversa, que é privada da pessoa.
+      ["GET", "/api/ai/threads"],
+      ["GET", `/api/ai/threads/${anyId}`],
+      ["PATCH", `/api/ai/threads/${anyId}`],
+      ["DELETE", `/api/ai/threads/${anyId}`],
+      ["POST", `/api/ai/threads/${anyId}/stop`],
+      ["POST", "/api/ai/chat"],
+      ["POST", "/api/ai/notice"],
+      ["PUT", "/api/ai/settings"],
+      ["POST", "/api/ai/settings/disable"],
       // Agentes: o suporte lê o cadastro, mas não escreve.
       ["PUT", "/api/agents/settings"],
       ["POST", "/api/agents/settings/disable"],

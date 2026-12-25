@@ -76,7 +76,7 @@ function signUp(email: string, options: RequestOptions = {}) {
       password: PASSWORD,
       phone: "11987654321",
       acceptTerms: true,
-      termsVersion: "2026-11",
+      termsVersion: "2026-12",
     },
     options,
   );
@@ -199,7 +199,7 @@ describe("autenticação", () => {
     it("cadastro exige o aceite dos termos e senha de 10 caracteres", async () => {
       // As demais regras da senha: "política de senha", abaixo.
       const email = newEmail();
-      const base = { name: "Ana", email, termsVersion: "2026-11" };
+      const base = { name: "Ana", email, termsVersion: "2026-12" };
 
       const noTerms = await post("/api/auth/sign-up/email", {
         ...base,
@@ -228,7 +228,7 @@ describe("autenticação", () => {
         password: PASSWORD,
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
         role: "platform_owner",
       });
 
@@ -360,7 +360,7 @@ describe("autenticação", () => {
           password,
           phone: "11987654321",
           acceptTerms: true,
-          termsVersion: "2026-11",
+          termsVersion: "2026-12",
         });
         await waitForBackgroundTasks();
 
@@ -409,7 +409,7 @@ describe("autenticação", () => {
         password: ATTACKER_PASSWORD,
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       });
       await waitForBackgroundTasks();
       await owner`
@@ -491,7 +491,7 @@ describe("autenticação", () => {
         password: "Outra-senha-123",
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       });
 
       expect((await signIn(email, "Outra-senha-123")).status).toBe(401);
@@ -635,7 +635,7 @@ describe("autenticação", () => {
         password,
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       });
 
     it("cadastro recusa senha fraca e não cria a conta", async () => {

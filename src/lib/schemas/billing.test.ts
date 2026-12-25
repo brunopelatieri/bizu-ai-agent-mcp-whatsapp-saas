@@ -26,8 +26,36 @@ describe("documentos", () => {
     expect(isValidCpf("123")).toBe(false);
   });
 
-  it("aceita CNPJ válido", () => {
+  it("recusa CPF com letra no meio ou em volta", () => {
+    expect(isValidCpf("529.982.247-25a")).toBe(false);
+    expect(isValidCpf("CPF 529.982.247-25")).toBe(false);
+  });
+
+  it("aceita CNPJ numérico, com ou sem máscara", () => {
     expect(isValidCnpj("11.222.333/0001-81")).toBe(true);
+    expect(isValidCnpj("11222333000181")).toBe(true);
+  });
+
+  // Exemplo do manual da Receita Federal/Serpro (manual-dv-cnpj.pdf).
+  it("aceita CNPJ alfanumérico, com ou sem máscara e em minúsculas", () => {
+    expect(isValidCnpj("12.ABC.345/01DE-35")).toBe(true);
+    expect(isValidCnpj("12ABC34501DE35")).toBe(true);
+    expect(isValidCnpj("12.abc.345/01de-35")).toBe(true);
+  });
+
+  it("recusa CNPJ alfanumérico com dígito ou letra trocados", () => {
+    expect(isValidCnpj("12.ABC.345/01DE-36")).toBe(false);
+    expect(isValidCnpj("12.ABD.345/01DE-35")).toBe(false);
+  });
+
+  it("recusa letra nos dígitos verificadores ou fora de A a Z", () => {
+    expect(isValidCnpj("12.ABC.345/01DE-3E")).toBe(false);
+    expect(isValidCnpj("12.ÁBC.345/01DE-35")).toBe(false);
+  });
+
+  it("não descarta letra sobrando para fazer o CNPJ caber", () => {
+    expect(isValidCnpj("11.222.333/0001-81a")).toBe(false);
+    expect(isValidCnpj("CNPJ 12.ABC.345/01DE-35")).toBe(false);
   });
 
   it("recusa CNPJ com dígito errado ou repetido", () => {
@@ -37,8 +65,13 @@ describe("documentos", () => {
 });
 
 describe("billingProfileSchema", () => {
-  it("guarda só os dígitos do documento", () => {
+  it("guarda o documento sem máscara", () => {
     expect(billingProfileSchema.parse(profile).document).toBe("11222333000181");
+  });
+
+  it("guarda o CNPJ alfanumérico sem máscara e em maiúsculas", () => {
+    const parsed = billingProfileSchema.parse({ ...profile, document: " 12.abc.345/01de-35 " });
+    expect(parsed.document).toBe("12ABC34501DE35");
   });
 
   it("confere o documento pelo tipo escolhido", () => {

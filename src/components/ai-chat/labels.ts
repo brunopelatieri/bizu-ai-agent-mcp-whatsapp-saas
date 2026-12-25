@@ -1,0 +1,101 @@
+/** Todos os textos do assistente. É o arquivo a editar para mudar o tom ou traduzir. */
+
+/** O nome na interface (pergunta QC1 em aberto): trocar aqui troca em todo lugar. */
+export const ASSISTANT_NAME = "Assistente";
+
+/** Com `Ctrl` (ou `Cmd`): abre e fecha o painel. */
+export const SHORTCUT_KEY = "j";
+
+export const labels = {
+  open: `Abrir o ${ASSISTANT_NAME.toLowerCase()} (Ctrl+J)`,
+  panelDescription: "Conversa com o assistente de IA",
+  close: "Fechar",
+  openPage: "Abrir em página inteira",
+  conversations: "Conversas",
+  newThread: "Nova conversa",
+  untitled: "Conversa sem título",
+  you: "Você",
+  disclaimer: "Respostas geradas por IA podem conter erros.",
+  composerLabel: "Mensagem para o assistente",
+  placeholder: "Escreva sua mensagem…",
+  send: "Enviar",
+  stop: "Parar",
+  counter: (used: number, max: number) => `${used.toLocaleString("pt-BR")} de ${max.toLocaleString("pt-BR")} caracteres`,
+  emptyTitle: "Como posso ajudar?",
+  suggestions: [
+    "Ajude a escrever uma resposta educada a um cliente que reclama de atraso.",
+    "Monte um roteiro curto para retomar contato com um cliente parado.",
+    "Explique, em linguagem simples, como organizar o atendimento da equipe.",
+  ],
+  thinking: "Pensando…",
+  responding: `${ASSISTANT_NAME} respondendo`,
+  stopped: "Resposta interrompida",
+  fallback: (model: string) => `Respondido pelo modelo reserva: ${model}`,
+  loadOlder: "Carregar anteriores",
+  loadMore: "Carregar mais",
+  retry: "Tentar de novo",
+  loading: "Carregando…",
+  accept: "Entendi",
+  notFound: "Página não encontrada.",
+
+  model: "Modelo",
+  modelDefault: (label: string | null) => (label ? `Padrão da organização (${label})` : "Padrão da organização"),
+
+  search: "Buscar conversas",
+  active: "Ativas",
+  archived: "Arquivadas",
+  noThreads: "Nenhuma conversa.",
+  actions: (title: string) => `Ações de ${title}`,
+  rename: "Renomear",
+  archive: "Arquivar",
+  unarchive: "Desarquivar",
+  delete: "Apagar",
+  renameTitle: "Renomear conversa",
+  titleField: "Título",
+  save: "Salvar",
+  cancel: "Cancelar",
+  deleteTitle: "Apagar a conversa?",
+  deleteBody: (title: string) => `“${title}” e todas as mensagens serão apagadas. Não dá para desfazer.`,
+
+  readOnly: "A organização está em somente leitura: o histórico pode ser lido, mas não há mensagens novas.",
+  archivedThread: "Conversa arquivada. Desarquive-a para continuar.",
+  closedThread: "Esta conversa não recebe mais mensagens. Comece uma conversa nova.",
+  notConfigured: "A IA ainda não foi configurada.",
+  configure: "Escolher o modelo nas configurações",
+  limitReached: (used: number, limit: number) => `As mensagens do mês acabaram (${used} de ${limit}).`,
+  changePlan: "Ver planos",
+};
+
+/** Texto por código de erro. Vale para o erro do turno e para o gravado na mensagem. */
+export const errorLabels: Record<string, string> = {
+  AI_DISABLED: "O assistente não está ligado nesta organização.",
+  AI_NOTICE_REQUIRED: "Leia e aceite o aviso antes de conversar.",
+  AI_NO_MODEL: labels.notConfigured,
+  AI_NO_KEY: labels.notConfigured,
+  AI_KEY_INVALID: "A chave de IA da organização foi recusada. Avise o responsável.",
+  AI_NO_CREDIT: "O provedor de IA está sem crédito.",
+  PLAN_LIMIT_REACHED: "As mensagens do mês acabaram. Mude de plano para continuar.",
+  AI_BUDGET_REACHED: "O assistente volta amanhã.",
+  AI_RATE_LIMITED: "Espere um instante.",
+  AI_THREAD_BUSY: "Espere a resposta em andamento terminar.",
+  AI_THREAD_FULL: labels.closedThread,
+  AI_AGENT_UNAVAILABLE: "O agente desta conversa não está disponível.",
+  AI_PROVIDER_UNAVAILABLE: "A IA está indisponível agora. Tente de novo.",
+  AI_CONTEXT_TOO_LONG: "Esta conversa ficou longa demais. Comece outra.",
+  AI_REFUSED: "O modelo não respondeu a esse pedido.",
+  AI_TIMEOUT: "A resposta demorou demais e foi interrompida.",
+  AI_INTERRUPTED: "A resposta foi interrompida.",
+  AI_ERROR: "Algo deu errado.",
+  NETWORK: "Sem conexão. Confira a internet e tente de novo.",
+};
+
+/** Erros em que repetir o mesmo pedido pode dar certo. */
+export const retryable = new Set([
+  "AI_PROVIDER_UNAVAILABLE",
+  "AI_TIMEOUT",
+  "AI_RATE_LIMITED",
+  "AI_THREAD_BUSY",
+  "AI_INTERRUPTED",
+  "AI_ERROR",
+  "NETWORK",
+]);

@@ -405,7 +405,9 @@ não houve corrida de controle na Alpine nas mesmas condições.
 
 ## O que contraria a spec ou a completa
 
-Nada disto foi aplicado ao desenho; a decisão volta ao proprietário.
+**Aceito pelo proprietário:** a linha 1 pelo caminho C (PA15, imagem própria sobre Alpine, sem
+`REINDEX`), em 2026-12-24; as linhas 2 a 8, em 2026-12-25. Estão em `spec-conhecimento.md`,
+marcadas **(KB0)**, e entram na KB1.
 
 | # | A spec diz | O medido | Proposta |
 |---|---|---|---|

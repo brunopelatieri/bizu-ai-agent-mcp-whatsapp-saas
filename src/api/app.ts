@@ -4,6 +4,7 @@ import { zValidator } from "@hono/zod-validator";
 import { adminRoutes } from "@/api/admin";
 import { agentRoutes } from "@/api/agents";
 import { adminAiRoutes } from "@/api/admin-ai";
+import { aiChatModule } from "@/api/ai-chat";
 import { adminChannelEventRoutes } from "@/api/admin-channel-events";
 import { adminChannelRoutes } from "@/api/admin-channels";
 import { adminInboxRoutes } from "@/api/admin-inbox";
@@ -107,6 +108,8 @@ api.route("/", rolesRoutes);
 api.route("/", invitationRoutes);
 api.route("/", billingRoutes);
 api.route("/", auditRoutes);
+// Assistente de chat: módulo opcional. Sem a pasta `src/lib/ai-chat/`, não há rota.
+if (aiChatModule) api.route("/", aiChatModule.appRoutes);
 api.route("/", agentRoutes);
 // Antes de `adminRoutes`: a saída da personificação vem de quem não tem papel de plataforma.
 api.route("/", impersonationRoutes);

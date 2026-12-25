@@ -139,6 +139,9 @@ export type AuditAction =
   | "ai.model_created"
   | "ai.model_updated"
   | "ai.model_deleted"
+  // assistente de chat (AC2): nomes dos campos mudados, estados e a versão do termo; nunca o texto.
+  | "ai.setting_updated"
+  | "ai.terms_accepted"
   // caixa-de-entrada (C2): só ids e enums em `metadata`, nunca texto, nome ou telefone.
   | "inbox.conversation_claimed"
   | "inbox.conversation_assigned"

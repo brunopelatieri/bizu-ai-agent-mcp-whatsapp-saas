@@ -6,6 +6,7 @@
 //   npm run check:module-removal -- sentry   (monitoramento: src/lib/monitoring/sentry/)
 //   npm run check:module-removal -- s3       (arquivos: src/lib/storage/providers/s3/)
 //   npm run check:module-removal -- ai_openrouter   (IA: src/lib/ai/providers/<id>/)
+//   npm run check:module-removal -- ai_chat   (assistente de chat: src/lib/ai-chat/)
 //   npm run check:module-removal -- whatsapp_cloud | whatsapp_qr   (canais: src/lib/channels/providers/<id>/)
 //   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
 
@@ -36,6 +37,11 @@ const OTHER_MODULES = {
   s3: {
     dir: path.join("src", "lib", "storage", "providers", "s3"),
     env: { STORAGE_PROVIDER: "local" },
+  },
+  // As tabelas `ai_*` e a LGPD delas (`src/lib/lgpd/ai-data.ts`) são do núcleo e ficam.
+  ai_chat: {
+    dir: path.join("src", "lib", "ai-chat"),
+    env: { AI_CHAT_ENABLED: "false" },
   },
 };
 

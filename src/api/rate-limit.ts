@@ -16,13 +16,18 @@ export type RateLimitStore = {
 type RateLimitOptions = {
   /** Único por limite: no store compartilhado, separa os contadores de cada um. */
   name: string;
-  limit: number;
+  /** Função quando o valor vem do ambiente, que só existe na hora da requisição. */
+  limit: number | (() => number);
   windowMs: number;
   maxKeys?: number;
   /** Chave do contador. Padrão: o cliente (`clientKey`). */
   key?: (c: Context) => string | Promise<string>;
   /** Padrão: o de `RATE_LIMIT_STORE`. */
   store?: RateLimitStore;
+  /** `false`: a falha do servidor também conta, porque já custou (chamada a provedor pago). */
+  refundOnError?: boolean;
+  /** Corpo do 429, para quem precisa de um `code`. */
+  refusal?: { error: string; code: string };
 };
 
 function socketAddress(c: Context) {
@@ -58,7 +63,7 @@ export function failureLimit({
   limit,
   windowMs,
   maxKeys = 10_000,
-}: Pick<RateLimitOptions, "limit" | "windowMs" | "maxKeys">) {
+}: Pick<RateLimitOptions, "windowMs" | "maxKeys"> & { limit: number }) {
   const buckets = new Map<string, Bucket>();
 
   const current = (key: string, now: number) => {
@@ -129,6 +134,8 @@ export function rateLimit({
   maxKeys,
   key: resolveKey = clientKey,
   store,
+  refundOnError = true,
+  refusal,
 }: RateLimitOptions) {
   let resolved = store;
 
@@ -146,15 +153,15 @@ export function rateLimit({
       return c.json({ error: "Serviço indisponível. Tente novamente." }, 503);
     }
 
-    if (bucket.count > limit) {
+    if (bucket.count > (typeof limit === "function" ? limit() : limit)) {
       c.header("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
-      return c.json({ error: "Muitas tentativas. Tente mais tarde." }, 429);
+      return c.json(refusal ?? { error: "Muitas tentativas. Tente mais tarde." }, 429);
     }
 
     await next();
 
     // Falha do servidor não consome a tentativa de quem só quer tentar de novo.
-    if (c.res.status >= 500) {
+    if (refundOnError && c.res.status >= 500) {
       await resolved.undo(key, bucket, windowMs).catch((error: unknown) => {
         logError("Falha ao devolver tentativa do rate limit", error);
       });

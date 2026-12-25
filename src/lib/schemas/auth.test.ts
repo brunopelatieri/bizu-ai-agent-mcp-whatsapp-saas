@@ -11,7 +11,7 @@ const signup = {
   phone: "(11) 98765-4321",
   password: "Senha-com-10",
   acceptTerms: true,
-  termsVersion: "2026-11",
+  termsVersion: "2026-12",
 };
 
 describe("signupSchema", () => {

@@ -1,0 +1,33 @@
+import { TenantRuleError } from "@/lib/tenant/errors";
+
+/** Códigos que só o chat usa. Os da camada de modelo estão em `src/lib/ai/errors.ts`. */
+
+export const THREAD_NOT_FOUND = "Conversa não encontrada.";
+
+export const noticeRequired = () =>
+  new TenantRuleError(403, "AI_NOTICE_REQUIRED", "Leia e aceite o aviso antes de conversar.");
+
+export const threadBusy = () =>
+  new TenantRuleError(409, "AI_THREAD_BUSY", "Espere a resposta em andamento terminar.");
+
+export const tooManyTurns = () =>
+  new TenantRuleError(
+    409,
+    "AI_THREAD_BUSY",
+    "Você já tem outras respostas em andamento. Espere uma terminar.",
+  );
+
+export const threadFull = () =>
+  new TenantRuleError(409, "AI_THREAD_FULL", "Esta conversa não recebe mais mensagens. Comece outra.");
+
+export const continueLimit = () =>
+  new TenantRuleError(409, "AI_CONTINUE_LIMIT", "Escreva uma mensagem para seguir a conversa.");
+
+export const nothingToContinue = () =>
+  new TenantRuleError(409, "AI_NOTHING_TO_CONTINUE", "Não há resposta para continuar.");
+
+export const agentLocked = () =>
+  new TenantRuleError(400, "AI_AGENT_LOCKED", "O agente só é escolhido ao começar a conversa.");
+
+export const agentUnavailable = () =>
+  new TenantRuleError(409, "AI_AGENT_UNAVAILABLE", "O agente desta conversa não está disponível.");

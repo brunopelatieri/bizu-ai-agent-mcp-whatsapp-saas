@@ -23,6 +23,8 @@
 | `/app/configuracoes/seguranca` | 2FA (QR, confirmar, códigos de backup, desativar); owner exige 2FA da equipe |
 | `/app/configuracoes/sessoes` | lista e encerra sessões |
 | `/app/configuracoes/canais` | números de WhatsApp (`channel:read`): estado, tipo, padrão; conectar, gerenciar e remover com `channel:manage` (`tech/29-canais-whatsapp.md`) |
+| `/app/assistente`, `/app/assistente/:threadId` | assistente de IA em página inteira (lista e conversa); o painel lateral (botão na barra superior, `Ctrl+J`) é o mesmo miolo. Só com `ai.chat.enabled` em `/api/me` (`tech/34-assistente-chat.md`) |
+| `/app/configuracoes/ia` | só owner: ligar (termo e senha), modelo, instruções e uso do assistente |
 | `/app/configuracoes/suporte` | só owner: libera o suporte por 24 h, lista e revoga |
 
 `/admin/**` (proprietário e suporte da plataforma, `tech/22-admin.md`) reaproveita o mesmo

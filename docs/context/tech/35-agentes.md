@@ -2,7 +2,7 @@
 
 - **Escopo:** cadastro, versões, validação, alcance, teto da organização, permissões, limites do plano e dados pessoais. Execução, playground, decisões, sub-agente rodando, gatilhos, base de conhecimento e exemplos são de outras fases.
 - **Specs relacionadas:** `docs/specs/agentes/spec.md` (índice); `spec-agente.md`, `spec-seguranca.md`, `spec-interface.md`, `spec-plano.md`
-- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0042_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`
+- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0043_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`
 
 ## Estado
 
@@ -26,7 +26,7 @@ rotas do núcleo e `tools/blocked-routes.test.ts` entram com a M2. Módulo desli
 | `usage-store.ts` | Limites do plano, a trava da vaga de agente e o uso do mês |
 | `terms.ts` | Termo dos agentes e a versão dele (modelo: o proprietário revisa) |
 
-## Tabelas (migration `0042`)
+## Tabelas (migration `0043`)
 
 `agent` (cadastro e rascunho; `tenant_id` nulo é modelo da plataforma, AG6), `agent_version` (imutável por
 trigger, só `published_by` pode virar nulo), `agent_tenant_setting` (o teto; ligado sem termo não existe,
@@ -46,7 +46,7 @@ ligados (403 `AGENTS_DISABLED`) → corpo.
 | `GET /api/agents`, `GET /:id`, `GET /:id/versions[/:versionId]`, `GET /:id/reach` | `agent:read` (sem `agent:manage`, sem o rascunho) |
 | `GET /usage`, `/options`, criar, editar, rascunho, publicar, restaurar, duplicar, arquivar, excluir | `agent:manage` |
 
-Em `read_only` continuam abertas desligar tudo, arquivar e excluir (`isOpenWhenReadOnly`,
+Em `read_only` continuam abertas desligar tudo, arquivar e excluir (`openWhenReadOnly`,
 `src/api/permissions.ts`). A assinatura encerrada já tirou a feature do plano, então, em `read_only`,
 ler o cadastro, arquivar e excluir não exigem a feature nem os agentes ligados (`usableOrReadOnly`).
 
