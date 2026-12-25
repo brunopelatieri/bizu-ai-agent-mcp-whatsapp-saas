@@ -69,6 +69,8 @@ personalizado) valem para os números de WhatsApp (`docs/specs/whatsapp-canais/s
 
 `ai_chat:use` (todo papel estático) vale para conversar com o assistente de IA, e `ai_chat:manage`, **reservada** ao owner,
 para ligá-lo e ver o uso (`tech/34-assistente-chat.md`). Nenhuma das duas deixa ler a conversa de outra pessoa.
+`agent:read` e `agent:run` (owner, admin e membro), `agent:manage` e `agent:arm` (owner e admin) valem para os
+agentes (`docs/specs/agentes/spec-agente.md`, `tech/35-agentes.md`).
 
 `phone:confirm` (liberar à mão o telefone de membros e clientes, `tech/28`) é **reservada**: só o
 owner tem, e não entra em papel personalizado. Protege `GET /api/phone-verifications` e

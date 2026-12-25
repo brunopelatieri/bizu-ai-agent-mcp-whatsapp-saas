@@ -160,6 +160,8 @@ Runtime (a lista completa está em `.env.example`; a validação, em `src/lib/en
 - Canais de mensagem: `CHANNEL_PROVIDERS` (vazio = sem WhatsApp), `CHANNEL_EVENT_RETENTION_DAYS` (opcional, padrão 30: dias que o aviso de canal tratado, com telefone e texto, fica guardado) e, com `whatsapp_qr`, `EVOLUTION_API_URL` e `EVOLUTION_GLOBAL_API_KEY` (obrigatórias; a chave de exemplo `change-me*` é recusada em produção), mais `EVOLUTION_WEBHOOK_PUBLIC_URL` (também é a base do endereço de 5 min do anexo de saída, `GET /api/inbox/media-out/:token`: o servidor Evolution precisa alcançá-lo), `EVOLUTION_INSTANCE_PREFIX`, `EVOLUTION_MAX_INSTANCES_TOTAL`, `EVOLUTION_MEDIA_ORIGINS` e os dois timeouts. A Cloud API não tem variável (credenciais por canal)
 - Assistente de IA (opcional): `AI_CHAT_ENABLED` (só `true` liga), `AI_PROVIDERS`, a chave de cada provedor usado (`AI_*_API_KEY`) e os
   tetos (`AI_DAILY_BUDGET_USD`, `AI_TURN_BUDGET_USD` e outros, todos com padrão). Lista comentada em `docker/.env.prod.example`; passos em `tech/33-ia-modelos.md`
+- Agentes (opcional): `AGENTS_ENABLED` (só `true` liga) e os tetos `AGENT_MAX_STEPS`, `AGENT_MAX_DEPTH`, `AGENT_RUN_TIMEOUT_S` e
+  `AGENT_RUN_BUDGET_USD`, todos com padrão
 - Pagamentos: só `STRIPE_*` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), obrigatórias com `stripe` em `PAYMENT_PROVIDERS`. Variáveis de outros provedores entram junto com o módulo em `src/lib/payments/providers/<id>/`
 
 Em Postgres próprio, as migrations rodam em etapa separada (`npm run db:migrate` com `DIRECT_URL`),

@@ -17,6 +17,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   inbox: "Atendimento",
   phone: "Telefone",
   ai_chat: "Assistente de IA",
+  agent: "Agentes",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -55,4 +56,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "phone:confirm": "Liberar à mão o telefone de membros e clientes",
   "ai_chat:use": "Conversar com o assistente de IA",
   "ai_chat:manage": "Ligar e configurar o assistente de IA",
+  "agent:read": "Ver os agentes e as instruções deles",
+  "agent:run": "Usar agentes",
+  "agent:manage": "Criar, editar e publicar agentes (escreve o que eles fazem)",
+  "agent:arm": "Armar e desarmar gatilhos de agentes",
 };

@@ -58,6 +58,16 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Cadastro de agentes (fase AG1 de `docs/specs/agentes/`)**, módulo opcional e desligado (`AGENTS_ENABLED`).
+  - Telas em `/app/agentes` (lista, editor com salvamento automático, versões) e `/app/configuracoes/agentes`
+    (termo, teto da organização e uso). Nenhum agente roda ainda, e não há ferramentas até o núcleo do MCP.
+  - Permissões `agent:read`, `agent:run`, `agent:manage` e `agent:arm`; features `agents`, `agent_automation` e
+    `agent_auto_reply`; limites de plano novos.
+  - Exportação e exclusão de dados (LGPD) cobrem os agentes com o módulo ligado ou não.
+  - **Migração:** `npm run db:migrate` (migration `0043`) e `npm run db:seed` para os planos de exemplo ganharem a feature
+    `agents`. Projeto com planos próprios inclui a feature e o limite `agents` pelo `/admin`. Detalhe em
+    `docs/context/tech/35-agentes.md`.
+
 - **Orçamento de contexto para os agentes de código (`docs/specs/otimizacao-contexto/`, fases CT1 a CT6)**.
   - Tetos em bytes, cada um com o motivo, em `docs/context/orcamento.json`; `npm run context:budget` mede e `npm run context:check`
     reprova, também no CI. Registro das medições em `docs/context/contexto-medicoes.md`.

@@ -16,3 +16,4 @@ export * from "./schema/crm";
 export * from "./schema/inbox";
 export * from "./schema/phone";
 export * from "./schema/ai";
+export * from "./schema/agents";

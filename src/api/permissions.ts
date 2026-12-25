@@ -30,6 +30,8 @@ const MUTATIONS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  */
 const OPEN_WHEN_READ_ONLY = ["/api/billing/", "/api/tenant/support-grant"];
 
+const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
 /**
  * Assistente de IA: apagar a própria conversa, parar a resposta e desligar o chat não dependem de o
  * plano estar em dia. Por método e caminho exatos, nunca pelo prefixo: mandar mensagem, configurar e
@@ -39,6 +41,10 @@ const EXACT_WHEN_READ_ONLY: ReadonlyArray<readonly [method: string, path: RegExp
   ["DELETE", /^\/api\/ai\/threads\/[^/]+$/],
   ["POST", /^\/api\/ai\/threads\/[^/]+\/stop$/],
   ["POST", /^\/api\/ai\/settings\/disable$/],
+  // Agentes: a organização inadimplente não usa agente, mas arquiva, exclui e desliga o que é dela.
+  ["POST", /^\/api\/agents\/settings\/disable$/],
+  ["POST", new RegExp(`^/api/agents/${ID}/archive$`, "i")],
+  ["DELETE", new RegExp(`^/api/agents/${ID}$`, "i")],
 ];
 
 const openWhenReadOnly = (method: string, path: string) =>

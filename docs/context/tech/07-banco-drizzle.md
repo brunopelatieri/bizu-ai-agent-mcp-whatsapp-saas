@@ -244,6 +244,11 @@ Assistente de chat (migration `0042_assistente_chat`), detalhe em `tech/34-assis
 - `ai_notice_acceptance`: única por escopo, organização, pessoa e versão (`NULLS NOT DISTINCT`), `scopedPolicy()`.
 - As três com `FORCE` e `GRANT` no fim do SQL. Regras em `tech/33-ia-modelos.md`.
 
+## Tabelas de agentes (migration `0043_agentes_cadastro`)
+
+`agent`, `agent_version` (imutável por trigger; `scopedPolicy()`), `agent_tenant_setting` e `agent_usage_month`
+(`tenantPolicy()`), com `FORCE` e `GRANT` no fim do SQL. Detalhe em `tech/35-agentes.md`.
+
 ## Tabelas da fase 10
 
 - `consent_log` (sem tenant, sem RLS): aceite e recusa por `subject_type`/`subject_id`, `kind`, `version`, hash de IP.

@@ -68,6 +68,11 @@ export type PlanLimits = {
   channels_whatsapp_qr?: number | null;
   /** Mensagens de IA por mês. **Ausente ou `null` = zero** (`src/lib/ai/usage-store.ts`). */
   ai_messages_month?: number | null;
+  /** Dos agentes: ausente vale zero, como o de IA. */
+  agents?: number | null;
+  agent_runs_month?: number | null;
+  agent_triggers?: number | null;
+  agent_replies_month?: number | null;
 };
 
 export const plan = pgTable(
