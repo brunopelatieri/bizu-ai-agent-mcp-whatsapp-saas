@@ -27,21 +27,21 @@ export type Found<K> = { kind: K; start: number; end: number };
 
 /** Prefixos conhecidos de chave de API. Lista fechada: provedor novo entra aqui, com teste. */
 const API_KEYS = [
-  String.raw`sk-[A-Za-z0-9_-]{16,200}`, // OpenAI, Anthropic (sk-ant-), OpenRouter (sk-or-)
-  String.raw`(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,200}`, // Stripe
-  String.raw`whsec_[A-Za-z0-9+/=]{16,200}`, // segredo de webhook
-  String.raw`xai-[A-Za-z0-9]{20,200}`,
-  String.raw`AIza[0-9A-Za-z_-]{35}`, // Google
-  String.raw`AKIA[0-9A-Z]{16}`, // AWS
-  String.raw`gh[pousr]_[A-Za-z0-9]{30,200}`,
-  String.raw`github_pat_[A-Za-z0-9_]{40,200}`,
-  String.raw`glpat-[A-Za-z0-9_-]{20,100}`,
-  String.raw`xox[abprs]-[A-Za-z0-9-]{10,200}`, // Slack
+  "sk-[A-Za-z0-9_-]{16,200}", // OpenAI, Anthropic (sk-ant-), OpenRouter (sk-or-)
+  "(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,200}", // Stripe
+  "whsec_[A-Za-z0-9+/=]{16,200}", // segredo de webhook
+  "xai-[A-Za-z0-9]{20,200}",
+  "AIza[0-9A-Za-z_-]{35}", // Google
+  "AKIA[0-9A-Z]{16}", // AWS
+  "gh[pousr]_[A-Za-z0-9]{30,200}",
+  "github_pat_[A-Za-z0-9_]{40,200}",
+  "glpat-[A-Za-z0-9_-]{20,100}",
+  "xox[abprs]-[A-Za-z0-9-]{10,200}", // Slack
   String.raw`SG\.[A-Za-z0-9_-]{20,100}\.[A-Za-z0-9_-]{20,100}`, // SendGrid
-  String.raw`re_(?=[A-Za-z0-9_]{0,40}[0-9])[A-Za-z0-9_]{24,100}`, // Resend
-  String.raw`EAA[A-Za-z0-9]{40,400}`, // Meta
-  String.raw`npm_[A-Za-z0-9]{36}`,
-  String.raw`AGE-SECRET-KEY-1[0-9A-Z]{40,80}`,
+  "re_(?=[A-Za-z0-9_]{0,40}[0-9])[A-Za-z0-9_]{24,100}", // Resend
+  "EAA[A-Za-z0-9]{40,400}", // Meta
+  "npm_[A-Za-z0-9]{36}",
+  "AGE-SECRET-KEY-1[0-9A-Z]{40,80}",
 ].join("|");
 
 const CREDENTIALS: readonly { kind: CredentialKind; pattern: RegExp }[] = [
