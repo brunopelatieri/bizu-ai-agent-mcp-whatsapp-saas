@@ -19,7 +19,7 @@ o menu "IA" some.
 | `keys.ts` | **Único** que lê chave de provedor. Devolve `AiKey`, opaca em log e JSON |
 | `catalog.ts` | Leitura (cache de 30 s) e escrita de `ai_model`, com auditoria |
 | `resolve.ts` | Que modelo e que chave rodam; o reserva |
-| `run.ts` | `streamModel` e `generateModel`: **único** caminho até um provedor |
+| `run.ts` | `streamModel`, `generateModel` e `embedModel`: **único** caminho até um provedor |
 | `errors.ts` | Códigos estáveis e `releasesMessage` |
 | `usage.ts`, `usage-store.ts` | Custo em milionésimos de dólar (`bigint`); **único** escritor de `ai_usage` e `ai_usage_month` |
 | `budget.ts` | Teto do dia, fatia da organização, teto do turno |
@@ -38,6 +38,23 @@ chama o AI SDK, só `keys.ts` cita as variáveis de chave.
 
 `streamModel` devolve `{ usageId, model, stream, done }`. `done` resolve em todo desfecho, depois de fechar
 a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
+
+## Vetores
+
+`embedModel({ purpose: "embedding", modelRef, values, kind, tenantId, userId })` devolve `{ vectors, tokens,
+costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`tech/34-conhecimento.md`).
+
+- O modelo é uma linha de `ai_model` com `kind = embedding` e `dimensions` (o banco exige os dois juntos; sem
+  padrão, reserva, portal nem tokens de saída). A base aceita só 1.536 (`KNOWLEDGE_DIMENSIONS`, `constants.ts`).
+- `resolveEmbedding` não tem substituto: outro modelo geraria vetores que não se comparam.
+- Só provedor com `createEmbeddingModel`: `openrouter`, `openai` e `google`. No OpenRouter o tamanho vai por
+  `extraBody.dimensions` (o pacote ignora a opção da chamada); no Google, `taskType` diz se é documento ou pergunta.
+- Lotes de 64 textos, dois ao mesmo tempo, sem repetição automática. Vetor zero, não finito ou de outro tamanho
+  derruba a chamada (`AI_ERROR`).
+- Uma linha de `ai_usage` por chamada (`purpose = embedding`). Com a chave da plataforma valem o teto do dia e a
+  fatia da organização, relidos entre lotes; **não** há vaga de mensagem. Sem número do provedor, os tokens são
+  estimados pelo tamanho, nunca `NaN`.
+- Nunca chame dentro de uma transação.
 
 ## Regras de escolha
 
