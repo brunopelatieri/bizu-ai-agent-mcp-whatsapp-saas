@@ -32,6 +32,7 @@ export function assistantConnectedTemplate(input: AssistantConnectedInput) {
       "Você pode ver e revogar as suas conexões quando quiser.",
     ],
     action: { label: "Minhas conexões", url: assertAbsoluteUrl(input.url) },
-    footnote: "Não foi você? Revogue a conexão e troque a sua senha.",
+    // A lista mostra só a organização aberta: o aviso diz qual abrir.
+    footnote: `Não foi você? Troque a sua senha, que encerra todas as conexões, ou abra a organização ${input.organizationName} e revogue esta.`,
   });
 }
