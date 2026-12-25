@@ -28,8 +28,11 @@ export function ModelPicker({
     onError: (error) => toast.error(error.message),
   });
 
-  if (!config.defaultModel) return <span />;
-  if (!thread || !config.modelChoiceEnabled) return <span>{config.defaultModel.label}</span>;
+  if (!thread || !config.modelChoiceEnabled || config.models.length === 0) {
+    return <span>{config.defaultModel?.label}</span>;
+  }
+  // Modelo desligado ou de chave recusada: aparece assim para dar para trocar, inclusive pelo padrão.
+  const missing = thread.modelId !== null && !config.models.some(({ id }) => id === thread.modelId);
 
   return (
     <label className="flex min-w-0 items-center gap-1">
@@ -40,7 +43,12 @@ export function ModelPicker({
         onChange={(event) => change.mutate({ id: thread.id, modelId: event.target.value || null })}
         className="min-h-7 min-w-0 max-w-full rounded-md border border-input bg-background px-1.5"
       >
-        <option value="">{labels.modelDefault(config.defaultModel.label)}</option>
+        <option value="">{labels.modelDefault(config.defaultModel?.label ?? null)}</option>
+        {missing ? (
+          <option value={thread.modelId ?? ""} disabled>
+            {labels.modelMissing}
+          </option>
+        ) : null}
         {config.models.map((model) => (
           <option key={model.id} value={model.id}>
             {model.label}

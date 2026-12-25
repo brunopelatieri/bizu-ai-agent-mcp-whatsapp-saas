@@ -1,4 +1,7 @@
 import {
+  ATTACHMENT_IMAGE_TOKENS,
+  ATTACHMENT_PDF_PAGE_TOKENS,
+  ATTACHMENT_PDF_PAGES_MAX,
   HISTORY_CONTEXT_SHARE,
   HISTORY_MAX_MESSAGES,
   HISTORY_MAX_TOKENS,
@@ -6,6 +9,7 @@ import {
 import type { AiMessageRole, AiMessageStatus } from "@/lib/ai/constants";
 import { type HistoryMessage, storableParts } from "@/lib/ai/ui-stream";
 import { byteLength, tokensFromBytes } from "@/lib/ai/usage";
+import { type AiFilePart, attachmentCapability, isFilePart } from "@/lib/schemas/ai-chat";
 
 /** Das mensagens gravadas para as do modelo. Fonte única: `ai_message`, nunca o corpo do pedido (C13). */
 
@@ -40,14 +44,38 @@ function settled(part: Part): Part {
 const withoutOldResult = (part: Part): Part =>
   isTool(part) && part.state === "output-available" ? { ...part, output: OMITTED } : part;
 
+export const attachmentTokens = ({ mediaType, pages }: AiFilePart) =>
+  mediaType === "application/pdf"
+    ? ATTACHMENT_PDF_PAGE_TOKENS * (pages ?? ATTACHMENT_PDF_PAGES_MAX)
+    : ATTACHMENT_IMAGE_TOKENS;
+
+/** O lugar do anexo que não vai de novo: o modelo sabe que existiu, e o que era. */
+export const omittedAttachment = ({ filename, mediaType }: AiFilePart) => ({
+  type: "text",
+  text: `[anexo não reenviado: ${JSON.stringify(filename)} (${mediaType})]`,
+});
+
+const filesCost = (parts: unknown[]) =>
+  parts.filter(isFilePart).reduce((total, part) => total + attachmentTokens(part), 0);
+
+const costOf = (parts: unknown[]) =>
+  tokensFromBytes(byteLength(parts.filter((part) => !isFilePart(part)))) + filesCost(parts);
+
+const withoutFiles = (parts: unknown[]) =>
+  parts.map((part) => (isFilePart(part) ? omittedAttachment(part) : part));
+
 /**
  * As últimas mensagens que cabem em 40, em 60% da janela do modelo e em 48.000 tokens, cortadas de trás
  * para a frente. O histórico é reenviado a cada passo: sem o teto fixo, um modelo de janela grande
  * deixaria um turno custar várias vezes o teto do dia. O último turno entra sempre, inteiro.
+ *
+ * Os anexos ficam como referência (`loadAttachments` busca os bytes) no turno atual e no anterior, se o
+ * modelo os recebe; no resto viram marcador. Os do turno atual saem da janela do modelo antes do
+ * histórico; os do anterior só vão se couberem, para não empurrarem a conversa para fora.
  */
 export function buildHistory(
   rows: readonly StoredMessage[],
-  { contextTokens }: { contextTokens: number },
+  { contextTokens, capabilities = [] }: { contextTokens: number; capabilities?: readonly string[] },
 ): HistoryMessage[] {
   const usable = rows.filter(({ status, text }) => !(status === "error" && !text.trim()));
   const questions = usable.flatMap(({ role }, index) => (role === "user" ? [index] : []));
@@ -56,15 +84,30 @@ export function buildHistory(
   const previousQuestion = questions.at(-2) ?? 0;
   const messages = usable.map(({ role, parts }, index): HistoryMessage => {
     const kept = (storableParts(parts) as Part[]).map(settled);
-    return { role, parts: index < previousQuestion ? kept.map(withoutOldResult) : kept };
+    const files = (role === "user" ? parts.filter(isFilePart) : []).map((part) =>
+      index >= previousQuestion && capabilities.includes(attachmentCapability(part.mediaType))
+        ? part
+        : omittedAttachment(part),
+    );
+    return {
+      role,
+      parts: [...files, ...(index < previousQuestion ? kept.map(withoutOldResult) : kept)],
+    };
   });
 
-  const room = Math.min(contextTokens * HISTORY_CONTEXT_SHARE, HISTORY_MAX_TOKENS);
+  const current = filesCost(messages[lastQuestion]?.parts ?? []);
+  const room = Math.min(contextTokens * HISTORY_CONTEXT_SHARE - current, HISTORY_MAX_TOKENS);
   let start = messages.length;
   let used = 0;
 
   while (start > 0 && messages.length - start < HISTORY_MAX_MESSAGES) {
-    used += tokensFromBytes(byteLength(messages[start - 1]?.parts));
+    const index = start - 1;
+    const message = messages[index] as HistoryMessage;
+    if (index < lastQuestion && used + costOf(message.parts) > room) {
+      message.parts = withoutFiles(message.parts);
+    }
+    // O anexo da pergunta atual já saiu de `room`: aqui conta só o texto dela.
+    used += costOf(message.parts) - (index === lastQuestion ? current : 0);
     if (used > room && start <= lastQuestion) break;
     start -= 1;
   }

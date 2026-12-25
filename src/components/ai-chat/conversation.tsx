@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { RefObject } from "react";
 import { Link } from "react-router";
 import { QueryState } from "@/components/admin/query-state";
+import { acceptedTypes } from "@/components/ai-chat/attachments";
 import { Composer } from "@/components/ai-chat/composer";
 import { labels } from "@/components/ai-chat/labels";
 import { ModelPicker } from "@/components/ai-chat/model-picker";
@@ -24,18 +25,35 @@ function closedReason(config: AiChatConfig, chat: AiChatSession) {
       {text}
     </Link>
   );
-  if (!config.defaultModel) {
+  // O mesmo modelo que o servidor escolheria: o da conversa, se ainda é oferecido, ou o padrão.
+  const model =
+    config.models.find(({ id }) => id === chat.thread?.modelId) ?? config.defaultModel;
+  if (!model && config.keyRefused) {
+    return (
+      <p>
+        {labels.keyRefused}{" "}
+        {config.canManage ? link("/app/configuracoes/ia", labels.fixKey) : labels.askOwner}
+      </p>
+    );
+  }
+  if (!model) {
     return (
       <p>
         {labels.notConfigured} {config.canManage ? link("/app/configuracoes/ia", labels.configure) : null}
       </p>
     );
   }
-  if (config.usage.used >= config.usage.limit) {
+  // Com a chave da organização, a cota do plano não vale.
+  if (!model.ownKey && config.usage.used >= config.usage.limit) {
     return (
       <p>
         {labels.limitReached(config.usage.used, config.usage.limit)}{" "}
-        {config.canManage ? link("/app/assinatura", labels.changePlan) : null}
+        {config.canManage ? (
+          <>
+            {link("/app/assinatura", labels.changePlan)} {labels.or}{" "}
+            {link("/app/configuracoes/ia", labels.useOwnKey)}.
+          </>
+        ) : null}
       </p>
     );
   }
@@ -110,6 +128,7 @@ export function Conversation({
         ready={chat.ready}
         maxChars={config.maxInputChars}
         closed={closed}
+        accepted={acceptedTypes(config, chat.threadId ? chat.thread : undefined)}
         inputRef={inputRef}
         onSend={chat.send}
         onStop={chat.stop}

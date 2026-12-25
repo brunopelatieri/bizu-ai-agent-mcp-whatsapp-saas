@@ -24,6 +24,9 @@ paths:
 - Nada do provedor sai: a lista de `ui-stream.ts` é do que **passa**. Raciocínio nunca é gravado nem exibido.
 - Conteúdo de conversa nunca vai para log, auditoria ou erro; as instruções do owner também não.
 
+**Anexos**
+- `file` com `owner_type = ai_message` é reservado: `/api/files*` recusa, e só a rota do assistente o entrega, ao dono. Quem apaga conversa leva os arquivos (`lgpd/ai-data.ts`).
+
 **Termo, aviso e LGPD**
 - Mudou o sentido do termo ou do aviso (`terms.ts`): suba a versão. Ligar pede termo vigente e senha.
 - Tabela ou campo novo com dado da conversa entra em `src/lib/lgpd/ai-data.ts` (exportar, apagar, podar), que é núcleo e roda sem o módulo.

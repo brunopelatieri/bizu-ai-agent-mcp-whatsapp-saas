@@ -142,6 +142,10 @@ de verificação, token da instância e segredo do webhook) usam o mesmo anel de
 channel:<id>:<campo>` (`src/lib/channels/credentials.ts`). `rotateCredentials()` recifra também essas
 duas tabelas na mesma transação; confira `key_version` nelas com `app.bypass_tenant` ligado.
 
+O mesmo vale para as chaves de IA das organizações (`ai_provider_key`, `src/lib/ai/keys.ts`), com `aad =
+ai:<tenantId>:<provider>`: entram na mesma transação e na mesma conferência. Chave de IA que não decifra é tratada
+como recusada, sem cair para a da plataforma.
+
 A rotação cobre uma versão por vez. Perder a chave atual significa recadastrar as credenciais: guarde-a
 fora do banco e do backup do banco.
 

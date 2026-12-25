@@ -656,6 +656,8 @@ describe("personificação", () => {
       ["POST", "/api/ai/notice"],
       ["PUT", "/api/ai/settings"],
       ["POST", "/api/ai/settings/disable"],
+      ["PUT", "/api/ai/keys/openrouter"],
+      ["DELETE", "/api/ai/keys/openrouter"],
       // Agentes: o suporte lê o cadastro, mas não escreve.
       ["PUT", "/api/agents/settings"],
       ["POST", "/api/agents/settings/disable"],

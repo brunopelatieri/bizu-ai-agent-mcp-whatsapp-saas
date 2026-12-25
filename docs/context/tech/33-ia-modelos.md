@@ -1,12 +1,12 @@
 # Camada de modelo de IA
 
-- **Escopo:** provedores, catálogo de modelos, chave da plataforma, chamada ao modelo, erros, custo, cota do mês e tetos em dinheiro. Conversa, ferramentas e chave própria da organização são de outras fases.
+- **Escopo:** provedores, catálogo de modelos, chave da plataforma e da organização, chamada ao modelo, erros, custo, cota do mês e tetos em dinheiro. Conversa e telas: `tech/34-assistente-chat.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec-modelo.md`, `spec-limites.md`; versões e fatos dos pacotes em `ac0-inventario.md`
-- **Paths do código:** `src/lib/ai/`, `src/db/schema/ai.ts`, `src/api/admin-ai.ts`, `src/lib/schemas/ai.ts`, `src/lib/billing/features.ts`, `src/pages/admin/ai/`, `src/routes/admin/ai.tsx`, `drizzle/0041_camada_modelo_ia.sql`, `tests/db/ai-budget.test.ts`, `tests/db/admin-ai.test.ts`
+- **Paths do código:** `src/lib/ai/`, `src/db/schema/ai.ts`, `src/api/admin-ai.ts`, `src/lib/schemas/ai.ts`, `src/lib/billing/features.ts`, `src/pages/admin/ai/`, `src/routes/admin/ai.tsx`, `drizzle/0041_camada_modelo_ia.sql`, `drizzle/0045_chave_propria_ia.sql`, `tests/db/ai-budget.test.ts`, `tests/db/ai-keys.test.ts`, `tests/db/admin-ai.test.ts`
 
 ## Estado
 
-Fase AC1 feita, e usada pelo assistente de chat (`tech/34-assistente-chat.md`) e por `/admin/ia`. Módulo desligado por padrão (`AI_CHAT_ENABLED=false`): as rotas respondem 404 e
+Fases AC1 e AC7 (chave própria) feitas, e usadas pelo assistente de chat (`tech/34-assistente-chat.md`) e por `/admin/ia`. Módulo desligado por padrão (`AI_CHAT_ENABLED=false`): as rotas respondem 404 e
 o menu "IA" some.
 
 ## Arquivos de `src/lib/ai/`
@@ -15,7 +15,7 @@ o menu "IA" some.
 |---|---|
 | `providers/<id>/index.ts` | Um provedor: `openrouter` (recomendado), `anthropic`, `openai`, `xai`, `google` |
 | `registry.ts` | Provedores ativos (`AI_PROVIDERS`); id sem pasta derruba a subida (`src/server.ts`). Script `tsx` chama `loadAiProviders()` antes |
-| `keys.ts` | **Único** que lê chave de provedor. Devolve `AiKey`, opaca em log e JSON |
+| `keys.ts` | **Único** que lê chave de provedor e que toca `ai_provider_key`. Devolve `AiKey`, opaca em log e JSON |
 | `catalog.ts` | Leitura (cache de 30 s) e escrita de `ai_model`, com auditoria |
 | `resolve.ts` | Que modelo e que chave rodam; o reserva |
 | `run.ts` | `streamModel`, `generateModel` e `embedModel`: **único** caminho até um provedor |
@@ -38,6 +38,24 @@ chama o AI SDK, só `keys.ts` cita as variáveis de chave.
 
 `streamModel` devolve `{ usageId, model, stream, done }`. `done` resolve em todo desfecho, depois de fechar
 a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
+
+## Chave própria da organização
+
+Tabela `ai_provider_key`: uma por organização e provedor. Rotas e tela em `tech/34-assistente-chat.md`.
+
+- **Cifra:** a de `src/lib/crypto/secrets.ts`, com `aad = ai:<tenantId>:<provider>`. Copiada para outra linha, não decifra.
+- **Salvar:** `validateKey` antes. Recusada é 422 `AI_KEY_REFUSED`; sem conseguir testar (403, 429, 5xx, rede) é 502
+  `AI_KEY_UNCHECKED`. Nos dois casos nada é gravado, e a chave anterior fica como estava.
+- **Estado:** `active` ou `invalid`. A que **não decifra** é lida como `invalid`, nunca como ausente: ausente cairia na
+  chave da plataforma. O banco não muda, então corrigir a variável de cifra a devolve.
+- **Recusa em uso:** o módulo suspeita, `validateKey` confirma e `run.ts` chama `markKeyInvalid`, em turno e em vetores.
+  Só marca a linha lida (`updated_at` com precisão de milissegundo, a do `Date`): turno antigo não derruba a chave recém-trocada. 403 nunca marca.
+- **Dinheiro:** não gasta a cota do mês nem os tetos em dólar, e modelo sem preço roda. A linha de `ai_usage` sai com
+  `key_origin = tenant`; o custo dela é informativo.
+- **Vetores:** seguem a mesma ordem de chave, inclusive na ingestão da base de conhecimento.
+- Quem lista usa `listTenantKeys` (situação e quatro últimos caracteres). Auditoria: `ai.key_saved`, `ai.key_removed` e
+  `ai.key_invalidated`, só com o provedor.
+- Rotação da cifra: `tech/26-seguranca.md`. Exclusão da organização: `src/lib/lgpd/ai-data.ts`.
 
 ## Vetores
 

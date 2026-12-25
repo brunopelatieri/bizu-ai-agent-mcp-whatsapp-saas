@@ -2,13 +2,13 @@
 
 - **Escopo:** conversa da equipe com a IA em `/app`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
-- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
 
 ## Estado
 
-Fase AC2 feita: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
+Fases AC2, AC7 (chave própria) e AC9 (anexos) feitas: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
 organização, e as instruções dizem isso a ele. Faltam ferramentas (AC3), confirmação de escrita (AC4), chat do
-`/admin` (AC5), chave própria (AC7), portal (AC8) e anexos (AC9).
+`/admin` (AC5) e portal (AC8).
 
 ## O que precisa estar ligado para conversar
 
@@ -16,17 +16,19 @@ Tudo falha fechado, nesta ordem: `AI_CHAT_ENABLED` (404) → sessão e organiza�
 personificação → feature `ai_chat` no plano, chat ligado pelo owner e **termo na versão vigente** (`AI_DISABLED`) → aviso
 aceito pela pessoa naquela organização (`AI_NOTICE_REQUIRED`) → mensagens por minuto (`AI_RATE_LIMITED`) → modelo e chave
 → teto do dia → conversa livre → vaga do mês. A vaga é a última: nenhuma recusa anterior a gasta.
+Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 
 ## Arquivos de `src/lib/ai-chat/`
 
 | Arquivo | Faz |
 |---|---|
-| `routes/app.ts`, `routes/settings.ts` | `/api/ai/*` da equipe e da gestão |
+| `routes/app.ts`, `routes/settings.ts`, `routes/keys.ts` | `/api/ai/*` da equipe, da gestão e da chave própria |
 | `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação |
 | `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
 | `authority.ts` | Relê sessão, vínculo, permissão, plano e interruptor enquanto o turno roda |
 | `history.ts`, `instructions.ts` | O que vai ao modelo |
+| `attachments.ts`, `attachment-store.ts`, `pdf.ts` | Envio, conferência e leitura dos anexos; a tabela `file`; contagem de páginas em worker |
 | `settings-store.ts`, `terms.ts` | Configuração da organização, termo do owner e aviso da pessoa |
 | `composer.ts` | Ponto de registro do módulo dos agentes (`registerTurnComposer`) |
 
@@ -35,7 +37,7 @@ metadados do provedor não chegam ao navegador nem ao banco.
 
 ## O turno
 
-1. `POST /api/ai/chat` leva só `threadId` (gerado no navegador), `kind` e o texto. Histórico, instruções e modelo saem do servidor.
+1. `POST /api/ai/chat` leva só `threadId` (gerado no navegador), `kind`, o texto e o `fileId` de cada anexo. Histórico, instruções e modelo saem do servidor.
 2. `acquireTurn` trava a pessoa e o vínculo, cria ou toma a conversa e conta os turnos dela em **todas** as organizações.
 3. Vaga do mês, depois a pergunta e a resposta vazia (`streaming`) gravadas **antes** de falar com o provedor.
 4. A resposta é gravada a cada passo e no fim. Toda gravação exige `active_turn_id` igual ao do turno.
@@ -57,18 +59,47 @@ As instruções (`instructions.ts`) dizem, no turno sem ferramentas, que a proib
 organização e das pessoas: sem isso, a regra fixa "use só dados das ferramentas" fazia o modelo recusar até escrever um texto.
 Tempo de resposta medido e roteiro manual: `docs/guides/assistente-ia.md`.
 
+## Anexos
+
+PNG, JPEG, WebP e PDF, até 4 por mensagem, tipo conferido pela assinatura do conteúdo; limites de `MAX_UPLOAD_MB` e
+`storage_mb`. São linhas de `file` com `owner_type = 'ai_message'` (sem tabela nem migration): `owner_id` é o id da
+**conversa** enquanto o arquivo espera e o da **mensagem** depois do envio. Dono, organização e quem enviou saem do
+servidor; o arquivo só é achado com `created_by` da própria pessoa.
+
+- **Envio:** `POST …/threads/:id/attachments` (antes da conversa existir também vale), 40 a cada 10 min por pessoa.
+  Não pede `file:upload`: basta `ai_chat:use`, com o aviso já aceito.
+- **Turno:** `resolveAttachments` confere antes de tomar a conversa: id de outro dono é 404; modelo sem `image` ou
+  `pdf` é `AI_ATTACHMENT_UNSUPPORTED` (409); PDF é recontado, e a soma das páginas não passa de
+  `ATTACHMENT_PDF_PAGES_MAX` (**20**, `limits.ts`; `AI_ATTACHMENT_PAGES`, 400). Nada disso gasta vaga.
+- **Ao modelo:** os bytes, como `data:`; o provedor não busca nada no Bizu. O custo entra por `attachments.tokens`
+  (5.000 por imagem, 4.600 por página), e o reserva sem a capacidade é pulado (`tech/33-ia-modelos.md`).
+- **Histórico:** o arquivo vai de novo só na pergunta atual e na anterior, a modelo capaz e se couber na fatia do
+  contexto; senão vira `[anexo não reenviado: "nome" (tipo)]`.
+- **Páginas:** é o total que o PDF **declara** (`/Count`), e o leitor acredita nele: um arquivo adulterado passa do
+  teto. O uso real vem do provedor, e o teto do dia segue. Contar as folhas exige outro leitor de PDF (decisão pendente).
+- **Contagem:** em worker, um arquivo por vez, 5 s; no máximo 16 na fila e 4 por pessoa (429 `AI_RATE_LIMITED`).
+- **Saída:** com a conversa apagada, na exclusão e na poda da LGPD. Anexo sem mensagem sai depois de 24 h
+  (`maintenance.prune`), mesmo com a retenção em 0. A exportação leva nome, tipo e tamanho, não os bytes.
+
 ## Rotas
 
 | Rota | Permissão |
 |---|---|
 | `GET /api/ai/config`, `POST notice`, `GET threads`, `GET`, `PATCH` e `DELETE threads/:id`, `POST threads/:id/stop`, `POST chat` | `ai_chat:use` |
+| `POST threads/:id/attachments`, `GET threads/:id/attachments/:fileId` | `ai_chat:use` |
 | `GET` e `PUT settings`, `POST settings/disable`, `GET usage` | `ai_chat:manage` (reservada ao owner) |
+| `GET keys`, `PUT` e `DELETE keys/:provider` | `ai_chat:manage` |
 
 - Em `read_only`: ler, apagar conversa, parar e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
 - Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
 - `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
 - `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.
-- Só é oferecido, e aceito, modelo que pode responder: ligado, com preço e de provedor com chave (`selectableModels`).
+- Só é oferecido, e aceito, modelo de conversa que pode responder **naquela organização** (`selectableModels(tenantId)`): ligado e, com a
+  chave própria ativa, mesmo sem preço (`ownKey: true`); com a da plataforma, com preço. Chave própria recusada tira os modelos do provedor.
+- `keyRefused` em `config` e `settings`: o modelo padrão depende de uma chave própria recusada. A tela diz isso, e não "ainda não configurada".
+- `PUT` e `DELETE keys/:provider` pedem `confirmIdentity`, fora da personificação, 5 por minuto por organização e por pessoa (a falha também conta).
+  Provedor fora de `AI_PROVIDERS` é 404. `PUT` exige a feature no plano; `DELETE`, não. As duas ficam fechadas em `read_only`.
+  Nenhuma resposta traz a chave: só os quatro últimos caracteres, a situação e as datas.
 - O corpo de `/chat` não aceita modelo: a pessoa o troca depois da primeira mensagem (`PATCH threads/:id`).
 
 ## LGPD
@@ -80,6 +111,7 @@ anonimizada, não apagada, então o `cascade` não dispara: cada exclusão chama
 
 - `src/components/ai-chat/` é carregada sob demanda e é a única pasta que importa `@ai-sdk/react`; `src/components/ai/markdown.tsx` é o
   único que importa `react-markdown`. Os textos legais vêm pela API: a tela não importa de `src/lib/ai-chat/`.
+- A caixa de texto fecha pela cota só quando o modelo que responderia usa a chave da plataforma (`closedReason`, `conversation.tsx`).
 - Markdown da IA: sem HTML, sem imagem (vira texto alternativo e endereço); só link interno é clicável, o externo vira texto com o endereço e "copiar".
 - O stream vive no `store.ts` e sobrevive à navegação; trocar de organização ou sair o zera.
 

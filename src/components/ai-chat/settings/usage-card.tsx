@@ -28,6 +28,7 @@ export function UsageCard() {
           {usage ? (
             <div className="space-y-3">
               <p className="font-medium">{text.usageTotal(usage.used, usage.limit)}</p>
+              <p className="text-muted-foreground">{text.usageHint}</p>
               {usage.byPerson.length === 0 ? (
                 <p className="text-muted-foreground">{text.noUsage}</p>
               ) : (

@@ -3,6 +3,7 @@ import { invitation, member, organization, session, user } from "@/db/schema";
 import { logError } from "@/api/log";
 import { getDb } from "@/db";
 import { type Tx, withTenant } from "@/db/rls";
+import { removeStoredObjects } from "@/lib/files";
 import { eraseAiData } from "@/lib/lgpd/ai-data";
 import { auditInTransaction } from "@/lib/audit";
 import {
@@ -280,6 +281,7 @@ export async function removeMember(
   actor: TeamActor,
 ) {
   let removedUserId: string | null = null;
+  let aiFileKeys: string[] = [];
 
   const customerRemoval = await withTenant(tenantId, async (tx) => {
     const members = await lockMembers(tx, tenantId);
@@ -296,7 +298,7 @@ export async function removeMember(
     // As conversas dele voltam à fila (caixa de entrada, RF-25).
     await releaseAssignments(tx, target.userId, tenantId);
     // As conversas dele com o assistente **nesta** organização: privadas, ninguém mais as leria.
-    await eraseAiData(tx, { userId: target.userId, tenantId });
+    aiFileKeys = await eraseAiData(tx, { userId: target.userId, tenantId });
     await revokeConnectionsInTransaction(
       tx,
       { userId: target.userId, tenantId },
@@ -328,6 +330,8 @@ export async function removeMember(
 
     return removedCustomer;
   });
+
+  await removeStoredObjects(aiFileKeys);
 
   if (customerRemoval) {
     await afterCustomerDeleted(customerRemoval).catch((error: unknown) =>

@@ -137,6 +137,7 @@ const usageDeps: RunDeps = {
   saveUsageProgress: async () => {},
   closeUsage: async () => {},
   resolveFallback: async () => null,
+  markKeyInvalid: async () => {},
 };
 
 function run(module: AiProviderModule) {

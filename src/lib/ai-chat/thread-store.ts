@@ -1,6 +1,7 @@
 import { and, desc, eq, exists, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { aiMessage, aiThread } from "@/db/schema";
+import { claimAttachments } from "@/lib/ai-chat/attachment-store";
 import type { AiMessageRow, AiThreadRow } from "@/db/schema/ai";
 import { THREAD_NOT_FOUND } from "@/lib/ai-chat/errors";
 import {
@@ -14,8 +15,15 @@ import type { AiMessageStatus } from "@/lib/ai/constants";
 import { textOf } from "@/lib/ai/ui-stream";
 import { escapeLike } from "@/lib/admin/tenants";
 import { getEnv } from "@/lib/env";
+import { removeStoredObjects } from "@/lib/files";
 import { afterCursor, cursorTime, decodeCursor, encodeCursor } from "@/lib/inbox/cursor";
-import type { AiThreadItem, AiThreadsQuery, UpdateAiThread } from "@/lib/schemas/ai-chat";
+import { deleteAiFiles, filesOfThreads } from "@/lib/lgpd/ai-data";
+import type {
+  AiFilePart,
+  AiThreadItem,
+  AiThreadsQuery,
+  UpdateAiThread,
+} from "@/lib/schemas/ai-chat";
 import { notFound } from "@/lib/tenant/errors";
 
 /**
@@ -143,17 +151,54 @@ export async function updateThread(owner: ThreadOwner, id: string, changes: Upda
   return toItem(row);
 }
 
-/** Apaga a conversa e, por `cascade`, as mensagens. Devolve o turno que estava em curso, para parar. */
-export async function deleteThread(owner: ThreadOwner, id: string) {
-  const [row] = await withTenant(owner.tenantId, (tx) =>
-    tx
-      .delete(aiThread)
-      .where(ownedBy(owner, id))
-      .returning({ activeTurnId: aiThread.activeTurnId }),
-  );
-  if (!row) throw notFound(THREAD_NOT_FOUND);
+const threadAndMessages = async (tx: Tx, threadId: string) => [
+  threadId,
+  ...(
+    await tx.select({ id: aiMessage.id }).from(aiMessage).where(eq(aiMessage.threadId, threadId))
+  ).map(({ id }) => id),
+];
 
-  return row.activeTurnId;
+/**
+ * Os donos que um anexo desta conversa pode ter: ela mesma (enviado, ainda sem mensagem) e as mensagens
+ * dela. Conversa de outra pessoa é 404; a que ainda não nasceu tem só ela mesma.
+ */
+export async function attachmentOwners(owner: ThreadOwner, threadId: string): Promise<string[]> {
+  return withTenant(owner.tenantId, async (tx) => {
+    const [found] = await tx
+      .select({ scope: aiThread.scope, userId: aiThread.userId })
+      .from(aiThread)
+      .where(eq(aiThread.id, threadId));
+    if (!found) return [threadId];
+    if (found.scope !== "tenant" || found.userId !== owner.userId) {
+      throw notFound(THREAD_NOT_FOUND);
+    }
+
+    return threadAndMessages(tx, threadId);
+  });
+}
+
+/**
+ * Apaga a conversa, por `cascade` as mensagens, e os anexos dela. Devolve o turno que estava em curso,
+ * para parar.
+ */
+export async function deleteThread(owner: ThreadOwner, id: string) {
+  const { activeTurnId, storageKeys } = await withTenant(owner.tenantId, async (tx) => {
+    const [held] = await tx
+      .select({ activeTurnId: aiThread.activeTurnId })
+      .from(aiThread)
+      .where(ownedBy(owner, id))
+      .for("update");
+    if (!held) throw notFound(THREAD_NOT_FOUND);
+
+    // Antes da conversa: depois, não se sabe mais quais eram as mensagens dela.
+    const keys = await deleteAiFiles(tx, filesOfThreads(tx, ownedBy(owner, id)));
+    await tx.delete(aiThread).where(ownedBy(owner, id));
+
+    return { activeTurnId: held.activeTurnId, storageKeys: keys };
+  });
+  await removeStoredObjects(storageKeys);
+
+  return activeTurnId;
 }
 
 /** As últimas mensagens, na ordem da conversa, para `buildHistory`. */
@@ -185,7 +230,12 @@ const heldBy = (turn: TurnRef) => and(ownedBy(turn, turn.threadId), eq(aiThread.
  * Grava a pergunta e a resposta vazia. A pergunta é gravada **antes** de falar com o provedor: falhou
  * aqui, o turno não começa.
  */
-export async function addQuestion(turn: TurnRef, text: string, model: string): Promise<string> {
+export async function addQuestion(
+  turn: TurnRef,
+  text: string,
+  model: string,
+  files: AiFilePart[] = [],
+): Promise<string> {
   return withTenant(turn.tenantId, async (tx) => {
     const [thread] = await tx
       .update(aiThread)
@@ -200,14 +250,23 @@ export async function addQuestion(turn: TurnRef, text: string, model: string): P
       .where(eq(aiMessage.threadId, turn.threadId));
     const seq = last?.seq ?? 0;
     const base = { threadId: turn.threadId, tenantId: turn.tenantId };
-    const [, answer] = await tx
+    const [question, answer] = await tx
       .insert(aiMessage)
       .values([
-        { ...base, seq: seq + 1, role: "user", parts: [{ type: "text", text }], text },
+        { ...base, seq: seq + 1, role: "user", parts: [...files, { type: "text", text }], text },
         { ...base, seq: seq + 2, role: "assistant", status: "streaming", model },
       ])
       .returning({ id: aiMessage.id });
-    if (!answer) throw new Error("ai_message não foi criada");
+    if (!question || !answer) throw new Error("ai_message não foi criada");
+
+    if (files.length > 0) {
+      await claimAttachments(tx, turn, {
+        ids: files.map(({ fileId }) => fileId),
+        owners: await threadAndMessages(tx, turn.threadId),
+        threadId: turn.threadId,
+        messageId: question.id,
+      });
+    }
 
     return answer.id;
   });

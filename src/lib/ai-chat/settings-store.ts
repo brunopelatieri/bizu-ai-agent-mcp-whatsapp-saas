@@ -5,7 +5,7 @@ import type { AiTenantSettingRow } from "@/db/schema/ai";
 import { NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
 import { listCatalog } from "@/lib/ai/catalog";
 import { AiError } from "@/lib/ai/errors";
-import { platformKey } from "@/lib/ai/keys";
+import { listTenantKeys, platformKey } from "@/lib/ai/keys";
 import { findAiProvider } from "@/lib/ai/registry";
 import type { TenantModelPreferences } from "@/lib/ai/resolve";
 import { hasPrice } from "@/lib/ai/usage";
@@ -77,18 +77,26 @@ export async function modelPreferences(tenantId: string): Promise<TenantModelPre
 }
 
 /**
- * Os modelos do catálogo que rodam na equipe: ligados, de provedor registrado e com chave, e com preço.
- * São as condições de `resolveModel` com a chave da plataforma, a única até a fase AC7.
+ * Os modelos de conversa do catálogo que rodam na equipe desta organização: ligados, de provedor
+ * registrado e com chave. São as condições de `resolveModel`: com a chave própria, o preço não é
+ * exigido; recusada, o modelo sai, porque ela não cai para a da plataforma.
  */
-export async function selectableModels() {
-  return (await listCatalog()).filter((model) => {
-    const provider = model.enabled ? findAiProvider(model.provider) : null;
-    return provider !== null && platformKey(provider) !== null && hasPrice(model);
+export async function selectableModels(tenantId: string) {
+  const [catalog, keys] = await Promise.all([listCatalog(), listTenantKeys(tenantId)]);
+  const own = new Map(keys.map(({ provider, status }) => [provider, status]));
+
+  return catalog.flatMap((model) => {
+    const provider = model.enabled && model.kind === "chat" ? findAiProvider(model.provider) : null;
+    if (!provider) return [];
+
+    const status = own.get(provider.id);
+    if (status) return status === "active" ? [{ ...model, ownKey: true }] : [];
+    return platformKey(provider) !== null && hasPrice(model) ? [{ ...model, ownKey: false }] : [];
   });
 }
 
-export async function assertSelectable(modelId: string) {
-  if (!(await selectableModels()).some(({ id }) => id === modelId)) {
+export async function assertSelectable(tenantId: string, modelId: string) {
+  if (!(await selectableModels(tenantId)).some(({ id }) => id === modelId)) {
     throw new TenantRuleError(400, "AI_MODEL_UNAVAILABLE", "Este modelo não está disponível.");
   }
 }

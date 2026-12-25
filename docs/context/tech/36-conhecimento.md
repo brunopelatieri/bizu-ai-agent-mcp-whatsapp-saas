@@ -72,8 +72,9 @@ entrar na busca externa (KB2).
 ## Plano
 
 Feature `knowledge` e limites `knowledge_bases` e `knowledge_documents`: **ausente ou `null` é zero**. O seed traz
-a proposta 1/20, 3/200 e 10/1.000 (Free, Básico, Pro). Os vetores são pagos pela chave da plataforma e contam no
-`AI_DAILY_BUDGET_USD`; não gastam mensagem do plano.
+a proposta 1/20, 3/200 e 10/1.000 (Free, Básico, Pro). Os vetores usam a chave própria da organização, se houver; senão, a da
+plataforma, e aí contam no `AI_DAILY_BUDGET_USD`. Não gastam mensagem do plano. Chave própria recusada não cai para a da
+plataforma: o documento termina em falha.
 
 ## LGPD
 

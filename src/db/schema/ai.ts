@@ -24,6 +24,7 @@ import {
   aiMessageStatuses,
   aiModelKinds,
   aiOutcomes,
+  aiProviderKeyStatuses,
   aiPurposes,
   aiSurfaces,
   aiThreadScopes,
@@ -53,6 +54,9 @@ import { organization } from "./tenant";
  *   `src/lib/lgpd/ai-data.ts` exporta e apaga por dono.
  * - `ai_tenant_setting`: o que o owner decidiu. Só `src/lib/ai-chat/settings-store.ts` escreve.
  * - `ai_notice_acceptance`: o aceite do aviso, por pessoa, escopo e organização.
+ *
+ * E a chave própria (`spec-modelo.md`, "Da organização"): `ai_provider_key`, uma por organização e
+ * provedor, cifrada. Só `src/lib/ai/keys.ts` lê e escreve; a LGPD só apaga.
  */
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -386,6 +390,43 @@ export const aiNoticeAcceptance = pgTable(
   ],
 ).enableRLS();
 
+export const aiProviderKey = pgTable(
+  "ai_provider_key",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Id de um módulo de `src/lib/ai/providers/`. */
+    provider: text("provider").notNull(),
+    /** Texto de `encryptSecret`, com `aad = ai:<tenantId>:<provider>`. Nunca sai do servidor. */
+    encryptedSecret: text("encrypted_secret").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    /** Os quatro últimos caracteres, para a tela do owner. */
+    last4: text("last4").notNull(),
+    status: text("status", { enum: aiProviderKeyStatuses }).notNull().default("active"),
+    validatedAt: timestamptz("validated_at"),
+    invalidAt: timestamptz("invalid_at"),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /**
+     * Em milissegundos, a precisão do `Date`: quem invalida a chave compara este valor com o que o
+     * turno leu, e um microssegundo a mais no banco faria a comparação nunca casar.
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true, precision: 3 })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("ai_provider_key_tenant_provider_idx").on(table.tenantId, table.provider),
+    check("ai_provider_key_status_known", sql`${table.status} in (${oneOf(aiProviderKeyStatuses)})`),
+    check("ai_provider_key_last4_length", sql`char_length(${table.last4}) <= 4`),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+export type AiProviderKeyRow = typeof aiProviderKey.$inferSelect;
 export type AiModelRow = typeof aiModel.$inferSelect;
 export type AiUsageRow = typeof aiUsage.$inferSelect;
 export type AiThreadRow = typeof aiThread.$inferSelect;

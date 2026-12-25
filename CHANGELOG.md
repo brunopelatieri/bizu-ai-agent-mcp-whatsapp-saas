@@ -69,6 +69,22 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     ganharem a feature `mcp`. Projeto com planos próprios inclui a feature e o limite `mcp_connections` pelo `/admin`. Projeto que
     usa plugin próprio do Better Auth confere o schema dele contra a `1.7.32`. Detalhe em `docs/context/tech/31-mcp.md`.
 
+- **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
+  - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
+    no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.
+  - O anexo é privado como a conversa: sai só por rota própria, e `/api/files*` passa a recusar `owner_type = ai_message`.
+    Sai junto na exclusão, na poda e na retenção. Projeto derivado que já usava esse `owner_type` precisa renomeá-lo.
+  - **Migração:** nenhuma. O arquivo conta no limite `storage_mb` do plano.
+
+- **Chave própria da organização para a IA (fase AC7 de `docs/specs/assistant-chat/`)**.
+  - Em `/app/configuracoes/ia`, o owner cadastra, troca e remove a chave de cada provedor, com senha e 2FA. A chave é testada antes de
+    salvar, fica cifrada e presa à organização, e a tela só mostra os quatro últimos caracteres.
+  - Com ela, as mensagens não gastam a cota do plano nem o teto diário da plataforma. Recusada pelo provedor, ela para as conversas
+    com aviso: nunca cai para a chave da plataforma, nem no modelo reserva. Vale também para os vetores da base de conhecimento.
+  - `rotateCredentials()` recifra as chaves, e a exclusão da organização as apaga.
+  - Correção: modelo de vetores não é mais oferecido como modelo de conversa.
+  - **Migração:** `npm run db:migrate` (migration `0045`).
+
 - **Cadastro de agentes (fase AG1 de `docs/specs/agentes/`)**, módulo opcional e desligado (`AGENTS_ENABLED`).
   - Telas em `/app/agentes` (lista, editor com salvamento automático, versões) e `/app/configuracoes/agentes`
     (termo, teto da organização e uso). Nenhum agente roda ainda, e não há ferramentas até o núcleo do MCP.

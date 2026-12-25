@@ -142,6 +142,10 @@ export type AuditAction =
   // assistente de chat (AC2): nomes dos campos mudados, estados e a versão do termo; nunca o texto.
   | "ai.setting_updated"
   | "ai.terms_accepted"
+  // Chave própria da organização: `metadata` só com o provedor, nunca a chave nem parte dela.
+  | "ai.key_saved"
+  | "ai.key_removed"
+  | "ai.key_invalidated"
   // caixa-de-entrada (C2): só ids e enums em `metadata`, nunca texto, nome ou telefone.
   | "inbox.conversation_claimed"
   | "inbox.conversation_assigned"

@@ -62,8 +62,11 @@ const routes = [
   ["PUT", "/api/ai/settings"],
   ["POST", "/api/ai/settings/disable"],
   ["GET", "/api/ai/usage"],
+  ["GET", "/api/ai/keys"],
+  ["PUT", "/api/ai/keys/fake"],
+  ["DELETE", "/api/ai/keys/fake"],
 ] as const;
-const forChat = routes.filter(([, path]) => !/settings|usage/.test(path));
+const forChat = routes.filter(([, path]) => !/settings|usage|keys/.test(path));
 
 const request = (method: string, path: string, cookie?: string) =>
   call(method, path, { cookie, body: method === "GET" || method === "DELETE" ? undefined : {} });
