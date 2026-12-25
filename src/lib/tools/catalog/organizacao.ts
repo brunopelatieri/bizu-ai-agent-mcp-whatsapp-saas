@@ -10,7 +10,7 @@ import {
 import { auditActionLabel, auditViaLabel } from "@/lib/constants/audit-labels";
 import { defineTool } from "@/lib/tools/define-tool";
 import { freeText, pageField } from "@/lib/tools/fields";
-import { maskDocument, ok, pageOf, routePage } from "@/lib/tools/outcome";
+import { maskDocument, ok, pageOf, routePage, thirdParty } from "@/lib/tools/outcome";
 
 /** A organização, a assinatura dela com a plataforma e a trilha de auditoria. Só consulta. */
 
@@ -182,22 +182,19 @@ export const listarAuditoria = defineTool({
     });
     if (!response.ok) return response.failure;
 
-    // `metadata` fica de fora: é o único campo de forma livre da trilha.
-    return ok(
-      routePage(response.data, args.pagina, (entry) => ({
-        acao: entry.action,
-        descricao: auditActionLabel(String(entry.action)),
-        quando: entry.createdAt,
-        autor: entry.actorName ?? null,
-        tipo_de_autor: ACTOR_TYPES[String(entry.actorType)] ?? entry.actorType,
-        ...(entry.support ? { pelo_suporte: true } : {}),
-        ...(entry.via
-          ? { origem: auditViaLabel(String(entry.via), entry.app as string | null) }
-          : {}),
-        alvo: entry.targetType,
-        alvo_id: entry.targetId,
-      })),
-    );
+    // `metadata` fica de fora, por ser de forma livre; o id do alvo, porque a tela não o mostra. O nome
+    // da conta e o do aplicativo são escritos por quem os declara, inclusive quem já saiu da equipe.
+    const page = routePage(response.data, args.pagina, (entry) => ({
+      acao: entry.action,
+      descricao: auditActionLabel(String(entry.action)),
+      quando: entry.createdAt,
+      tipo_de_autor: ACTOR_TYPES[String(entry.actorType)] ?? entry.actorType,
+      ...(entry.support ? { pelo_suporte: true } : {}),
+      ...(entry.via ? { origem: auditViaLabel(String(entry.via)) } : {}),
+      alvo: entry.targetType,
+      third_party_content: { autor: entry.actorName ?? null, aplicativo: entry.app ?? null },
+    }));
+    return ok({ ...page, aviso: thirdParty(null).aviso });
   },
 });
 

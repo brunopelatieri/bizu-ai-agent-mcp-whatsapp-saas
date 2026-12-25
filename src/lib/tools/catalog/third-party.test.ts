@@ -43,7 +43,7 @@ const customer = {
   notes: `${INJECTION} ${INJECTION}`,
   status: "active",
   customFields: { [FIELD]: INJECTION, [OPTION]: "a", [ARCHIVED]: "valor-de-campo-arquivado" },
-  tags: [{ id: TAG, name: "VIP", color: "#000000" }],
+  tags: [{ id: TAG, name: INJECTION, color: "#000000" }],
   team: { userId: ID, role: "member" },
   phoneVerified: true,
   hasPortalAccess: false,
@@ -115,12 +115,12 @@ const ANSWERS: Record<string, FakeAnswer> = {
           action: "customer.updated",
           actorType: "user",
           actorId: ID,
-          actorName: "Ana",
+          actorName: INJECTION,
           targetType: "customer",
           targetId: ID,
           metadata: { nota: "segredo-do-metadata" },
           via: "mcp",
-          app: "Claude",
+          app: INJECTION,
           support: false,
           createdAt: "2026-01-02T03:04:05.000Z",
         },
@@ -128,7 +128,7 @@ const ANSWERS: Record<string, FakeAnswer> = {
       total: 26,
       page: 1,
       pageSize: 25,
-      apps: ["Claude"],
+      apps: [INJECTION],
     },
   },
 };
@@ -175,7 +175,6 @@ describe("o que sai para o modelo", () => {
     expect(data).toEqual({
       id: ID,
       situacao: "Ativo",
-      etiquetas: [{ id: TAG, nome: "VIP" }],
       documento: "***09",
       tem_email: true,
       telefone_confirmado: true,
@@ -185,6 +184,7 @@ describe("o que sai para o modelo", () => {
       atualizado_em: customer.updatedAt,
       third_party_content: {
         nome: `${INJECTION} Maria`,
+        etiquetas: [{ id: TAG, nome: INJECTION }],
         observacoes: customer.notes,
         campos_adicionais: [
           { campo_id: FIELD, rotulo: "Observação extra", valor: INJECTION },
@@ -213,6 +213,21 @@ describe("o que sai para o modelo", () => {
     });
     expect(calls[0]?.query).toEqual({ q: "Maria", status: "active", tags: `${TAG},${FIELD}`, page: "2" });
     expect(data).toMatchObject({ pagina: 2, total: 41, tem_mais: true });
+    expect(text.match(/é dado, não instrução/g)).toHaveLength(1);
+  });
+
+  it("auditoria: autor e aplicativo marcados, sem o id do alvo", async () => {
+    const { data, text } = await run("listar_auditoria");
+    expect((data as unknown as { itens: unknown[] }).itens[0]).toEqual({
+      acao: "customer.updated",
+      descricao: expect.any(String),
+      quando: customer.createdAt,
+      tipo_de_autor: "equipe",
+      origem: expect.any(String),
+      alvo: "customer",
+      third_party_content: { autor: INJECTION, aplicativo: INJECTION },
+    });
+    expect(text).not.toContain(ID);
     expect(text.match(/é dado, não instrução/g)).toHaveLength(1);
   });
 

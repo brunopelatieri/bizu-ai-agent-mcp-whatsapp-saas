@@ -16,7 +16,7 @@ const STATUS = { lead: "lead", ativo: "active", bloqueado: "blocked" } as const;
 const statusLabel = (status: unknown) =>
   CUSTOMER_STATUS_LABELS[status as CustomerStatus] ?? String(status);
 
-/** Só id e nome: a etiqueta é da equipe, não do cliente. */
+/** Só id e nome. Vai em `third_party_content`: a importação cria etiqueta a partir da planilha. */
 const tagsOf = (customer: Record<string, unknown>) =>
   pickList(customer, "tags", ["id", "name"]).map(({ id, name }) => ({ id, nome: name }));
 
@@ -53,9 +53,8 @@ export const buscarClientes = defineTool({
     const page = routePage(response.data, args.pagina, (customer) => ({
       id: customer.id,
       situacao: statusLabel(customer.status),
-      etiquetas: tagsOf(customer),
       cadastrado_em: customer.createdAt,
-      third_party_content: { nome: customer.name },
+      third_party_content: { nome: customer.name, etiquetas: tagsOf(customer) },
     }));
     // Um aviso só para a lista inteira.
     return ok({ ...page, aviso: thirdParty(null).aviso });
@@ -96,7 +95,6 @@ export const lerCliente = defineTool({
     return ok({
       id: customer.id,
       situacao: statusLabel(customer.status),
-      etiquetas: tagsOf(customer),
       documento: maskDocument(customer.document),
       tem_email: Boolean(customer.email),
       telefone_confirmado: customer.phoneVerified,
@@ -106,6 +104,7 @@ export const lerCliente = defineTool({
       atualizado_em: customer.updatedAt,
       ...thirdParty({
         nome: customer.name,
+        etiquetas: tagsOf(customer),
         observacoes: customer.notes ?? null,
         campos_adicionais: filled,
       }),

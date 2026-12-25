@@ -84,12 +84,15 @@ conexão, relidos a cada pedido.
 
 | Ferramenta | Rota | Permissão | Devolve |
 |---|---|---|---|
-| `buscar_clientes` | `GET /api/customers` | `customer:read` | 20 por página: id, situação, etiquetas, data e o nome (terceiro) |
-| `ler_cliente` | `GET /api/customers/:id` e `GET /api/custom-fields` | `customer:read` | situação, etiquetas, documento mascarado, sinais (tem e-mail, telefone confirmado, portal, equipe) e, como texto de terceiros, nome, observações e campos adicionais |
+| `buscar_clientes` | `GET /api/customers` | `customer:read` | 20 por página: id, situação, data e, como texto de terceiros, nome e etiquetas |
+| `ler_cliente` | `GET /api/customers/:id` e `GET /api/custom-fields` | `customer:read` | situação, documento mascarado, sinais (tem e-mail, telefone confirmado, portal, equipe) e, como texto de terceiros, nome, etiquetas, observações e campos adicionais |
 
 - **Nunca saem** telefone, e-mail, documento inteiro, troca de número em andamento nem a contagem de conversas.
 - Só os campos adicionais **ativos**, como a ficha na tela: valor de campo arquivado fica de fora.
-- A busca é a da tela: casa também com telefone, e-mail e documento, embora nenhum deles volte.
+- A busca é a da tela: casa também com telefone, e-mail e documento, embora nenhum deles volte. Por isso dá para
+  deduzir um deles por tentativa de trechos: a máscara reduz o que sai sozinho, não o que se pergunta.
+- O nome de etiqueta vai como texto de terceiros porque a importação cria etiqueta a partir da planilha.
+  `listar_etiquetas` (`basico`) ainda o devolve solto.
 - Observações e campos adicionais são texto livre e vão como estão: o que a equipe escrever ali sai, inclusive um
   documento ou telefone.
 
@@ -102,7 +105,7 @@ Só consulta, sem o interruptor.
 | `ler_organizacao` | `GET /api/tenant` | – | nome, identificador, situação, acesso, exigência de 2FA |
 | `ler_assinatura` | `GET /api/billing/subscription` | `billing:read` | plano, situação, prazos; nome de cobrança e documento mascarado (sem e-mail nem endereço) |
 | `listar_faturas` | `GET /api/billing/invoices` | `billing:read` | 20 por página, das 50 da rota: valor, situação, forma e datas; nunca link, Pix ou boleto |
-| `listar_auditoria` | `GET /api/audit` | `audit:read` | 25 por página (a da rota): ação, quando, autor, origem e alvo; nunca o `metadata` |
+| `listar_auditoria` | `GET /api/audit` | `audit:read` | 25 por página (a da rota): ação, quando, origem, tipo do alvo e, como texto de terceiros, autor e aplicativo; nunca o `metadata` nem o id do alvo (a tela não o mostra) |
 
 ## `tool_call`
 
