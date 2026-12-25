@@ -181,9 +181,12 @@ describe("GET /api/admin/audit", () => {
       audit("tool.write_executed", { ...entry, target: { type: "tool", id: "de-dentro" } }),
     );
 
-    const rows = await owner`
-      select target_id, via, via_id from audit_log
-      where action = 'tool.write_executed' and tenant_id = ${world.tenant.id}`;
+    const rows = await asOwner(owner, async (tx) => [
+      ...(await tx<{ target_id: string; via: string; via_id: string }[]>`
+        select target_id, via, via_id from audit_log
+        where action = 'tool.write_executed' and tenant_id = ${world.tenant.id}
+      `),
+    ]);
     expect(new Map(rows.map((row) => [row.target_id, [row.via, row.via_id]]))).toEqual(
       new Map([
         ["de-fora", ["mcp", claudeId]],
