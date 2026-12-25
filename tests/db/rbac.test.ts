@@ -148,6 +148,9 @@ const endpoints = [
   ["PUT", "/api/ai/settings", "ai_chat:manage"],
   ["POST", "/api/ai/settings/disable", "ai_chat:manage"],
   ["GET", "/api/ai/usage", "ai_chat:manage"],
+  ["GET", "/api/ai/keys", "ai_chat:manage"],
+  ["PUT", "/api/ai/keys/openrouter", "ai_chat:manage"],
+  ["DELETE", "/api/ai/keys/openrouter", "ai_chat:manage"],
   // Agentes (`AGENTS_ENABLED`). Quem tem a permissão ainda esbarra na feature do plano e no
   // interruptor da organização (`FEATURE_NOT_IN_PLAN` e `AGENTS_DISABLED`, em `agent-limits.test.ts`).
   ["GET", "/api/agents", "agent:read"],

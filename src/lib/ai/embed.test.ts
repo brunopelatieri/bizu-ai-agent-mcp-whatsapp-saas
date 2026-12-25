@@ -54,6 +54,7 @@ function setup(
     closeUsage: vi.fn(async (_tenant, _id, close) => {
       closed.push(close);
     }),
+    markKeyInvalid: vi.fn(async () => {}),
     ...values,
   };
 
