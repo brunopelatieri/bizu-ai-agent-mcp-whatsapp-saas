@@ -76,7 +76,7 @@ export function ModelsTab() {
             Preços em dólares por milhão de tokens. Sem preço de entrada e de saída, o modelo não roda com
             a chave da plataforma.
           </p>
-          <Button onClick={() => setEditing("new")}>Cadastrar modelo</Button>
+          <Button disabled={!providers.data} onClick={() => setEditing("new")}>Cadastrar modelo</Button>
         </div>
 
         {editing ? (

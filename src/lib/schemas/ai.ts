@@ -99,6 +99,8 @@ export type AdminAiUsage = {
   byTenantDay: Array<
     UsageTotalsView & { day: string; tenantId: string | null; tenantName: string | null }
   >;
+  /** Há mais linhas em `byTenantDay` do que as devolvidas: faltam os dias mais antigos. */
+  truncated: boolean;
   byModel: Array<
     UsageTotalsView & {
       provider: string;

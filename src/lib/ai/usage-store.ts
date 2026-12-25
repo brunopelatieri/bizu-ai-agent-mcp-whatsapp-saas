@@ -249,10 +249,14 @@ export async function readPlatformSpend(now = new Date()): Promise<PlatformSpend
   return { total, byTenant };
 }
 
-const REPORT_ROWS = 200;
+/** Linhas de organização por dia. Passou disso, `truncated` avisa: a tela não pode parecer completa. */
+export const REPORT_ROWS = 200;
 
 /** O relatório de `/admin/ia`: contagens e custo, sem nenhum dado de pessoa nem de conversa. */
-export async function readUsageReport(days: number, now = new Date()) {
+export async function readUsageReport(
+  days: number,
+  { now = new Date(), maxRows = REPORT_ROWS }: { now?: Date; maxRows?: number } = {},
+) {
   const since = new Date(utcDayStart(now).getTime() - (days - 1) * 86_400_000);
   const recent = gte(aiUsage.createdAt, instant(since));
   const day = sql<string>`to_char(${aiUsage.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
@@ -263,17 +267,16 @@ export async function readUsageReport(days: number, now = new Date()) {
     tenantCost: sql<string>`coalesce(sum(${aiUsage.costMicroUsd}) filter (where ${aiUsage.keyOrigin} = 'tenant'), 0)::text`,
   };
 
-  return withPlatformScope("relatório de uso de IA", async (tx: Tx) => ({
-    since,
-    byTenantDay: await tx
+  return withPlatformScope("relatório de uso de IA", async (tx: Tx) => {
+    const byTenantDay = await tx
       .select({ day, tenantId: aiUsage.tenantId, tenantName: organization.name, ...totals })
       .from(aiUsage)
       .leftJoin(organization, eq(organization.id, aiUsage.tenantId))
       .where(recent)
       .groupBy(day, aiUsage.tenantId, organization.name)
       .orderBy(desc(day), desc(sql`count(*)`))
-      .limit(REPORT_ROWS),
-    byModel: await tx
+      .limit(maxRows + 1);
+    const byModel = await tx
       .select({
         provider: aiUsage.provider,
         modelId: aiUsage.modelId,
@@ -285,6 +288,13 @@ export async function readUsageReport(days: number, now = new Date()) {
       .where(recent)
       .groupBy(aiUsage.provider, aiUsage.modelId)
       .orderBy(desc(sql`count(*)`))
-      .limit(20),
-  }));
+      .limit(20);
+
+    return {
+      since,
+      byTenantDay: byTenantDay.slice(0, maxRows),
+      truncated: byTenantDay.length > maxRows,
+      byModel,
+    };
+  });
 }

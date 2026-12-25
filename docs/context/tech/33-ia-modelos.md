@@ -15,7 +15,7 @@ o menu "IA" some.
 | Arquivo | Faz |
 |---|---|
 | `providers/<id>/index.ts` | Um provedor: `openrouter` (recomendado), `anthropic`, `openai`, `xai`, `google` |
-| `registry.ts` | Provedores ativos (`AI_PROVIDERS`). Script `tsx` chama `loadAiProviders()` antes |
+| `registry.ts` | Provedores ativos (`AI_PROVIDERS`); id sem pasta derruba a subida (`src/server.ts`). Script `tsx` chama `loadAiProviders()` antes |
 | `keys.ts` | **Único** que lê chave de provedor. Devolve `AiKey`, opaca em log e JSON |
 | `catalog.ts` | Leitura (cache de 30 s) e escrita de `ai_model`, com auditoria |
 | `resolve.ts` | Que modelo e que chave rodam; o reserva |
@@ -86,7 +86,7 @@ ainda não é aplicado em rota nenhuma.
 |---|---|
 | `GET providers` (id, nome da variável, se há chave) e `GET models` | `platform_owner` |
 | `POST models`, `PATCH` e `DELETE models/:id` | `platform_owner`, com `identity` (senha e código do 2FA), fora da personificação, 5 por minuto |
-| `GET usage?days=7\|30\|90` | plataforma, inclusive suporte |
+| `GET usage?days=7\|30\|90` (`truncated`: passou de 200 linhas por organização e dia) | plataforma, inclusive suporte |
 
 Regras do catálogo: um padrão só, sempre ligado; provedor não muda na edição; reserva não fecha ciclo; saída máxima
 cabe na janela; PDF não vale na xAI. Auditoria `ai.model_created`, `ai.model_updated` e `ai.model_deleted`, sem o id do modelo.

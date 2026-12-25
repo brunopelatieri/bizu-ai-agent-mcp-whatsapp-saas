@@ -281,6 +281,7 @@ describe("/api/admin/ai", () => {
       days: 30,
       today: { spentUsd: expect.any(Number), budgetUsd: 5, tenantShareUsd: 1.25 },
       byTenantDay: expect.any(Array),
+      truncated: expect.any(Boolean),
       byModel: expect.any(Array),
     });
     expect((await send(support, "GET", "/usage?days=31")).status).toBe(400);

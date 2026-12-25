@@ -6,6 +6,7 @@ import { api } from "@/api/app";
 import { logError } from "@/api/log";
 import { requestLogger } from "@/api/request-logger";
 import { SCHEMA_BEHIND_MESSAGE, schemaIsBehind } from "@/db/schema-status";
+import { getAiProviders, loadAiProviders } from "@/lib/ai/registry";
 import { cspNonceRouterContext } from "@/lib/csp-nonce";
 import { EnvError, getEnv } from "@/lib/env";
 import { getLogger } from "@/lib/logger";
@@ -26,6 +27,9 @@ try {
   getEnv();
   // `PAYMENT_PROVIDERS` com id sem módulo também é configuração errada, não erro na 1ª venda.
   getProviders();
+  // O mesmo com `AI_PROVIDERS`: senão o servidor sobe e toda chamada de IA responde 500.
+  await loadAiProviders();
+  getAiProviders();
   // Idem para o armazenamento: módulo ausente é erro de configuração, não de primeiro upload.
   getStorage();
 } catch (error) {

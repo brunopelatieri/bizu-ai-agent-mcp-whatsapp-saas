@@ -27,6 +27,7 @@ import {
   periodOf,
   pruneUsage,
   readPlatformSpend,
+  readUsageReport,
   releaseMessage,
   saveUsageProgress,
 } from "@/lib/ai/usage-store";
@@ -363,6 +364,23 @@ describe("teto do dia", () => {
     );
 
     expect((await readPlatformSpend()).total).toBe(before);
+  });
+});
+
+describe("relatório de uso", () => {
+  it("avisa quando corta as linhas mais antigas", async () => {
+    await spend(tenantA, 100n);
+    await spend(tenantB, 100n);
+
+    const cut = await readUsageReport(7, { maxRows: 1 });
+    expect(cut.byTenantDay).toHaveLength(1);
+    expect(cut.truncated).toBe(true);
+
+    const whole = await readUsageReport(7, { maxRows: 10_000 });
+    expect(whole.truncated).toBe(false);
+    expect(whole.byTenantDay.map((row) => row.tenantId)).toEqual(
+      expect.arrayContaining([tenantA, tenantB]),
+    );
   });
 });
 

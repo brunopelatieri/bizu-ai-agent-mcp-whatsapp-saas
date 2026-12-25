@@ -162,6 +162,7 @@ adminAiRoutes.get(
         tenantName: row.tenantName,
         ...totals(row),
       })),
+      truncated: report.truncated,
       byModel: report.byModel.map((row) => ({
         provider: row.provider,
         modelId: row.modelId,

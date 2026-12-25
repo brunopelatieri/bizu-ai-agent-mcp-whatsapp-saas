@@ -55,7 +55,7 @@ export function ModelForm({
 }) {
   const { register, handleSubmit, formState } = useForm<FormInput, unknown, AiModelFields>({
     resolver: zodResolver(aiModelFieldsSchema),
-    defaultValues: model ? fieldsOf(model) : { ...NEW_MODEL, provider: providers[0]?.id ?? "" },
+    defaultValues: model ? fieldsOf(model) : NEW_MODEL,
   });
 
   const field = (
@@ -105,7 +105,9 @@ export function ModelForm({
                 <Input id={id} value={model.provider} readOnly />
               ) : (
                 <select id={id} className={SELECT_CLASS} {...register("provider")}>
-                  {providers.length === 0 ? <option value="">Nenhum provedor ativo</option> : null}
+                  <option value="">
+                    {providers.length === 0 ? "Nenhum provedor ativo" : "Escolha"}
+                  </option>
                   {providers.map(({ id: value, label }) => (
                     <option key={value} value={value}>
                       {label}

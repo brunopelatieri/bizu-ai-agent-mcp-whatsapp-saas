@@ -90,7 +90,13 @@ function Report({ usage }: { usage: AdminAiUsage }) {
         <CardHeader>
           <CardTitle>Por organização e dia</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          {usage.truncated ? (
+            <p className="text-sm text-muted-foreground">
+              Só as {formatCount(usage.byTenantDay.length)} linhas mais recentes aparecem: faltam os dias mais
+              antigos do período. Escolha um período menor. O quadro por modelo soma o período inteiro.
+            </p>
+          ) : null}
           <UsageTable
             heads={["Dia", "Organização"]}
             rows={usage.byTenantDay.map((row) => ({
