@@ -55,6 +55,10 @@ const intervalItems = priceIntervals.map((value) => ({
 const EMPTY_LIMIT: Partial<Record<LimitMetric, string>> = {
   organizations: "1",
   ai_messages_month: "0",
+  agents: "0",
+  agent_runs_month: "0",
+  agent_triggers: "0",
+  agent_replies_month: "0",
   knowledge_bases: "0",
   knowledge_documents: "0",
 };

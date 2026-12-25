@@ -139,6 +139,9 @@ export type AuditAction =
   | "ai.model_created"
   | "ai.model_updated"
   | "ai.model_deleted"
+  // assistente de chat (AC2): nomes dos campos mudados, estados e a versão do termo; nunca o texto.
+  | "ai.setting_updated"
+  | "ai.terms_accepted"
   // caixa-de-entrada (C2): só ids e enums em `metadata`, nunca texto, nome ou telefone.
   | "inbox.conversation_claimed"
   | "inbox.conversation_assigned"
@@ -156,6 +159,14 @@ export type AuditAction =
   | "platform.impersonation_started"
   | "platform.impersonation_stopped"
   | "platform.impersonation_blocked_action"
+  // Agentes (`docs/specs/agentes/spec-agente.md`): só ids e enums em `metadata`. Salvar rascunho
+  // não é auditado.
+  | "agent.created"
+  | "agent.published"
+  | "agent.archived"
+  | "agent.restored"
+  | "agent.deleted"
+  | "agent.setting_updated"
   // Base de conhecimento. `metadata` só com contagens: nunca título nem conteúdo.
   | "knowledge.base_created"
   | "knowledge.base_updated"

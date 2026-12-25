@@ -114,7 +114,7 @@ export async function createUser(
       password: PASSWORD,
       phone: "11987654321",
       acceptTerms: true,
-      termsVersion: "2026-11",
+      termsVersion: "2026-12",
     },
   });
   expect(signUp.status).toBe(200);

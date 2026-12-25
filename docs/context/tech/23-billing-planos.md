@@ -16,7 +16,7 @@
 
 `plan.limits`: `{ members, customers, storage_mb, custom_roles, organizations, channels_whatsapp_cloud, channels_whatsapp_qr, ai_messages_month, knowledge_bases, knowledge_documents }`. Chave ausente ou
 `null` = ilimitado; `0` não deixa criar nada. Exceções: `organizations` (vazio vale 1) e `ai_messages_month` (vazio vale **0**);
-idem `knowledge_bases` e `knowledge_documents`, que valem com a feature `knowledge` (`tech/34-conhecimento.md`).
+idem `knowledge_bases` e `knowledge_documents`, que valem com a feature `knowledge` (`tech/36-conhecimento.md`).
 
 ## Configurações da plataforma
 
@@ -54,7 +54,7 @@ features. Falha em `startTrial` vai para `logError` e não derruba o onboarding.
 | Estado | Quando |
 |---|---|
 | `locked` | `status <> active` ou `access_mode = locked` (suspenso): `requireTenant` responde 403 `TENANT_SUSPENDED` a tudo |
-| `read_only` | `access_mode = read_only`: lê normal; mutações respondem 403 `TENANT_READ_ONLY`, exceto `/api/billing/*` |
+| `read_only` | `access_mode = read_only`: lê normal; mutações respondem 403 `TENANT_READ_ONLY`, exceto `/api/billing/*` e, no assistente de IA, apagar conversa, parar e desligar (caminhos exatos) |
 | `trialing` | assinatura `trialing` |
 | `past_due` | pagamento falhou, ainda na carência: acesso total, com aviso (`graceUntil` em `/api/me`) |
 | `active` | o resto |
@@ -81,6 +81,8 @@ O banner de `/app` (`BillingBanner`) só informa; quem barra é a API.
   agora e falha fechada: sem assinatura, vencida, cancelada, não paga, pausada ou organização suspensa = sem feature.
   A primeira é `ai_chat`. `tenant_feature_override` não existe.
 - `ai_messages_month` não passa por `checkLimit`: a vaga é reivindicada no banco (`tech/33-ia-modelos.md`).
+- Agentes: features `agents`, `agent_automation`, `agent_auto_reply`; métricas `agents`, `agent_runs_month`, `agent_replies_month` e
+  `knowledge_mb`, ausentes = zero, conferidas em `src/lib/agents/`, fora de `checkLimit` (`tech/35-agentes.md`).
 - `organizations` é da **pessoa**, não do tenant (`organizations.ts`): conta as organizações não
   excluídas em que ela é owner e vale o maior limite entre elas. Só assinatura em dia (`active`
   ou `past_due`, tenant ativo) libera o limite do plano; trial, vencida, cancelada, suspensa ou

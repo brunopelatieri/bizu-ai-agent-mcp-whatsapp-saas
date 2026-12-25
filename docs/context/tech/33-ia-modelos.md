@@ -6,8 +6,7 @@
 
 ## Estado
 
-Fase AC1 feita: a camada existe e é usada só por testes e por `/admin/ia`. **Nenhuma rota conversa com
-um modelo ainda** (AC2). Módulo desligado por padrão (`AI_CHAT_ENABLED=false`): as rotas respondem 404 e
+Fase AC1 feita, e usada pelo assistente de chat (`tech/34-assistente-chat.md`) e por `/admin/ia`. Módulo desligado por padrão (`AI_CHAT_ENABLED=false`): as rotas respondem 404 e
 o menu "IA" some.
 
 ## Arquivos de `src/lib/ai/`
@@ -23,6 +22,7 @@ o menu "IA" some.
 | `errors.ts` | Códigos estáveis e `releasesMessage` |
 | `usage.ts`, `usage-store.ts` | Custo em milionésimos de dólar (`bigint`); **único** escritor de `ai_usage` e `ai_usage_month` |
 | `budget.ts` | Teto do dia, fatia da organização, teto do turno |
+| `ui-stream.ts` | Do stream do modelo ao protocolo de UI do AI SDK, só com o que pode sair; e as mensagens gravadas de volta ao modelo |
 | `testing.ts` | Provedor de mentira para testes, sem rede |
 
 `architecture.test.ts` prova as fronteiras: só `providers/` importa pacote `@ai-sdk/<provedor>`, só `run.ts`
@@ -42,7 +42,7 @@ a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
 ## Vetores
 
 `embedModel({ purpose: "embedding", modelRef, values, kind, tenantId, userId })` devolve `{ vectors, tokens,
-costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`tech/34-conhecimento.md`).
+costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`tech/36-conhecimento.md`).
 
 - O modelo é uma linha de `ai_model` com `kind = embedding` e `dimensions` (o banco exige os dois juntos; sem
   padrão, reserva, portal nem tokens de saída). A base aceita só 1.536 (`KNOWLEDGE_DIMENSIONS`, `constants.ts`).
@@ -93,10 +93,13 @@ costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`
 - Nenhuma ferramenta executada pelo provedor (busca, código, leitura de URL).
 - A camada gratuita do Google usa os dados para treinar: só para teste.
 
-**Para a AC2 e a AC3 lembrarem:** as partes do `stream` trazem `providerMetadata`, raciocínio e o erro cru de
-ferramenta (`tool-error`). Tire ou traduza antes de mandar ao navegador. O limite por minuto (`AI_RATE_PER_MIN`)
-ainda não é aplicado em rota nenhuma. `kind: "continue"` não gasta a cota do plano: quem o decide é o servidor, pela
-conversa gravada, nunca o corpo do pedido.
+As partes do `stream` trazem `providerMetadata`, raciocínio e o erro cru do provedor: `uiStreamResponse` (`ui-stream.ts`) os
+tira antes do navegador e do banco. `AI_RATE_PER_MIN` é aplicado na rota do chat. `kind: "continue"` não gasta a cota do
+plano: quem o decide é o servidor, pela conversa gravada, nunca o corpo do pedido. **Para a AC3:** o erro cru de ferramenta
+(`tool-error`) precisa de texto próprio.
+
+`usage-store.ts` também conta mensagens por pessoa (`monthlyMessagesByPerson`) e atende a LGPD (`forgetUsageActor`,
+`deleteTenantUsage`), na transação de `src/lib/lgpd/ai-data.ts`.
 
 ## `/api/admin/ai/*` e `/admin/ia`
 
@@ -109,7 +112,7 @@ conversa gravada, nunca o corpo do pedido.
 Regras do catálogo: um padrão só, sempre ligado; provedor não muda na edição; reserva não fecha ciclo; saída máxima
 cabe na janela; PDF não vale na xAI. Auditoria `ai.model_created`, `ai.model_updated` e `ai.model_deleted`, sem o id do modelo.
 
-`/api/me` devolve `usage.ai_messages_month`, `limits.ai_messages_month` (sempre presente) e, com o módulo ligado, `ai: { admin }`.
+`/api/me` devolve `usage.ai_messages_month`, `limits.ai_messages_month` (sempre presente) e, com o módulo ligado, `ai: { admin, chat? }`.
 
 ## Ligar em um servidor
 

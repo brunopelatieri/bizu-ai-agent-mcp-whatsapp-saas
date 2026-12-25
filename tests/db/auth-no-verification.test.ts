@@ -32,7 +32,7 @@ function signUp(email: string, password = PASSWORD) {
       password,
       phone: "11987654321",
       acceptTerms: true,
-      termsVersion: "2026-11",
+      termsVersion: "2026-12",
     },
   });
 }

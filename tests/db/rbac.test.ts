@@ -135,6 +135,42 @@ const endpoints = [
   // Fila de verificação de telefone: liberar à mão é reservado ao owner.
   ["GET", "/api/phone-verifications", "phone:confirm"],
   ["POST", `/api/phone-verifications/${anyId}/confirm`, "phone:confirm"],
+  // Assistente de IA: a conversa é da pessoa (`ai-chat-isolation.test.ts`); a gestão é do owner.
+  ["GET", "/api/ai/config", "ai_chat:use"],
+  ["POST", "/api/ai/notice", "ai_chat:use"],
+  ["GET", "/api/ai/threads", "ai_chat:use"],
+  ["GET", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["PATCH", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["DELETE", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["POST", `/api/ai/threads/${anyId}/stop`, "ai_chat:use"],
+  ["POST", "/api/ai/chat", "ai_chat:use"],
+  ["GET", "/api/ai/settings", "ai_chat:manage"],
+  ["PUT", "/api/ai/settings", "ai_chat:manage"],
+  ["POST", "/api/ai/settings/disable", "ai_chat:manage"],
+  ["GET", "/api/ai/usage", "ai_chat:manage"],
+  // Agentes (`AGENTS_ENABLED`). Quem tem a permissão ainda esbarra na feature do plano e no
+  // interruptor da organização (`FEATURE_NOT_IN_PLAN` e `AGENTS_DISABLED`, em `agent-limits.test.ts`).
+  ["GET", "/api/agents", "agent:read"],
+  ["GET", "/api/agents/options", "agent:manage"],
+  ["POST", "/api/agents", "agent:manage"],
+  ["GET", `/api/agents/${anyId}`, "agent:read"],
+  ["PATCH", `/api/agents/${anyId}`, "agent:manage"],
+  ["PUT", `/api/agents/${anyId}/draft`, "agent:manage"],
+  ["GET", `/api/agents/${anyId}/publish/preview`, "agent:manage"],
+  ["POST", `/api/agents/${anyId}/publish`, "agent:manage"],
+  ["GET", `/api/agents/${anyId}/versions`, "agent:read"],
+  ["GET", `/api/agents/${anyId}/versions/${anyId}`, "agent:read"],
+  ["POST", `/api/agents/${anyId}/versions/${anyId}/restore`, "agent:manage"],
+  ["POST", `/api/agents/${anyId}/duplicate`, "agent:manage"],
+  ["POST", `/api/agents/${anyId}/archive`, "agent:manage"],
+  ["POST", `/api/agents/${anyId}/restore`, "agent:manage"],
+  ["DELETE", `/api/agents/${anyId}`, "agent:manage"],
+  ["GET", `/api/agents/${anyId}/reach`, "agent:read"],
+  ["GET", "/api/agents/usage", "agent:manage"],
+  ["GET", "/api/agents/settings", "agent:read"],
+  // Só o proprietário (`requireOwner`): usa uma permissão reservada a ele como régua.
+  ["PUT", "/api/agents/settings", "organization:delete"],
+  ["POST", "/api/agents/settings/disable", "organization:delete"],
 ] as const;
 
 const catalog = { ...staticRoleCatalog, [CUSTOM_ROLE]: CUSTOM_PERMISSIONS };

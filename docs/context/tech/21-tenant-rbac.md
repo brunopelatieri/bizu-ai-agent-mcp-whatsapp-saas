@@ -67,6 +67,11 @@ do plugin em `tests/db/rbac.test.ts`.
 personalizado) valem para os números de WhatsApp (`docs/specs/whatsapp-canais/spec.md`); as rotas
 `/api/channels/*` entram com a etapa B1 e a matriz `tests/db/rbac.test.ts` as cobre então.
 
+`ai_chat:use` (todo papel estático) vale para conversar com o assistente de IA, e `ai_chat:manage`, **reservada** ao owner,
+para ligá-lo e ver o uso (`tech/34-assistente-chat.md`). Nenhuma das duas deixa ler a conversa de outra pessoa.
+`agent:read` e `agent:run` (owner, admin e membro), `agent:manage` e `agent:arm` (owner e admin) valem para os
+agentes (`docs/specs/agentes/spec-agente.md`, `tech/35-agentes.md`).
+
 `phone:confirm` (liberar à mão o telefone de membros e clientes, `tech/28`) é **reservada**: só o
 owner tem, e não entra em papel personalizado. Protege `GET /api/phone-verifications` e
 `POST /api/phone-verifications/:id/confirm`. O que o owner libera vale **só na organização**
@@ -91,7 +96,7 @@ membro só a quem tem `member:delete`, para o diálogo de remoção avisar (`tec
 quem é da equipe: o que a remoção apaga").
 
 `knowledge:read` (owner, admin e membro) e `knowledge:manage` (owner e admin; atribuível a papel
-personalizado) são da base de conhecimento (`tech/34-conhecimento.md`).
+personalizado) são da base de conhecimento (`tech/36-conhecimento.md`).
 
 `inbox:read`, `inbox:reply`, `inbox:assign` e `inbox:supervise` são da caixa de entrada
 (`docs/specs/caixa-de-entrada/spec.md`, `tech/30-caixa-de-entrada.md`): owner e admin têm as quatro,

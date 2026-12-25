@@ -2,6 +2,10 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { plan, planPrice } from "@/db/schema";
 import {
+  AGENT_AUTO_REPLY_FEATURE,
+  AGENT_AUTOMATION_FEATURE,
+  agentLimitMetrics,
+  AGENTS_FEATURE,
   AI_CHAT_FEATURE,
   KNOWLEDGE_FEATURE,
   MANUAL_PROVIDER,
@@ -52,17 +56,25 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
   // O mesmo com a IA. Plano sem a feature também não anuncia mensagens.
   const aiEnabled = getEnv().AI_CHAT_ENABLED;
   const showsAi = (features: string[]) => aiEnabled && features.includes(AI_CHAT_FEATURE);
+  const agentsEnabled = getEnv().AGENTS_ENABLED;
+  const agentMetrics = new Set<string>(agentLimitMetrics);
+  const agentFeatures = new Set([
+    AGENTS_FEATURE,
+    AGENT_AUTOMATION_FEATURE,
+    AGENT_AUTO_REPLY_FEATURE,
+  ]);
   const knowledgeEnabled = getEnv().KNOWLEDGE_ENABLED;
-  const moduleMetric: Record<string, boolean> = {
-    ai_messages_month: aiEnabled,
-    knowledge_bases: knowledgeEnabled,
-    knowledge_documents: knowledgeEnabled,
-  };
+  const knowledgeMetrics = new Set(["knowledge_bases", "knowledge_documents"]);
   const visible = (metric: string, value: number, features: string[]) => {
-    if (!(metric in moduleMetric)) return !hiddenMetrics.has(metric);
-    const feature = metric === "ai_messages_month" ? showsAi(features) : features.includes(KNOWLEDGE_FEATURE);
+    if (metric === "ai_messages_month") return value > 0 && showsAi(features);
+    if (agentMetrics.has(metric)) {
+      return value > 0 && agentsEnabled && features.includes(AGENTS_FEATURE);
+    }
+    if (knowledgeMetrics.has(metric)) {
+      return value > 0 && knowledgeEnabled && features.includes(KNOWLEDGE_FEATURE);
+    }
 
-    return Boolean(moduleMetric[metric]) && value > 0 && feature;
+    return !hiddenMetrics.has(metric);
   };
 
   return plans.map((row) => {
@@ -96,6 +108,7 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
       features: row.features.filter(
         (feature) =>
           (feature !== AI_CHAT_FEATURE || aiEnabled) &&
+          (!agentFeatures.has(feature) || agentsEnabled) &&
           (feature !== KNOWLEDGE_FEATURE || knowledgeEnabled),
       ),
       prices: row.isFree ? {} : cheapest,

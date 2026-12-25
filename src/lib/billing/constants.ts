@@ -99,6 +99,21 @@ export const INTERVAL_LABELS: Record<PriceInterval, string> = {
 
 /** Features que o núcleo conhece (`plan.features`); a lista do plano é livre. */
 export const AI_CHAT_FEATURE = "ai_chat";
+export const AGENTS_FEATURE = "agents";
+export const AGENT_AUTOMATION_FEATURE = "agent_automation";
+export const AGENT_AUTO_REPLY_FEATURE = "agent_auto_reply";
+
+/**
+ * Limites dos agentes. **Ausente vale zero** (A35), como os de IA: quem lê é
+ * `src/lib/agents/usage-store.ts`, não `checkLimit`.
+ */
+export const agentLimitMetrics = [
+  "agents",
+  "agent_runs_month",
+  "agent_triggers",
+  "agent_replies_month",
+] as const;
+export type AgentLimitMetric = (typeof agentLimitMetrics)[number];
 export const KNOWLEDGE_FEATURE = "knowledge";
 
 /** Limites que um plano pode fixar (`plan.limits`). */
@@ -114,6 +129,7 @@ export const limitMetrics = [
   // Mensagens do assistente de IA por mês (`src/lib/ai/usage-store.ts`). **Ausente vale zero**, não
   // ilimitado, e a vaga é reivindicada no banco: não passa por `checkLimit`.
   "ai_messages_month",
+  ...agentLimitMetrics,
   // Base de conhecimento (`src/lib/knowledge/limits.ts`). **Ausente vale zero**, como o de cima.
   "knowledge_bases",
   "knowledge_documents",
@@ -129,6 +145,10 @@ export const LIMIT_LABELS: Record<LimitMetric, string> = {
   channels_whatsapp_cloud: "números oficiais de WhatsApp",
   channels_whatsapp_qr: "números de WhatsApp por QR Code",
   ai_messages_month: "mensagens de IA por mês",
+  agents: "agentes",
+  agent_runs_month: "execuções de agentes por mês",
+  agent_triggers: "gatilhos de agentes armados",
+  agent_replies_month: "respostas automáticas por mês",
   knowledge_bases: "bases de conhecimento",
   knowledge_documents: "documentos na base de conhecimento",
 };

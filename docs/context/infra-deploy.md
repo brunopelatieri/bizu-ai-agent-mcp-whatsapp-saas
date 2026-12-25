@@ -50,7 +50,7 @@ Não há demo pública deste repositório; o README diz "em breve".
   Drizzle Kit e seed (`bizu_owner`). Os papéis vêm de `docker/postgres/init.sql`.
 - `docker-compose.yml` sobe Postgres e Mailpit de desenvolvimento; o perfil `backup` (`docker/backup/`)
   e o MinIO comentado são opcionais. Produção é só `docker/compose.prod.yml`.
-- A migration `0042` exige a extensão `vector`, com a base de conhecimento ligada ou não. Quem a cria é o
+- A migration `0044` exige a extensão `vector`, com a base de conhecimento ligada ou não. Quem a cria é o
   superusuário (`init.sql`, no `template1` e no `bizu`); em volume que já existe, à mão (`atualizar-template.md`).
 - `POSTGRES_IMAGE` troca a imagem do serviço `postgres` (por exemplo, uma publicada em registro); o padrão
   `bizu-saas-postgres:16-pgvector` é construído localmente. Os dois `compose` usam `shm_size: 256mb`.

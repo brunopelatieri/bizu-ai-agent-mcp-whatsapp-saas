@@ -3,20 +3,25 @@ import { getDb } from "@/db";
 import { nestedSection } from "@/db/nested-section";
 import { channel, customer, invitation, member, organizationRole } from "@/db/schema";
 import type { PlanLimits } from "@/db/schema/billing";
-import { LIMIT_LABELS, type LimitMetric as PlanLimitMetric } from "@/lib/billing/constants";
+import {
+  type AgentLimitMetric,
+  LIMIT_LABELS,
+  type LimitMetric as PlanLimitMetric,
+} from "@/lib/billing/constants";
 import { type Tx, withTenant } from "@/db/rls";
 import { TenantRuleError } from "@/lib/tenant/errors";
 import { storageUsedBytes } from "@/lib/files";
 import { loadTenantPlan } from "@/lib/billing/subscription";
 
 /**
- * As métricas que esta régua confere, em que ausente é ilimitado. As de IA ficam de fora de
- * propósito: nelas ausente vale **zero** (`src/lib/ai/usage-store.ts`, `src/lib/knowledge/limits.ts`).
+ * As métricas que esta régua confere, em que ausente é ilimitado. `ai_messages_month`, as dos
+ * agentes e as da base de conhecimento ficam de fora de propósito: nelas ausente vale **zero**
+ * (`src/lib/ai/usage-store.ts`, `src/lib/agents/usage-store.ts` e `src/lib/knowledge/limits.ts`).
  * O tipo impede passá-las a `checkLimit` por engano.
  */
 export type LimitMetric = Exclude<
   PlanLimitMetric,
-  "ai_messages_month" | "knowledge_bases" | "knowledge_documents"
+  "ai_messages_month" | AgentLimitMetric | "knowledge_bases" | "knowledge_documents"
 >;
 
 export type LimitCheck = {

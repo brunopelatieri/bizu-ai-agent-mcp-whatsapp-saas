@@ -1,0 +1,41 @@
+import { ASSISTANT_NAME } from "@/components/ai-chat/labels";
+
+/** Textos de `/app/configuracoes/ia`. */
+export const settingsLabels = {
+  statusTitle: ASSISTANT_NAME,
+  on: "Ligado para a equipe.",
+  off: "Desligado.",
+  enable: "Ligar",
+  disable: "Desligar",
+  enabled: "Assistente ligado.",
+  disabled: "Assistente desligado.",
+  enableHint: "Leia o termo e confirme sua identidade para ligar.",
+  accept: "Li e aceito o termo.",
+  password: "Sua senha",
+  totp: "Código do aplicativo autenticador",
+  cancel: "Cancelar",
+  acceptedAt: (version: string, date: string) => `Termo ${version} aceito em ${date}.`,
+  notInPlan: "Seu plano não inclui o assistente.",
+  changePlan: "Ver planos",
+  notConfigured: "Ainda não há modelo de IA configurado. Fale com quem administra a plataforma.",
+  readOnly: "A organização está em somente leitura: só é possível desligar.",
+  limit: (limit: number) => `Limite do plano: ${limit} mensagens por mês.`,
+
+  modelTitle: "Modelo e instruções",
+  defaultModel: "Modelo padrão",
+  platformDefault: "Padrão da plataforma",
+  modelChoice: "Deixar cada pessoa escolher o modelo da conversa",
+  instructions: "Instruções da organização",
+  instructionsHint: "O assistente pode repeti-las a quem conversar com ele: não coloque senha, chave nem informação sigilosa.",
+  instructionsExample: "Exemplo: responda sempre de forma cordial e cite o nosso horário, das 9h às 18h.",
+  counter: (used: number, max: number) => `${used} de ${max}`,
+  save: "Salvar",
+  saved: "Configurações salvas.",
+
+  usageTitle: "Uso do mês",
+  usageTotal: (used: number, limit: number) => `${used} de ${limit} mensagens`,
+  person: "Pessoa",
+  messages: "Mensagens",
+  gone: "Quem saiu da equipe",
+  noUsage: "Nenhuma mensagem neste mês.",
+};

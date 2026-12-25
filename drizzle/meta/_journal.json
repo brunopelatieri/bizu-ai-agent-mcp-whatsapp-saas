@@ -299,8 +299,22 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1798180367196,
-      "tag": "0042_base_conhecimento",
+      "when": 1798171453870,
+      "tag": "0042_assistente_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798180334085,
+      "tag": "0043_agentes_cadastro",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798183498798,
+      "tag": "0044_base_conhecimento",
       "breakpoints": true
     }
   ]

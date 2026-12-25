@@ -1,10 +1,12 @@
 import { NavLink } from "react-router";
 import { useCan } from "@/components/auth/can";
+import { useAuth } from "@/providers/auth-provider";
 import { cn } from "@/lib/utils";
 
 /** Abas de `/app/configuracoes`. Suporte é do owner: a API recusa os demais. */
 export function SettingsNav() {
   const can = useCan();
+  const { agentsModule, ai } = useAuth();
 
   const items = [
     { to: "/app/configuracoes", label: "Geral", end: true, show: true },
@@ -13,12 +15,14 @@ export function SettingsNav() {
     { to: "/app/configuracoes/etiquetas", label: "Etiquetas", show: can("tag", "manage") },
     { to: "/app/configuracoes/campos", label: "Campos", show: can("custom_field", "manage") },
     { to: "/app/configuracoes/canais", label: "Canais", show: can("channel", "read") },
+    { to: "/app/configuracoes/agentes", label: "Agentes", show: agentsModule && can("agent", "read") },
     { to: "/app/configuracoes/privacidade", label: "Privacidade", show: true },
     {
       to: "/app/configuracoes/suporte",
       label: "Suporte",
       show: can("support", "grant"),
     },
+    { to: "/app/configuracoes/ia", label: "IA", show: Boolean(ai?.chat?.manage) },
   ];
 
   return (

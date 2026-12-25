@@ -19,7 +19,9 @@ import { appLink } from "@/lib/auth/links";
 import { isOwner } from "@/lib/auth/permissions";
 import { sendEmail } from "@/lib/email/send";
 import { conversationsForExport } from "@/lib/inbox/privacy";
+import { agentsForExport } from "@/lib/lgpd/agent-data";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
+import { exportAiData } from "@/lib/lgpd/ai-data";
 import { knowledgeForExport } from "@/lib/lgpd/knowledge-data";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
@@ -255,6 +257,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       memberships,
       consents: await consentsOf(tx, subject),
       audit: await auditOf(tx, userId),
+      assistant: await exportAiData(tx, { userId }),
     };
   });
 
@@ -263,6 +266,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
     { name: "organizacoes-e-papeis.json", data: json(base.memberships) },
     { name: "consentimentos.json", data: json(base.consents) },
     { name: "auditoria.json", data: json(base.audit) },
+    { name: "conversas-com-o-assistente.json", data: json(base.assistant) },
   ];
 
   // A foto de perfil, como foi guardada (bloco F).
@@ -288,6 +292,10 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       name: `clientes-${owned.tenantSlug}.json`,
       data: json(customers),
     });
+
+    // Com o módulo de agentes desligado o dado continua no banco, e sai do mesmo jeito.
+    const agents = await withTenant(owned.tenantId, (tx) => agentsForExport(tx, owned.tenantId));
+    if (agents) entries.push({ name: `agentes-${owned.tenantSlug}.json`, data: json(agents) });
     entries.push(...(await knowledgeForExport(owned)));
   }
 
@@ -322,6 +330,7 @@ async function portalFiles(portalUserId: string): Promise<ZipEntry[]> {
       records,
       consents: await consentsOf(tx, subject),
       audit: await auditOf(tx, portalUserId),
+      assistant: await exportAiData(tx, { portalUserId }),
       // As mensagens trocadas com cada organização pelos cadastros desta pessoa: pela conta ou pelo
       // e-mail, o mesmo critério da anonimização (`anonymizePortalUser`), que as apagaria.
       whatsapp: await conversationsForExport(
@@ -346,6 +355,7 @@ async function portalFiles(portalUserId: string): Promise<ZipEntry[]> {
     { name: "consentimentos.json", data: json(base.consents) },
     { name: "auditoria.json", data: json(base.audit) },
     { name: "conversas-whatsapp.json", data: json(base.whatsapp) },
+    { name: "conversas-com-o-assistente.json", data: json(base.assistant) },
   ];
 }
 
@@ -368,7 +378,10 @@ export async function buildExportFiles(
     "- organizacoes-e-papeis.json / cadastros-nas-organizacoes.json: onde você aparece e com qual papel ou status.",
     "- consentimentos.json: aceites e recusas dos textos legais, com a versão.",
     "- auditoria.json: ações registradas em seu nome.",
+    "- conversas-com-o-assistente.json: suas conversas com o assistente de IA, com o nome das",
+    "  ferramentas usadas. Com `truncated` verdadeiro, só as 20.000 mensagens mais recentes vieram.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
+    "- agentes-<organizacao>.json: agentes, versões e configuração das mesmas organizações.",
     "- conhecimento-<organizacao>.json e a pasta de mesmo nome: bases e documentos das",
     "  organizações de que você é proprietário, com os arquivos originais.",
     "- foto-de-perfil.<png|jpg|webp> (equipe): a foto do seu perfil, se houver.",

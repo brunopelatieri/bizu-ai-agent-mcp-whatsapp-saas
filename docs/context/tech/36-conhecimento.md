@@ -2,7 +2,7 @@
 
 - **Escopo:** bases de conhecimento do tenant, documentos, ingestão (extração, trechos, dado pessoal, vetores), limites do plano e LGPD. A busca e a ferramenta dos agentes são da KB2; a troca do modelo de vetores, da KB3.
 - **Specs relacionadas:** `docs/specs/agentes/spec-conhecimento.md`, `spec-seguranca.md`, `spec-interface.md`; fatos medidos em `kb0-inventario.md`
-- **Paths do código:** `src/lib/knowledge/`, `src/api/knowledge.ts`, `src/jobs/knowledge.ts`, `src/components/knowledge/`, `src/pages/knowledge-*`, `src/routes/app.knowledge*`, `src/lib/schemas/knowledge.ts`, `src/lib/privacy/`, `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts`, `drizzle/0042_base_conhecimento.sql`, `tests/db/knowledge-*`
+- **Paths do código:** `src/lib/knowledge/`, `src/api/knowledge.ts`, `src/jobs/knowledge.ts`, `src/components/knowledge/`, `src/pages/knowledge-*`, `src/routes/app.knowledge*`, `src/lib/schemas/knowledge.ts`, `src/lib/privacy/`, `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts`, `drizzle/0044_base_conhecimento.sql`, `tests/db/knowledge-*`
 
 ## Estado
 
@@ -19,7 +19,7 @@ estrangeiras compostas com `tenant_id` (a conferência de FK ignora o RLS). Cont
 
 - `embedding` é `vector(1536)` com `STORAGE PLAIN`; `embedding_next` (KB3) fica no padrão. Busca exata, sem índice.
 - A extensão `vector` é criada pelo superusuário (`docker/postgres/init.sql`, no `template1` e no `bizu`), nunca
-  por migration. A `0042` confere `pg_extension` e falha com a mensagem do que falta.
+  por migration. A `0044` confere `pg_extension` e falha com a mensagem do que falta.
 - Com `KNOWLEDGE_ENABLED=true` e sem a extensão, o servidor não sobe (`src/db/vector-extension.ts`).
 
 ## Do envio ao `ready`
@@ -93,7 +93,7 @@ Conteúdo de documento nunca vai para log, auditoria, erro ou job: a fila leva s
 Remoção: apague o que o `npm run check:module-removal -- knowledge` move e as linhas `// módulo:knowledge`. As
 tabelas, as permissões e a LGPD ficam, e com elas a exigência do pgvector. Para um Postgres sem a extensão, saem
 também, **antes** da primeira aplicação: `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts` e as
-chamadas dele em `deletion.ts` e `export.ts`, e a migration `0042` com a entrada no journal e o snapshot.
+chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada no journal e o snapshot.
 
 **Travas que valem ao mexer:**
 - `knowledge_document.attempts` conta antes do trabalho; acima de `MAX_INGEST_ATTEMPTS` o documento vira

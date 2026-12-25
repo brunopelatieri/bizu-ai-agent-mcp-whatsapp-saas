@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Menu, PanelLeftClose } from "lucide-react";
 import { AppUserMenu } from "@/components/app/app-user-menu";
@@ -14,6 +15,8 @@ type TopbarProps = {
   /** Linha abaixo do título. Padrão: nome do tenant ativo. */
   subtitle?: string;
   className?: string;
+  /** Botões da área, antes do tema. */
+  actions?: ReactNode;
 };
 
 export function AppTopbar({
@@ -23,6 +26,7 @@ export function AppTopbar({
   title = "Dashboard",
   subtitle,
   className,
+  actions,
 }: TopbarProps) {
   const { user, tenant, signOut } = useAuth();
 
@@ -74,6 +78,7 @@ export function AppTopbar({
           Site público
         </Link>
 
+        {actions}
         <ThemeToggle />
 
         <div className="hidden lg:block">

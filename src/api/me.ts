@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { aiChatModule } from "@/api/ai-chat";
 import type { AuthEnv } from "@/api/auth";
 import { missingPlatform2fa, requireAuth } from "@/api/auth";
 import { authRateLimit } from "@/api/guards";
@@ -67,6 +68,22 @@ async function activePermissions(tenant: Membership | null) {
   return permissionsOf(await loadRoleCatalog(tenant.id), tenant.role);
 }
 
+async function aiInfo(
+  user: AuthUser,
+  tenant: Membership | null,
+  permissions: string[],
+): Promise<MeResponse["ai"]> {
+  const chat =
+    tenant &&
+    (await aiChatModule?.meInfo({
+      tenantId: tenant.id,
+      permissions,
+      impersonating: Boolean(user.impersonatedBy),
+    }));
+
+  return { admin: user.platformRole !== "user", ...(chat && { chat }) };
+}
+
 export const meRoutes = new Hono<AuthEnv>();
 
 meRoutes.onError(handleTenantError);
@@ -117,7 +134,8 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     features: billing?.features ?? [],
     limits: billing?.limits ?? {},
     usage: tenant && { ai_messages_month: await monthlyMessagesUsed(tenant.id) },
-    ...(getEnv().AI_CHAT_ENABLED && { ai: { admin: user.platformRole !== "user" } }),
+    ...(getEnv().AI_CHAT_ENABLED && { ai: await aiInfo(user, tenant, permissions) }),
+    ...(getEnv().AGENTS_ENABLED && { agents: true as const }),
     ...(getEnv().KNOWLEDGE_ENABLED && { knowledge: true }),
     security: {
       tenantRequires2fa: Boolean(tenant?.require2fa && !user.twoFactorEnabled),

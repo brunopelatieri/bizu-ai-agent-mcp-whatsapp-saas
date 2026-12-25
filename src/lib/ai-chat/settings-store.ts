@@ -1,0 +1,219 @@
+import { and, eq } from "drizzle-orm";
+import { type Tx, withTenant } from "@/db/rls";
+import { aiNoticeAcceptance, aiTenantSetting } from "@/db/schema";
+import type { AiTenantSettingRow } from "@/db/schema/ai";
+import { NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
+import { listCatalog } from "@/lib/ai/catalog";
+import { AiError } from "@/lib/ai/errors";
+import { platformKey } from "@/lib/ai/keys";
+import { findAiProvider } from "@/lib/ai/registry";
+import type { TenantModelPreferences } from "@/lib/ai/resolve";
+import { hasPrice } from "@/lib/ai/usage";
+import { type AuditEntry, auditInTransaction, hashIp } from "@/lib/audit";
+import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
+import { hasFeature } from "@/lib/billing/features";
+import type { UpdateAiSettings } from "@/lib/schemas/ai-chat";
+import { TenantRuleError } from "@/lib/tenant/errors";
+
+/** Único leitor e escritor de `ai_tenant_setting` e de `ai_notice_acceptance` (exceto a LGPD). */
+
+export type AiSettingRow = Omit<AiTenantSettingRow, "updatedAt" | "updatedBy">;
+
+/** Organização que nunca mexeu na configuração: tudo desligado. */
+const untouched = (tenantId: string): AiSettingRow => ({
+  tenantId,
+  enabled: false,
+  termsVersion: null,
+  termsAcceptedBy: null,
+  termsAcceptedAt: null,
+  sets: ["basico"],
+  personalDataEnabled: false,
+  writeEnabled: false,
+  deleteEnabled: false,
+  defaultModelId: null,
+  modelChoiceEnabled: true,
+  instructions: "",
+  portalEnabled: false,
+  portalInstructions: "",
+  portalModelId: null,
+  portalDailyPerCustomer: 20,
+  portalMonthlyCap: null,
+});
+
+const readIn = async (tx: Tx, tenantId: string): Promise<AiSettingRow> => {
+  const [row] = await tx
+    .select()
+    .from(aiTenantSetting)
+    .where(eq(aiTenantSetting.tenantId, tenantId));
+
+  return row ?? untouched(tenantId);
+};
+
+export const readSettings = (tenantId: string) =>
+  withTenant(tenantId, (tx) => readIn(tx, tenantId));
+
+/** Ligado **e** com o termo vigente: texto novo desliga o chat até o owner aceitar de novo. */
+export const isOn = (setting: AiSettingRow) =>
+  setting.enabled && setting.termsVersion === TERMS_VERSION;
+
+/** A configuração, se o assistente pode ser usado agora; senão `AI_DISABLED`. Falha fechada. */
+export async function assertChatOn(tenantId: string): Promise<AiSettingRow> {
+  if (!(await hasFeature(tenantId, AI_CHAT_FEATURE))) throw new AiError("AI_DISABLED");
+
+  const setting = await readSettings(tenantId);
+  if (!isOn(setting)) throw new AiError("AI_DISABLED");
+
+  return setting;
+}
+
+export async function chatIsOn(tenantId: string): Promise<boolean> {
+  return (await hasFeature(tenantId, AI_CHAT_FEATURE)) && isOn(await readSettings(tenantId));
+}
+
+export async function modelPreferences(tenantId: string): Promise<TenantModelPreferences> {
+  const { defaultModelId, portalModelId, modelChoiceEnabled } = await readSettings(tenantId);
+
+  return { defaultModelId, portalModelId, allowModelChoice: modelChoiceEnabled };
+}
+
+/**
+ * Os modelos do catálogo que rodam na equipe: ligados, de provedor registrado e com chave, e com preço.
+ * São as condições de `resolveModel` com a chave da plataforma, a única até a fase AC7.
+ */
+export async function selectableModels() {
+  return (await listCatalog()).filter((model) => {
+    const provider = model.enabled ? findAiProvider(model.provider) : null;
+    return provider !== null && platformKey(provider) !== null && hasPrice(model);
+  });
+}
+
+export async function assertSelectable(modelId: string) {
+  if (!(await selectableModels()).some(({ id }) => id === modelId)) {
+    throw new TenantRuleError(400, "AI_MODEL_UNAVAILABLE", "Este modelo não está disponível.");
+  }
+}
+
+export const termsRequired = () =>
+  new TenantRuleError(409, "AI_TERMS_REQUIRED", "Leia e aceite o termo para ligar.");
+
+type Actor = { actor: { id: string }; ip?: string };
+
+export type SettingsChanges = Omit<UpdateAiSettings, "identity" | "acceptTerms">;
+
+/**
+ * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade. Sem
+ * isso, `enabled: true` só passa se o chat **ainda** está ligado, conferido com a linha travada: outra
+ * sessão pode tê-lo desligado depois da leitura da rota.
+ */
+export async function saveSettings(
+  tenantId: string,
+  changes: SettingsChanges,
+  { actor, ip }: Actor,
+  { termsAccepted }: { termsAccepted: boolean },
+): Promise<AiSettingRow> {
+  return withTenant(tenantId, async (tx) => {
+    await tx.insert(aiTenantSetting).values({ tenantId }).onConflictDoNothing();
+    if (changes.enabled && !termsAccepted) {
+      const [current] = await tx
+        .select()
+        .from(aiTenantSetting)
+        .where(eq(aiTenantSetting.tenantId, tenantId))
+        .for("update");
+      if (!current || !isOn(current)) throw termsRequired();
+    }
+    await tx
+      .update(aiTenantSetting)
+      .set({
+        ...changes,
+        updatedBy: actor.id,
+        ...(termsAccepted && {
+          termsVersion: TERMS_VERSION,
+          termsAcceptedBy: actor.id,
+          termsAcceptedAt: new Date(),
+        }),
+      })
+      .where(eq(aiTenantSetting.tenantId, tenantId));
+
+    const base = { actor, ip, tenantId, target: { type: "ai_tenant_setting", id: tenantId } };
+    if (termsAccepted) {
+      await auditInTransaction(tx, "ai.terms_accepted", {
+        ...base,
+        metadata: { version: TERMS_VERSION },
+      });
+    }
+    const after = await readIn(tx, tenantId);
+    await auditInTransaction(tx, "ai.setting_updated", { ...base, metadata: summary(changes, after) });
+
+    return after;
+  });
+}
+
+/** Só o que mudou e os estados: o texto das instruções nunca vai para a auditoria. */
+const summary = (changes: SettingsChanges, after: AiSettingRow): AuditEntry["metadata"] => ({
+  changed: Object.entries(changes)
+    .filter(([, value]) => value !== undefined)
+    .map(([key]) => key)
+    .sort()
+    .join(","),
+  enabled: after.enabled,
+  modelChoiceEnabled: after.modelChoiceEnabled,
+  defaultModelId: after.defaultModelId,
+});
+
+/** Desligar não pede senha nem plano em dia. Desligar o desligado não muda nada nem audita. */
+export async function disableChat(tenantId: string, { actor, ip }: Actor) {
+  await withTenant(tenantId, async (tx) => {
+    const current = await readIn(tx, tenantId);
+    if (!current.enabled) return;
+
+    await tx
+      .update(aiTenantSetting)
+      .set({ enabled: false, updatedBy: actor.id })
+      .where(eq(aiTenantSetting.tenantId, tenantId));
+    await auditInTransaction(tx, "ai.setting_updated", {
+      actor,
+      ip,
+      tenantId,
+      target: { type: "ai_tenant_setting", id: tenantId },
+      metadata: { changed: "enabled", enabled: false },
+    });
+  });
+}
+
+type Person = { tenantId: string; userId: string };
+
+const currentNotice = ({ tenantId, userId }: Person) =>
+  and(
+    eq(aiNoticeAcceptance.scope, "tenant"),
+    eq(aiNoticeAcceptance.tenantId, tenantId),
+    eq(aiNoticeAcceptance.userId, userId),
+    eq(aiNoticeAcceptance.version, NOTICE_VERSION),
+  );
+
+export async function noticeAccepted({ tenantId, userId }: Person): Promise<boolean> {
+  const rows = await withTenant(tenantId, (tx) =>
+    tx
+      .select({ id: aiNoticeAcceptance.id })
+      .from(aiNoticeAcceptance)
+      .where(currentNotice({ tenantId, userId }))
+      .limit(1),
+  );
+
+  return rows.length > 0;
+}
+
+/** Aceite por pessoa **e** organização (C33): o de uma não vale na outra. Aceitar de novo não muda nada. */
+export async function acceptNotice({ tenantId, userId }: Person, ip: string | undefined) {
+  await withTenant(tenantId, (tx) =>
+    tx
+      .insert(aiNoticeAcceptance)
+      .values({
+        scope: "tenant",
+        tenantId,
+        userId,
+        version: NOTICE_VERSION,
+        ipHash: ip && ip !== "unknown" ? hashIp(ip) : null,
+      })
+      .onConflictDoNothing(),
+  );
+}

@@ -45,7 +45,7 @@ describe("autenticação sobre o servidor Node", () => {
         password,
         phone: "11987654321",
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       },
       ip,
     );

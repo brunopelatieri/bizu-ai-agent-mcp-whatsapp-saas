@@ -1,3 +1,4 @@
+import { AGENTS_FEATURE, agentLimitMetrics } from "@/lib/billing/constants";
 import { planApplies } from "@/lib/billing/features";
 import { type BillingState, billingState } from "@/lib/billing/state";
 import { loadTenantPlan } from "@/lib/billing/subscription";
@@ -20,7 +21,10 @@ export type TenantBilling = {
   billing: BillingSummary;
   /** Features do plano. */
   features: string[];
-  /** Só os limites definidos; chave ausente = ilimitado, menos `ai_messages_month`, sempre presente. */
+  /**
+   * Só os limites definidos; chave ausente = ilimitado, menos `ai_messages_month`, sempre presente, e
+   * os dos agentes, presentes quando o plano tem a feature `agents` (ausente = 0).
+   */
   limits: Record<string, number>;
 };
 
@@ -45,6 +49,11 @@ export async function loadTenantBilling(
     ),
   );
 
+  const features = applies ? (current?.plan.features ?? []) : [];
+  const agentLimits = features.includes(AGENTS_FEATURE)
+    ? Object.fromEntries(agentLimitMetrics.map((metric) => [metric, limits[metric] ?? 0]))
+    : {};
+
   return {
     billing: {
       state,
@@ -60,11 +69,12 @@ export async function loadTenantBilling(
           ? (current?.subscription.graceUntil?.toISOString() ?? null)
           : null,
     },
-    features: applies ? (current?.plan.features ?? []) : [],
+    features,
     // Na IA, ausente é zero: a chave vem sempre, para a tela nunca a ler como ilimitada.
     limits: {
       ...(state === "locked" ? {} : limits),
       ai_messages_month: applies ? (limits.ai_messages_month ?? 0) : 0,
+      ...agentLimits,
     },
   };
 }

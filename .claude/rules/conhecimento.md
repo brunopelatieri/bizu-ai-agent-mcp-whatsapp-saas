@@ -20,4 +20,4 @@ paths:
 - O original é `file` `knowledge_document`: só as rotas de `/api/knowledge/*` o leem e apagam.
 - O núcleo não importa `src/lib/knowledge/`: a linha que liga o módulo leva `// módulo:knowledge`, e a LGPD fica em `src/lib/lgpd/knowledge-data.ts`. Confira com `npm run check:module-removal -- knowledge`.
 
-Detalhe e motivo: `docs/context/tech/34-conhecimento.md`.
+Detalhe e motivo: `docs/context/tech/36-conhecimento.md`.

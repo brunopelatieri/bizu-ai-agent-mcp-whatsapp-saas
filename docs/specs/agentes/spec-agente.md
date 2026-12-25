@@ -303,7 +303,8 @@ Regras do caminho:
 Todas com `requireAuth`, `requireTenant`, contrato Zod em `src/lib/schemas/agent.ts`,
 `sameOrigin` e `jsonBodyLimitOf`. Com `AGENTS_ENABLED` diferente de `true`, tudo é 404.
 `blockWhileImpersonating` vale em toda mutação. Fora as rotas de configuração, exigem a feature
-`agents` do plano e `agent_tenant_setting.enabled`.
+`agents` do plano e `agent_tenant_setting.enabled`. **Exceção (AG1, decisão do proprietário):** em `read_only`, ler o cadastro, arquivar e excluir um
+agente não exigem a feature nem os agentes ligados, porque a assinatura encerrada já tirou a feature.
 
 | Rota | Permissão | O que faz |
 |---|---|---|

@@ -4,8 +4,8 @@
  * novo aceite. O formato é livre; `AAAA-MM` basta.
  */
 export const LEGAL_VERSIONS = {
-  terms: "2026-11",
-  privacy: "2026-11",
+  terms: "2026-12",
+  privacy: "2026-12",
 } as const;
 
 /** Versão que o formulário de cadastro envia: termos e privacidade andam juntos nele. */

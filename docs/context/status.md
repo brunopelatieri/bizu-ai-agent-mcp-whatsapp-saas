@@ -71,41 +71,50 @@ OAuth 2.1, em módulo opcional e desligado.
     conexões do plano conta as autorizações não concluídas; motivo de revogação novo, `replay`.
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
-### Item 2: assistente de chat nativo (camada de modelo pronta)
+### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
 
 `docs/specs/assistant-chat/`, PRD e SPEC aprovados em 2026-12-24: chat em `/app`, `/admin` e
 `/portal` sobre o AI SDK 7, com camada de modelo em `src/lib/ai/`, em módulo opcional e desligado.
 
 - **Feito:** revisão de segurança do desenho (PC9 a PC11); fase AC0, com turno real em Anthropic,
   OpenAI, Google e OpenRouter (QC2: o padrão é o modelo mais barato); fase AC1, a camada de modelo
-  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`. Nenhuma rota conversa ainda.
+  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
+  (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);
   - QC4, a equipe lê as conversas do portal? (recomendado: não na primeira versão).
-- **Em aberto:** a meta de 3 segundos do PRD, que não vale quando o modelo raciocina (fecha na AC2);
-  o turno real na xAI direta, adiado pelo proprietário.
-- **Fases:** falta AC2 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
+- **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
+  passa de 3 s quando o modelo raciocina.
+- **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
+  pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
+- **Fases:** falta AC3 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (código: só a KB1)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
 
 - **Feito:** revisão de segurança do desenho; KB0 (PA15 revista: imagem própria `postgres:16-alpine`
-  com o pgvector compilado); AG0 (P1 a P10 aceitas).
+  com o pgvector compilado); AG0 (P1 a P10 aceitas); AG1, o cadastro (`tech/35-agentes.md`, migration
+  `0043`). Nenhum agente roda.
+- **Entra com a M2 do MCP:** as ferramentas dos conjuntos, a lista negra de rotas do núcleo e
+  `tools/blocked-routes.test.ts`.
+- **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
+  arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
+  `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
 - **Sete pontos da KB0 aceitos** (2026-12-25, em `spec-conhecimento.md`, marcados **(KB0)**):
   extensão também no `template1`, vigia de memória no PDF, `STORAGE PLAIN`, teto de trechos por
   consulta, `extraBody` no OpenRouter, `shm_size` e recusa de vetor zero.
 - **Depende do proprietário:** confirmar o teto de 100.000 trechos por consulta e a regra de
   corte.
-- **Em aberto:** qualidade em português e vetores pelos provedores (sem chave; roteiro no branch
-  local `proto/kb0`); xAI direta, adiada pelo proprietário.
-- **KB1 feita** (bases e ingestão, sem busca): `tech/34-conhecimento.md`; migration `0042`. O banco
+- **Em aberto:** qualidade em português (roteiro no branch local `proto/kb0`; os vetores pelo
+  OpenRouter foram conferidos na KB1); xAI direta, adiada pelo proprietário.
+- **KB1 feita** (bases e ingestão, sem busca): `tech/36-conhecimento.md`; migration `0044`. O banco
   passa a exigir pgvector (`atualizar-template.md`). Falta pôr `/api/knowledge/*` na lista negra do
   núcleo de ferramentas, que só existe na M2 do MCP.
-- **Fases:** AG1 a AG8, KB1 a KB3 e EV1 a EV3; dependem da AC1 e do núcleo de ferramentas (M2 em
+- **Fases:** faltam AG2 a AG8, KB2, KB3 e EV1 a EV3; dependem do núcleo de ferramentas (M2 em
   diante).
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas

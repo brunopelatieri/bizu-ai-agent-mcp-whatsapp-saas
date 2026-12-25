@@ -35,6 +35,8 @@ export default defineConfig({
       // testes que percorrem todas as rotas não as provariam. Nenhum teste fala com provedor.
       AI_CHAT_ENABLED: "true",
       AI_PROVIDERS: "",
+      // O mesmo para os agentes.
+      AGENTS_ENABLED: "true",
       // Base de conhecimento ligada pelo mesmo motivo (exige o Postgres com pgvector).
       KNOWLEDGE_ENABLED: "true",
     },

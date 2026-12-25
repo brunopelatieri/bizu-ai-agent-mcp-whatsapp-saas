@@ -7,6 +7,7 @@ import {
   formatMoney,
   LIMIT_LABELS,
   type LimitMetric,
+  agentLimitMetrics,
   limitMetrics,
   type PriceInterval,
 } from "@/lib/billing/constants";
@@ -15,6 +16,9 @@ import { cn } from "@/lib/utils";
 
 const FEATURE_LABELS: Record<string, string> = {
   ai_chat: "Assistente de IA",
+  agents: "Agentes de IA",
+  agent_automation: "Gatilhos de agentes",
+  agent_auto_reply: "Resposta automática a clientes",
   audit_export: "Exportação da auditoria",
   custom_roles: "Papéis personalizados",
 };
@@ -24,6 +28,7 @@ const FEATURE_LABELS: Record<string, string> = {
  * filtra). Na IA, ausente é zero, e a página nunca pode dizer "ilimitadas".
  */
 const OPTIONAL_METRICS = new Set<LimitMetric>([
+  ...agentLimitMetrics,
   "channels_whatsapp_cloud",
   "channels_whatsapp_qr",
   "ai_messages_month",

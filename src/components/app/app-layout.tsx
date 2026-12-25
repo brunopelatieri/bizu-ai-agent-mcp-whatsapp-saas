@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { AiChatLauncher, AiChatRoot } from "@/components/ai-chat";
 import {
   AppMobileNavFooter,
   AppMobileNavHeader,
@@ -78,6 +79,7 @@ export function AppLayout() {
       <ConsentGate />
       {/* Tempo real do atendimento: o ponto do menu anda em qualquer tela do /app. */}
       <InboxEvents key={tenant.id} />
+      <AiChatRoot />
       <AppSidebar collapsed={collapsed} />
 
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -103,6 +105,7 @@ export function AppLayout() {
           onToggleSidebar={() => setCollapsed((value) => !value)}
           onOpenMobileNav={() => setMobileNavOpen(true)}
           title={title}
+          actions={<AiChatLauncher />}
         />
         <BillingBanner />
         <TeamPhonePendingBanner />
@@ -110,7 +113,7 @@ export function AppLayout() {
         <main
           className={cn(
             "flex-1",
-            pathname.startsWith("/app/atendimento")
+            pathname.startsWith("/app/atendimento") || pathname.startsWith("/app/assistente")
               ? "min-h-0 overflow-hidden"
               : "overflow-y-auto p-4 sm:p-6",
           )}

@@ -1,6 +1,6 @@
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, or, type SQL, sql } from "drizzle-orm";
 import { scopeTenantId, type Scope, type Tx, withPlatformScope, withScope, withTenant } from "@/db/rls";
-import { aiUsage, aiUsageMonth, organization } from "@/db/schema";
+import { aiUsage, aiUsageMonth, member, organization, user } from "@/db/schema";
 import type { AiKeyOrigin, AiOutcome, AiPurpose, AiSurface, AiUsageKind } from "@/lib/ai/constants";
 import { AiError, type AiErrorCode } from "@/lib/ai/errors";
 import { type UsageTotals, usdToMicro } from "@/lib/ai/usage";
@@ -176,6 +176,37 @@ export async function monthlyMessagesUsed(tenantId: string, now = new Date()): P
   return row?.used ?? 0;
 }
 
+/**
+ * Mensagens do mês por pessoa da equipe, para o owner: contagem, sem conteúdo. Segue a regra da vaga: a
+ * falha antes do primeiro pedaço foi devolvida e não conta. Quem saiu da equipe aparece sem nome.
+ */
+export async function monthlyMessagesByPerson(tenantId: string, now = new Date()) {
+  const messages = sql<number>`count(*)::int`;
+
+  return withTenant(tenantId, (tx) =>
+    tx
+      .select({ userId: member.userId, name: sql<string | null>`max(${user.name})`, messages })
+      .from(aiUsage)
+      .leftJoin(
+        member,
+        and(eq(member.userId, aiUsage.userId), eq(member.organizationId, aiUsage.tenantId)),
+      )
+      .leftJoin(user, eq(user.id, member.userId))
+      .where(
+        and(
+          eq(aiUsage.tenantId, tenantId),
+          eq(aiUsage.purpose, "chat"),
+          eq(aiUsage.kind, "message"),
+          eq(aiUsage.surface, "app"),
+          gte(aiUsage.createdAt, instant(new Date(`${periodOf(now)}-01T00:00:00Z`))),
+          sql`not (${aiUsage.outcome} = 'error' and ${aiUsage.firstTokenMs} is null and ${aiUsage.errorCode} is distinct from 'AI_INTERRUPTED')`,
+        ),
+      )
+      .groupBy(member.userId)
+      .orderBy(desc(messages), member.userId),
+  );
+}
+
 const instant = (value: Date) => sql`${value.toISOString()}::timestamptz`;
 
 /**
@@ -219,6 +250,34 @@ export async function pruneUsage(now = new Date()) {
   );
 
   return rows.length;
+}
+
+/**
+ * LGPD, na transação de quem chama (`src/lib/lgpd/ai-data.ts`). A pessoa sai da linha, e a linha fica
+ * como contagem: a conta é anonimizada, não apagada, e o `on delete set null` não dispara.
+ */
+export async function forgetUsageActor(
+  tx: Tx,
+  person: { userId?: string; portalUserId?: string; customerId?: string },
+) {
+  const { userId, portalUserId, customerId } = person;
+  const same = [
+    userId && eq(aiUsage.userId, userId),
+    portalUserId && eq(aiUsage.portalUserId, portalUserId),
+    customerId && eq(aiUsage.customerId, customerId),
+  ].filter(Boolean) as SQL[];
+  if (same.length === 0) return;
+
+  await tx
+    .update(aiUsage)
+    .set({ userId: null, portalUserId: null, customerId: null })
+    .where(or(...same));
+}
+
+/** O uso e as cotas da organização excluída. */
+export async function deleteTenantUsage(tx: Tx, tenantId: string) {
+  await tx.delete(aiUsage).where(eq(aiUsage.tenantId, tenantId));
+  await tx.delete(aiUsageMonth).where(eq(aiUsageMonth.tenantId, tenantId));
 }
 
 export const utcDayStart = (now = new Date()) =>

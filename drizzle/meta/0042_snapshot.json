@@ -1,5 +1,5 @@
 {
-  "id": "306235a5-d6c6-4b19-9824-3023d858dc9f",
+  "id": "5bcdfc5c-b5ac-44d8-aaaf-fea6033ba413",
   "prevId": "2566237c-59be-4484-952f-c9ff027ae277",
   "version": "7",
   "dialect": "postgresql",
@@ -8260,6 +8260,167 @@
       },
       "isRLSEnabled": true
     },
+    "public.ai_message": {
+      "name": "ai_message",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parts": {
+          "name": "parts",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::json"
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'complete'"
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_message_thread_seq_idx": {
+          "name": "ai_message_thread_seq_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_message_thread_id_ai_thread_id_fk": {
+          "name": "ai_message_thread_id_ai_thread_id_fk",
+          "tableFrom": "ai_message",
+          "tableTo": "ai_thread",
+          "columnsFrom": [
+            "thread_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_message_tenant_id_organization_id_fk": {
+          "name": "ai_message_tenant_id_organization_id_fk",
+          "tableFrom": "ai_message",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "scope_isolation": {
+          "name": "scope_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')"
+        }
+      },
+      "checkConstraints": {
+        "ai_message_role_known": {
+          "name": "ai_message_role_known",
+          "value": "\"ai_message\".\"role\" in ('user', 'assistant')"
+        },
+        "ai_message_status_known": {
+          "name": "ai_message_status_known",
+          "value": "\"ai_message\".\"status\" in ('complete', 'streaming', 'stopped', 'error')"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "public.ai_model": {
       "name": "ai_model",
       "schema": "",
@@ -8328,12 +8489,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "dimensions": {
-          "name": "dimensions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "input_usd_per_mtok": {
           "name": "input_usd_per_mtok",
@@ -8459,7 +8614,7 @@
       "checkConstraints": {
         "ai_model_kind_known": {
           "name": "ai_model_kind_known",
-          "value": "\"ai_model\".\"kind\" in ('chat', 'embedding')"
+          "value": "\"ai_model\".\"kind\" in ('chat')"
         },
         "ai_model_fallback_not_self": {
           "name": "ai_model_fallback_not_self",
@@ -8467,19 +8622,697 @@
         },
         "ai_model_tokens_positive": {
           "name": "ai_model_tokens_positive",
-          "value": "\"ai_model\".\"context_tokens\" > 0 and (\"ai_model\".\"max_output_tokens\" > 0 or (\"ai_model\".\"kind\" = 'embedding' and \"ai_model\".\"max_output_tokens\" = 0))"
-        },
-        "ai_model_dimensions_by_kind": {
-          "name": "ai_model_dimensions_by_kind",
-          "value": "(\"ai_model\".\"kind\" = 'embedding' and \"ai_model\".\"dimensions\" is not null and \"ai_model\".\"dimensions\" > 0) or (\"ai_model\".\"kind\" <> 'embedding' and \"ai_model\".\"dimensions\" is null)"
-        },
-        "ai_model_embedding_not_chat": {
-          "name": "ai_model_embedding_not_chat",
-          "value": "\"ai_model\".\"kind\" <> 'embedding' or (not \"ai_model\".\"is_default\" and not \"ai_model\".\"portal_allowed\" and \"ai_model\".\"fallback_model_id\" is null)"
+          "value": "\"ai_model\".\"context_tokens\" > 0 and \"ai_model\".\"max_output_tokens\" > 0"
         },
         "ai_model_prices_not_negative": {
           "name": "ai_model_prices_not_negative",
           "value": "coalesce(\"ai_model\".\"input_usd_per_mtok\", 0) >= 0 and coalesce(\"ai_model\".\"output_usd_per_mtok\", 0) >= 0 and coalesce(\"ai_model\".\"cache_read_usd_per_mtok\", 0) >= 0 and coalesce(\"ai_model\".\"cache_write_usd_per_mtok\", 0) >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.ai_notice_acceptance": {
+      "name": "ai_notice_acceptance",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ip_hash": {
+          "name": "ip_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_user_id": {
+          "name": "portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_notice_acceptance_tenant_id_organization_id_fk": {
+          "name": "ai_notice_acceptance_tenant_id_organization_id_fk",
+          "tableFrom": "ai_notice_acceptance",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_notice_acceptance_user_id_user_id_fk": {
+          "name": "ai_notice_acceptance_user_id_user_id_fk",
+          "tableFrom": "ai_notice_acceptance",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_notice_acceptance_portal_user_id_portal_user_id_fk": {
+          "name": "ai_notice_acceptance_portal_user_id_portal_user_id_fk",
+          "tableFrom": "ai_notice_acceptance",
+          "tableTo": "portal_user",
+          "columnsFrom": [
+            "portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "ai_notice_acceptance_once": {
+          "name": "ai_notice_acceptance_once",
+          "nullsNotDistinct": true,
+          "columns": [
+            "scope",
+            "tenant_id",
+            "user_id",
+            "portal_user_id",
+            "version"
+          ]
+        }
+      },
+      "policies": {
+        "scope_isolation": {
+          "name": "scope_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')"
+        }
+      },
+      "checkConstraints": {
+        "ai_notice_acceptance_owner_matches_scope": {
+          "name": "ai_notice_acceptance_owner_matches_scope",
+          "value": "case \"ai_notice_acceptance\".\"scope\"\n        when 'tenant' then \"ai_notice_acceptance\".\"tenant_id\" is not null and \"ai_notice_acceptance\".\"user_id\" is not null and \"ai_notice_acceptance\".\"portal_user_id\" is null\n        when 'platform' then \"ai_notice_acceptance\".\"tenant_id\" is null and \"ai_notice_acceptance\".\"user_id\" is not null and \"ai_notice_acceptance\".\"portal_user_id\" is null\n        when 'portal' then \"ai_notice_acceptance\".\"tenant_id\" is not null and \"ai_notice_acceptance\".\"user_id\" is null and \"ai_notice_acceptance\".\"portal_user_id\" is not null\n        else false end"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.ai_tenant_setting": {
+      "name": "ai_tenant_setting",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_by": {
+          "name": "terms_accepted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sets": {
+          "name": "sets",
+          "type": "json",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[\"basico\"]'::json"
+        },
+        "personal_data_enabled": {
+          "name": "personal_data_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "write_enabled": {
+          "name": "write_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "delete_enabled": {
+          "name": "delete_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "default_model_id": {
+          "name": "default_model_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model_choice_enabled": {
+          "name": "model_choice_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "portal_enabled": {
+          "name": "portal_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "portal_instructions": {
+          "name": "portal_instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "portal_model_id": {
+          "name": "portal_model_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_daily_per_customer": {
+          "name": "portal_daily_per_customer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 20
+        },
+        "portal_monthly_cap": {
+          "name": "portal_monthly_cap",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ai_tenant_setting_tenant_id_organization_id_fk": {
+          "name": "ai_tenant_setting_tenant_id_organization_id_fk",
+          "tableFrom": "ai_tenant_setting",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_tenant_setting_terms_accepted_by_user_id_fk": {
+          "name": "ai_tenant_setting_terms_accepted_by_user_id_fk",
+          "tableFrom": "ai_tenant_setting",
+          "tableTo": "user",
+          "columnsFrom": [
+            "terms_accepted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_tenant_setting_default_model_id_ai_model_id_fk": {
+          "name": "ai_tenant_setting_default_model_id_ai_model_id_fk",
+          "tableFrom": "ai_tenant_setting",
+          "tableTo": "ai_model",
+          "columnsFrom": [
+            "default_model_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_tenant_setting_portal_model_id_ai_model_id_fk": {
+          "name": "ai_tenant_setting_portal_model_id_ai_model_id_fk",
+          "tableFrom": "ai_tenant_setting",
+          "tableTo": "ai_model",
+          "columnsFrom": [
+            "portal_model_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_tenant_setting_updated_by_user_id_fk": {
+          "name": "ai_tenant_setting_updated_by_user_id_fk",
+          "tableFrom": "ai_tenant_setting",
+          "tableTo": "user",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "ai_tenant_setting_terms_required": {
+          "name": "ai_tenant_setting_terms_required",
+          "value": "not \"ai_tenant_setting\".\"enabled\" or (\"ai_tenant_setting\".\"terms_version\" is not null and \"ai_tenant_setting\".\"terms_accepted_at\" is not null)"
+        },
+        "ai_tenant_setting_instructions_length": {
+          "name": "ai_tenant_setting_instructions_length",
+          "value": "char_length(\"ai_tenant_setting\".\"instructions\") <= 2000"
+        },
+        "ai_tenant_setting_portal_limits": {
+          "name": "ai_tenant_setting_portal_limits",
+          "value": "char_length(\"ai_tenant_setting\".\"portal_instructions\") <= 4000 and \"ai_tenant_setting\".\"portal_daily_per_customer\" between 1 and 200 and coalesce(\"ai_tenant_setting\".\"portal_monthly_cap\", 0) >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.ai_thread": {
+      "name": "ai_thread",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_user_id": {
+          "name": "portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_turn_id": {
+          "name": "active_turn_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_turn_at": {
+          "name": "active_turn_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stop_requested_at": {
+          "name": "stop_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pending_continue": {
+          "name": "pending_continue",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "continue_count": {
+          "name": "continue_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "message_count": {
+          "name": "message_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_message_at": {
+          "name": "last_message_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_thread_owner_idx": {
+          "name": "ai_thread_owner_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_thread_customer_idx": {
+          "name": "ai_thread_customer_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "customer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_thread_last_message_idx": {
+          "name": "ai_thread_last_message_idx",
+          "columns": [
+            {
+              "expression": "last_message_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_thread_active_turn_idx": {
+          "name": "ai_thread_active_turn_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"ai_thread\".\"active_turn_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_thread_tenant_id_organization_id_fk": {
+          "name": "ai_thread_tenant_id_organization_id_fk",
+          "tableFrom": "ai_thread",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_thread_user_id_user_id_fk": {
+          "name": "ai_thread_user_id_user_id_fk",
+          "tableFrom": "ai_thread",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_thread_portal_user_id_portal_user_id_fk": {
+          "name": "ai_thread_portal_user_id_portal_user_id_fk",
+          "tableFrom": "ai_thread",
+          "tableTo": "portal_user",
+          "columnsFrom": [
+            "portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_thread_customer_id_customer_id_fk": {
+          "name": "ai_thread_customer_id_customer_id_fk",
+          "tableFrom": "ai_thread",
+          "tableTo": "customer",
+          "columnsFrom": [
+            "customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_thread_model_id_ai_model_id_fk": {
+          "name": "ai_thread_model_id_ai_model_id_fk",
+          "tableFrom": "ai_thread",
+          "tableTo": "ai_model",
+          "columnsFrom": [
+            "model_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "scope_isolation": {
+          "name": "scope_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')"
+        }
+      },
+      "checkConstraints": {
+        "ai_thread_status_known": {
+          "name": "ai_thread_status_known",
+          "value": "\"ai_thread\".\"status\" in ('active', 'archived')"
+        },
+        "ai_thread_owner_matches_scope": {
+          "name": "ai_thread_owner_matches_scope",
+          "value": "case \"ai_thread\".\"scope\"\n        when 'tenant' then \"ai_thread\".\"tenant_id\" is not null and \"ai_thread\".\"user_id\" is not null and \"ai_thread\".\"portal_user_id\" is null and \"ai_thread\".\"customer_id\" is null\n        when 'platform' then \"ai_thread\".\"tenant_id\" is null and \"ai_thread\".\"user_id\" is not null and \"ai_thread\".\"portal_user_id\" is null and \"ai_thread\".\"customer_id\" is null\n        when 'portal' then \"ai_thread\".\"tenant_id\" is not null and \"ai_thread\".\"user_id\" is null and \"ai_thread\".\"portal_user_id\" is not null and \"ai_thread\".\"customer_id\" is not null\n        else false end"
+        },
+        "ai_thread_title_length": {
+          "name": "ai_thread_title_length",
+          "value": "char_length(\"ai_thread\".\"title\") <= 80"
+        },
+        "ai_thread_turn_consistent": {
+          "name": "ai_thread_turn_consistent",
+          "value": "(\"ai_thread\".\"active_turn_id\" is null) = (\"ai_thread\".\"active_turn_at\" is null)"
+        },
+        "ai_thread_counters_not_negative": {
+          "name": "ai_thread_counters_not_negative",
+          "value": "\"ai_thread\".\"continue_count\" >= 0 and \"ai_thread\".\"message_count\" >= 0"
         }
       },
       "isRLSEnabled": true
@@ -8797,11 +9630,11 @@
         },
         "ai_usage_purpose_known": {
           "name": "ai_usage_purpose_known",
-          "value": "\"ai_usage\".\"purpose\" in ('chat', 'embedding')"
+          "value": "\"ai_usage\".\"purpose\" in ('chat')"
         },
         "ai_usage_surface_known": {
           "name": "ai_usage_surface_known",
-          "value": "\"ai_usage\".\"surface\" in ('app', 'admin', 'portal', 'job')"
+          "value": "\"ai_usage\".\"surface\" in ('app', 'admin', 'portal')"
         },
         "ai_usage_kind_known": {
           "name": "ai_usage_kind_known",
@@ -8907,667 +9740,6 @@
         "ai_usage_month_not_negative": {
           "name": "ai_usage_month_not_negative",
           "value": "\"ai_usage_month\".\"messages\" >= 0 and \"ai_usage_month\".\"portal_messages\" >= 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.knowledge_base": {
-      "name": "knowledge_base",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "audience": {
-          "name": "audience",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'internal'"
-        },
-        "embedding_model_ref": {
-          "name": "embedding_model_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "embedding_next_model_ref": {
-          "name": "embedding_next_model_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ready'"
-        },
-        "documents": {
-          "name": "documents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "chunks": {
-          "name": "chunks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "chars": {
-          "name": "chars",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "knowledge_base_tenant_name_idx": {
-          "name": "knowledge_base_tenant_name_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "knowledge_base_tenant_id_organization_id_fk": {
-          "name": "knowledge_base_tenant_id_organization_id_fk",
-          "tableFrom": "knowledge_base",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "knowledge_base_created_by_user_id_fk": {
-          "name": "knowledge_base_created_by_user_id_fk",
-          "tableFrom": "knowledge_base",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "knowledge_base_tenant_id_key": {
-          "name": "knowledge_base_tenant_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "bizu_app",
-            "bizu_owner"
-          ],
-          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "knowledge_base_name_length": {
-          "name": "knowledge_base_name_length",
-          "value": "char_length(\"knowledge_base\".\"name\") between 1 and 80"
-        },
-        "knowledge_base_description_length": {
-          "name": "knowledge_base_description_length",
-          "value": "char_length(\"knowledge_base\".\"description\") <= 1000"
-        },
-        "knowledge_base_audience_known": {
-          "name": "knowledge_base_audience_known",
-          "value": "\"knowledge_base\".\"audience\" in ('internal', 'external')"
-        },
-        "knowledge_base_status_known": {
-          "name": "knowledge_base_status_known",
-          "value": "\"knowledge_base\".\"status\" in ('ready', 'reindexing')"
-        },
-        "knowledge_base_counters_not_negative": {
-          "name": "knowledge_base_counters_not_negative",
-          "value": "\"knowledge_base\".\"documents\" >= 0 and \"knowledge_base\".\"chunks\" >= 0 and \"knowledge_base\".\"chars\" >= 0"
-        }
-      },
-      "isRLSEnabled": true
-    },
-    "public.knowledge_chunk": {
-      "name": "knowledge_chunk",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_id": {
-          "name": "base_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "embedding": {
-          "name": "embedding",
-          "type": "vector(1536)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "model_ref": {
-          "name": "model_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "embedding_next": {
-          "name": "embedding_next",
-          "type": "vector(1536)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tokens": {
-          "name": "tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "meta": {
-          "name": "meta",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "knowledge_chunk_document_seq_idx": {
-          "name": "knowledge_chunk_document_seq_idx",
-          "columns": [
-            {
-              "expression": "document_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "knowledge_chunk_tenant_base_idx": {
-          "name": "knowledge_chunk_tenant_base_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "base_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "knowledge_chunk_tenant_id_organization_id_fk": {
-          "name": "knowledge_chunk_tenant_id_organization_id_fk",
-          "tableFrom": "knowledge_chunk",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "knowledge_chunk_document_fk": {
-          "name": "knowledge_chunk_document_fk",
-          "tableFrom": "knowledge_chunk",
-          "tableTo": "knowledge_document",
-          "columnsFrom": [
-            "tenant_id",
-            "base_id",
-            "document_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "base_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "bizu_app",
-            "bizu_owner"
-          ],
-          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.knowledge_document": {
-      "name": "knowledge_document",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "base_id": {
-          "name": "base_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_id": {
-          "name": "file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_text": {
-          "name": "source_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_hash": {
-          "name": "content_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "chars": {
-          "name": "chars",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "chunks": {
-          "name": "chunks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tokens": {
-          "name": "tokens",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "pii_flags": {
-          "name": "pii_flags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
-        "pii_confirmed_at": {
-          "name": "pii_confirmed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pii_confirmed_by": {
-          "name": "pii_confirmed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "attempted_at": {
-          "name": "attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "knowledge_document_base_created_idx": {
-          "name": "knowledge_document_base_created_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "base_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "knowledge_document_file_idx": {
-          "name": "knowledge_document_file_idx",
-          "columns": [
-            {
-              "expression": "file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "knowledge_document_tenant_id_organization_id_fk": {
-          "name": "knowledge_document_tenant_id_organization_id_fk",
-          "tableFrom": "knowledge_document",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "knowledge_document_file_id_file_id_fk": {
-          "name": "knowledge_document_file_id_file_id_fk",
-          "tableFrom": "knowledge_document",
-          "tableTo": "file",
-          "columnsFrom": [
-            "file_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "knowledge_document_pii_confirmed_by_user_id_fk": {
-          "name": "knowledge_document_pii_confirmed_by_user_id_fk",
-          "tableFrom": "knowledge_document",
-          "tableTo": "user",
-          "columnsFrom": [
-            "pii_confirmed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "knowledge_document_created_by_user_id_fk": {
-          "name": "knowledge_document_created_by_user_id_fk",
-          "tableFrom": "knowledge_document",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "knowledge_document_base_fk": {
-          "name": "knowledge_document_base_fk",
-          "tableFrom": "knowledge_document",
-          "tableTo": "knowledge_base",
-          "columnsFrom": [
-            "tenant_id",
-            "base_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "knowledge_document_tenant_base_id_key": {
-          "name": "knowledge_document_tenant_base_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tenant_id",
-            "base_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {
-        "tenant_isolation": {
-          "name": "tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "bizu_app",
-            "bizu_owner"
-          ],
-          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "knowledge_document_title_length": {
-          "name": "knowledge_document_title_length",
-          "value": "char_length(\"knowledge_document\".\"title\") between 1 and 200"
-        },
-        "knowledge_document_source_known": {
-          "name": "knowledge_document_source_known",
-          "value": "\"knowledge_document\".\"source\" in ('file', 'text')"
-        },
-        "knowledge_document_status_known": {
-          "name": "knowledge_document_status_known",
-          "value": "\"knowledge_document\".\"status\" in ('pending', 'processing', 'ready', 'failed')"
-        },
-        "knowledge_document_error_known": {
-          "name": "knowledge_document_error_known",
-          "value": "\"knowledge_document\".\"error_code\" is null or \"knowledge_document\".\"error_code\" in ('NO_TEXT', 'TOO_LONG', 'UNSUPPORTED', 'BASE_FULL', 'DUPLICATE', 'EMBEDDING_FAILED', 'EXTRACT_FAILED')"
         }
       },
       "isRLSEnabled": true

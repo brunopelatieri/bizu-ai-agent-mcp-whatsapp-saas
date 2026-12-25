@@ -490,7 +490,7 @@ describe("portal: autenticação", () => {
           org,
           phone: "11987654321",
           acceptTerms: true,
-          termsVersion: "2026-11",
+          termsVersion: "2026-12",
         },
       });
 
@@ -523,7 +523,7 @@ describe("portal: autenticação", () => {
             org: tenant.slug,
             phone: "11987654321",
             acceptTerms: true,
-            termsVersion: "2026-11",
+            termsVersion: "2026-12",
           },
         });
         expect(response.status).toBe(400);
@@ -611,7 +611,7 @@ describe("portal: autenticação", () => {
           // O mesmo número, escrito com o 9º dígito e sem ele, é a mesma chave.
           phone: "11 5555-1234",
           acceptTerms: true,
-          termsVersion: "2026-11",
+          termsVersion: "2026-12",
         },
       });
       expect(response.status).toBe(200);

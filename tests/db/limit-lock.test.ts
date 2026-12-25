@@ -161,7 +161,7 @@ describe("clientes: uma vaga, pedidos simultâneos", () => {
           org: tenant.slug,
           phone: uniquePhone(),
           acceptTerms: true,
-          termsVersion: "2026-11",
+          termsVersion: "2026-12",
         },
       });
       expect(signup.status).toBe(200);
@@ -200,7 +200,7 @@ describe("clientes: uma vaga, pedidos simultâneos", () => {
         org: tenant.slug,
         phone,
         acceptTerms: true,
-        termsVersion: "2026-11",
+        termsVersion: "2026-12",
       },
     });
     expect(signup.status).toBe(200);

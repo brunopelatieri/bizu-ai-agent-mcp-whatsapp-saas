@@ -94,7 +94,7 @@ ou desligado: 409 `PROVIDER_UNSUPPORTED`. O webhook seguinte confirma o mesmo es
 
 | Tabela | Escopo | Observações |
 |---|---|---|
-| `billing_profile` | tenant, RLS forçado | uma por tenant, exigida antes do checkout. `document` só com dígitos, conferido por dígito verificador |
+| `billing_profile` | tenant, RLS forçado | uma por tenant, exigida antes do checkout. `document` sem máscara e conferido por dígito verificador (ver "Documento de faturamento") |
 | `invoice` | tenant, RLS forçado | espelho local, ou fatura manual (`provider = manual`). Unique `(provider, provider_ref)`; `provider_ref` nulo entre o checkout inline e o primeiro evento, e sempre na manual. `period_start`/`period_end` (migration `0020`) |
 | `payment_event` | plataforma, RLS forçado | caixa de entrada. Unique `(provider, provider_event_id)`. Só se lê com `withPlatformScope` |
 | `subscription_event` | tenant | ganhou `occurred_at` (hora no provedor) e FK `payment_event_id` |
@@ -103,6 +103,25 @@ ou desligado: 409 `PROVIDER_UNSUPPORTED`. O webhook seguinte confirma o mesmo es
 ficam só `content-type` e `user-agent`, porque outros podem trazer segredo (token estático do
 provedor). `status = duplicate` não é gravado: a unique mantém a linha original e a resposta
 diz `duplicate`.
+
+## Documento de faturamento (CPF e CNPJ)
+
+`billingProfileSchema` (`src/lib/schemas/billing.ts`), o mesmo no formulário e na API, tira pontuação e
+espaço, põe as letras em maiúsculas e só então confere o formato e os dígitos verificadores. Letra
+sobrando nunca é descartada: o documento é recusado.
+
+- **CPF:** 11 dígitos.
+- **CNPJ:** numérico ou **alfanumérico** (em vigor desde julho de 2026): 12 caracteres de `0-9` e `A-Z`
+  mais 2 dígitos verificadores numéricos, em módulo 11, com o valor de cada caractere igual ao código
+  ASCII menos 48 (`A` = 17). Os CNPJs numéricos seguem válidos. Fonte:
+  [cálculo do DV](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj/manual-dv-cnpj.pdf)
+  e [perguntas e respostas](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/cnpj/cnpj-alfanumerico.pdf)
+  da Receita Federal.
+
+A coluna é `text` sem restrição: nenhuma migration. O documento **não é enviado ao provedor**
+(o `ensureCustomer` do Stripe manda só nome, e-mail e `tenantId`); no boleto, o Checkout do Stripe
+pede o CPF/CNPJ de novo, com a validação dele (ver o README do módulo). O `document` do cliente do
+tenant (`customer.document`, também na importação por planilha) é texto livre, sem validação.
 
 ## Estados
 

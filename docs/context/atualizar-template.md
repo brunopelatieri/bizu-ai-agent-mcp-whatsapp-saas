@@ -84,7 +84,7 @@ O Git agora conhece o ancestral comum, e só o que você e o template mudaram no
 
 ## Banco com pgvector (a partir da base de conhecimento)
 
-A migration `0042` exige a extensão `vector`, **mesmo com o módulo desligado**. Volume criado antes disso não
+A migration `0044` exige a extensão `vector`, **mesmo com o módulo desligado**. Volume criado antes disso não
 a tem: o `init.sql` não roda de novo. A imagem nova é a mesma `postgres:16-alpine` com o pgvector compilado, então
 o volume sobe sem `REINDEX` e sem dump. Faça um backup antes e, **antes** das migrations:
 
@@ -103,7 +103,7 @@ banco em que as migrations rodem (um banco de testes, uma cópia). Trocar a vers
 
 **Postgres gerenciado:** ative o pgvector no provedor e rode o `CREATE EXTENSION` com o usuário que ele permitir.
 Sem pgvector, o projeto derivado precisa remover o schema e a migration antes de aplicá-la
-(`tech/34-conhecimento.md`).
+(`tech/36-conhecimento.md`).
 
 ## Verificar antes de ir ao ar
 
