@@ -95,5 +95,14 @@ tabelas, as permissões e a LGPD ficam, e com elas a exigência do pgvector. Par
 também, **antes** da primeira aplicação: `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts` e as
 chamadas dele em `deletion.ts` e `export.ts`, e a migration `0042` com a entrada no journal e o snapshot.
 
+**Travas que valem ao mexer:**
+- `knowledge_document.attempts` conta antes do trabalho; acima de `MAX_INGEST_ATTEMPTS` o documento vira
+  `failed` (quem derruba o processo não volta para sempre). Espera por plano ou teto do dia zera a conta.
+- `knowledge.sweep` vai do mais antigo ao mais novo por `attempted_at`: quem não pode andar vai para o fim e não
+  ocupa os 500 da rodada. Uma organização ainda pode encher a fila de todas (não há teto de jobs por tenant).
+- Abrir a base a clientes é conferido de novo dentro de `updateBase`, com a linha travada (`identityConfirmed`).
+- Excluir documento ou base apaga as linhas de `file` na mesma transação; os objetos saem depois do commit.
+- Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
+
 Falta: as rotas `/api/knowledge/*` entrarem na lista negra do núcleo de ferramentas, quando ele existir (fase M2
 do MCP).

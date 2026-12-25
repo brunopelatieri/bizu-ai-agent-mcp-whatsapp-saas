@@ -75,6 +75,9 @@ if (id === "knowledge") {
       ...filesIn(path.join("src", "pages"), /^knowledge-/),
       ...filesIn(path.join("src", "routes"), /^app\.knowledge/),
       ...filesIn(path.join("tests", "db"), /^knowledge-/),
+      // A rule aponta só para o que sai: sem os arquivos, o medidor de contexto a reprova (T7).
+      path.join(".claude", "rules", "conhecimento.md"),
+      path.join(".cursor", "rules", "conhecimento.mdc"),
     ],
     lines: [
       path.join("src", "api", "app.ts"),
