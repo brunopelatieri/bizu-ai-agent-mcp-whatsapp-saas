@@ -85,20 +85,10 @@ export function searchableBases(
       .where(
         and(
           ids === "all" ? undefined : inArray(knowledgeBase.id, [...ids]),
-          audience === "external" ? eq(knowledgeBase.audience, "external") : undefined,
+          audience === "internal" ? undefined : eq(knowledgeBase.audience, "external"),
         ),
       ),
   );
-}
-
-/** Dentro da transação da consulta: quais destas bases ainda respondem a clientes. */
-export async function stillExternal(tx: Tx, ids: string[]) {
-  const rows = await tx
-    .select({ id: knowledgeBase.id })
-    .from(knowledgeBase)
-    .where(and(inArray(knowledgeBase.id, ids), eq(knowledgeBase.audience, "external")));
-
-  return new Set(rows.map((row) => row.id));
 }
 
 export function getBase(tenantId: string, id: string) {

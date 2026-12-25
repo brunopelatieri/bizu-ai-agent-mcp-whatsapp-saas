@@ -10,7 +10,7 @@ import { resetCatalogCache } from "@/lib/ai/catalog";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
 import { fakeEmbeddingProvider } from "@/lib/ai/testing";
 import { ingestDocument } from "@/lib/knowledge/ingest";
-import { searchKnowledge } from "@/lib/knowledge/search";
+import { type KnowledgeSearchInput, searchKnowledge } from "@/lib/knowledge/search";
 import type { KnowledgeSearchResult } from "@/lib/schemas/knowledge";
 import { clearAi, currentDefaultModel, overrideEnv } from "./ai-helpers";
 import { cleanUpBilling, makePlatformUser } from "./billing-helpers";
@@ -62,6 +62,8 @@ describe("busca na base de conhecimento", () => {
   let broken: unknown;
   /** Conexões do runtime com transação aberta vistas enquanto o provedor respondia. */
   let openDuringEmbed: number[] = [];
+  /** O que acontece no banco enquanto o provedor responde. */
+  let duringEmbed: (() => Promise<void>) | undefined;
   /** Do próprio `bizu_app`: outro papel não enxerga o estado das sessões dele. */
   let probe: postgres.Sql;
 
@@ -91,6 +93,7 @@ describe("busca na base de conhecimento", () => {
       const doEmbed = model.doEmbed;
       model.doEmbed = async (request) => {
         openDuringEmbed.push(await openTransactions());
+        await duringEmbed?.();
         return doEmbed(request);
       };
 
@@ -179,7 +182,7 @@ describe("busca na base de conhecimento", () => {
       baseIds,
       audience,
       limit: 12,
-    });
+    } as KnowledgeSearchInput);
 
   describe("organizações", () => {
     let mine: string;
@@ -321,6 +324,20 @@ describe("busca na base de conhecimento", () => {
         "Limpo",
       ]);
       expect(await outside()).toEqual(["Limpo"]);
+    });
+
+    it("base que vira interna enquanto o vetor é gerado não chega à consulta", async () => {
+      const audience = (value: string) =>
+        owner`update knowledge_base set audience = ${value} where id = ${external}`;
+      duringEmbed = async () => {
+        await audience("internal");
+      };
+      try {
+        expect(await outside()).toEqual([]);
+      } finally {
+        duringEmbed = undefined;
+        await audience("external");
+      }
     });
 
     it("entra depois da confirmação, um por um", async () => {

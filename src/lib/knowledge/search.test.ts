@@ -85,6 +85,26 @@ describe("quem entra na consulta", () => {
     expect(deps.listBases.mock.calls.map((call) => call[1])).toEqual([["b"], ["c"], "all", ["a"]]);
   });
 
+  it.each([undefined, null, "", "Internal", "externo"])(
+    "audiência que não é exatamente internal (%s) vale como externa",
+    async (audience) => {
+      const { deps, search } = scenario();
+
+      await search({ ...input, audience, allowedBaseIds: ["a"] } as never);
+
+      expect(deps.listBases).toHaveBeenCalledWith("t", ["a"], "external");
+      expect(deps.nearest.mock.calls[0]?.[1].audience).toBe("external");
+    },
+  );
+
+  it("resposta a clientes nunca lê todas as bases: a lista vem de quem chama", async () => {
+    const { deps, search } = scenario();
+
+    await expect(search({ ...input, audience: "external" } as never)).rejects.toThrow();
+    expect(deps.listBases).not.toHaveBeenCalled();
+    expect(deps.embedQuery).not.toHaveBeenCalled();
+  });
+
   it("base sem trecho não gasta vetor", async () => {
     const { deps, search } = scenario({ listBases: async () => [base("a", 0)] });
 

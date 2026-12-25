@@ -55,8 +55,9 @@ entra na busca externa.
 ## Busca (`search.ts`)
 
 `searchKnowledge` não conhece a requisição. Quem chama já conferiu permissão, plano e modo da organização e
-passa: `tenantId`, `userId`, `query`, `allowedBaseIds` (`"all"` ou lista; **lista vazia é nenhuma base**),
-`baseIds` pedidas (só escolhem entre as permitidas), `audience`, `limit` e `runId`.
+passa: `tenantId`, `userId`, `query`, `audience`, `allowedBaseIds` (`"all"` ou lista; **lista vazia é nenhuma
+base**), `baseIds` pedidas (só escolhem entre as permitidas), `limit` e `runId`. Só `audience: "internal"` exato
+abre as internas; externa aceita apenas lista (`"all"` lança).
 
 1. `searchableBases`: as bases pedidas e permitidas; em audiência externa, só as `external`.
 2. Teto de 100.000 trechos por busca (`SEARCH_MAX_CHUNKS`): das bases atualizadas por último às mais antigas,
@@ -64,8 +65,9 @@ passa: `tenantId`, `userId`, `query`, `allowedBaseIds` (`"all"` ou lista; **list
 3. Um vetor da pergunta por modelo distinto (`embedModel`, `kind = "query"`, fora de transação). Se um falhar,
    a busca inteira falha.
 4. Um `withTenant` só de leitura (`nearestChunks`, a única consulta por vetor): base, `model_ref`, documento
-   `ready` e, na externa, sem `pii_flags` ou com `pii_confirmed_at`. A audiência da base é relida aqui, porque
-   o provedor demora. Com mais de um modelo, a ordem entre bases de modelos diferentes é só aproximada.
+   `ready` e, na externa, base que responde a clientes (conferida na própria instrução, porque o provedor
+   demora) e documento sem `pii_flags` ou com `pii_confirmed_at`. Com mais de um modelo, a ordem entre bases
+   de modelos diferentes é só aproximada.
 5. Corte por distância (`SEARCH_MAX_DISTANCE`, **não calibrado**), até 12 trechos (6 por padrão) e 10.000
    caracteres; relevância é `1 - distância`.
 
@@ -75,7 +77,11 @@ não vão para log; a falha do banco grava só o nome e o SQLSTATE.
 
 **Para a ferramenta (segunda parte da KB2):** a rota usa `allowedBaseIds: "all"` e `audience: "internal"`. Com
 `principal.run`, ela precisa passar as bases da versão, a audiência e o `runId` da execução, sempre tirados do
-principal, nunca dos argumentos do modelo. `requirePermission`, a feature e o `read_only` são de quem chama.
+principal, nunca dos argumentos do modelo, e recusar agente sem `run`; antes de pôr a rota na lista positiva,
+um teste **pela rota** com `via: "agent"` e `"assistant"` (lista vazia, base forjada, externa). Permissão, feature,
+`read_only`, limite por minuto e os 500 caracteres são da rota: chamar `searchKnowledge` direto pula os cinco.
+Em resposta externa, nome de base, título e `skippedBases` não vão ao modelo. `blockWhileImpersonating` passará a
+recusar todo principal: troque por uma guarda que recuse só a sessão personificada, sem apagá-la.
 
 ## Rotas (`/api/knowledge/*`)
 

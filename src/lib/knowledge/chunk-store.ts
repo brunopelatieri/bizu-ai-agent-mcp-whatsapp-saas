@@ -11,7 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
-import { knowledgeChunk, knowledgeDocument } from "@/db/schema";
+import { knowledgeBase, knowledgeChunk, knowledgeDocument } from "@/db/schema";
 import type { KnowledgeAudience, KnowledgeChunkMeta } from "@/db/schema/knowledge";
 import { requireBase } from "@/lib/knowledge/base-store";
 import type { Chunk } from "@/lib/knowledge/chunk";
@@ -60,8 +60,9 @@ export type NearestChunk = {
 /**
  * Os trechos mais próximos de um vetor, por busca **exata** (sem índice aproximado: com RLS ele
  * devolveria menos do que devia). O filtro por base vem antes da comparação, o do modelo impede
- * comparar vetores de modelos diferentes, e só documento pronto entra. Em busca externa, documento
- * com sinal de dado pessoal só entra depois de confirmado.
+ * comparar vetores de modelos diferentes, e só documento pronto entra. Em busca externa, só base
+ * que responde a clientes, conferida nesta mesma instrução (entre a escolha das bases e a consulta há
+ * a chamada ao provedor), e documento com sinal de dado pessoal só depois de confirmado.
  */
 export function nearestChunks(
   tx: Tx,
@@ -87,12 +88,21 @@ export function nearestChunks(
       and(
         inArray(knowledgeDocument.baseId, baseIds),
         eq(knowledgeDocument.status, "ready"),
-        audience === "external"
-          ? or(
-              sql`cardinality(${knowledgeDocument.piiFlags}) = 0`,
-              isNotNull(knowledgeDocument.piiConfirmedAt),
-            )
-          : undefined,
+        audience === "internal"
+          ? undefined
+          : and(
+              or(
+                sql`cardinality(${knowledgeDocument.piiFlags}) = 0`,
+                isNotNull(knowledgeDocument.piiConfirmedAt),
+              ),
+              inArray(
+                knowledgeDocument.baseId,
+                tx
+                  .select({ id: knowledgeBase.id })
+                  .from(knowledgeBase)
+                  .where(eq(knowledgeBase.audience, "external")),
+              ),
+            ),
       ),
     );
 

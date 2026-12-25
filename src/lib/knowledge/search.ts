@@ -5,7 +5,7 @@ import type { KnowledgeAudience } from "@/db/schema/knowledge";
 import { KNOWLEDGE_DIMENSIONS } from "@/lib/ai/constants";
 import { AiError } from "@/lib/ai/errors";
 import { type EmbedModelInput, embedModel } from "@/lib/ai/run";
-import { searchableBases, stillExternal } from "@/lib/knowledge/base-store";
+import { searchableBases } from "@/lib/knowledge/base-store";
 import { type NearestChunk, nearestChunks } from "@/lib/knowledge/chunk-store";
 import { documentTitles } from "@/lib/knowledge/document-store";
 import { SEARCH_MAX_CHARS, SEARCH_MAX_CHUNKS, SEARCH_MAX_DISTANCE } from "@/lib/knowledge/limits";
@@ -26,20 +26,22 @@ import { TenantRuleError } from "@/lib/tenant/errors";
  * trechos nunca vão para log.
  */
 
-export type KnowledgeSearchInput = {
+/**
+ * O alcance anda junto com a audiência: quem responde a clientes diz **quais** bases, nunca todas.
+ * `internal`: a resposta fica com a equipe. `external`: vai a clientes; só bases externas, sem
+ * documento sinalizado pendente.
+ */
+type Reach =
+  | { audience: "internal"; allowedBaseIds: "all" | readonly string[] }
+  | { audience: "external"; allowedBaseIds: readonly string[] };
+
+export type KnowledgeSearchInput = Reach & {
   tenantId: string;
   /** Quem perguntou, para a medição do uso. `null`: trabalho sem pessoa. */
   userId: string | null;
   query: string;
-  /**
-   * O que quem chama pode ler. `"all"`: todas as bases da organização (`knowledge:read`). Lista: só
-   * essas; **vazia significa nenhuma**. Numa execução de agente, as bases da versão.
-   */
-  allowedBaseIds: "all" | readonly string[];
   /** As pedidas: só escolhem entre as permitidas. */
   baseIds?: readonly string[];
-  /** `external`: a resposta vai a clientes. Só bases externas, sem documento sinalizado pendente. */
-  audience: KnowledgeAudience;
   limit?: number;
   /** A execução a que o gasto do vetor pertence. */
   runId?: string;
@@ -63,13 +65,7 @@ const nearest: SearchDeps["nearest"] = (tenantId, { queries, audience, limit }) 
   withTenant(tenantId, async (tx) => {
     const found: NearestChunk[] = [];
     for (const query of queries) {
-      // Entre a escolha das bases e a consulta há a chamada ao provedor: a base pode ter voltado a
-      // ser interna.
-      const external =
-        audience === "external" ? await stillExternal(tx, query.baseIds) : undefined;
-      const baseIds = external ? query.baseIds.filter((id) => external.has(id)) : query.baseIds;
-      if (baseIds.length === 0) continue;
-      found.push(...(await nearestChunks(tx, { ...query, baseIds, audience, limit })));
+      found.push(...(await nearestChunks(tx, { ...query, audience, limit })));
     }
     const closest = found.sort((a, b) => a.distance - b.distance).slice(0, limit);
     const titles = await documentTitles(tx, [...new Set(closest.map((item) => item.documentId))]);
@@ -80,6 +76,22 @@ const nearest: SearchDeps["nearest"] = (tenantId, { queries, audience, limit }) 
       title: titles.get(item.documentId) ?? "",
     }));
   });
+
+/**
+ * Falha fechada: a audiência de uma execução vem de fora do tipo (jsonb, payload de job), e só
+ * `internal` exato abre as bases internas. Externa sem lista é erro de quem chama, nunca "todas".
+ *
+ * `allowedBaseIds` é o que quem chama pode ler: `"all"` são todas as bases da organização
+ * (`knowledge:read`); lista **vazia significa nenhuma**. Numa execução de agente, as da versão.
+ */
+function closed(request: KnowledgeSearchInput): KnowledgeSearchInput {
+  if (request.audience === "internal") return request;
+  if (!Array.isArray(request.allowedBaseIds)) {
+    throw new Error("knowledge.search: audiência externa pede a lista de bases");
+  }
+
+  return { ...request, audience: "external", allowedBaseIds: request.allowedBaseIds };
+}
 
 /** As bases pedidas que a pessoa pode ler. Sem pedido, todas as permitidas. */
 function wantedBases({ allowedBaseIds, baseIds }: KnowledgeSearchInput) {
@@ -201,7 +213,8 @@ function shape(found: Awaited<ReturnType<SearchDeps["nearest"]>>, bases: Searcha
 
 export const createSearch =
   (deps: SearchDeps) =>
-  async (input: KnowledgeSearchInput): Promise<KnowledgeSearchResult> => {
+  async (request: KnowledgeSearchInput): Promise<KnowledgeSearchResult> => {
+    const input = closed(request);
     const limit = Math.min(input.limit ?? SEARCH_DEFAULT_RESULTS, SEARCH_MAX_RESULTS);
     const bases = await deps.listBases(input.tenantId, wantedBases(input), input.audience);
     const { used, skipped } = withinCeiling(bases);
