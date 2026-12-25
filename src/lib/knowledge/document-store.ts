@@ -242,6 +242,17 @@ export function getDocument(tenantId: string, id: string, page = 1) {
   });
 }
 
+/** Os títulos dos documentos citados por uma busca, na mesma transação dela. */
+export async function documentTitles(tx: Tx, ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>();
+  const rows = await tx
+    .select({ id: knowledgeDocument.id, title: knowledgeDocument.title })
+    .from(knowledgeDocument)
+    .where(inArray(knowledgeDocument.id, ids));
+
+  return new Map(rows.map((row) => [row.id, row.title]));
+}
+
 /** O original: o arquivo do armazenamento, ou o texto digitado. */
 export async function openOriginal(tenantId: string, id: string) {
   const document = await withTenant(tenantId, (tx) => requireDocument(tx, id));
