@@ -26,10 +26,9 @@ describe("arquitetura do MCP", () => {
   });
 
   it("só o despachante de ferramentas cria principal", () => {
-    // O despachante é da fase M2: até lá, ninguém chama `runAs`.
     expect(
       where(({ file, text }) => file !== "lib/auth/principal.ts" && /\brunAs\b/.test(withoutComments(text))),
-    ).toEqual([]);
+    ).toEqual(["lib/tools/dispatcher.ts"]);
   });
 
   it("só o módulo importa o provedor OAuth e o SDK do MCP", () => {
