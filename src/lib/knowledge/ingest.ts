@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray, lt, ne } from "drizzle-orm";
+import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { logError } from "@/api/log";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
 import { knowledgeBase, knowledgeDocument } from "@/db/schema";
@@ -38,6 +38,9 @@ const TRANSIENT: readonly AiErrorCode[] = [
   "AI_ERROR",
 ];
 
+/** Dois jobs inteiros (4 tentativas cada). Acima disto o documento está derrubando quem o prepara. */
+export const MAX_INGEST_ATTEMPTS = 8;
+
 /** Só muda quem ainda está sendo preparado: apagado ou já resolvido fica como está. */
 const settle = (
   tenantId: string,
@@ -59,7 +62,13 @@ function claim(tenantId: string, documentId: string) {
   return withTenant(tenantId, async (tx) => {
     const [document] = await tx
       .update(knowledgeDocument)
-      .set({ status: "processing", errorCode: null })
+      // Contado antes do trabalho: processo que cai no meio não chega a `catch` nenhum.
+      .set({
+        status: "processing",
+        errorCode: null,
+        attempts: sql`${knowledgeDocument.attempts} + 1`,
+        attemptedAt: new Date(),
+      })
       .where(
         and(
           eq(knowledgeDocument.id, documentId),
@@ -178,12 +187,18 @@ export async function ingestDocument(
   const claimed = await claim(tenantId, documentId);
   if (!claimed) return;
   const { document, base } = claimed;
+  if (document.attempts > MAX_INGEST_ATTEMPTS) {
+    await fail(tenantId, documentId, "EXTRACT_FAILED");
+    return;
+  }
+  /** Espera por algo que não é o documento (plano, teto do dia): não conta como tentativa. */
+  const wait = () => settle(tenantId, documentId, { status: "pending", attempts: 0 });
   let stage: KnowledgeErrorCode = "EXTRACT_FAILED";
 
   try {
     // Sem a feature no plano, espera: quem paga os vetores é a plataforma.
     if (!(await knowledgeLimits(tenantId))) {
-      await settle(tenantId, documentId, { status: "pending" });
+      await wait();
       return;
     }
 
@@ -200,7 +215,9 @@ export async function ingestDocument(
       await fail(tenantId, documentId, refused);
       return;
     }
-    const piiFlags = scanPersonalData(`${document.title}\n${text}`);
+    // No JSON o trecho guarda o valor decodificado (`\/`, `\uXXXX`), que o texto bruto não mostra.
+    const decoded = extracted.format === "json" ? chunks.map((chunk) => chunk.content) : [];
+    const piiFlags = scanPersonalData([document.title, text, ...decoded].join("\n"));
 
     stage = "EMBEDDING_FAILED";
     const { vectors, tokens } = await embedModel({
@@ -232,7 +249,7 @@ export async function ingestDocument(
     if (error instanceof AiError) {
       // O teto do dia não é defeito do documento: ele espera a próxima janela.
       if (error.aiCode === "AI_BUDGET_REACHED") {
-        await settle(tenantId, documentId, { status: "pending" });
+        await wait();
         return;
       }
       if (!TRANSIENT.includes(error.aiCode)) {
@@ -254,6 +271,7 @@ export async function ingestDocument(
 export async function sweepPending() {
   if (!getEnv().KNOWLEDGE_ENABLED) return;
 
+  const lastSeen = sql`coalesce(${knowledgeDocument.attemptedAt}, ${knowledgeDocument.createdAt})`;
   const stale = await withPlatformScope("knowledge.sweep", (tx) =>
     tx
       .select({ tenantId: knowledgeDocument.tenantId, id: knowledgeDocument.id })
@@ -261,10 +279,10 @@ export async function sweepPending() {
       .where(
         and(
           inArray(knowledgeDocument.status, ["pending", "processing"]),
-          lt(knowledgeDocument.createdAt, new Date(Date.now() - 10 * 60_000)),
+          lt(lastSeen, sql`now() - interval '10 minutes'`),
         ),
       )
-      .orderBy(knowledgeDocument.createdAt)
+      .orderBy(lastSeen)
       .limit(500),
   );
 

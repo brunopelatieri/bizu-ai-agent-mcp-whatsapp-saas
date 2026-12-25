@@ -154,10 +154,10 @@ knowledgeRoutes.patch(
     const { identity, ...changes } = c.req.valid("json");
     // Confere a base antes da senha: id alheio é 404 sem gastar tentativa.
     const current = await getBase(tenantId, id);
-    if (changes.audience === "external" && current.base.audience !== "external") {
-      await confirmExternal(c, identity);
-    }
-    await updateBase(tenantId, id, changes, actorOf(c));
+    const opening = changes.audience === "external" && current.base.audience !== "external";
+    if (opening) await confirmExternal(c, identity);
+    // `updateBase` confere de novo com a linha travada: outro pedido pode ter restringido a base.
+    await updateBase(tenantId, id, changes, actorOf(c), { identityConfirmed: opening });
 
     return c.json(await getBase(tenantId, id));
   },
@@ -197,8 +197,20 @@ const documentBodyLimit = createMiddleware(async (c, next) => {
     : jsonBodyLimitOf(maxSize, "O texto é grande demais.")(c, next);
 });
 
-/** Markdown é texto: o navegador informa `text/markdown`, ou nada. */
-const mimeOf = (file: File) => (/\.(md|markdown)$/i.test(file.name) ? "text/plain" : file.type);
+/**
+ * Nos formatos de texto, vale a extensão: o navegador informa o Markdown como `text/markdown` ou nada,
+ * e o Windows com Excel informa o CSV como planilha. O PDF segue o tipo declarado e a assinatura.
+ */
+const TEXT_EXTENSIONS: Record<string, string> = {
+  txt: "text/plain",
+  md: "text/plain",
+  markdown: "text/plain",
+  csv: "text/csv",
+  json: "application/json",
+};
+
+const mimeOf = (file: File) =>
+  TEXT_EXTENSIONS[file.name.split(".").pop()?.toLowerCase() ?? ""] ?? file.type;
 
 async function fileInput(c: Context<TenantEnv>) {
   const form = await c.req.parseBody().catch(() => null);

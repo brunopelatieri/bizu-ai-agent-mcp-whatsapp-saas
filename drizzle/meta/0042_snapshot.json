@@ -1,5 +1,5 @@
 {
-  "id": "d5961193-19ea-4a20-8b1c-927d6aa57950",
+  "id": "306235a5-d6c6-4b19-9824-3023d858dc9f",
   "prevId": "2566237c-59be-4484-952f-c9ff027ae277",
   "version": "7",
   "dialect": "postgresql",
@@ -9393,6 +9393,19 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "processed_at": {
           "name": "processed_at",

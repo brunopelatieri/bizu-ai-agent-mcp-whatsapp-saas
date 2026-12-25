@@ -130,6 +130,10 @@ export const knowledgeDocument = pgTable(
     piiConfirmedBy: uuid("pii_confirmed_by").references(() => user.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** Tentativas desde o último pedido de preparo: quem derruba o job não volta para sempre. */
+    attempts: integer("attempts").notNull().default(0),
+    /** A varredura vai do mais antigo ao mais novo por aqui: quem não anda vai para o fim. */
+    attemptedAt: timestamptz("attempted_at"),
     processedAt: timestamptz("processed_at"),
   },
   (table) => [

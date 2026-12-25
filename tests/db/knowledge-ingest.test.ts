@@ -6,7 +6,7 @@ import { aiUsage, auditLog, file, knowledgeDocument } from "@/db/schema";
 import { resetBudgetCache } from "@/lib/ai/budget";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
 import { fakeEmbeddingProvider, providerError } from "@/lib/ai/testing";
-import { createBase, deleteBase } from "@/lib/knowledge/base-store";
+import { createBase, deleteBase, updateBase } from "@/lib/knowledge/base-store";
 import { findInBase } from "@/lib/knowledge/chunk-store";
 import {
   confirmPii,
@@ -16,7 +16,7 @@ import {
   getDocument,
   retryDocument,
 } from "@/lib/knowledge/document-store";
-import { ingestDocument, sweepPending } from "@/lib/knowledge/ingest";
+import { ingestDocument, MAX_INGEST_ATTEMPTS, sweepPending } from "@/lib/knowledge/ingest";
 import { DAILY_DOCUMENT_LIMIT } from "@/lib/knowledge/limits";
 import { clearAi, currentDefaultModel, overrideEnv } from "./ai-helpers";
 import { cleanUpBilling } from "./billing-helpers";
@@ -216,7 +216,7 @@ describe("base de conhecimento: ingestão", () => {
 
     await owner.begin(async (tx) => {
       await tx`select set_config('app.bypass_tenant', 'on', true)`;
-      await tx`update knowledge_document set created_at = now() - interval '1 hour' where id = ${document.id}`;
+      await tx`update knowledge_document set created_at = now() - interval '1 hour', attempted_at = now() - interval '1 hour' where id = ${document.id}`;
     });
     enqueued.mockClear();
     await sweepPending();
@@ -385,6 +385,94 @@ describe("base de conhecimento: ingestão", () => {
         .where(and(eq(auditLog.tenantId, context.tenantId), eq(auditLog.action, "knowledge.document_added"))),
     );
     expect(added).toHaveLength(DAILY_DOCUMENT_LIMIT);
+  });
+
+  it("documento que derruba o job em todas as tentativas vira falha, sem gastar vetores", async () => {
+    const context = await setup();
+    const document = await add(context, "Derruba o processo.");
+    // Como fica quem caiu no meio: `processing`, sem nenhum `catch` ter rodado.
+    await owner.begin(async (tx) => {
+      await tx`select set_config('app.bypass_tenant', 'on', true)`;
+      await tx`update knowledge_document set status = 'processing', attempts = ${MAX_INGEST_ATTEMPTS} where id = ${document.id}`;
+    });
+
+    await ingest(context.tenantId, document.id);
+
+    expect(await documentOf(context.tenantId, document.id)).toMatchObject({
+      status: "failed",
+      errorCode: "EXTRACT_FAILED",
+    });
+    expect(provider.embeddingCalls).toEqual([]);
+
+    await retryDocument(context.tenantId, document.id, context.actor);
+    await ingest(context.tenantId, document.id);
+    expect(await documentOf(context.tenantId, document.id)).toMatchObject({ status: "ready" });
+  });
+
+  it("quem não pode andar vai para o fim da fila da varredura", async () => {
+    const context = await setup();
+    const document = await add(context, "Sem a feature.");
+    await owner.begin(async (tx) => {
+      await tx`select set_config('app.bypass_tenant', 'on', true)`;
+      await tx`update knowledge_document set created_at = now() - interval '1 day' where id = ${document.id}`;
+    });
+    const restore = overrideEnv({ AI_DAILY_BUDGET_USD: 0 });
+    await ingest(context.tenantId, document.id);
+    restore();
+
+    enqueued.mockClear();
+    await sweepPending();
+
+    expect(enqueued).not.toHaveBeenCalledWith(context.tenantId, document.id);
+    expect(await documentOf(context.tenantId, document.id)).toMatchObject({ attempts: 0 });
+  });
+
+  it("procura de titular alcança o texto digitado de documento que falhou", async () => {
+    const context = await setup();
+    const document = await add(context, "Titular: Joana Prado.", "Ficha");
+    const restore = overrideEnv({ KNOWLEDGE_MAX_CHUNKS_PER_BASE: 0 });
+    await ingest(context.tenantId, document.id);
+    restore();
+
+    expect(await documentOf(context.tenantId, document.id)).toMatchObject({ errorCode: "BASE_FULL" });
+    expect(await findInBase(context.tenantId, context.baseId, "joana prado")).toEqual([
+      expect.objectContaining({ documentId: document.id, seq: null }),
+    ]);
+  });
+
+  it("sinal de dado pessoal é visto no JSON decodificado, como o trecho o guarda", async () => {
+    const context = await setup();
+    const document = await createFileDocument(
+      context.tenantId,
+      context.baseId,
+      {
+        title: "Fornecedor",
+        name: "f.json",
+        mime: "application/json",
+        content: Buffer.from(String.raw`{"cnpj":"11.222.333\/0001-81"}`),
+      },
+      context.actor,
+    );
+
+    await ingest(context.tenantId, document.id);
+
+    expect(await documentOf(context.tenantId, document.id)).toMatchObject({ piiFlags: ["cnpj"] });
+  });
+
+  it("abrir a base a clientes exige a identidade confirmada, conferida com a linha travada", async () => {
+    const context = await setup();
+
+    await expect(
+      updateBase(context.tenantId, context.baseId, { audience: "external" }, context.actor),
+    ).rejects.toMatchObject({ code: "IDENTITY_REQUIRED" });
+    expect(await baseOf(context.tenantId, context.baseId)).toMatchObject({ audience: "internal" });
+
+    await updateBase(context.tenantId, context.baseId, { audience: "external" }, context.actor, {
+      identityConfirmed: true,
+    });
+    // Já externa: repetir o valor não pede nada.
+    await updateBase(context.tenantId, context.baseId, { audience: "external" }, context.actor);
+    expect(await baseOf(context.tenantId, context.baseId)).toMatchObject({ audience: "external" });
   });
 
   it("outra organização não lê, não apaga nem escreve na base", async () => {

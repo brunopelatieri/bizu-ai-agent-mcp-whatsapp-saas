@@ -204,12 +204,24 @@ describe("API da base de conhecimento", () => {
     ).toBe(400);
   });
 
+  it("PATCH sem nenhum campo devolve a base como está", async () => {
+    const baseId = await newBase("Sem mudança");
+
+    const response = await patch(`/api/knowledge/bases/${baseId}`, {});
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ base: { name: "Sem mudança" } });
+  });
+
   it("aceita os quatro tipos e recusa o resto, inclusive o que mente o tipo", async () => {
     const baseId = await newBase("Arquivos");
 
     expect((await upload(baseId, "a.txt", "text/plain", "texto")).status).toBe(201);
     expect((await upload(baseId, "a.csv", "text/csv", "a;b")).status).toBe(201);
     expect((await upload(baseId, "a.json", "application/json", "{}")).status).toBe(201);
+    // O Windows com Excel informa o CSV como planilha.
+    expect((await upload(baseId, "b.csv", "application/vnd.ms-excel", "a;b")).status).toBe(201);
+    expect((await upload(baseId, "b.json", "", "{}")).status).toBe(201);
     // Markdown entra como texto, com o tipo que o navegador informar.
     expect((await upload(baseId, "guia.md", "text/markdown", "# Guia")).status).toBe(201);
     expect((await upload(baseId, "a.png", "image/png", new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).status).toBe(415);

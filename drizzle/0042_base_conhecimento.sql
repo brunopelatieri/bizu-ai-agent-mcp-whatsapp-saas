@@ -65,6 +65,8 @@ CREATE TABLE "knowledge_document" (
 	"pii_confirmed_by" uuid,
 	"created_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"attempts" integer DEFAULT 0 NOT NULL,
+	"attempted_at" timestamp with time zone,
 	"processed_at" timestamp with time zone,
 	CONSTRAINT "knowledge_document_tenant_base_id_key" UNIQUE("tenant_id","base_id","id"),
 	CONSTRAINT "knowledge_document_title_length" CHECK (char_length("knowledge_document"."title") between 1 and 200),

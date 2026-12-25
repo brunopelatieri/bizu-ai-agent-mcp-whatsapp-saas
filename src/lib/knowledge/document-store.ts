@@ -3,7 +3,7 @@ import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { auditLog, file, knowledgeBase, knowledgeDocument } from "@/db/schema";
 import { type AuditAction, auditInTransaction } from "@/lib/audit";
-import { openFile, uploadFile } from "@/lib/files";
+import { deleteFileRows, openFile, removeStoredObjects, uploadFile } from "@/lib/files";
 import { getEnv } from "@/lib/env";
 import { type KnowledgeActor, removeDocumentFile, requireBase } from "@/lib/knowledge/base-store";
 import { listChunks } from "@/lib/knowledge/chunk-store";
@@ -255,7 +255,7 @@ export async function openOriginal(tenantId: string, id: string) {
 
 /** Vale também em `read_only`: apagar nunca é barrado. */
 export async function deleteDocument(tenantId: string, id: string, actor: KnowledgeActor) {
-  const removed = await withTenant(tenantId, async (tx) => {
+  const keys = await withTenant(tenantId, async (tx) => {
     const found = await requireDocument(tx, id);
     // A base é travada antes do documento, na mesma ordem da preparação.
     await requireBase(tx, found.baseId, { lock: true });
@@ -275,10 +275,10 @@ export async function deleteDocument(tenantId: string, id: string, actor: Knowle
       .where(eq(knowledgeBase.id, document.baseId));
     await audit(tx, "knowledge.document_deleted", tenantId, id, actor);
 
-    return document;
+    return deleteFileRows(tx, tenantId, document.fileId ? [document.fileId] : [], actor);
   });
 
-  if (removed.fileId) await removeDocumentFile(tenantId, removed.fileId, actor);
+  await removeStoredObjects(keys);
 }
 
 export async function retryDocument(tenantId: string, id: string, actor: KnowledgeActor) {
@@ -292,7 +292,7 @@ export async function retryDocument(tenantId: string, id: string, actor: Knowled
     await assertDailyRoom(tx);
     await tx
       .update(knowledgeDocument)
-      .set({ status: "pending", errorCode: null })
+      .set({ status: "pending", errorCode: null, attempts: 0 })
       .where(eq(knowledgeDocument.id, id));
     await audit(tx, "knowledge.document_retried", tenantId, id, actor);
   });

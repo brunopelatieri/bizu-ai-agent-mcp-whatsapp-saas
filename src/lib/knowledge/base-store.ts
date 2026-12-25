@@ -9,7 +9,7 @@ import { KNOWLEDGE_DIMENSIONS } from "@/lib/ai/constants";
 import { findAiProvider } from "@/lib/ai/registry";
 import { modelRef } from "@/lib/ai/resolve";
 import { auditInTransaction } from "@/lib/audit";
-import { deleteFile } from "@/lib/files";
+import { deleteFile, deleteFileRows, removeStoredObjects } from "@/lib/files";
 import { planLimitReached, requireKnowledgeLimits } from "@/lib/knowledge/limits";
 import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 
@@ -131,10 +131,21 @@ export async function updateBase(
   id: string,
   changes: Partial<Omit<BaseInput, "embeddingModelRef">>,
   actor: KnowledgeActor,
+  { identityConfirmed = false } = {},
 ) {
   try {
     return await withTenant(tenantId, async (tx) => {
       const current = await requireBase(tx, id, { lock: true });
+      const opening = changes.audience === "external" && current.audience !== "external";
+      if (opening && !identityConfirmed) {
+        throw new TenantRuleError(
+          403,
+          "IDENTITY_REQUIRED",
+          "Confirme com a sua senha para a base responder a clientes.",
+        );
+      }
+      // `update().set({})` não tem o que gravar.
+      if (Object.values(changes).every((value) => value === undefined)) return current;
       const [updated] = await tx
         .update(knowledgeBase)
         .set(changes)
@@ -157,16 +168,16 @@ export async function updateBase(
   }
 }
 
-/** Apaga o arquivo de um documento que já saiu. Falha deixa um objeto órfão, que fica no log. */
+/** Desfaz o upload de um documento que não chegou a ser criado. Falha fica no log. */
 export async function removeDocumentFile(tenantId: string, fileId: string, actor: KnowledgeActor) {
   await deleteFile(tenantId, fileId, actor).catch((error) =>
     logError("Falha ao apagar arquivo da base de conhecimento", error),
   );
 }
 
-/** Leva documentos, trechos e arquivos. */
+/** Leva documentos, trechos e arquivos: registros numa transação só, objetos depois dela. */
 export async function deleteBase(tenantId: string, id: string, actor: KnowledgeActor) {
-  const fileIds = await withTenant(tenantId, async (tx) => {
+  const keys = await withTenant(tenantId, async (tx) => {
     const base = await requireBase(tx, id, { lock: true });
     const files = await tx
       .select({ fileId: knowledgeDocument.fileId })
@@ -182,8 +193,13 @@ export async function deleteBase(tenantId: string, id: string, actor: KnowledgeA
       ip: actor.ip,
     });
 
-    return files.map((row) => row.fileId as string);
+    return deleteFileRows(
+      tx,
+      tenantId,
+      files.map((row) => row.fileId as string),
+      actor,
+    );
   });
 
-  for (const fileId of fileIds) await removeDocumentFile(tenantId, fileId, actor);
+  await removeStoredObjects(keys);
 }

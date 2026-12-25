@@ -1,6 +1,6 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Readable } from "node:stream";
-import { withTenant } from "@/db/rls";
+import { type Tx, withTenant } from "@/db/rls";
 import { file } from "@/db/schema";
 import { auditInTransaction } from "@/lib/audit";
 import { logError } from "@/api/log";
@@ -119,6 +119,44 @@ export async function uploadFile(input: UploadInput): Promise<FileRecord> {
   } catch (error) {
     await storage.delete(key).catch((cleanup) => logError("Falha ao limpar upload órfão", cleanup));
     throw error;
+  }
+}
+
+/**
+ * Tira os registros na **mesma transação** que apaga o dono deles e devolve as chaves, para os objetos
+ * saírem depois do commit (`removeStoredObjects`). Em passos separados, um processo que caísse no meio
+ * deixaria o original sem dono, e arquivo de dono reservado nenhuma tela apaga.
+ */
+export async function deleteFileRows(
+  tx: Tx,
+  tenantId: string,
+  ids: string[],
+  actor: { userId: string; ip?: string | null },
+) {
+  if (ids.length === 0) return [];
+  const removed = await tx
+    .delete(file)
+    .where(and(inArray(file.id, ids), eq(file.tenantId, tenantId)))
+    .returning({ id: file.id, key: file.key });
+
+  for (const { id } of removed) {
+    await auditInTransaction(tx, "file.deleted", {
+      actor: { id: actor.userId },
+      tenantId,
+      target: { type: "file", id },
+      ip: actor.ip,
+    });
+  }
+
+  return removed.map(({ key }) => key);
+}
+
+/** Falha aqui deixa um objeto órfão no provedor, que fica no log. */
+export async function removeStoredObjects(keys: string[]) {
+  for (const key of keys) {
+    await getStorage()
+      .delete(key)
+      .catch((error) => logError("Falha ao apagar objeto do armazenamento", error));
   }
 }
 

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { knowledgeChunk, knowledgeDocument } from "@/db/schema";
 import { requireBase } from "@/lib/knowledge/base-store";
@@ -60,14 +60,14 @@ export async function listChunks(tx: Tx, documentId: string, page: number) {
 export type FindMatch = {
   documentId: string;
   title: string;
-  /** `null`: o achado é no título ou no texto de um documento ainda sem trechos. */
+  /** `null`: o achado é no título ou no texto de um documento sem trechos (na fila ou com falha). */
   seq: number | null;
   content: string;
 };
 
 /**
  * Procura **exata** (sem diferença de maiúsculas) do dado de um titular: não usa vetor nem provedor.
- * Alcança os trechos, o título e o texto digitado que ainda não virou trecho.
+ * Alcança os trechos, o título e o texto digitado que não virou trecho.
  */
 export async function findInBase(tenantId: string, baseId: string, query: string) {
   // `%`, `_` e `\` são texto, não curinga.
@@ -101,7 +101,7 @@ export async function findInBase(tenantId: string, baseId: string, query: string
           eq(knowledgeDocument.baseId, baseId),
           or(
             ilike(knowledgeDocument.title, pattern),
-            and(isNull(knowledgeDocument.processedAt), ilike(knowledgeDocument.sourceText, pattern)),
+            and(eq(knowledgeDocument.chunks, 0), ilike(knowledgeDocument.sourceText, pattern)),
           ),
         ),
       )
