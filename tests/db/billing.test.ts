@@ -139,7 +139,7 @@ describe("trial no onboarding", () => {
 
     expect(body.billing).toBeNull();
     expect(body.features).toEqual([]);
-    expect(body.limits).toEqual({ ai_messages_month: 0 });
+    expect(body.limits).toEqual({});
   });
 
   it("mudar a configuração não altera tenants já criados", async () => {
