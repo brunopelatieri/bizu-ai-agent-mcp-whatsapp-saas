@@ -43,6 +43,19 @@ try {
 // Sentry (opcional): sem SENTRY_DSN nada é carregado.
 await initObservability();
 
+// `node build/server/index.js --migrate`: aplica as migrations, instala a fila e encerra.
+if (process.argv.includes("--migrate")) {
+  try {
+    const { runMigrations } = await import("@/db/migrate");
+    console.log(`Migrations aplicadas; fila na versão ${await runMigrations()}.`);
+    process.exit(0);
+  } catch (error) {
+    logError("Falha ao aplicar as migrations", error);
+    await flushObservability();
+    process.exit(1);
+  }
+}
+
 // Sem as migrations, `/api/health` responde 200 e o site vai ao ar quebrado: em produção, recusar
 // subir é o que torna a falha visível. Em dev, o aviso basta para não travar quem está migrando.
 try {
