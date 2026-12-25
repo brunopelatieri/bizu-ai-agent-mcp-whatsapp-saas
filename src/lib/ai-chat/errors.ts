@@ -1,3 +1,4 @@
+import { ATTACHMENT_PDF_PAGES_MAX } from "@/lib/ai-chat/limits";
 import { TenantRuleError } from "@/lib/tenant/errors";
 
 /** Códigos que só o chat usa. Os da camada de modelo estão em `src/lib/ai/errors.ts`. */
@@ -31,3 +32,27 @@ export const agentLocked = () =>
 
 export const agentUnavailable = () =>
   new TenantRuleError(409, "AI_AGENT_UNAVAILABLE", "O agente desta conversa não está disponível.");
+
+export const attachmentUnsupported = () =>
+  new TenantRuleError(
+    409,
+    "AI_ATTACHMENT_UNSUPPORTED",
+    "O modelo desta conversa não recebe este tipo de arquivo. Tire o anexo ou escolha outro modelo.",
+  );
+
+export const attachmentType = () =>
+  new TenantRuleError(415, "UNSUPPORTED_FILE_TYPE", "Anexe PNG, JPEG, WebP ou PDF.");
+
+export const attachmentUnreadable = () =>
+  new TenantRuleError(
+    415,
+    "AI_ATTACHMENT_UNREADABLE",
+    "Não foi possível abrir este PDF. Arquivo corrompido ou protegido por senha não é aceito.",
+  );
+
+export const attachmentPages = () =>
+  new TenantRuleError(
+    400,
+    "AI_ATTACHMENT_PAGES",
+    `Os PDFs de uma mensagem podem somar até ${ATTACHMENT_PDF_PAGES_MAX} páginas.`,
+  );

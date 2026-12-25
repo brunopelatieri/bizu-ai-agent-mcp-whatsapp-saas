@@ -11,7 +11,7 @@ import {
 } from "ai";
 import { logError } from "@/api/log";
 import { assertDailyBudget, dailyBudgetReached, turnCeiling } from "@/lib/ai/budget";
-import type { AiOutcome, AiPurpose, AiUsageKind } from "@/lib/ai/constants";
+import type { AiCapability, AiOutcome, AiPurpose, AiUsageKind } from "@/lib/ai/constants";
 import { AiError, type AiErrorCode, readFailure } from "@/lib/ai/errors";
 import { resolveEmbedding, resolveFallback } from "@/lib/ai/resolve";
 import type { EmbeddingKind, ResolvedEmbedding, ResolvedModel } from "@/lib/ai/types";
@@ -62,6 +62,11 @@ export type StreamModelInput = {
   resolved: ResolvedModel;
   instructions: string;
   messages: ModelMessage[];
+  /**
+   * Há arquivos em `messages`: o que eles custam de entrada (os bytes não passam pela régua de texto)
+   * e o que o modelo precisa saber receber. Sem isso, o reserva não entra.
+   */
+  attachments?: { tokens: number; requires: readonly AiCapability[] };
   tools?: ToolSet;
   /** Padrão: `isStepCount(AI_MAX_STEPS)`. Sem parada nenhuma o AI SDK termina no primeiro passo. */
   stopWhen?: Stop[];
@@ -271,7 +276,10 @@ class Turn {
       logError("Falha ao ler o modelo reserva", error);
       return null;
     });
-    if (!fallback) return outcome;
+    const needs = this.input.attachments?.requires ?? [];
+    if (!fallback || !needs.every((need) => fallback.model.capabilities.includes(need))) {
+      return outcome;
+    }
 
     this.current = fallback;
     this.usedFallback = true;
@@ -356,7 +364,8 @@ class Turn {
         if (!live()) return;
         this.inFlight = {
           inputTokens: Math.max(
-            tokensFromBytes(byteLength([input.instructions, event.messages, event.tools])),
+            tokensFromBytes(textBytes([input.instructions, event.messages, event.tools])) +
+              (input.attachments?.tokens ?? 0),
             this.lastStepTokens,
           ),
           receivedBytes: 0,
@@ -655,6 +664,17 @@ class Turn {
 }
 
 const errorOf = (part: StreamPart) => (part.type === "error" ? { error: part.error } : null);
+
+/**
+ * A entrada em bytes, sem os arquivos: a base64 de uma foto contaria como centenas de milhares de
+ * tokens. O custo deles vem em `StreamModelInput.attachments`.
+ */
+const textBytes = (input: unknown) =>
+  byteLength(
+    JSON.stringify(input, (_key, value) =>
+      value?.type === "file" && "data" in value ? { type: "file" } : value,
+    ),
+  );
 
 const isUnavailable = (opening: Opening): opening is { failed: "AI_PROVIDER_UNAVAILABLE" } =>
   opening !== "ended" && "failed" in opening && opening.failed === "AI_PROVIDER_UNAVAILABLE";

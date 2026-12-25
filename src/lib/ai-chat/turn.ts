@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { logError } from "@/api/log";
 import type { AiThreadRow } from "@/db/schema/ai";
+import { loadAttachments, resolveAttachments } from "@/lib/ai-chat/attachments";
 import { stillAllowed } from "@/lib/ai-chat/authority";
 import { turnComposer, type TurnPlan } from "@/lib/ai-chat/composer";
 import { agentLocked, agentUnavailable, THREAD_NOT_FOUND } from "@/lib/ai-chat/errors";
@@ -28,7 +29,7 @@ import { streamModel, type ModelStream } from "@/lib/ai/run";
 import { toModelMessages, uiStreamResponse } from "@/lib/ai/ui-stream";
 import { claimMessage, type MessageClaim, releaseMessage } from "@/lib/ai/usage-store";
 import { roleLabel } from "@/lib/auth/permissions";
-import type { AiMessageMetadata, ChatRequest } from "@/lib/schemas/ai-chat";
+import type { AiFilePart, AiMessageMetadata, ChatRequest } from "@/lib/schemas/ai-chat";
 import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 
 /**
@@ -98,6 +99,14 @@ export async function runTurn(input: TurnInput): Promise<Response> {
   const platformPays = plan.resolved.key.origin === "platform";
   if (platformPays) await assertDailyBudget(owner.tenantId);
 
+  // Antes de tomar o turno: arquivo recusado não grava nada nem gasta a vaga.
+  const files = await resolveAttachments(
+    owner,
+    request.threadId,
+    request.message?.attachments?.map(({ fileId }) => fileId) ?? [],
+    plan.resolved.model.capabilities,
+  );
+
   const turnId = randomUUID();
   const turn: TurnRef = { ...owner, threadId: request.threadId, turnId };
   await acquireTurn(owner, {
@@ -117,7 +126,7 @@ export async function runTurn(input: TurnInput): Promise<Response> {
   try {
     // A última trava: nenhuma recusa anterior gasta a vaga.
     if (spends) claim = await claimMessage(owner.tenantId);
-    answer = await openAnswer(turn, request, model);
+    answer = await openAnswer(turn, request, model, files);
   } catch (error) {
     await quietly("Falha ao soltar a conversa", abandonTurn(turn));
     await giveBack(claim);
@@ -127,8 +136,13 @@ export async function runTurn(input: TurnInput): Promise<Response> {
   return new RunningTurn(input, plan, turn, answer, claim).start();
 }
 
-async function openAnswer(turn: TurnRef, { message }: ChatRequest, model: string) {
-  if (message) return { id: await addQuestion(turn, message.text, model), parts: [] };
+async function openAnswer(
+  turn: TurnRef,
+  { message }: ChatRequest,
+  model: string,
+  files: AiFilePart[],
+) {
+  if (message) return { id: await addQuestion(turn, message.text, model, files), parts: [] };
 
   const reopened = await reopenAnswer(turn, model);
   if (!reopened) throw notFound(THREAD_NOT_FOUND);
@@ -171,8 +185,13 @@ class RunningTurn {
     try {
       if (!(await stillAllowed(this.authority))) throw new AiError("AI_DISABLED");
 
-      const { contextTokens } = plan.resolved.model;
+      const { contextTokens, capabilities } = plan.resolved.model;
       const rows = await recentMessages(input.owner, turn.threadId);
+      const history = await loadAttachments(
+        input.owner,
+        turn.threadId,
+        buildHistory(rows, { contextTokens, capabilities }),
+      );
       const running = await streamModel({
         purpose: "chat",
         kind: input.request.kind,
@@ -180,7 +199,8 @@ class RunningTurn {
         threadId: turn.threadId,
         resolved: plan.resolved,
         instructions: plan.instructions,
-        messages: await toModelMessages(buildHistory(rows, { contextTokens })),
+        messages: await toModelMessages(history.messages),
+        attachments: history.attachments,
         tools: plan.tools,
         stopWhen: plan.stopWhen,
         abortSignal: this.controller.signal,

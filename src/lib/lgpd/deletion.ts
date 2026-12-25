@@ -795,7 +795,7 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   await detachUserFromInbox(tx, id);
   // Conversas com o assistente e o aceite do aviso, em todas as organizações e no `/admin`; o uso de
   // IA fica como contagem, sem a pessoa.
-  await eraseAiData(tx, { userId: id });
+  const aiFileKeys = await eraseAiData(tx, { userId: id });
   // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela.
   await detachUserFromAgents(tx, id);
   await detachUserFromKnowledge(tx, id);
@@ -815,6 +815,7 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
     storageKeys: [
       ...ownCustomers.storageKeys,
       ...avatarKeys,
+      ...aiFileKeys,
       ...(await exportKeysOf(tx, "user", id)),
     ],
     portalUserIds: ownCustomers.portalUserIds,
@@ -862,8 +863,8 @@ async function anonymizePortalUser(tx: Tx, id: string): Promise<Anonymized> {
     customers.map((row) => row.id),
   );
   // As conversas dela com o assistente do portal: pela conta e pelos cadastros anonimizados acima.
-  await eraseAiData(tx, { portalUserId: id });
-  for (const row of customers) await eraseAiData(tx, { customerId: row.id });
+  const aiFileKeys = await eraseAiData(tx, { portalUserId: id });
+  for (const row of customers) aiFileKeys.push(...(await eraseAiData(tx, { customerId: row.id })));
   // O `claim` aberto da pessoa (autocadastro com o número de outra ficha) guarda nome e e-mail dela.
   await deletePortalClaimsOf(tx, [id]);
 
@@ -889,7 +890,11 @@ async function anonymizePortalUser(tx: Tx, id: string): Promise<Anonymized> {
   await tx.delete(emailMessages).where(eq(emailMessages.toHash, hashEmail(person.email)));
 
   return {
-    storageKeys: [...inbox.storageKeys, ...(await exportKeysOf(tx, "portal_user", id))],
+    storageKeys: [
+      ...inbox.storageKeys,
+      ...aiFileKeys,
+      ...(await exportKeysOf(tx, "portal_user", id)),
+    ],
   };
 }
 
@@ -933,7 +938,7 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
   await purgeTenantAgents(tx, id);
   const inboundKeys = await purgeTenantChannelEvents(tx, id);
   // Assistente de IA: conversas, aceites, configuração, uso e cotas.
-  await eraseAiData(tx, { tenantId: id });
+  const aiFileKeys = await eraseAiData(tx, { tenantId: id });
 
   await tx
     .update(billingProfile)
@@ -954,7 +959,7 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
 
   return {
     storageKeys: [
-      ...new Set([...files.map(({ key }) => key), ...inbox.storageKeys, ...inboundKeys]),
+      ...new Set([...files.map(({ key }) => key), ...aiFileKeys, ...inbox.storageKeys, ...inboundKeys]),
     ],
   };
 }

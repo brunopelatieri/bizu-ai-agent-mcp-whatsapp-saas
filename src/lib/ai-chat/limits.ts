@@ -23,3 +23,11 @@ export const TURN_POLL_MS = 2_000;
 
 /** Folga sobre `AI_TURN_TIMEOUT_S` antes de um turno contar como abandonado. */
 export const TURN_STALE_GRACE_S = 30;
+
+/** Teto de páginas dos PDFs de uma mensagem, somadas (decisão do proprietário, 2026-12-25). */
+export const ATTACHMENT_PDF_PAGES_MAX = 20;
+/** Custo de entrada de cada anexo (AC0): a régua de bytes por token não mede imagem nem PDF. */
+export const ATTACHMENT_IMAGE_TOKENS = 5_000;
+export const ATTACHMENT_PDF_PAGE_TOKENS = 4_600;
+/** Envios de anexo por pessoa a cada 10 minutos. */
+export const ATTACHMENT_UPLOADS_PER_WINDOW = 40;
