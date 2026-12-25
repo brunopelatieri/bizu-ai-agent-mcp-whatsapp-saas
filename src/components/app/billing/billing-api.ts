@@ -91,6 +91,8 @@ export type SubscriptionResponse = {
   subscription: SubscriptionView | null;
   profile: BillingProfile | null;
   invoices: Invoice[];
+  /** Nulo sem o módulo de assistentes ou quando o plano não dá um número. */
+  assistantConnections: { used: number; limit: number } | null;
 };
 
 export type CheckoutResponse =

@@ -8,6 +8,7 @@ import {
   type BillingPrice,
   type BillingProvider,
   type CheckoutResponse,
+  type SubscriptionResponse,
   type SubscriptionView,
   useBillingMutation,
   useBillingPlans,
@@ -59,12 +60,14 @@ function periodLine(subscription: SubscriptionView) {
 
 type SubscriptionCardProps = {
   subscription: SubscriptionView;
+  connections: SubscriptionResponse["assistantConnections"] | undefined;
   provider: BillingProvider | undefined;
   canManage: boolean;
 };
 
 function SubscriptionCard({
   subscription,
+  connections,
   provider,
   canManage,
 }: SubscriptionCardProps) {
@@ -93,6 +96,11 @@ function SubscriptionCard({
         {line ? <p>{line}</p> : null}
         {pendingPlan ? (
           <p>O plano muda para {pendingPlan.name} no fim do período.</p>
+        ) : null}
+        {connections ? (
+          <p>
+            Conexões de assistentes: {connections.used} de {connections.limit}.
+          </p>
         ) : null}
 
         {canManage ? (
@@ -254,6 +262,7 @@ export function SubscriptionPage() {
           <>
             {current ? (
               <SubscriptionCard
+                connections={view?.assistantConnections}
                 subscription={current}
                 provider={provider}
                 canManage={canManage}

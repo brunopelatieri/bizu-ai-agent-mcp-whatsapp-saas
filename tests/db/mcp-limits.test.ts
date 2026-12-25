@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetEnvForTests } from "@/lib/env";
 import { databaseLimitSource } from "@/lib/billing/limits";
-import { APP_ORIGIN, cleanUp, connectOwner } from "./tenant-helpers";
+import { APP_ORIGIN, call, cleanUp, connectOwner } from "./tenant-helpers";
 import {
   answer,
   approve,
@@ -62,6 +62,24 @@ async function tryApprove(clientId: string, cookie: string, tenantId: string) {
 }
 
 describe("limite do plano", () => {
+  it("a tela de assinatura mostra o uso, só quando o plano dá um número", async () => {
+    const limited = await worldWithLimit(3);
+    await connect(CLAUDE, limited.person.cookie, { tenantId: limited.tenant.id });
+    const unlimited = await worldWithLimit(null);
+
+    const usage = async (cookie: string) => {
+      const response = await call("GET", "/api/billing/subscription", { cookie });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { assistantConnections: unknown }).assistantConnections;
+    };
+    expect(await usage(limited.person.cookie)).toEqual({ used: 1, limit: 3 });
+    expect(await usage(unlimited.person.cookie)).toBeNull();
+
+    vi.stubEnv("MCP_ENABLED", "false");
+    resetEnvForTests();
+    expect(await usage(limited.person.cookie)).toBeNull();
+  });
+
   it("conta as ativas e as que esperam o aplicativo", async () => {
     const { person, tenant } = await worldWithLimit(2);
     await connect(CLAUDE, person.cookie, { tenantId: tenant.id });
