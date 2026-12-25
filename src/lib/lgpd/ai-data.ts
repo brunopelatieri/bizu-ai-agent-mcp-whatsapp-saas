@@ -3,6 +3,7 @@ import { type Tx, withPlatformScope } from "@/db/rls";
 import {
   aiMessage,
   aiNoticeAcceptance,
+  aiProviderKey,
   aiTenantSetting,
   aiThread,
   file,
@@ -198,6 +199,7 @@ export async function eraseAiData(tx: Tx, who: AiErasure): Promise<string[]> {
     await tx.delete(aiThread).where(eq(aiThread.tenantId, who.tenantId));
     await tx.delete(aiNoticeAcceptance).where(eq(aiNoticeAcceptance.tenantId, who.tenantId));
     await tx.delete(aiTenantSetting).where(eq(aiTenantSetting.tenantId, who.tenantId));
+    await tx.delete(aiProviderKey).where(eq(aiProviderKey.tenantId, who.tenantId));
     await deleteTenantUsage(tx, who.tenantId);
     return keys;
   }

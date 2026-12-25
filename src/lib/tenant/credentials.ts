@@ -1,6 +1,7 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import { withPlatformScope, withTenant } from "@/db/rls";
 import { tenantPaymentCredential } from "@/db/schema";
+import { rotateTenantKeys } from "@/lib/ai/keys";
 import { rotateChannelSecrets } from "@/lib/channels/credentials";
 import {
   currentKeyRing,
@@ -118,9 +119,10 @@ export async function readCredentialSecret(tenantId: string, id: string) {
 }
 
 /**
- * Recifra o que não está na chave atual, nas credenciais de pagamento e nos segredos de canal
- * (`src/lib/channels/credentials.ts`). Idempotente e numa transação só: uma linha ilegível
- * desfaz tudo, e a chave anterior continua necessária.
+ * Recifra o que não está na chave atual: credenciais de pagamento, segredos de canal
+ * (`src/lib/channels/credentials.ts`) e chaves de IA das organizações (`src/lib/ai/keys.ts`).
+ * Idempotente e numa transação só: uma linha ilegível desfaz tudo, e a chave anterior continua
+ * necessária.
  */
 export function rotateCredentials() {
   const { version } = currentKeyRing();
@@ -140,6 +142,8 @@ export function rotateCredentials() {
 
     const channels = await rotateChannelSecrets(tx);
 
-    return { rotated: rows.length + channels };
+    const aiKeys = await rotateTenantKeys(tx);
+
+    return { rotated: rows.length + channels + aiKeys };
   });
 }

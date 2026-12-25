@@ -1,0 +1,215 @@
+# Stack do Bizu para Portainer em Docker Swarm, atrás de um Traefik que já existe na VPS. Alternativa ao
+# docker/compose.prod.yml, que traz o próprio Caddy e constrói a imagem no servidor.
+#
+# O Swarm não constrói imagem: as duas vêm prontas de um registry.
+#   app:       docker build -t usuario/repositorio:latest .        a cada versão; aplica as migrations ao subir
+#   Postgres:  docker build -t usuario/repositorio:pgvector docker/postgres      uma vez; é o 16 com pgvector
+# Construa de uma pasta: por stdin (`docker build -`), o .dockerignore não vale.
+#
+# Portainer: Stacks > Add stack > Web editor. Cole este arquivo e preencha em "Environment variables":
+#   APP_HOST                    domínio público, sem https://
+#   APP_IMAGE, POSTGRES_IMAGE   as duas acima
+#   SWARM_NETWORK               rede externa do Traefik
+#   SWARM_NODE                  nome do nó que guarda os volumes (`docker node ls`, coluna HOSTNAME)
+#   POSTGRES_PASSWORD, BIZU_OWNER_PASSWORD, BIZU_APP_PASSWORD   openssl rand -hex 24 (uma para cada)
+#   BETTER_AUTH_SECRET, CREDENTIALS_ENCRYPTION_KEY              openssl rand -base64 32 (uma para cada)
+#   AUDIT_SALT                  openssl rand -hex 16
+#   EMAIL_FROM e SMTP_HOST (ou EMAIL_PROVIDER=resend e RESEND_API_KEY)
+# Outra variável de .env.example: acrescente em x-app-environment.
+#
+# Versão nova: build e push do app e, no Portainer, "Update the stack" com "Re-pull image" ligado.
+#
+# Ao editar, cuidado com o interpretador do `docker stack`, que não é o do Compose:
+#   - hífen dentro da mensagem de `:?` vira valor padrão, e a variável que falta passa a ser um segredo
+#     previsível, sem erro;
+#   - com duas variáveis no mesmo texto, a segunda esconde a falta da primeira.
+# Confira com `docker stack config -c docker/stack.portainer.yml`, tirando uma obrigatória por vez.
+
+version: "3.8"
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  PORT: "3000"
+  TZ: ${TZ:-America/Sao_Paulo}
+  APP_URL: https://${APP_HOST:?obrigatoria}
+  # 1 = só o Traefik na frente. Com o proxy da Cloudflare (nuvem laranja), use 2 só depois de pôr as faixas
+  # dela em `forwardedHeaders.trustedIPs` do Traefik: sem isso ele descarta o X-Forwarded-For que chega, e
+  # com 2 todos os visitantes dividiriam o mesmo limite de acesso.
+  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+  # O app usa o papel sem BYPASSRLS nas duas URLs.
+  DATABASE_URL: postgresql://bizu_app:${BIZU_APP_PASSWORD:?obrigatoria}@bizu_ai_postgres:5432/bizu
+  DIRECT_URL: postgresql://bizu_app:${BIZU_APP_PASSWORD}@bizu_ai_postgres:5432/bizu
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?obrigatoria}
+  CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:?obrigatoria}
+  AUDIT_SALT: ${AUDIT_SALT:?obrigatoria}
+  RATE_LIMIT_STORE: postgres
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+  EMAIL_FROM: ${EMAIL_FROM:?obrigatoria}
+  EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-false}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+  PHONE_VERIFICATION_REQUIRED: ${PHONE_VERIFICATION_REQUIRED:-true}
+  PHONE_VERIFICATION_CHANNELS: ${PHONE_VERIFICATION_CHANNELS:-}
+  CHANNEL_PROVIDERS: ${CHANNEL_PROVIDERS:-}
+  EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}
+  EVOLUTION_GLOBAL_API_KEY: ${EVOLUTION_GLOBAL_API_KEY:-}
+  AI_CHAT_ENABLED: ${AI_CHAT_ENABLED:-false}
+  AI_PROVIDERS: ${AI_PROVIDERS:-}
+  AI_OPENROUTER_API_KEY: ${AI_OPENROUTER_API_KEY:-}
+  STORAGE_PROVIDER: local
+  STORAGE_LOCAL_DIR: /data/storage
+  CSP_REPORT_ONLY: ${CSP_REPORT_ONLY:-true}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # Postgres só do Bizu, sem porta publicada. No primeiro start do volume, cria o banco `bizu` e os dois
+  # papéis: `bizu_owner` (dono das tabelas, só nas migrations) e `bizu_app` (o app, sujeito ao RLS), com a
+  # extensão `vector` pronta para a base de conhecimento. É o mesmo SQL de docker/postgres/init.sql, aqui dentro porque o Web editor não monta arquivo.
+  # Trocar a senha de um papel depois exige ALTER ROLE: a variável só vale na criação.
+  bizu_ai_postgres:
+    image: ${POSTGRES_IMAGE:?obrigatoria}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        # O mesmo piso de src/lib/env.ts, antes de a senha entrar no volume: depois, só com ALTER ROLE.
+        for senha in "$$BIZU_OWNER_PASSWORD" "$$BIZU_APP_PASSWORD"; do
+          case "$$senha" in change-me*) echo "Senha de exemplo: gere com openssl rand -hex 24." >&2; exit 1 ;; esac
+          if [ "$${#senha}" -lt 16 ]; then
+            echo "BIZU_OWNER_PASSWORD e BIZU_APP_PASSWORD: pelo menos 16 caracteres (openssl rand -hex 24)." >&2
+            exit 1
+          fi
+        done
+        cat > /docker-entrypoint-initdb.d/10-bizu.sh <<'FIM'
+        psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
+          -v owner_password="$$BIZU_OWNER_PASSWORD" -v app_password="$$BIZU_APP_PASSWORD" <<'SQL'
+        CREATE ROLE bizu_owner LOGIN PASSWORD :'owner_password' NOSUPERUSER NOBYPASSRLS;
+        CREATE ROLE bizu_app LOGIN PASSWORD :'app_password' NOSUPERUSER NOBYPASSRLS NOINHERIT;
+        \connect template1
+        CREATE EXTENSION IF NOT EXISTS vector;
+        CREATE DATABASE bizu OWNER bizu_owner;
+        \connect bizu
+        CREATE EXTENSION IF NOT EXISTS vector;
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        GRANT CONNECT ON DATABASE bizu TO bizu_app;
+        GRANT USAGE ON SCHEMA public TO bizu_app;
+        ALTER DEFAULT PRIVILEGES FOR ROLE bizu_owner IN SCHEMA public
+          GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO bizu_app;
+        ALTER DEFAULT PRIVILEGES FOR ROLE bizu_owner IN SCHEMA public
+          GRANT USAGE, SELECT ON SEQUENCES TO bizu_app;
+        SQL
+        FIM
+        exec docker-entrypoint.sh postgres -c shared_buffers=128MB
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?obrigatoria}
+      BIZU_OWNER_PASSWORD: ${BIZU_OWNER_PASSWORD:?obrigatoria}
+      BIZU_APP_PASSWORD: ${BIZU_APP_PASSWORD:?obrigatoria}
+    volumes:
+      - bizu_ai_postgres_data:/var/lib/postgresql/data
+    # Só a rede da stack: na do Traefik, qualquer outro sistema da VPS alcançaria o banco.
+    networks:
+      - interna
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 5
+    logging: *logging
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          # O volume é local: em outro nó, ele nasceria vazio.
+          - node.hostname == ${SWARM_NODE:?obrigatoria}
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  # Assets, /api/* e SSR no mesmo processo, com a fila de jobs dentro dele (`inline`). O contêiner aplica
+  # as migrations antes de subir; na primeira vez pode reiniciar até o banco ficar pronto.
+  bizu_ai_app:
+    image: ${APP_IMAGE:?obrigatoria}
+    environment:
+      <<: *app-environment
+      JOBS_MODE: inline
+      # Só para as migrations da subida: docker-entrypoint.sh a remove antes de iniciar o app.
+      MIGRATION_DATABASE_URL: postgresql://bizu_owner:${BIZU_OWNER_PASSWORD:?obrigatoria}@bizu_ai_postgres:5432/bizu
+    volumes:
+      - bizu_ai_storage:/data/storage
+    networks:
+      - interna
+      - proxy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      # Folga para as migrations: falha neste período não conta, e o app fica saudável assim que responde.
+      # Migration que passe disto seria morta no meio e desfeita: rode-a à parte, antes de atualizar.
+      start_period: 900s
+      retries: 3
+    logging: *logging
+    deploy:
+      mode: replicated
+      # Uma réplica: os arquivos ficam num volume local deste nó.
+      replicas: 1
+      placement:
+        constraints:
+          # O volume é local: em outro nó, ele nasceria vazio.
+          - node.hostname == ${SWARM_NODE:?obrigatoria}
+      restart_policy:
+        condition: any
+        delay: 10s
+      # A versão nova migra e sobe antes de a antiga sair; se a migration falhar, o Swarm volta sozinho
+      # para a anterior. Por isso migration nova tem de servir também à versão que ainda está no ar.
+      update_config:
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
+      resources:
+        limits:
+          cpus: "1"
+          memory: 768M
+      labels:
+        - traefik.enable=true
+        # O app está em duas redes: sem isto, o Traefik pode escolher a interna, que ele não alcança.
+        - traefik.swarm.network=${SWARM_NETWORK}
+        - traefik.http.routers.bizu_ai.rule=Host(`${APP_HOST}`)
+        - traefik.http.routers.bizu_ai.entrypoints=websecure
+        - traefik.http.routers.bizu_ai.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencryptresolver}
+        - traefik.http.routers.bizu_ai.service=bizu_ai
+        - traefik.http.routers.bizu_ai.middlewares=bizu_ai_hsts
+        - traefik.http.services.bizu_ai.loadbalancer.server.port=3000
+        - traefik.http.services.bizu_ai.loadbalancer.passHostHeader=true
+        # HSTS fica no proxy, não no app. Não acrescente o middleware `compress`: ele seguraria os
+        # eventos do atendimento (/api/inbox/events).
+        - traefik.http.middlewares.bizu_ai_hsts.headers.stsSeconds=31536000
+
+# Nome fixo, para não mudar com o nome da stack. Remover a stack não apaga os volumes.
+volumes:
+  bizu_ai_postgres_data:
+    name: bizu_ai_postgres_data
+  bizu_ai_storage:
+    name: bizu_ai_storage
+
+networks:
+  interna:
+    driver: overlay
+    internal: true
+  proxy:
+    external: true
+    name: ${SWARM_NETWORK:?obrigatoria}

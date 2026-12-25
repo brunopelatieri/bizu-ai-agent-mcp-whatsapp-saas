@@ -87,9 +87,9 @@ for (const [path, limit] of [
 chatRoutes.get("/api/ai/config", async (c) => {
   const owner = ownerOf(c);
   const { tenantId } = owner;
-  const [accepted, models, defaultModel, used, limit] = await Promise.all([
+  const [accepted, models, { defaultModel, keyRefused }, used, limit] = await Promise.all([
     noticeAccepted(owner),
-    selectableModels(),
+    selectableModels(tenantId),
     currentDefault(tenantId),
     monthlyMessagesUsed(tenantId),
     monthlyMessageLimit(tenantId),
@@ -100,6 +100,7 @@ chatRoutes.get("/api/ai/config", async (c) => {
     notice: { ...personNotice(), accepted },
     models: modelChoiceEnabled ? models.map(toOption) : [],
     defaultModel,
+    keyRefused,
     modelChoiceEnabled,
     usage: { used, limit },
     maxInputChars: getEnv().AI_MAX_INPUT_CHARS,
@@ -187,7 +188,7 @@ chatRoutes.patch(
           "Nesta organização, quem administra escolhe o modelo.",
         );
       }
-      await assertSelectable(changes.modelId);
+      await assertSelectable(c.get("tenant").id, changes.modelId);
     }
 
     return c.json<{ thread: AiThreadItem }>({

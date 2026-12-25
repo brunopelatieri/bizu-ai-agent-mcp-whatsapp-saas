@@ -52,6 +52,7 @@ function setup(values: Partial<RunDeps> = {}) {
       closed.push(close);
     }),
     resolveFallback: vi.fn(async () => null),
+    markKeyInvalid: vi.fn(async () => {}),
     ...values,
   };
 
@@ -288,17 +289,41 @@ describe("falha antes do primeiro pedaço", () => {
   });
 
   it("chave recusada só vale se o teste da chave também recusar", async () => {
-    const run = (keyCheck: "ok" | "invalid" | "unavailable", origin: "platform" | "tenant") => {
-      const provider = fakeProvider([{ throws: providerError(401) }], { keyCheck });
-      return setup().stream(
+    const { stream, deps } = setup();
+    const run = (
+      keyCheck: "ok" | "invalid" | "unavailable",
+      origin: "platform" | "tenant",
+      status = 401,
+    ) => {
+      const provider = fakeProvider([{ throws: providerError(status) }], { keyCheck });
+      return stream(
         inputFor(provider, { resolved: fakeResolved(provider, { key: fakeKey(origin) }) }),
       );
     };
 
-    await expect(run("invalid", "tenant")).rejects.toMatchObject({ code: "AI_KEY_INVALID" });
     await expect(run("invalid", "platform")).rejects.toMatchObject({ code: "AI_NO_KEY" });
     await expect(run("ok", "tenant")).rejects.toMatchObject({ code: "AI_ERROR" });
     await expect(run("unavailable", "tenant")).rejects.toMatchObject({ code: "AI_ERROR" });
+    // 403 pode ser conteúdo, permissão ou região: nem o teste da chave roda.
+    await expect(run("invalid", "tenant", 403)).rejects.toMatchObject({ code: "AI_ERROR" });
+    expect(deps.markKeyInvalid).not.toHaveBeenCalled();
+
+    await expect(run("invalid", "tenant")).rejects.toMatchObject({ code: "AI_KEY_INVALID" });
+    expect(deps.markKeyInvalid).toHaveBeenCalledTimes(1);
+    expect(deps.markKeyInvalid).toHaveBeenCalledWith(expect.objectContaining({ origin: "tenant" }));
+  });
+
+  it("falha ao marcar a chave não muda o erro da pessoa", async () => {
+    const provider = fakeProvider([{ throws: providerError(401) }], { keyCheck: "invalid" });
+    const { stream } = setup({
+      markKeyInvalid: vi.fn(async () => {
+        throw new Error("banco fora");
+      }),
+    });
+
+    await expect(
+      stream(inputFor(provider, { resolved: fakeResolved(provider, { key: fakeKey("tenant") }) })),
+    ).rejects.toMatchObject({ code: "AI_KEY_INVALID" });
   });
 
   it("sem conseguir abrir a linha de uso, o provedor nunca é chamado", async () => {

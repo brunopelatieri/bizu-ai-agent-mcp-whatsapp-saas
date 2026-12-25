@@ -216,6 +216,8 @@ describe("exclusão", () => {
     await asPlatform(owner, async (tx) => {
       await tx`insert into ai_tenant_setting (tenant_id, instructions) values (${gone}, 'texto')`;
       await tx`insert into ai_usage_month (tenant_id, period, messages) values (${gone}, '2026-12', 3)`;
+      await tx`insert into ai_provider_key (tenant_id, provider, encrypted_secret, key_version, last4)
+               values (${gone}, 'fake', 'cifra', 1, 'ABCD')`;
     });
 
     await eraseSubject("tenant", gone);
@@ -225,6 +227,7 @@ describe("exclusão", () => {
       "ai_message",
       "ai_notice_acceptance",
       "ai_tenant_setting",
+      "ai_provider_key",
       "ai_usage",
       "ai_usage_month",
     ]) {

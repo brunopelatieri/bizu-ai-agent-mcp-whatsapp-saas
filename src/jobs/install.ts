@@ -22,20 +22,9 @@ async function main() {
     throw error;
   }
 
-  // Imports depois do dotenv: os módulos leem o ambiente ao rodar, não ao carregar.
-  const { createBoss } = await import("@/jobs/boss");
-  const { registerQueues, registerSchedules } = await import("@/jobs");
-
-  const boss = createBoss("installer");
-  try {
-    await boss.start();
-    await registerQueues(boss);
-    await registerSchedules(boss);
-    const version = await boss.schemaVersion();
-    console.log(`pg-boss instalado no schema pgboss (versão ${version}).`);
-  } finally {
-    await boss.stop({ graceful: true, timeout: 10_000 });
-  }
+  // Import depois do dotenv: os módulos leem o ambiente ao rodar, não ao carregar.
+  const { installJobs } = await import("@/jobs/setup");
+  console.log(`pg-boss instalado no schema pgboss (versão ${await installJobs()}).`);
 }
 
 main().catch((error: unknown) => {

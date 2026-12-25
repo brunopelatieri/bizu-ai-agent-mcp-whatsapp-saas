@@ -143,6 +143,7 @@ describe("arquitetura da camada de IA", () => {
       aiModel: ["lib/ai/catalog.ts", "lib/ai/seed.ts"],
       aiUsage: ["lib/ai/usage-store.ts"],
       aiUsageMonth: ["lib/ai/usage-store.ts"],
+      aiProviderKey: ["lib/ai/keys.ts", "lib/lgpd/ai-data.ts"],
       // A conversa é privada da pessoa, e a RLS só separa organizações: o dono vai em cada consulta.
       aiThread: ["lib/ai-chat/thread-store.ts", "lib/ai-chat/turn-lock.ts", "lib/lgpd/ai-data.ts"],
       aiMessage: ["lib/ai-chat/thread-store.ts", "lib/lgpd/ai-data.ts"],

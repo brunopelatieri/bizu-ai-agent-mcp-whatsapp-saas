@@ -78,7 +78,8 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Feito:** revisão de segurança do desenho (PC9 a PC11); fase AC0, com turno real em Anthropic,
   OpenAI, Google e OpenRouter (QC2: o padrão é o modelo mais barato); fase AC1, a camada de modelo
   (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
-  (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC9, anexos (imagem e
+  (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
+  chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
   PDF, até 20 páginas por mensagem), sem migration.
 - **Depende do proprietário:**
   - o aviso, o termo e a política de privacidade falam no texto da conversa, não nos anexos: atualizar e subir a versão?
@@ -90,7 +91,7 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** falta AC3 a AC8 (a primeira versão vai até a AC8); da AC3 em diante depende das fases M do MCP.
+- **Fases:** falta AC3 a AC6 e AC8 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas)
 
