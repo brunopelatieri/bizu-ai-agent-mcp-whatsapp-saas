@@ -300,6 +300,8 @@ describe("RBAC", () => {
       ["GET", "/api/admin/webhooks"],
       ["GET", "/api/admin/channel-events"],
       ["GET", "/api/admin/retention/platform"],
+      // As demais rotas de IA, só do proprietário, estão em `admin-ai.test.ts`.
+      ["GET", "/api/admin/ai/usage"],
       ["GET", "/api/admin/channels"],
       ["GET", "/api/admin/subscriptions"],
       ["GET", "/api/admin/audit"],

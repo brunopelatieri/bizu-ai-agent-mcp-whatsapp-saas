@@ -7,7 +7,9 @@ import { zValidator } from "@hono/zod-validator";
 import { jsonBodyLimit, sameOrigin, validationError } from "@/api/guards";
 import { blockWhileImpersonating } from "@/api/impersonation";
 import { clientKey } from "@/api/rate-limit";
+import { monthlyMessagesUsed } from "@/lib/ai/usage-store";
 import { audit } from "@/lib/audit";
+import { getEnv } from "@/lib/env";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import {
   acceptCurrentVersions,
@@ -114,6 +116,8 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     billing: billing?.billing ?? null,
     features: billing?.features ?? [],
     limits: billing?.limits ?? {},
+    usage: tenant && { ai_messages_month: await monthlyMessagesUsed(tenant.id) },
+    ...(getEnv().AI_CHAT_ENABLED && { ai: { admin: user.platformRole !== "user" } }),
     security: {
       tenantRequires2fa: Boolean(tenant?.require2fa && !user.twoFactorEnabled),
       platformRequires2fa: missingPlatform2fa(user),

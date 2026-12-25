@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { zValidator } from "@hono/zod-validator";
 import { adminRoutes } from "@/api/admin";
+import { adminAiRoutes } from "@/api/admin-ai";
 import { adminChannelEventRoutes } from "@/api/admin-channel-events";
 import { adminChannelRoutes } from "@/api/admin-channels";
 import { adminInboxRoutes } from "@/api/admin-inbox";
@@ -111,6 +112,7 @@ api.route("/", adminChannelEventRoutes);
 api.route("/", adminChannelRoutes);
 api.route("/", adminInboxRoutes);
 api.route("/", adminRetentionRoutes);
+api.route("/", adminAiRoutes);
 api.route("/", adminRoutes);
 
 api.post(
