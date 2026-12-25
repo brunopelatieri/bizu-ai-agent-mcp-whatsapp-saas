@@ -110,10 +110,20 @@ describe("/api/admin/ai", () => {
       expect((await send(undefined, method, path, body)).status).toBe(401);
       expect((await send(common, method, path, body)).status).toBe(403);
 
-      const restore = overrideEnv({ AI_CHAT_ENABLED: false });
+      // A camada de modelo só some com os dois módulos que a usam desligados.
+      const restore = overrideEnv({ AI_CHAT_ENABLED: false, KNOWLEDGE_ENABLED: false });
       try {
         expect((await send(support, method, path, body)).status).toBe(404);
         expect((await send(undefined, method, path, body)).status).toBe(404);
+      } finally {
+        restore();
+      }
+    });
+
+    it("só com a base de conhecimento ligada, o catálogo responde", async () => {
+      const restore = overrideEnv({ AI_CHAT_ENABLED: false });
+      try {
+        expect((await send(support, "GET", "/usage")).status).toBe(200);
       } finally {
         restore();
       }

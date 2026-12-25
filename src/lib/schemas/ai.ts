@@ -42,8 +42,7 @@ const fields = {
     .int("Use um número inteiro.")
     .min(1, "Informe ao menos 1.")
     .max(16_000, "O pgvector guarda até 16.000.")
-    .nullable()
-    .default(null),
+    .nullable(),
   inputUsdPerMtok: priceSchema,
   outputUsdPerMtok: priceSchema,
   cacheReadUsdPerMtok: priceSchema,
@@ -58,6 +57,8 @@ export const aiModelFieldsSchema = z.strictObject({
   /** Não muda na edição, como o provedor. */
   kind: z.enum(aiModelKinds).default("chat"),
   ...fields,
+  // O padrão vale só no cadastro: na edição parcial, ele apagaria o tamanho de um modelo de vetores.
+  dimensions: fields.dimensions.default(null),
 });
 
 export const createAiModelSchema = aiModelFieldsSchema.extend({
