@@ -78,6 +78,19 @@ const { data } = useQuery({
 });
 ```
 
+## Adicionar um provedor de IA
+
+1. Crie `src/lib/ai/providers/<id>/index.ts` com `default: AiProviderModule` (`src/lib/ai/types.ts`); copie o mais parecido.
+2. Passe chave e endereço explícitos, desligue a guarda de dados e use em `validateKey` um endereço que exija a chave.
+3. Declare `AI_<ID>_API_KEY` em `src/lib/env.ts` e siga "Adicionar uma variável de ambiente"; repasse em `docker/compose.prod.yml`.
+4. Pacote em versão exata. Cubra o corpo do pedido e os erros em `src/lib/ai/providers.test.ts`.
+5. Inclua o id em `scripts/check-module-removal.mjs` e rode `npm run check:module-removal -- ai_<id>`.
+
+## Adicionar um modelo de IA
+
+Sem código: `/admin/ia`, aba "Modelos", com o id exato do provedor, a janela, as capacidades e os preços em dólar por
+milhão de tokens. Sem preço de entrada e de saída ele não roda com a chave da plataforma.
+
 ## Adicionar recursos opcionais
 
 O template não instala o que nem todo projeto usa. Quando precisar:

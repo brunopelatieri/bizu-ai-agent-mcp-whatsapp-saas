@@ -63,6 +63,7 @@ fluxo em que o owner cobra seus clientes (reservado como módulo futuro).
 - Áreas autenticadas sem `loader` server-side com dados sensíveis; use TanStack Query
   e `apiFetch`.
 - `VITE_*` vai para o navegador: só valores públicos.
+- Chave de provedor de IA só em `src/lib/ai/keys.ts`; modelo só se chama por `src/lib/ai/run.ts`.
 - Segredos nunca são commitados; só `.env.example` é versionado, com valores de exemplo.
 - Erro interno vai para `logError`, nunca `console.error` com dados pessoais.
 

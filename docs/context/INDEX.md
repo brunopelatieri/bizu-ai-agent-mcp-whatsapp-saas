@@ -15,7 +15,8 @@ Procura por nome (função, tabela, variável): Grep em `docs/context/`.
 | Fase atual da transformação em SaaS | `status.md`, `docs/specs/saas-foundation/spec-plano.md` |
 | Programa WhatsApp CRM: fases, decisões transversais e modelo recomendado | `docs/specs/whatsapp-crm/plano.md` e a SPEC da feature tocada |
 | MCP para Claude, ChatGPT e Grok (sem código; fase M0) | `docs/specs/mcp/spec.md` (índice) e a parte tocada; M0: `docs/specs/mcp/m0-inventario.md` |
-| Assistente de chat e modelo de IA (sem código; fase AC0) | `docs/specs/assistant-chat/spec.md` (índice); versões e modelos: `docs/specs/assistant-chat/ac0-inventario.md` |
+| Camada de modelo de IA: provedor, catálogo, chave, custo, cota, tetos | `tech/33-ia-modelos.md` |
+| Assistente de chat (só a camada de modelo tem código) | `docs/specs/assistant-chat/spec.md` (índice); versões e modelos: `docs/specs/assistant-chat/ac0-inventario.md` |
 | Agentes, base de conhecimento (RAG), ajuste por exemplos (só PRD e SPEC) | `docs/specs/agentes/spec.md` (índice) e a parte tocada |
 | Otimização de contexto: orçamento, medidor, rules do Cursor, formato de rule e skill | `docs/specs/otimizacao-contexto/spec.md` |
 | Caixa de entrada, atendimento: conversas, mensagens, fila, envio, tempo real, mídia | `tech/30-caixa-de-entrada.md`, `docs/specs/caixa-de-entrada/spec.md` |
