@@ -644,6 +644,18 @@ describe("personificação", () => {
       ["PATCH", "/api/me"],
       ["POST", "/api/me/avatar"],
       ["DELETE", "/api/me/avatar"],
+      // Agentes: o suporte lê o cadastro, mas não escreve.
+      ["PUT", "/api/agents/settings"],
+      ["POST", "/api/agents/settings/disable"],
+      ["POST", "/api/agents"],
+      ["PATCH", `/api/agents/${anyId}`],
+      ["PUT", `/api/agents/${anyId}/draft`],
+      ["POST", `/api/agents/${anyId}/publish`],
+      ["POST", `/api/agents/${anyId}/versions/${anyId}/restore`],
+      ["POST", `/api/agents/${anyId}/duplicate`],
+      ["POST", `/api/agents/${anyId}/archive`],
+      ["POST", `/api/agents/${anyId}/restore`],
+      ["DELETE", `/api/agents/${anyId}`],
     ])("%s %s responde IMPERSONATION_BLOCKED e audita", async (method, path) => {
       const response = await call(method, path, {
         cookie,

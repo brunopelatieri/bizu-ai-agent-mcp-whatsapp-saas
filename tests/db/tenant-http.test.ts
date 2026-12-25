@@ -169,6 +169,22 @@ describe("rotas de equipe sobre o servidor Node", () => {
       expect(response.status).toBe(200);
     });
 
+    it("agentes: POST e DELETE sem corpo chegam à regra de negócio sobre o servidor Node", async () => {
+      // O desligar é do proprietário e não depende de plano; os demais esbarram na feature.
+      expect((await request("POST", "/api/agents/settings/disable")).status).toBe(200);
+      for (const [method, path] of [
+        ["POST", `/api/agents/${anyId}/archive`],
+        ["POST", `/api/agents/${anyId}/restore`],
+        ["POST", `/api/agents/${anyId}/duplicate`],
+        ["POST", `/api/agents/${anyId}/versions/${anyId}/restore`],
+        ["DELETE", `/api/agents/${anyId}`],
+      ] as const) {
+        const response = await request(method, path);
+        expect([path, response.status]).toEqual([path, 403]);
+        expect(await response.json()).toMatchObject({ code: "FEATURE_NOT_IN_PLAN" });
+      }
+    });
+
     it("DELETE /api/me/sessions/:id sem corpo chega à regra de negócio", async () => {
       expect((await request("DELETE", `/api/me/sessions/${anyId}`)).status).toBe(404);
     });
