@@ -135,6 +135,19 @@ const endpoints = [
   // Fila de verificação de telefone: liberar à mão é reservado ao owner.
   ["GET", "/api/phone-verifications", "phone:confirm"],
   ["POST", `/api/phone-verifications/${anyId}/confirm`, "phone:confirm"],
+  // Assistente de IA: a conversa é da pessoa (`ai-chat-isolation.test.ts`); a gestão é do owner.
+  ["GET", "/api/ai/config", "ai_chat:use"],
+  ["POST", "/api/ai/notice", "ai_chat:use"],
+  ["GET", "/api/ai/threads", "ai_chat:use"],
+  ["GET", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["PATCH", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["DELETE", `/api/ai/threads/${anyId}`, "ai_chat:use"],
+  ["POST", `/api/ai/threads/${anyId}/stop`, "ai_chat:use"],
+  ["POST", "/api/ai/chat", "ai_chat:use"],
+  ["GET", "/api/ai/settings", "ai_chat:manage"],
+  ["PUT", "/api/ai/settings", "ai_chat:manage"],
+  ["POST", "/api/ai/settings/disable", "ai_chat:manage"],
+  ["GET", "/api/ai/usage", "ai_chat:manage"],
 ] as const;
 
 const catalog = { ...staticRoleCatalog, [CUSTOM_ROLE]: CUSTOM_PERMISSIONS };
