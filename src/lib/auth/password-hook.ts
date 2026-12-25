@@ -1,4 +1,6 @@
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { CLIENT_IP_HEADER } from "@/lib/auth/constants";
+import { revokeConnections } from "@/lib/auth/mcp-connections";
 import {
   evaluatePassword,
   isPasswordValid,
@@ -55,4 +57,25 @@ export const passwordPolicyHook = createAuthMiddleware(async (ctx) => {
   if (Object.keys(normalized).length === 0) return;
 
   return { context: { body: { ...source, ...normalized } } };
+});
+
+/**
+ * Hook `after` da instância `auth`: trocar a senha estando logado (`/change-password`) derruba as
+ * conexões de assistentes da pessoa, em todas as organizações. O reset pelo link faz o mesmo em
+ * `onPasswordReset`, e a troca de e-mail pelo `/admin`, em `updateUserByAdmin`.
+ */
+export const passwordChangedHook = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/change-password") return;
+
+  const { returned, session } = ctx.context;
+  if (!returned || isAPIError(returned) || !session) return;
+
+  await revokeConnections(
+    { userId: session.user.id },
+    {
+      reason: "password",
+      by: session.user.id,
+      ip: ctx.request?.headers.get(CLIENT_IP_HEADER),
+    },
+  );
 });

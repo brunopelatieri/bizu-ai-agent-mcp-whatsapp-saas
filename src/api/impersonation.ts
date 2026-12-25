@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin/impersonation";
 import { audit } from "@/lib/audit";
 import { runInBackground } from "@/lib/auth/background";
+import { ASSISTANT_NOT_ALLOWED, currentPrincipal } from "@/lib/auth/principal";
 import { getAuth } from "@/lib/auth/server";
 import { impersonateSchema } from "@/lib/schemas/admin";
 import { notFound, TenantRuleError } from "@/lib/tenant/errors";
@@ -57,10 +58,12 @@ export async function refuseImpersonated(
 
 /**
  * Vem depois de `requireAuth`. Recusa o que o suporte não faz em nome de ninguém: dinheiro,
- * propriedade, papéis e credenciais da conta (`spec-auth.md`).
+ * propriedade, papéis e credenciais da conta (`spec-auth.md`). Assistente também não faz.
  */
 export const blockWhileImpersonating = createMiddleware<AuthEnv>(
   async (c, next) => {
+    if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
+
     const { id, impersonatedBy } = c.get("user");
 
     if (!impersonatedBy) return next();

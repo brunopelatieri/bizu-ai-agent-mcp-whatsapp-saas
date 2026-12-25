@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { auditInTransaction } from "@/lib/audit";
 import { appLink } from "@/lib/auth/links";
+import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { getAuth } from "@/lib/auth/server";
 import { billingState } from "@/lib/billing/state";
 import { maskEmail } from "@/lib/email/address";
@@ -239,6 +240,12 @@ export async function updateUserByAdmin(
         .delete(account)
         .where(and(eq(account.userId, target.id), eq(account.providerId, "credential")));
       await tx.delete(verification).where(eq(verification.value, target.id));
+      // A senha saiu junto: as conexões de assistentes caem como em qualquer troca de senha.
+      await revokeConnectionsInTransaction(
+        tx,
+        { userId: target.id },
+        { reason: "password", by: actor.id, actorType: "platform", ip: actor.ip },
+      );
     }
 
     await auditInTransaction(tx, "admin.user_updated", {

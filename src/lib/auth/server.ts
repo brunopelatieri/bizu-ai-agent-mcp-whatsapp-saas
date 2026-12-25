@@ -30,7 +30,9 @@ import {
   tenantRoles,
 } from "@/lib/auth/permissions";
 import { clearLoginThrottleForEmail } from "@/lib/auth/login-throttle-store";
-import { passwordPolicyHook } from "@/lib/auth/password-hook";
+import { revokeConnections } from "@/lib/auth/mcp-connections";
+import { mcpAuthPlugins } from "@/lib/auth/mcp-module";
+import { passwordChangedHook, passwordPolicyHook } from "@/lib/auth/password-hook";
 import { requestPhoneVerificationSend } from "@/lib/phone/dispatch";
 import { ensureUserVerification } from "@/lib/phone/requests";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
@@ -86,6 +88,8 @@ function createAuth() {
       "/admin/revoke-user-sessions",
       "/admin/remove-user",
       "/admin/set-user-password",
+      // Do plugin `jwt` (só com o MCP ligado): trocaria a sessão do navegador por um token.
+      "/token",
     ],
 
     emailAndPassword: {
@@ -108,6 +112,16 @@ function createAuth() {
             .set({ emailVerified: true })
             .where(eq(schema.user.id, user.id));
         }
+        // Quem troca a senha porque alguém entrou na conta derruba também os assistentes. Esperado e
+        // sem `catch`, como as sessões: uma falha aqui não pode passar por sucesso.
+        await revokeConnections(
+          { userId: user.id },
+          {
+            reason: "password",
+            by: user.id,
+            ip: request?.headers.get(CLIENT_IP_HEADER),
+          },
+        );
         // Quem provou o e-mail pelo link volta a entrar, mesmo com o login bloqueado.
         runInBackground(clearLoginThrottleForEmail("team", user.email));
         runInBackground(sendPasswordChangedNotice(user));
@@ -217,7 +231,7 @@ function createAuth() {
     },
 
     // Política de senha e normalização, também para quem chama a rota direto.
-    hooks: { before: passwordPolicyHook },
+    hooks: { before: passwordPolicyHook, after: passwordChangedHook },
 
     // Só o reset usa `verification`: o token não fica legível no banco.
     verification: { storeIdentifier: "hashed" },
@@ -273,6 +287,9 @@ function createAuth() {
           },
         },
       }),
+      // Provedor OAuth dos assistentes (módulo `src/lib/mcp/`): vazio com ele desligado. O tipo não
+      // entra na instância: quem usa as rotas dele é só o módulo.
+      ...(mcpAuthPlugins() as []),
     ],
 
     advanced: {

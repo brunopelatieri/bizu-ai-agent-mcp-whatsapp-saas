@@ -58,6 +58,7 @@ import {
   updateTagSchema,
 } from "@/lib/schemas/crm";
 import { listPlatformAudit } from "@/lib/audit-log";
+import { revokeConnections } from "@/lib/auth/mcp-connections";
 import { getAuth } from "@/lib/auth/server";
 import {
   adminCancelSubscription,
@@ -432,6 +433,11 @@ adminRoutes.post(
       headers: c.req.raw.headers,
       body: { userId: id, banReason: reason },
     });
+    // Desbanir não devolve as conexões: a pessoa autoriza de novo.
+    await revokeConnections(
+      { userId: id },
+      { reason: "platform", by: c.get("user").id, actorType: "platform", ip: clientKey(c) },
+    );
     await auditAdmin(c, "admin.user_banned", { target: { type: "user", id } });
 
     return c.json({ ok: true });
