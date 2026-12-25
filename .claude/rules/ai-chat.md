@@ -1,10 +1,9 @@
 ---
 description: Assistente de chat (turno, conversa privada, configuração, LGPD e telas)
 paths:
-  - "src/lib/ai-chat/**"
+  - "src/*/ai-chat/**"
   - "src/api/ai-chat.ts"
   - "src/lib/schemas/ai-chat.ts"
-  - "src/components/ai-chat/**"
   - "src/components/ai/**"
 ---
 

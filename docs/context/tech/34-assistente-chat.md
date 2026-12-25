@@ -64,6 +64,7 @@ servidor (até 5 seguidas); **nesta fase nada o grava**, então toda continuaç�
 - Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
 - `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
 - `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.
+- Só é oferecido, e aceito, modelo que pode responder: ligado, com preço e de provedor com chave (`selectableModels`).
 - O corpo de `/chat` não aceita modelo: a pessoa o troca depois da primeira mensagem (`PATCH threads/:id`).
 
 ## LGPD
