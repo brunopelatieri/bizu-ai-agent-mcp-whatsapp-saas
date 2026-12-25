@@ -71,6 +71,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "knowledge.document_deleted": "Documento excluído da base de conhecimento",
   "knowledge.document_retried": "Preparação de documento repetida",
   "knowledge.pii_confirmed": "Documento com dado pessoal liberado para respostas a clientes",
+  "tool.write_executed": "Alteração feita por um assistente",
 };
 
 export function auditActionLabel(action: string) {

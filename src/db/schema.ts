@@ -20,3 +20,4 @@ export * from "./schema/agents";
 export * from "./schema/knowledge";
 export * from "./schema/oauth";
 export * from "./schema/mcp";
+export * from "./schema/tools";

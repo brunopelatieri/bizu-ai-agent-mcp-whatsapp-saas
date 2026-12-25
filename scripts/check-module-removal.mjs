@@ -136,9 +136,13 @@ OTHER_MODULES.mcp = {
   paths: [
     "src/lib/mcp",
     "src/lib/schemas/assistants.ts",
+    "src/components/assistants/assistant-activity.tsx",
+    "src/components/assistants/assistant-activity.test.tsx",
     "tests/db/mcp-helpers.ts",
     "tests/db/mcp-authorization.test.ts",
     "tests/db/mcp-connections.test.ts",
+    "tests/db/mcp-contract.test.ts",
+    "tests/db/mcp-activity.test.ts",
     "tests/db/mcp-disabled.test.ts",
     "tests/db/mcp-limits.test.ts",
     "tests/db/mcp-principal.test.ts",

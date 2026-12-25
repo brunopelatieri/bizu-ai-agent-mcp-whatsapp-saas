@@ -70,7 +70,7 @@ const ageRotation = (connectionId: string) =>
   `;
 
 describe("/api/mcp", () => {
-  it("lista e chama só contexto_da_conexao", async () => {
+  it("lista as ferramentas do básico e chama contexto_da_conexao", async () => {
     const { tokens, tenant, connectionId } = await connected();
     const response = await mcp(tokens.access_token);
     expect(response.status, await response.clone().text()).toBe(200);
@@ -78,7 +78,15 @@ describe("/api/mcp", () => {
     const result = await rpc<{ tools: { name: string; annotations: Record<string, unknown> }[] }>(
       response,
     );
-    expect(result.tools.map(({ name }) => name)).toEqual(["contexto_da_conexao"]);
+    // Quem as define é o núcleo (`src/lib/tools/registry.test.ts`); aqui, que o owner vê todas.
+    expect(result.tools.map(({ name }) => name)).toEqual([
+      "contexto_da_conexao",
+      "ler_plano_e_uso",
+      "listar_equipe",
+      "listar_etiquetas",
+      "listar_campos_adicionais",
+      "listar_numeros_de_whatsapp",
+    ]);
     expect(result.tools[0]?.annotations).toMatchObject({
       readOnlyHint: true,
       destructiveHint: false,

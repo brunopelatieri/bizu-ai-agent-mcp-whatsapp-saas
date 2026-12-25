@@ -78,6 +78,44 @@ const { data } = useQuery({
 });
 ```
 
+## Criar uma ferramenta de assistente
+
+Vale para o MCP, o chat e os agentes. Antes, a spec: ação de saída ou de compromisso não vira ferramenta sem spec
+própria. O funcionamento está em `docs/context/tech/37-ferramentas.md`.
+
+1. **A rota já existe?** A ferramenta só chama rota da API, a mesma da tela. Faltou rota, crie-a primeiro, com as guardas.
+2. **Escreva o teste** em `src/lib/tools/catalog/<conjunto>.test.ts`, com `runForTest`: faça a API devolver **mais** do que
+   deve sair e confira a resposta inteira com `toEqual`. Cubra também sem permissão (`calls` vazio).
+3. **Defina** em `src/lib/tools/catalog/<conjunto>.ts`:
+
+   ```ts
+   export const listarEtiquetas = defineTool({
+     name: "listar_etiquetas", // verbo_recurso, sem acento
+     set: "basico",
+     category: "read",
+     permission: "customer:read", // a mesma da rota; null = só ser membro
+     title: "Listar etiquetas",
+     description: "O que faz, o que devolve e o que não faz. De 20 a 350 caracteres.",
+     input: { pagina: pageField() }, // campos de `fields.ts`, todos com descrição
+     routes: { etiquetas: { method: "GET", path: "/api/tags" } },
+     async execute(ctx, args) {
+       const response = await ctx.call("etiquetas");
+       if (!response.ok) return response.failure;
+       return ok(pageOf(response.data, "tags", args.pagina, ({ id, name }) => ({ id, nome: name })));
+     },
+   });
+   ```
+
+   Rota com id: `path: "/api/customers/:id"`, `params: { id: "uuid" }` e `ctx.call("cliente", { params: { id: args.id } })`.
+4. **Conjunto novo:** exporte a lista do arquivo e some-a em `catalog/index.ts`. O nome já precisa estar em `sets.ts`.
+5. **Nome à mão:** acrescente em `EXPECTED` (`registry.test.ts`), rode `npx vitest run src/lib/tools -u` e **leia** o diff do
+   snapshot. Se o peso passar do teto, encurte a descrição; não suba o teto.
+6. **Contra o banco:** a ferramenta nova já entra nos laços de `tests/db/tool-call.test.ts` (estranho, suspensa, linha sem
+   conteúdo) se tiver a permissão em `accessOf`; some o que for próprio dela.
+7. Atualize a tabela do conjunto em `tech/37-ferramentas.md`.
+
+Escrita (`write`, `configure`) e exclusão (`delete`) só funcionam a partir das fases M5 e M6 do MCP.
+
 ## Domínio novo: arquivo, rule, skill e linha do índice
 
 Domínio é uma parte do produto com código próprio (agenda, estoque). Faça os passos no mesmo

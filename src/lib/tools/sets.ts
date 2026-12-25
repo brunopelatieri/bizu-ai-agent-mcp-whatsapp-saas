@@ -1,0 +1,43 @@
+/**
+ * As listas fechadas do núcleo de ferramentas. Módulo folha, sem alias `@/`: o schema de `tool_call`
+ * (`src/db/schema/tools.ts`) tira daqui os `CHECK`, e o Drizzle Kit o carrega sem o alias.
+ */
+
+/** Conjunto novo: uma linha aqui e, se uma conexão MCP o usa, em `mcpTenantToolSets` (com migration). */
+export const TOOL_SETS = [
+  "basico",
+  "clientes",
+  "atendimento",
+  "organizacao",
+  "conhecimento",
+  "plataforma",
+  "portal",
+] as const;
+export type ToolSet = (typeof TOOL_SETS)[number];
+
+export const TOOL_CATEGORIES = ["read", "write", "configure", "delete"] as const;
+export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
+
+export const TOOL_SCOPES = ["tenant", "platform", "portal"] as const;
+export type ToolScope = (typeof TOOL_SCOPES)[number];
+
+/** A mesma lista de `PrincipalVia` (`src/lib/auth/principal.ts`). */
+export const TOOL_ORIGINS = ["mcp", "assistant", "agent"] as const;
+export type ToolOrigin = (typeof TOOL_ORIGINS)[number];
+
+export const TOOL_OUTCOMES = ["ok", "refused", "error", "simulated"] as const;
+export type ToolOutcome = (typeof TOOL_OUTCOMES)[number];
+
+export type ToolLock = "write" | "configure" | "delete";
+
+/** A trava que cada categoria exige aberta. Consultar não tem trava. */
+export const LOCK_OF: Record<ToolCategory, ToolLock | null> = {
+  read: null,
+  write: "write",
+  configure: "configure",
+  delete: "delete",
+};
+
+/** O único escopo em que cada conjunto existe. */
+export const scopeOfSet = (set: ToolSet): ToolScope =>
+  set === "plataforma" ? "platform" : set === "portal" ? "portal" : "tenant";

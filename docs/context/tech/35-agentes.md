@@ -7,10 +7,9 @@
 ## Estado
 
 Fase AG1 feita: cadastrar, versionar, publicar e configurar. **Nenhum agente roda** (AG2). O núcleo de
-ferramentas (`src/lib/tools/`, fase M2 do MCP) não existe: os conjuntos são uma lista fechada em
-`tool-catalog.ts`, sem ferramenta dentro, e publicar com conjunto ou ferramenta é recusado. A lista negra de
-rotas do núcleo e `tools/blocked-routes.test.ts` entram com a M2. Módulo desligado por padrão
-(`AGENTS_ENABLED=false`).
+ferramentas (`37-ferramentas.md`) existe desde a M2 do MCP, com `/api/agents/*` na lista negra, mas ainda não está
+ligado aqui: os conjuntos são uma lista fechada em `tool-catalog.ts`, sem ferramenta dentro, e publicar com
+conjunto ou ferramenta é recusado. Módulo desligado por padrão (`AGENTS_ENABLED=false`).
 
 ## Arquivos de `src/lib/agents/`
 

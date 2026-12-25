@@ -138,5 +138,6 @@ chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada
 - Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
 
 Falta (segunda parte da KB2): o conjunto `conhecimento` com as duas ferramentas, a citação da fonte e o uso no
-chat e no agente. No núcleo de ferramentas (M2 do MCP), `/api/knowledge/*` fica na lista negra, menos
-`GET search` e `GET bases`, que são as duas rotas de leitura das ferramentas.
+chat e no agente. As rotas `/api/knowledge/*` estão na lista negra do núcleo de ferramentas
+(`37-ferramentas.md`), menos os `GET` de listar bases e de buscar (`/api/knowledge/search`), que são as duas
+rotas de leitura das ferramentas.
