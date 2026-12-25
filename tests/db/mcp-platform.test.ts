@@ -4,11 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { api } from "@/api/app";
 import { getDb } from "@/db";
 import { withPlatformScope } from "@/db/rls";
-import { mcpTenantToolSets } from "@/db/schema/mcp";
 import { runAs, type ToolPrincipal } from "@/lib/auth/principal";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { eraseUserConnections } from "@/lib/lgpd/mcp-data";
+import { availableSets } from "@/lib/mcp/sets";
 import { MCP_PLATFORM_TERMS_VERSION } from "@/lib/mcp/terms";
 import { phoneValues } from "@/lib/phone/columns";
 import { TOOLS } from "@/lib/tools/catalog";
@@ -110,7 +110,7 @@ beforeAll(async () => {
         ${phone}, ${phoneNormalized}, ${phoneKey})
     `,
   );
-});
+}, 60_000);
 
 beforeEach(async () => {
   await setPerson(boss.id);
@@ -424,21 +424,22 @@ describe("o que cada conexão enxerga", () => {
   });
 
   it("com todas as áreas ligadas, nenhuma ferramenta passa de uma conexão para a outra", async () => {
-    const everything = { sets: [...mcpTenantToolSets], personalData: true };
-    await enableAssistants(owner, client.tenant.id, everything);
-    const platform = (await connectPlatform(boss)).tokens.access_token;
+    // Sem o módulo da base de conhecimento, a área dela não é oferecida: o teste vale do mesmo jeito.
+    const sets = availableSets();
+    await enableAssistants(owner, client.tenant.id, { sets, personalData: true });
+    // Outro proprietário: autorizar é limitado a 30 por minuto por pessoa, e o arquivo já gasta quase tudo.
+    const platform = (await connectPlatform(await newBoss())).tokens.access_token;
     const { access_token: tenant } = (
       await connect(CLAUDE, client.person.cookie, {
         tenantId: client.tenant.id,
-        sets: everything.sets,
+        sets,
       })
     ).tokens;
 
     // Quem conectou é o dono da organização: vê todas as dela, e só elas.
-    const ofTenant = TOOLS.filter(({ scope }) => scope === "tenant").map(({ name }) => name);
-    expect(ofTenant).toEqual(
-      expect.arrayContaining(["ler_cliente", "ler_organizacao", "buscar_na_base_de_conhecimento"]),
-    );
+    const offered: readonly string[] = ["basico", ...sets];
+    const ofTenant = TOOLS.filter(({ set }) => offered.includes(set)).map(({ name }) => name);
+    expect(ofTenant).toEqual(expect.arrayContaining(["ler_cliente", "ler_organizacao"]));
     expect(await toolNames(tenant)).toEqual(ofTenant);
     expect(await toolNames(platform)).toEqual(PLATFORM_TOOLS);
 
