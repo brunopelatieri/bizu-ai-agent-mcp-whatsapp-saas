@@ -80,6 +80,8 @@ O banner de `/app` (`BillingBanner`) só informa; quem barra é a API.
   agora e falha fechada: sem assinatura, vencida, cancelada, não paga, pausada ou organização suspensa = sem feature.
   A primeira é `ai_chat`. `tenant_feature_override` não existe.
 - `ai_messages_month` não passa por `checkLimit`: a vaga é reivindicada no banco (`tech/33-ia-modelos.md`).
+- Agentes: features `agents`, `agent_automation`, `agent_auto_reply`; métricas `agents`, `agent_runs_month`, `agent_replies_month` e
+  `knowledge_mb`, ausentes = zero, conferidas em `src/lib/agents/`, fora de `checkLimit` (`tech/35-agentes.md`).
 - `organizations` é da **pessoa**, não do tenant (`organizations.ts`): conta as organizações não
   excluídas em que ela é owner e vale o maior limite entre elas. Só assinatura em dia (`active`
   ou `past_due`, tenant ativo) libera o limite do plano; trial, vencida, cancelada, suspensa ou

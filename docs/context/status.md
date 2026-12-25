@@ -88,13 +88,18 @@ OAuth 2.1, em módulo opcional e desligado.
   o turno real na xAI direta, adiado pelo proprietário.
 - **Fases:** falta AC2 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (sem código de produto)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 feita)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
 
 - **Feito:** revisão de segurança do desenho; KB0 (PA15 revista: imagem própria `postgres:16-alpine`
-  com o pgvector compilado); AG0 (P1 a P10 aceitas).
+  com o pgvector compilado); AG0 (P1 a P10 aceitas); AG1, o cadastro (`tech/35-agentes.md`, migration
+  `0042`). Nenhum agente roda.
+- **Entra com a M2 do MCP:** as ferramentas dos conjuntos, a lista negra de rotas do núcleo e
+  `tools/blocked-routes.test.ts`.
+- **Decidir (AG1):** organização que perde a feature ou desliga os agentes não arquiva nem exclui os que
+  tem; números do plano em `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
 - **Depende do proprietário:** os sete pontos em que a KB0 contraria ou completa a spec
   (`kb0-inventario.md`):
   1. extensão também no `template1`, com ajuste no `restore-test.sh` e no guia;
@@ -106,7 +111,7 @@ OAuth 2.1, em módulo opcional e desligado.
   7. recusar vetor zero (a distância vira `NaN`).
 - **Em aberto:** qualidade em português e vetores pelos provedores (sem chave; roteiro no branch
   local `proto/kb0`); xAI direta, adiada pelo proprietário.
-- **Fases:** AG1 a AG8, KB1 a KB3 e EV1 a EV3; dependem da AC1 e do núcleo de ferramentas (M2 em
+- **Fases:** faltam AG2 a AG8, KB1 a KB3 e EV1 a EV3; dependem do núcleo de ferramentas (M2 em
   diante).
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas

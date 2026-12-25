@@ -237,6 +237,11 @@ quatro tabelas só da plataforma.
 - `ai_usage_month`: PK `(tenant_id, period)`, contadores `messages` e `portal_messages`, `tenantPolicy()`.
 - As três com `FORCE` e `GRANT` no fim do SQL. Regras em `tech/33-ia-modelos.md`.
 
+## Tabelas de agentes (migration `0042_agentes_cadastro`)
+
+`agent`, `agent_version` (imutável por trigger; `scopedPolicy()`), `agent_tenant_setting` e `agent_usage_month`
+(`tenantPolicy()`), com `FORCE` e `GRANT` no fim do SQL. Detalhe em `tech/35-agentes.md`.
+
 ## Tabelas da fase 10
 
 - `consent_log` (sem tenant, sem RLS): aceite e recusa por `subject_type`/`subject_id`, `kind`, `version`, hash de IP.
