@@ -66,6 +66,8 @@ export type PlanLimits = {
   /** Números de WhatsApp por tipo de canal; desativado não conta (`src/lib/channels/`). */
   channels_whatsapp_cloud?: number | null;
   channels_whatsapp_qr?: number | null;
+  /** Mensagens de IA por mês. **Ausente ou `null` = zero** (`src/lib/ai/usage-store.ts`). */
+  ai_messages_month?: number | null;
 };
 
 export const plan = pgTable(

@@ -15,3 +15,4 @@ export * from "./schema/channels";
 export * from "./schema/crm";
 export * from "./schema/inbox";
 export * from "./schema/phone";
+export * from "./schema/ai";

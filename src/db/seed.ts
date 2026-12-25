@@ -8,6 +8,7 @@ import {
   normalizePassword,
   PASSWORD_POLICY_MESSAGE,
 } from "@/lib/auth/password-policy";
+import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
 import { phoneValues } from "@/lib/phone/columns";
 import { verifiedPhone } from "@/lib/phone/verification";
 import { acceptCurrentVersions, pendingConsents } from "@/lib/lgpd/consent";
@@ -36,6 +37,12 @@ const seedPrices = (month: number, year: number) =>
     { provider, interval: "year" as const, amountCents: year },
   ]);
 
+/**
+ * Mensagens de IA por mês em cada plano de exemplo. São a proposta da SPEC (QC3, ainda sem decisão do
+ * proprietário): troque aqui, ou em `/admin/planos` depois do seed.
+ */
+export const SEED_AI_MESSAGES = { free: 100, basic: 1000, pro: 5000 } as const;
+
 export const SEED_PLANS = [
   {
     slug: "free",
@@ -47,8 +54,9 @@ export const SEED_PLANS = [
       organizations: 1,
       channels_whatsapp_cloud: 1,
       channels_whatsapp_qr: 1,
+      ai_messages_month: SEED_AI_MESSAGES.free,
     },
-    features: [],
+    features: [AI_CHAT_FEATURE],
     isFree: true,
     sortOrder: 0,
     prices: [],
@@ -63,8 +71,9 @@ export const SEED_PLANS = [
       organizations: 2,
       channels_whatsapp_cloud: 2,
       channels_whatsapp_qr: 2,
+      ai_messages_month: SEED_AI_MESSAGES.basic,
     },
-    features: [],
+    features: [AI_CHAT_FEATURE],
     isFree: false,
     sortOrder: 1,
     prices: seedPrices(4900, 49000),
@@ -79,8 +88,9 @@ export const SEED_PLANS = [
       organizations: 5,
       channels_whatsapp_cloud: 3,
       channels_whatsapp_qr: 3,
+      ai_messages_month: SEED_AI_MESSAGES.pro,
     },
-    features: ["audit_export", "custom_roles"],
+    features: ["audit_export", "custom_roles", AI_CHAT_FEATURE],
     isFree: false,
     sortOrder: 2,
     prices: seedPrices(9900, 99000),
@@ -180,6 +190,7 @@ export async function runSeed(password: string): Promise<SeedSummary> {
   const { getAuth } = await import("@/lib/auth/server");
   const { SETTING_DEFAULTS, SETTING_KEYS } = await import("@/lib/billing/settings");
   const { startTrial } = await import("@/lib/billing/subscription");
+  const { seedAiModel } = await import("@/lib/ai/seed");
 
   const db = getDb();
   const { password: hashPassword } = await getAuth().$context;
@@ -206,6 +217,16 @@ export async function runSeed(password: string): Promise<SeedSummary> {
         .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? ${metric}::text)`));
     }
 
+    // A feature vai junto do limite, e só a plano que nunca teve a chave: tirar `ai_chat` ou zerar o
+    // limite em /admin é decisão do proprietário, e o seed não a desfaz.
+    await db
+      .update(plan)
+      .set({
+        limits: sql`${plan.limits} || jsonb_build_object('ai_messages_month', ${values.limits.ai_messages_month}::int)`,
+        features: sql`case when ${AI_CHAT_FEATURE} = any(${plan.features}) then ${plan.features} else array_append(${plan.features}, ${AI_CHAT_FEATURE}) end`,
+      })
+      .where(and(eq(plan.slug, values.slug), sql`not (${plan.limits} ? 'ai_messages_month')`));
+
     const [row] = await db.select({ id: plan.id }).from(plan).where(eq(plan.slug, values.slug));
     if (!row) throw new Error(`plano ${values.slug} não foi criado`);
 
@@ -216,6 +237,10 @@ export async function runSeed(password: string): Promise<SeedSummary> {
         .onConflictDoNothing();
     }
   }
+
+  // Modelo de IA: só com `AI_SEED_MODEL` e o catálogo vazio. Nasce **sem preço**: até o proprietário
+  // informar o preço em /admin/ia, ele não roda com a chave da plataforma (custo sem medida).
+  await seedAiModel();
 
   // Configurações: só as chaves que faltam (o proprietário pode ter mudado).
   const [pro] = await db.select({ id: plan.id }).from(plan).where(eq(plan.slug, "pro"));

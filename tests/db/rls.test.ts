@@ -593,6 +593,7 @@ describe("RLS do CRM da plataforma (tabelas reais)", () => {
 
   it("só as tabelas da plataforma usam platformOnlyPolicy, com RLS forçado", async () => {
     expect(platformOnlyTables).toEqual([
+      "ai_model",
       "message_retention_state",
       "organization_profile",
       "organization_tag",
