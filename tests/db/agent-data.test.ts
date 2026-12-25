@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { resetEnvForTests } from "@/lib/env";
 import { executeDeletion } from "@/lib/lgpd/deletion";
 import { buildExportFiles } from "@/lib/lgpd/export";
 import { addPerson, createAgentOrg, createTestModel, publishAgent } from "./agent-helpers";
@@ -125,6 +126,31 @@ describe("LGPD dos agentes", () => {
 
     for (const table of ["agent", "agent_version", "agent_tenant_setting", "agent_usage_month"]) {
       expect(await countOf(table, tenantId), table).toBe(0);
+    }
+  });
+
+  it("com o módulo desligado, as rotas somem e exportação e exclusão continuam", async () => {
+    const model = await createTestModel();
+    const { boss, tenantId } = await createAgentOrg(owner);
+    await publishAgent(boss, model);
+    const before = process.env.AGENTS_ENABLED;
+    process.env.AGENTS_ENABLED = "false";
+    resetEnvForTests();
+
+    try {
+      expect((await call("GET", "/api/agents", { cookie: boss.cookie })).status).toBe(404);
+      expect((await exportedAgents(boss))?.agentes).toHaveLength(1);
+
+      const removed = await call("DELETE", "/api/tenant", {
+        cookie: boss.cookie,
+        body: { password: PASSWORD },
+      });
+      expect(removed.status).toBeLessThan(300);
+      expect(await makeDueAndRun(tenantId)).toBe("executed");
+      expect(await countOf("agent", tenantId)).toBe(0);
+    } finally {
+      process.env.AGENTS_ENABLED = before;
+      resetEnvForTests();
     }
   });
 });
