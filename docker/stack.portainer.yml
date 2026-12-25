@@ -10,6 +10,7 @@
 #   APP_HOST                    domínio público, sem https://
 #   APP_IMAGE, POSTGRES_IMAGE   as duas acima
 #   SWARM_NETWORK               rede externa do Traefik
+#   SWARM_NODE                  nome do nó que guarda os volumes (`docker node ls`, coluna HOSTNAME)
 #   POSTGRES_PASSWORD, BIZU_OWNER_PASSWORD, BIZU_APP_PASSWORD   openssl rand -hex 24 (uma para cada)
 #   BETTER_AUTH_SECRET, CREDENTIALS_ENCRYPTION_KEY              openssl rand -base64 32 (uma para cada)
 #   AUDIT_SALT                  openssl rand -hex 16
@@ -31,7 +32,9 @@ x-app-environment: &app-environment
   PORT: "3000"
   TZ: ${TZ:-America/Sao_Paulo}
   APP_URL: https://${APP_HOST:?obrigatoria}
-  # 1 = só o Traefik na frente. Com o proxy da Cloudflare ligado (nuvem laranja), use 2.
+  # 1 = só o Traefik na frente. Com o proxy da Cloudflare (nuvem laranja), use 2 só depois de pôr as faixas
+  # dela em `forwardedHeaders.trustedIPs` do Traefik: sem isso ele descarta o X-Forwarded-For que chega, e
+  # com 2 todos os visitantes dividiriam o mesmo limite de acesso.
   TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
   # O app usa o papel sem BYPASSRLS nas duas URLs.
   DATABASE_URL: postgresql://bizu_app:${BIZU_APP_PASSWORD:?obrigatoria}@bizu_ai_postgres:5432/bizu
@@ -80,6 +83,14 @@ services:
       - sh
       - -c
       - |
+        # O mesmo piso de src/lib/env.ts, antes de a senha entrar no volume: depois, só com ALTER ROLE.
+        for senha in "$$BIZU_OWNER_PASSWORD" "$$BIZU_APP_PASSWORD"; do
+          case "$$senha" in change-me*) echo "Senha de exemplo: gere com openssl rand -hex 24." >&2; exit 1 ;; esac
+          if [ "$${#senha}" -lt 16 ]; then
+            echo "BIZU_OWNER_PASSWORD e BIZU_APP_PASSWORD: pelo menos 16 caracteres (openssl rand -hex 24)." >&2
+            exit 1
+          fi
+        done
         cat > /docker-entrypoint-initdb.d/10-bizu.sh <<'FIM'
         psql -v ON_ERROR_STOP=1 -U postgres -d postgres \
           -v owner_password="$$BIZU_OWNER_PASSWORD" -v app_password="$$BIZU_APP_PASSWORD" <<'SQL'
@@ -107,8 +118,9 @@ services:
       BIZU_APP_PASSWORD: ${BIZU_APP_PASSWORD:?obrigatoria}
     volumes:
       - bizu_ai_postgres_data:/var/lib/postgresql/data
+    # Só a rede da stack: na do Traefik, qualquer outro sistema da VPS alcançaria o banco.
     networks:
-      - proxy
+      - interna
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 10s
@@ -121,7 +133,8 @@ services:
       replicas: 1
       placement:
         constraints:
-          - node.role == manager
+          # O volume é local: em outro nó, ele nasceria vazio.
+          - node.hostname == ${SWARM_NODE:?obrigatoria}
       resources:
         limits:
           cpus: "1"
@@ -139,13 +152,15 @@ services:
     volumes:
       - bizu_ai_storage:/data/storage
     networks:
+      - interna
       - proxy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 15s
       timeout: 5s
-      # Folga para as migrations: falha neste período não conta.
-      start_period: 180s
+      # Folga para as migrations: falha neste período não conta, e o app fica saudável assim que responde.
+      # Migration que passe disto seria morta no meio e desfeita: rode-a à parte, antes de atualizar.
+      start_period: 900s
       retries: 3
     logging: *logging
     deploy:
@@ -154,7 +169,8 @@ services:
       replicas: 1
       placement:
         constraints:
-          - node.role == manager
+          # O volume é local: em outro nó, ele nasceria vazio.
+          - node.hostname == ${SWARM_NODE:?obrigatoria}
       restart_policy:
         condition: any
         delay: 10s
@@ -170,6 +186,8 @@ services:
           memory: 768M
       labels:
         - traefik.enable=true
+        # O app está em duas redes: sem isto, o Traefik pode escolher a interna, que ele não alcança.
+        - traefik.swarm.network=${SWARM_NETWORK}
         - traefik.http.routers.bizu_ai.rule=Host(`${APP_HOST}`)
         - traefik.http.routers.bizu_ai.entrypoints=websecure
         - traefik.http.routers.bizu_ai.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencryptresolver}
@@ -189,6 +207,9 @@ volumes:
     name: bizu_ai_storage
 
 networks:
+  interna:
+    driver: overlay
+    internal: true
   proxy:
     external: true
     name: ${SWARM_NETWORK:?obrigatoria}

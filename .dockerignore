@@ -12,6 +12,11 @@ Dockerfile
 .claude
 .cursor
 .vscode
+# Locais e nunca versionados: credenciais de MCP, envios e exportações da LGPD, saídas temporárias.
+.mcp.json
+.data
+.tmp
+.tmp-module-removal
 
 # `drizzle` NÃO entra aqui: o estágio `build` é o alvo das migrations e precisa dos .sql, e
 # `src/db/schema-status.ts` importa o `meta/_journal.json`. Só os snapshots saem: servem ao

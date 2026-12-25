@@ -50,7 +50,10 @@ if (process.argv.includes("--migrate")) {
     console.log(`Migrations aplicadas; fila na versão ${await runMigrations()}.`);
     process.exit(0);
   } catch (error) {
-    logError("Falha ao aplicar as migrations", error);
+    // A causa, e não o `DrizzleQueryError`: dele `logError` só deixa o código, e o SQL de migration não
+    // leva parâmetro de usuário. Sem a mensagem do Postgres, não dá para saber o que falhou.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    logError("Falha ao aplicar as migrations", cause);
     await flushObservability();
     process.exit(1);
   }

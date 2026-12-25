@@ -129,7 +129,7 @@ descartado e a sessão nunca se forma. Fora de `localhost`, só HTTPS.
 ### Portainer com Swarm e Traefik (`docker/stack.portainer.yml`)
 
 Para uma VPS que já tem Traefik e rede overlay externa. São dois serviços: `bizu_ai_postgres` (Postgres 16
-com pgvector, sem porta publicada, papéis e extensão criados no primeiro start do volume) e `bizu_ai_app`
+com pgvector, só na rede interna da stack, sem porta publicada, papéis e extensão criados no primeiro start do volume) e `bizu_ai_app`
 (uma réplica, `JOBS_MODE=inline`, arquivos em volume local). O Swarm não constrói imagem nem respeita
 `depends_on`: por isso as imagens vêm de um registry e o app migra ao subir.
 
@@ -143,7 +143,12 @@ com pgvector, sem porta publicada, papéis e extensão criados no primeiro start
 - **Cuidado ao editar:** o interpretador do `docker stack` não é o do Compose. Hífen na mensagem de `:?` vira
   valor padrão, e com duas variáveis no mesmo texto a segunda esconde a falta da primeira. Confira com
   `docker stack config -c`, tirando uma obrigatória por vez.
-- **Senha dos papéis:** só vale na criação do volume; trocar depois exige `ALTER ROLE`.
+- **Nó fixo:** os volumes são locais, então `SWARM_NODE` prende os dois serviços ao nó que os guarda. Sem isso,
+  num cluster com vários managers, o banco poderia renascer vazio em outro.
+- **Migration longa:** a folga da verificação de saúde é de 15 min. Acima disso o Swarm mata o contêiner e a
+  transação volta atrás: rode-a à parte, com a `DIRECT_URL` do dono, antes de atualizar.
+- **Cloudflare na frente:** `TRUSTED_PROXY_HOPS=2` só com as faixas dela em `forwardedHeaders.trustedIPs` do Traefik.
+- **Senha dos papéis:** menos de 16 caracteres ou `change-me` é recusada antes de criar o volume. Só vale na criação do volume; trocar depois exige `ALTER ROLE`.
 - **Stack preenchida** tem segredo: guarde em `docs/secret/` (ignorada pelo git), nunca no modelo versionado.
 - **Sem backup:** esta stack não tem o serviço `backup` do compose. Quem opera precisa providenciar.
 
