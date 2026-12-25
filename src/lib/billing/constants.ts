@@ -99,6 +99,7 @@ export const INTERVAL_LABELS: Record<PriceInterval, string> = {
 
 /** Features que o núcleo conhece (`plan.features`); a lista do plano é livre. */
 export const AI_CHAT_FEATURE = "ai_chat";
+export const KNOWLEDGE_FEATURE = "knowledge";
 
 /** Limites que um plano pode fixar (`plan.limits`). */
 export const limitMetrics = [
@@ -113,6 +114,9 @@ export const limitMetrics = [
   // Mensagens do assistente de IA por mês (`src/lib/ai/usage-store.ts`). **Ausente vale zero**, não
   // ilimitado, e a vaga é reivindicada no banco: não passa por `checkLimit`.
   "ai_messages_month",
+  // Base de conhecimento (`src/lib/knowledge/limits.ts`). **Ausente vale zero**, como o de cima.
+  "knowledge_bases",
+  "knowledge_documents",
 ] as const;
 export type LimitMetric = (typeof limitMetrics)[number];
 
@@ -125,6 +129,8 @@ export const LIMIT_LABELS: Record<LimitMetric, string> = {
   channels_whatsapp_cloud: "números oficiais de WhatsApp",
   channels_whatsapp_qr: "números de WhatsApp por QR Code",
   ai_messages_month: "mensagens de IA por mês",
+  knowledge_bases: "bases de conhecimento",
+  knowledge_documents: "documentos na base de conhecimento",
 };
 
 export function formatMoney(cents: number, currency = "BRL") {

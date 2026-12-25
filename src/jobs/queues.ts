@@ -37,7 +37,14 @@ export const QUEUE = {
   inboxRetentionDead: "inbox.retention.dead",
   phoneVerify: "phone.verify",
   phoneVerifyDead: "phone.verify.dead",
+  knowledgeIngest: "knowledge.ingest",
+  knowledgeIngestDead: "knowledge.ingest.dead",
+  knowledgeSweep: "knowledge.sweep",
+  knowledgeSweepDead: "knowledge.sweep.dead",
 } as const;
+
+/** Payload de `knowledge.ingest`: só os ids. O documento nunca passa pela fila. */
+export type KnowledgeIngestJob = { tenantId: string; documentId: string };
 
 /** Payload de `lgpd.export`: o pedido fica em `data_export`, a fila só leva o id. */
 export type LgpdExportJob = { exportId: string };
@@ -122,6 +129,8 @@ export const queueDefinitions: QueueDefinition[] = [
   { name: QUEUE.inboxSweepDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.inboxRetentionDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.phoneVerifyDead, options: DEAD_LETTER_OPTIONS },
+  { name: QUEUE.knowledgeIngestDead, options: DEAD_LETTER_OPTIONS },
+  { name: QUEUE.knowledgeSweepDead, options: DEAD_LETTER_OPTIONS },
   {
     name: QUEUE.emailSend,
     options: {
@@ -270,6 +279,30 @@ export const queueDefinitions: QueueDefinition[] = [
       deadLetter: QUEUE.phoneVerifyDead,
     },
   },
+  {
+    // `exclusive`: um job vivo por documento (`singletonKey` = `knowledge_document.id`). O estado fica
+    // no documento; 3 novas tentativas com espera crescente, e na última ele fica `failed`.
+    name: QUEUE.knowledgeIngest,
+    options: {
+      policy: "exclusive",
+      retryLimit: 3,
+      retryDelay: 60,
+      retryBackoff: true,
+      expireInSeconds: 900,
+      deleteAfterSeconds: 7 * 24 * 3600,
+      deadLetter: QUEUE.knowledgeIngestDead,
+    },
+  },
+  {
+    name: QUEUE.knowledgeSweep,
+    options: {
+      retryLimit: 1,
+      retryDelay: 60,
+      expireInSeconds: 120,
+      deleteAfterSeconds: 24 * 3600,
+      deadLetter: QUEUE.knowledgeSweepDead,
+    },
+  },
 ];
 
 export type ScheduleDefinition = { queue: string; cron: string; singletonKey?: string };
@@ -288,4 +321,5 @@ export const scheduleDefinitions: ScheduleDefinition[] = [
   { queue: QUEUE.channelHealth, cron: "*/15 * * * *" },
   { queue: QUEUE.inboxSweep, cron: "*/5 * * * *" },
   { queue: QUEUE.inboxRetention, cron: "45 4 * * *", singletonKey: INBOX_RETENTION_SINGLETON },
+  { queue: QUEUE.knowledgeSweep, cron: "20 * * * *" },
 ];

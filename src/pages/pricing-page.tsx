@@ -27,6 +27,8 @@ const OPTIONAL_METRICS = new Set<LimitMetric>([
   "channels_whatsapp_cloud",
   "channels_whatsapp_qr",
   "ai_messages_month",
+  "knowledge_bases",
+  "knowledge_documents",
 ]);
 
 function limitLines(plan: PublicPlan) {

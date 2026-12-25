@@ -155,7 +155,15 @@ export type AuditAction =
   | "platform.impersonation_requested"
   | "platform.impersonation_started"
   | "platform.impersonation_stopped"
-  | "platform.impersonation_blocked_action";
+  | "platform.impersonation_blocked_action"
+  // Base de conhecimento. `metadata` só com contagens: nunca título nem conteúdo.
+  | "knowledge.base_created"
+  | "knowledge.base_updated"
+  | "knowledge.base_deleted"
+  | "knowledge.document_added"
+  | "knowledge.document_deleted"
+  | "knowledge.document_retried"
+  | "knowledge.pii_confirmed";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };

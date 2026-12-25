@@ -1,7 +1,12 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { plan, planPrice } from "@/db/schema";
-import { AI_CHAT_FEATURE, MANUAL_PROVIDER, type PriceInterval } from "@/lib/billing/constants";
+import {
+  AI_CHAT_FEATURE,
+  KNOWLEDGE_FEATURE,
+  MANUAL_PROVIDER,
+  type PriceInterval,
+} from "@/lib/billing/constants";
 import { isProviderEnabled } from "@/lib/channels/registry";
 import { CHANNEL_LIMIT_METRICS, channelTypes } from "@/lib/channels/types";
 import { getEnv } from "@/lib/env";
@@ -47,10 +52,18 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
   // O mesmo com a IA. Plano sem a feature também não anuncia mensagens.
   const aiEnabled = getEnv().AI_CHAT_ENABLED;
   const showsAi = (features: string[]) => aiEnabled && features.includes(AI_CHAT_FEATURE);
-  const visible = (metric: string, value: number, features: string[]) =>
-    metric === "ai_messages_month"
-      ? value > 0 && showsAi(features)
-      : !hiddenMetrics.has(metric);
+  const knowledgeEnabled = getEnv().KNOWLEDGE_ENABLED;
+  const moduleMetric: Record<string, boolean> = {
+    ai_messages_month: aiEnabled,
+    knowledge_bases: knowledgeEnabled,
+    knowledge_documents: knowledgeEnabled,
+  };
+  const visible = (metric: string, value: number, features: string[]) => {
+    if (!(metric in moduleMetric)) return !hiddenMetrics.has(metric);
+    const feature = metric === "ai_messages_month" ? showsAi(features) : features.includes(KNOWLEDGE_FEATURE);
+
+    return Boolean(moduleMetric[metric]) && value > 0 && feature;
+  };
 
   return plans.map((row) => {
     const own = prices.filter(
@@ -80,7 +93,11 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
           typeof value === "number" && visible(metric, value, row.features) ? [[metric, value]] : [],
         ),
       ),
-      features: row.features.filter((feature) => feature !== AI_CHAT_FEATURE || aiEnabled),
+      features: row.features.filter(
+        (feature) =>
+          (feature !== AI_CHAT_FEATURE || aiEnabled) &&
+          (feature !== KNOWLEDGE_FEATURE || knowledgeEnabled),
+      ),
       prices: row.isFree ? {} : cheapest,
     };
   });

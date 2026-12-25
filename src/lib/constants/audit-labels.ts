@@ -58,6 +58,13 @@ const AUDIT_LABELS: Record<string, string> = {
   "admin.portal_user_deletion_executed": "Cliente do portal excluído pela plataforma",
   "admin.portal_user_deletion_canceled": "Exclusão de cliente do portal cancelada pela plataforma",
   "admin.portal_user_updated": "Cliente do portal alterado pela plataforma",
+  "knowledge.base_created": "Base de conhecimento criada",
+  "knowledge.base_updated": "Base de conhecimento alterada",
+  "knowledge.base_deleted": "Base de conhecimento excluída",
+  "knowledge.document_added": "Documento enviado à base de conhecimento",
+  "knowledge.document_deleted": "Documento excluído da base de conhecimento",
+  "knowledge.document_retried": "Preparação de documento repetida",
+  "knowledge.pii_confirmed": "Documento com dado pessoal liberado para respostas a clientes",
 };
 
 export function auditActionLabel(action: string) {
@@ -75,4 +82,5 @@ export const AUDIT_ACTION_GROUPS = [
   { value: "support.", label: "Consentimento" },
   { value: "platform.", label: "Suporte" },
   { value: "admin.", label: "Administração" },
+  { value: "knowledge.", label: "Base de conhecimento" },
 ];

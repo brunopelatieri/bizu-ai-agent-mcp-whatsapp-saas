@@ -35,6 +35,8 @@ export default defineConfig({
       // testes que percorrem todas as rotas não as provariam. Nenhum teste fala com provedor.
       AI_CHAT_ENABLED: "true",
       AI_PROVIDERS: "",
+      // Base de conhecimento ligada pelo mesmo motivo (exige o Postgres com pgvector).
+      KNOWLEDGE_ENABLED: "true",
     },
     // Testes compartilham um banco: nada de paralelismo entre arquivos.
     fileParallelism: false,
