@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvForTests } from "@/lib/env";
 import { resetAuthForTests } from "@/lib/auth/server";
-import { APP_ORIGIN, call, cleanUp, connectOwner, createRole, createUser } from "./tenant-helpers";
+import { APP_ORIGIN, addMember, call, cleanUp, connectOwner, createRole, createUser } from "./tenant-helpers";
 import {
   answer,
   approve,
@@ -34,6 +34,7 @@ import {
   signedRequest,
   fakeTransport,
   givePlan,
+  vouchPhone,
   type World,
 } from "./mcp-helpers";
 
@@ -331,6 +332,30 @@ describe("o botão", () => {
         update organization set access_mode = 'full', status = 'suspended' where id = ${tenant.id}
       `;
       expect((await refusal(person.cookie, tenant.id)).status).toBe(403);
+    });
+
+    it("telefone liberado na organização aberta não vale para a escolhida", async () => {
+      const [open, chosen] = [await assistantWorld(owner), await assistantWorld(owner)];
+      const { person } = await memberOf(owner, chosen.tenant.id);
+      await addMember(owner, open.tenant.id, person, "member");
+      await vouchPhone(owner, person.id, open.tenant.id);
+      await call("POST", "/api/tenant/active", {
+        cookie: person.cookie,
+        body: { tenantId: open.tenant.id },
+      });
+      vi.stubEnv("PHONE_VERIFICATION_REQUIRED", "true");
+      resetEnvForTests();
+      try {
+        expect(await refusal(person.cookie, chosen.tenant.id)).toMatchObject({
+          status: 403,
+          body: { code: "PHONE_UNVERIFIED" },
+        });
+        expect(await connectionsOf(owner, person.id)).toEqual([]);
+        await connect(CLAUDE, person.cookie, { tenantId: open.tenant.id });
+      } finally {
+        vi.unstubAllEnvs();
+        resetEnvForTests();
+      }
     });
 
     it("organização que exige 2FA não aceita quem não tem", async () => {

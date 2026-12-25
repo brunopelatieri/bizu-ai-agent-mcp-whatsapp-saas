@@ -8,6 +8,7 @@ import { requireAuth } from "@/api/auth";
 import { authRateLimit, jsonBodyLimit, sameOrigin, validationError } from "@/api/guards";
 import { blockWhileImpersonating } from "@/api/impersonation";
 import { refusal } from "@/api/permissions";
+import { PHONE_UNVERIFIED } from "@/api/phone-gate";
 import { clientKey } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { getDb } from "@/db";
@@ -31,6 +32,7 @@ import {
   isDocumentClient,
   issuer,
 } from "@/lib/mcp/config";
+import { phoneAllows } from "@/lib/mcp/connections";
 import { withinCeiling } from "@/lib/mcp/sets";
 import { MCP_TERMS_VERSION } from "@/lib/mcp/terms";
 import {
@@ -117,6 +119,8 @@ async function assertCanConnect(c: Context<AuthEnv>, choice: Accepted) {
 
   const refused = refusal(c, membership);
   if (refused) return refused;
+  // `requireAuth` conferiu o telefone na organização aberta, que pode não ser a escolhida.
+  if (!(await phoneAllows(user.id, choice.tenantId))) return c.json(PHONE_UNVERIFIED, 403);
   if (membership.require2fa && !user.twoFactorEnabled) {
     throw new TenantRuleError(
       403,

@@ -5,6 +5,8 @@ import { expect } from "vitest";
 import { api } from "@/api/app";
 import { setClientTransportForTests } from "@/lib/mcp/auth";
 import { MCP_TERMS_VERSION } from "@/lib/mcp/terms";
+import { phoneValues } from "@/lib/phone/columns";
+import { uniquePhone } from "./phone-helpers";
 import { APP_ORIGIN, addMember, call, createTenant, createUser, type TestUser } from "./tenant-helpers";
 
 /** Um aplicativo de assistente roteirizado: OAuth e MCP, sem rede. */
@@ -427,6 +429,23 @@ export async function memberOf(owner: postgres.Sql, tenantId: string, role = "me
   const person = await createUser(owner);
   const memberId = await addMember(owner, tenantId, person, role);
   return { person, memberId };
+}
+
+/** Telefone só desta pessoa, sem confirmação, liberado pelo owner desta organização (e de nenhuma outra). */
+export async function vouchPhone(owner: postgres.Sql, userId: string, tenantId: string) {
+  const { phone, phoneNormalized, phoneKey } = phoneValues(uniquePhone());
+  await asOwner(owner, async (tx) => {
+    await tx`
+      update "user" set phone = ${phone}, phone_normalized = ${phoneNormalized},
+        phone_key = ${phoneKey}, phone_verified_at = null, phone_verified_via = null
+      where id = ${userId}
+    `;
+    await tx`delete from phone_tenant_vouch where user_id = ${userId}`;
+    await tx`
+      insert into phone_tenant_vouch (user_id, tenant_id, phone_key)
+      values (${userId}, ${tenantId}, ${phoneKey})
+    `;
+  });
 }
 
 /** Só os aplicativos inventados pelo teste: os da lista podem ser de quem desenvolve neste banco. */

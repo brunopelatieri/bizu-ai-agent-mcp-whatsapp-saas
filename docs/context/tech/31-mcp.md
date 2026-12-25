@@ -33,7 +33,7 @@ do proprietário.
    e aplicativo; erro é 400, nunca redirecionamento. Sem sessão vai ao login; com sessão, à tela
    `/autorizar-assistente` com a consulta assinada. Sempre: quem já autorizou vê a tela de novo.
 2. O botão chama `POST /api/me/assistants/authorization`: sessão, `csrfGuard`, `blockWhileImpersonating` e,
-   na organização **escolhida**, vínculo, `assistant:connect`, plano, 2FA, teto, versão do termo e vaga.
+   na organização **escolhida**, vínculo, `assistant:connect`, telefone, plano, 2FA, teto, versão do termo e vaga.
    Grava a conexão `pending` e só então chama `continue` e `consent` da biblioteca, em processo
    (`AsyncLocalStorage`); por fora as duas são 404. Resposta: `{ url }`.
 3. `POST /api/auth/oauth2/token` troca o código. A conexão vira `active` e toma o lugar da anterior da
@@ -44,7 +44,7 @@ refresh dura 30 dias e troca a cada uso, com 30 s de tolerância para a repetiç
 
 **Recusas do aceite:** `ASSISTANT_FORBIDDEN` (403) é a mesma para não membro, sem permissão, desligado e
 sem a feature, para não revelar qual; `ASSISTANT_ABOVE_CEILING` (403), `TENANT_2FA_REQUIRED` (403),
-`PLAN_LIMIT_REACHED` (403), `TERMS_OUTDATED` (409), `ASSISTANT_REQUEST_INVALID` (400).
+`PHONE_UNVERIFIED` (403), `PLAN_LIMIT_REACHED` (403), `TERMS_OUTDATED` (409), `ASSISTANT_REQUEST_INVALID` (400).
 
 ## Reuso do refresh e do código
 
@@ -62,7 +62,8 @@ mesma transação; o access token cai no pedido seguinte, porque a conexão é r
 
 Quem revoga: a pessoa ou o aplicativo (`/oauth2/revoke`), troca de senha, remoção da equipe, banimento e
 exclusão da conta (a agendada pela plataforma também) ou da organização. `currentConnection` também recusa,
-sem revogar: papel sem `assistant:connect`, pessoa banida ou sem o 2FA que a organização exige, módulo desligado, plano sem `mcp`, organização suspensa ou bloqueada,
+sem revogar: papel sem `assistant:connect`, pessoa banida, com e-mail ou telefone pendente (`phoneAllows`: a
+liberação vale só na organização da conexão) ou sem o 2FA que a organização exige, módulo desligado, plano sem `mcp`, organização suspensa ou bloqueada,
 aplicativo fora da lista. `read_only` segue consultando, como na tela.
 
 ## Principal

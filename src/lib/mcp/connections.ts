@@ -17,8 +17,10 @@ import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { permissionsOf } from "@/lib/auth/permissions";
 import { MCP_FEATURE, MCP_PENDING_MINUTES } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
+import { getEnv } from "@/lib/env";
 import { stillAllowed } from "@/lib/mcp/config";
 import { effectiveAccess } from "@/lib/mcp/sets";
+import { teamPhoneGatePasses } from "@/lib/phone/gate";
 import { loadRoleCatalog } from "@/lib/tenant/roles";
 
 /** A conexão é a verdade: o token só diz qual ela é, e tudo é relido a cada pedido. */
@@ -141,6 +143,13 @@ export type LiveConnection = {
 };
 
 /**
+ * O portão de telefone de `requireAuth`, para a organização da **conexão**: a liberação do owner vale
+ * só na dele, e a organização aberta na sessão pode ser outra.
+ */
+export const phoneAllows = async (userId: string, tenantId: string) =>
+  !getEnv().PHONE_VERIFICATION_REQUIRED || (await teamPhoneGatePasses(userId, tenantId));
+
+/**
  * Relê a conexão do token na organização dele e confere tudo de novo. `null` para qualquer falha: quem
  * chama responde o mesmo 401. `read_only` segue consultando, como na tela.
  */
@@ -183,10 +192,12 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
     tenant.accessMode !== "locked" &&
     !banned &&
     !needs2fa &&
+    (person.emailVerified || !getEnv().EMAIL_VERIFICATION_REQUIRED) &&
     stillAllowed(connection);
   if (!valid) return null;
 
-  // Fora da transação: leem o plano e os papéis por outras conexões do pool.
+  // Fora da transação: leem o telefone, o plano e os papéis por outras conexões do pool.
+  if (!(await phoneAllows(person.id, claims.tenant))) return null;
   if (!(await hasFeature(claims.tenant, MCP_FEATURE))) return null;
   const permissions = permissionsOf(await loadRoleCatalog(claims.tenant), role);
   if (!permissions.includes("assistant:connect")) return null;

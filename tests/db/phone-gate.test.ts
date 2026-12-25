@@ -139,7 +139,8 @@ afterAll(async () => {
 describe("com PHONE_VERIFICATION_REQUIRED=true, toda rota privada", () => {
   /**
    * Rotas que não passam por `requireAuth` nem por `requirePortalAuth`: saúde, webhooks (assinados),
-   * o Better Auth (a própria conta) e as páginas públicas de login, cadastro e convite. Rota nova
+   * o Better Auth (a própria conta), o provedor OAuth dos assistentes (`tech/31-mcp.md`: a conta é
+   * conferida no aceite e a cada pedido) e as páginas públicas de login, cadastro e convite. Rota nova
    * fora desta lista entra na conferência sozinha e precisa responder `PHONE_UNVERIFIED`.
    */
   const PUBLIC = new Set([
@@ -156,6 +157,12 @@ describe("com PHONE_VERIFICATION_REQUIRED=true, toda rota privada", () => {
     "POST /api/webhooks/payments/:provider",
     "GET /api/auth/*",
     "POST /api/auth/*",
+    "GET /api/auth/.well-known/oauth-authorization-server",
+    "GET /api/auth/jwks",
+    "GET /api/auth/oauth2/authorize",
+    "POST /api/auth/oauth2/token",
+    "POST /api/auth/oauth2/revoke",
+    "POST /api/auth/oauth2/register",
     "POST /api/auth/sign-in/email",
     "POST /api/auth/sign-up/email",
     "GET /api/auth/verify-email",

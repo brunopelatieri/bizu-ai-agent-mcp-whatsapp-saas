@@ -35,6 +35,7 @@ import {
   rpc,
   type Tokens,
   fakeTransport,
+  vouchPhone,
 } from "./mcp-helpers";
 
 /** A conexão relida a cada pedido, a renovação com rotação e tudo o que a derruba. */
@@ -190,6 +191,10 @@ describe("/api/mcp", () => {
         ({ tenant }) => owner`update organization set access_mode = 'locked' where id = ${tenant}`,
       ],
       ["pessoa fora da organização", ({ person }) => owner`delete from member where user_id = ${person}`],
+      [
+        "e-mail deixou de estar confirmado",
+        ({ person }) => owner`update "user" set email_verified = false where id = ${person}`,
+      ],
       ["pessoa banida", ({ person }) => owner`update "user" set banned = true where id = ${person}`],
       [
         "2FA passou a ser exigido",
@@ -235,6 +240,25 @@ describe("/api/mcp", () => {
         resetEnvForTests();
       }
       expect((await mcp(tokens.access_token)).status).toBe(200);
+    });
+
+    it("telefone pendente: vale a liberação da organização da conexão, e só a dela", async () => {
+      const [{ tenant }, other] = [await assistantWorld(owner), await assistantWorld(owner)];
+      const { person } = await memberOf(owner, tenant.id);
+      await addMember(owner, other.tenant.id, person, "member");
+      const { tokens } = await connect(CLAUDE, person.cookie, { tenantId: tenant.id });
+      vi.stubEnv("PHONE_VERIFICATION_REQUIRED", "true");
+      resetEnvForTests();
+      try {
+        expect((await mcp(tokens.access_token)).status).toBe(401);
+        await vouchPhone(owner, person.id, other.tenant.id);
+        expect((await mcp(tokens.access_token)).status).toBe(401);
+        await vouchPhone(owner, person.id, tenant.id);
+        expect((await mcp(tokens.access_token)).status).toBe(200);
+      } finally {
+        vi.unstubAllEnvs();
+        resetEnvForTests();
+      }
     });
 
     it("somente leitura continua consultando", async () => {
