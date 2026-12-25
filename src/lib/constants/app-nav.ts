@@ -5,9 +5,11 @@ import {
   MessagesSquare,
   ScrollText,
   Settings,
+  Sparkles,
   UserCog,
   Users,
 } from "lucide-react";
+import { ASSISTANT_NAME } from "@/components/ai-chat/labels";
 import type { Permission } from "@/lib/auth/permissions";
 
 export type AppNavItem = {
@@ -19,6 +21,8 @@ export type AppNavItem = {
   permission?: Permission;
   /** Ponto de não lidas ao lado do rótulo (hoje só o atendimento). */
   badge?: "inbox";
+  /** Só com o assistente ligado para a pessoa (`ai.chat.enabled` de `/api/me`). */
+  aiChat?: boolean;
 };
 
 /** Navegação da área do tenant (`/app/**`). */
@@ -37,6 +41,7 @@ export const appMainNav: AppNavItem[] = [
     icon: Users,
     permission: "customer:read",
   },
+  { href: "/app/assistente", label: ASSISTANT_NAME, icon: Sparkles, aiChat: true },
   { href: "/app/equipe", label: "Equipe", icon: UserCog },
   {
     href: "/app/assinatura",
@@ -73,11 +78,15 @@ export const appTitles: Record<string, string> = {
   "/app/configuracoes/campos": "Campos adicionais",
   "/app/configuracoes/canais": "Canais",
   "/app/configuracoes/suporte": "Acesso do suporte",
+  "/app/assistente": ASSISTANT_NAME,
+  "/app/configuracoes/ia": "IA",
 };
 
 export function appTitleFromPath(pathname: string): string {
   if (pathname.startsWith("/app/clientes/")) return "Cliente";
   if (pathname.startsWith("/app/atendimento/")) return "Atendimento";
+
+  if (pathname.startsWith("/app/assistente/")) return ASSISTANT_NAME;
 
   return appTitles[pathname] ?? "Visão geral";
 }

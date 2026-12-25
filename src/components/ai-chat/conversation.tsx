@@ -1,0 +1,126 @@
+import { useQuery } from "@tanstack/react-query";
+import type { RefObject } from "react";
+import { Link } from "react-router";
+import { QueryState } from "@/components/admin/query-state";
+import { Composer } from "@/components/ai-chat/composer";
+import { labels } from "@/components/ai-chat/labels";
+import { ModelPicker } from "@/components/ai-chat/model-picker";
+import { NoticeGate } from "@/components/ai-chat/notice-gate";
+import { configQuery } from "@/components/ai-chat/queries";
+import { setDraft } from "@/components/ai-chat/store";
+import { ThreadView } from "@/components/ai-chat/thread-view";
+import type { AiChatSession } from "@/components/ai-chat/use-ai-chat";
+import type { AiChatConfig } from "@/lib/schemas/ai-chat";
+import { useAuth } from "@/providers/auth-provider";
+
+/** Por que não dá para escrever agora, ou `null`. */
+function closedReason(config: AiChatConfig, chat: AiChatSession) {
+  if (config.readOnly) return labels.readOnly;
+  if (chat.thread?.status === "archived") return labels.archivedThread;
+  if (chat.thread && !chat.thread.writable) return labels.closedThread;
+
+  const link = (to: string, text: string) => (
+    <Link to={to} className="font-medium text-primary hover:underline">
+      {text}
+    </Link>
+  );
+  if (!config.defaultModel) {
+    return (
+      <p>
+        {labels.notConfigured} {config.canManage ? link("/app/configuracoes/ia", labels.configure) : null}
+      </p>
+    );
+  }
+  if (config.usage.used >= config.usage.limit) {
+    return (
+      <p>
+        {labels.limitReached(config.usage.used, config.usage.limit)}{" "}
+        {config.canManage ? link("/app/assinatura", labels.changePlan) : null}
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Aviso, mensagens e caixa de texto: o miolo do painel e da página. */
+export function Conversation({
+  chat,
+  inputRef,
+  onEscape,
+}: {
+  chat: AiChatSession;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  onEscape?: () => void;
+}) {
+  const tenantId = useAuth().tenant?.id ?? "";
+  const query = useQuery(configQuery(tenantId));
+  const config = query.data;
+
+  if (!config) {
+    return (
+      <div className="min-h-0 flex-1 p-4">
+        <QueryState {...query}>{null}</QueryState>
+      </div>
+    );
+  }
+  // Em somente leitura não há o que aceitar: o histórico é só lido.
+  if (!config.notice.accepted && !config.readOnly) return <NoticeGate notice={config.notice} />;
+
+  if (chat.loadError) {
+    return (
+      <div className="min-h-0 flex-1 p-4">
+        <QueryState isPending={false} isError error={chat.loadError} refetch={chat.reload}>
+          {null}
+        </QueryState>
+      </div>
+    );
+  }
+
+  const closed = closedReason(config, chat);
+
+  return (
+    <>
+      <ThreadView
+        chat={chat}
+        canSend={!closed}
+        empty={
+          <div className="space-y-3">
+            <p className="text-base font-medium text-foreground">{labels.emptyTitle}</p>
+            {closed
+              ? null
+              : labels.suggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onClick={() => {
+                      setDraft(chat.id, suggestion);
+                      inputRef.current?.focus();
+                    }}
+                    className="block min-h-11 w-full rounded-lg border border-border px-3 py-2 text-left hover:bg-muted"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+          </div>
+        }
+      />
+      <Composer
+        id={chat.id}
+        busy={chat.busy}
+        maxChars={config.maxInputChars}
+        closed={closed}
+        inputRef={inputRef}
+        onSend={chat.send}
+        onStop={chat.stop}
+        onEscape={onEscape}
+        modelSlot={
+          <ModelPicker
+            config={config}
+            thread={chat.threadId ? chat.thread : undefined}
+            disabled={chat.busy || config.readOnly}
+          />
+        }
+      />
+    </>
+  );
+}
