@@ -1,0 +1,84 @@
+# Assistente de chat
+
+- **Escopo:** conversa da equipe com a IA em `/app`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
+- **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`
+
+## Estado
+
+Fase AC2 feita: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
+organização, e as instruções dizem isso a ele. Faltam ferramentas (AC3), confirmação de escrita (AC4), chat do
+`/admin` (AC5), chave própria (AC7), portal (AC8) e anexos (AC9).
+
+## O que precisa estar ligado para conversar
+
+Tudo falha fechado, nesta ordem: `AI_CHAT_ENABLED` (404) → sessão e organização → permissão `ai_chat:use` → fora de
+personificação → feature `ai_chat` no plano, chat ligado pelo owner e **termo na versão vigente** (`AI_DISABLED`) → aviso
+aceito pela pessoa naquela organização (`AI_NOTICE_REQUIRED`) → mensagens por minuto (`AI_RATE_LIMITED`) → modelo e chave
+→ teto do dia → conversa livre → vaga do mês. A vaga é a última: nenhuma recusa anterior a gasta.
+
+## Arquivos de `src/lib/ai-chat/`
+
+| Arquivo | Faz |
+|---|---|
+| `routes/app.ts`, `routes/settings.ts` | `/api/ai/*` da equipe e da gestão |
+| `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação |
+| `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
+| `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
+| `authority.ts` | Relê sessão, vínculo, permissão, plano e interruptor enquanto o turno roda |
+| `history.ts`, `instructions.ts` | O que vai ao modelo |
+| `settings-store.ts`, `terms.ts` | Configuração da organização, termo do owner e aviso da pessoa |
+| `composer.ts` | Ponto de registro do módulo dos agentes (`registerTurnComposer`) |
+
+`src/lib/ai/ui-stream.ts` é a ponte com o protocolo do AI SDK: filtra por **lista do que passa**. Raciocínio, fontes e
+metadados do provedor não chegam ao navegador nem ao banco.
+
+## O turno
+
+1. `POST /api/ai/chat` leva só `threadId` (gerado no navegador), `kind` e o texto. Histórico, instruções e modelo saem do servidor.
+2. `acquireTurn` trava a pessoa e o vínculo, cria ou toma a conversa e conta os turnos dela em **todas** as organizações.
+3. Vaga do mês, depois a pergunta e a resposta vazia (`streaming`) gravadas **antes** de falar com o provedor.
+4. A resposta é gravada a cada passo e no fim. Toda gravação exige `active_turn_id` igual ao do turno.
+5. O servidor consome o stream até o fim: fechar a aba não interrompe. Reabrir a conversa **consulta** (a cada 2 s); não há retomada de stream.
+6. Parar é `POST …/threads/:id/stop`: aborta no processo e marca no banco, que outro processo lê em até 2 s.
+
+| Desfecho | `ai_message.status` | Vaga |
+|---|---|---|
+| Terminou | `complete` | gasta |
+| Pessoa parou, ou a autoridade caiu | `stopped`, com o que saiu | gasta |
+| Erro antes do primeiro pedaço | `error` | **devolvida** (`releasesMessage`) |
+| Erro no meio, tempo esgotado | `error`, com o que saiu | gasta |
+| Processo caiu | `error` / `AI_INTERRUPTED`, na próxima leitura ou pergunta | gasta |
+
+Turno vencido: `AI_TURN_TIMEOUT_S` + 30 s. `kind: "continue"` não gasta vaga e só vale com `pending_continue` gravado pelo
+servidor (até 5 seguidas); **nesta fase nada o grava**, então toda continuação é recusada.
+
+## Rotas
+
+| Rota | Permissão |
+|---|---|
+| `GET /api/ai/config`, `POST notice`, `GET threads`, `GET`, `PATCH` e `DELETE threads/:id`, `POST threads/:id/stop`, `POST chat` | `ai_chat:use` |
+| `GET` e `PUT settings`, `POST settings/disable`, `GET usage` | `ai_chat:manage` (reservada ao owner) |
+
+- Em `read_only`: ler, apagar conversa, parar e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
+- Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
+- `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
+- `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.
+- O corpo de `/chat` não aceita modelo: a pessoa o troca depois da primeira mensagem (`PATCH threads/:id`).
+
+## LGPD
+
+`src/lib/lgpd/ai-data.ts`, no **núcleo**: poda, exporta e apaga também com o módulo desligado ou sem a pasta. A conta é
+anonimizada, não apagada, então o `cascade` não dispara: cada exclusão chama `eraseAiData`. Prazos em `lgpd.md`.
+
+## Interface
+
+- `src/components/ai-chat/` é carregada sob demanda e é a única pasta que importa `@ai-sdk/react`; `src/components/ai/markdown.tsx` é o
+  único que importa `react-markdown`. Os textos legais vêm pela API: a tela não importa de `src/lib/ai-chat/`.
+- Markdown da IA: sem HTML, sem imagem (vira texto alternativo e endereço); só link interno é clicável, o externo vira texto com o endereço e "copiar".
+- O stream vive no `store.ts` e sobrevive à navegação; trocar de organização ou sair o zera.
+
+## Remover
+
+Apague `src/lib/ai-chat/` (`npm run check:module-removal -- ai_chat`). As rotas somem e `/api/me` deixa de trazer `ai.chat`,
+o que tira o botão e os menus. Tabelas e LGPD ficam, de propósito: há dado pessoal nelas.

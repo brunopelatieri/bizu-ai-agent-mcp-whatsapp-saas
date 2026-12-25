@@ -80,7 +80,9 @@ Autenticacao:
 - Essas rotas nao importam `@/db`: o Biome recusa (`biome.json`), e os dados passam por
   `src/lib/tenant/`. Erros saem por `handleTenantError`.
 - Limite do plano recusado: 403 `PLAN_LIMIT_REACHED` (`withinLimit` e `assertWithinLimit`, `tech/23-billing-planos.md`). `requireTenant` responde 403 `TENANT_SUSPENDED` (suspenso ou `locked`), 403 `TENANT_READ_ONLY` (mutação com `read_only`, exceto `/api/billing/*`) e 403 `TENANT_2FA_REQUIRED` (`settings.require_2fa`, membro sem 2FA).
-- `rateLimit({ name, limit, windowMs })`: `name` é único por limite; sem o store, responde 503.
+- `rateLimit({ name, limit, windowMs })`: `name` é único por limite; sem o store, responde 503. `limit` aceita função (valor do ambiente),
+  `refundOnError: false` faz a resposta 5xx também contar (chamada paga) e `refusal` dá o corpo do 429 com `code`.
+- `/api/ai/*`: módulo do assistente, descoberto por `src/api/ai-chat.ts` e montado depois do `csrfGuard` (`tech/34-assistente-chat.md`).
 - Id de rota usa `validId`: malformado responde 404 sem chegar ao banco.
 - Toda rota privada usa `authRateLimit` (60 por minuto) antes de `requireAuth`, porque
   cada sessao validada consulta o banco. O `ProtectedRoute` nao protege dados.

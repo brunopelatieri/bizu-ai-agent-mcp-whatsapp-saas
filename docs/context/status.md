@@ -71,14 +71,15 @@ OAuth 2.1, em módulo opcional e desligado.
     conexões do plano conta as autorizações não concluídas; motivo de revogação novo, `replay`.
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
-### Item 2: assistente de chat nativo (camada de modelo pronta)
+### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
 
 `docs/specs/assistant-chat/`, PRD e SPEC aprovados em 2026-12-24: chat em `/app`, `/admin` e
 `/portal` sobre o AI SDK 7, com camada de modelo em `src/lib/ai/`, em módulo opcional e desligado.
 
 - **Feito:** revisão de segurança do desenho (PC9 a PC11); fase AC0, com turno real em Anthropic,
   OpenAI, Google e OpenRouter (QC2: o padrão é o modelo mais barato); fase AC1, a camada de modelo
-  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`. Nenhuma rota conversa ainda.
+  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
+  (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");

@@ -18,6 +18,8 @@ Não há demo pública deste repositório. O README diz "em breve"; quando exist
   divide containers nem volumes com o `docker-compose.yml` de desenvolvimento.
 - Reverse proxy: **Caddy** (TLS automático por Let's Encrypt, HSTS, `reverse_proxy app:3000`), com o
   `docker/caddy/Caddyfile`. Traefik ou Nginx também servem, desde que `TRUSTED_PROXY_HOPS` bata.
+- **Assistente de IA** (`/api/ai/chat` e, nas próximas fases, `/api/admin/ai/chat` e `/api/portal/ai/chat`): também fora do `encode` do
+  Caddy, ou a resposta chegaria em blocos.
 - **SSE do atendimento** (`/api/inbox/events`, `text/event-stream`, conexão longa de até 15 min): o
   `reverse_proxy` do Caddy descarrega `text/event-stream` na hora, e o `Caddyfile` tira esse caminho
   (e o `/api/admin/inbox/events` da C6) do `encode`, que seguraria os eventos. A resposta já leva

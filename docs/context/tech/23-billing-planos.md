@@ -53,7 +53,7 @@ features. Falha em `startTrial` vai para `logError` e não derruba o onboarding.
 | Estado | Quando |
 |---|---|
 | `locked` | `status <> active` ou `access_mode = locked` (suspenso): `requireTenant` responde 403 `TENANT_SUSPENDED` a tudo |
-| `read_only` | `access_mode = read_only`: lê normal; mutações respondem 403 `TENANT_READ_ONLY`, exceto `/api/billing/*` |
+| `read_only` | `access_mode = read_only`: lê normal; mutações respondem 403 `TENANT_READ_ONLY`, exceto `/api/billing/*` e, no assistente de IA, apagar conversa, parar e desligar (caminhos exatos) |
 | `trialing` | assinatura `trialing` |
 | `past_due` | pagamento falhou, ainda na carência: acesso total, com aviso (`graceUntil` em `/api/me`) |
 | `active` | o resto |

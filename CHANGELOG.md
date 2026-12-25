@@ -67,6 +67,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Tela `/admin/ia` e rotas `/api/admin/ai/{providers,models,usage}`. Feature de plano `ai_chat` e limite `ai_messages_month`, em que **vazio vale zero**. `GET /api/me` ganha `usage` e `ai`.
   - **Migração:** `0041_camada_modelo_ia` (tabelas `ai_model`, `ai_usage`, `ai_usage_month`). Variáveis `AI_*`, todas opcionais. Dependências novas: `ai` e cinco pacotes de provedor.
 
+- **Assistente de IA em `/app` (fase AC2 de `docs/specs/assistant-chat/`)**, módulo opcional e desligado por padrão. Conversa sem ferramentas: ainda não consulta nem altera dados.
+  - Painel (Ctrl/Cmd+J) e página `/app/assistente`, com conversas privadas de cada pessoa. A resposta termina no servidor mesmo com a aba fechada. O owner liga em `/app/configuracoes/ia`,
+    aceitando um termo com a senha; cada pessoa aceita um aviso no primeiro uso.
+  - Rotas `/api/ai/*`, permissões `ai_chat:use` e `ai_chat:manage` (só owner), `ai.chat` em `GET /api/me`. Remoção: `npm run check:module-removal -- ai_chat`.
+  - LGPD: conversas na exportação, na exclusão (conta, cliente, organização e saída da equipe) e na poda (`AI_THREAD_RETENTION_DAYS`). A exclusão passa a limpar também o uso de IA.
+  - **Migração:** `0042_assistente_chat` (tabelas `ai_thread`, `ai_message`, `ai_tenant_setting`, `ai_notice_acceptance`). Dependências novas: `@ai-sdk/react`, `react-markdown` e `remark-gfm`.
+    `LEGAL_VERSIONS` subiu para `2026-12`: **todas as pessoas aceitam os textos de novo** no próximo acesso. Quem tem Caddyfile próprio: tire `/api/ai/chat` da compressão.
+
 - **Atendimento: continuar a conversa por outro número (bloco X de `docs/specs/pre-producao/spec.md`, fase X2)**.
   - Botão "Continuar por outro número" na faixa "Janela de 24 horas encerrada" e em "Também neste contato", em `/app/atendimento` e `/admin/atendimento`: o diálogo mostra o nome do número de
     saída, pede o texto e abre a conversa nova com o mesmo contato. O número que não serve aparece desabilitado com o motivo (desconectado, janela de 24 horas encerrada, contato já atendido por
