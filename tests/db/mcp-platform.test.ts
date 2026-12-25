@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { api } from "@/api/app";
 import { getDb } from "@/db";
 import { withPlatformScope } from "@/db/rls";
+import { mcpTenantToolSets } from "@/db/schema/mcp";
 import { runAs, type ToolPrincipal } from "@/lib/auth/principal";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { setEmailProviderForTests } from "@/lib/email/send";
@@ -421,6 +422,41 @@ describe("o que cada conexão enxerga", () => {
       expect(body).not.toContain("por_situacao");
     }
   });
+
+  it("com todas as áreas ligadas, nenhuma ferramenta passa de uma conexão para a outra", async () => {
+    const everything = { sets: [...mcpTenantToolSets], personalData: true };
+    await enableAssistants(owner, client.tenant.id, everything);
+    const platform = (await connectPlatform(boss)).tokens.access_token;
+    const { access_token: tenant } = (
+      await connect(CLAUDE, client.person.cookie, {
+        tenantId: client.tenant.id,
+        sets: everything.sets,
+      })
+    ).tokens;
+
+    // Quem conectou é o dono da organização: vê todas as dela, e só elas.
+    const ofTenant = TOOLS.filter(({ scope }) => scope === "tenant").map(({ name }) => name);
+    expect(ofTenant).toEqual(
+      expect.arrayContaining(["ler_cliente", "ler_organizacao", "buscar_na_base_de_conhecimento"]),
+    );
+    expect(await toolNames(tenant)).toEqual(ofTenant);
+    expect(await toolNames(platform)).toEqual(PLATFORM_TOOLS);
+
+    // O nome da outra é desconhecido do protocolo: erro sem `result`, com o id certo ou sem ele.
+    for (const [token, names] of [
+      [platform, ofTenant],
+      [tenant, PLATFORM_TOOLS],
+    ] as const) {
+      for (const name of names) {
+        for (const args of [{}, { id: client.tenant.id }]) {
+          const body = await (await mcp(token, callRequest(name, args))).text();
+          expect(body, name).toContain('"error"');
+          expect(body, name).not.toContain('"result"');
+        }
+      }
+    }
+    await enableAssistants(owner, client.tenant.id);
+  });
 });
 
 describe("as seis ferramentas", () => {
@@ -494,6 +530,30 @@ describe("as seis ferramentas", () => {
       "price_",
     ]) {
       expect(all, forbidden).not.toContain(forbidden);
+    }
+  });
+
+  it("toda ferramenta com id: o de outra coisa não é achado, nem o de um cliente", async () => {
+    const [customer] = await asOwner(
+      owner,
+      (tx) => tx<{ id: string }[]>`select id from customer where tenant_id = ${client.tenant.id}`,
+    );
+    const wrong: Record<string, string[]> = {
+      ler_organizacao_da_plataforma: [client.person.id, customer?.id as string],
+      ler_usuario_da_plataforma: [client.tenant.id, customer?.id as string],
+    };
+    // O par de `CROSSED`, em `mcp-isolation.test.ts`: ferramenta nova com id entra aqui.
+    const takesId = TOOLS.filter(
+      ({ scope, jsonSchema }) =>
+        scope === "platform" && JSON.stringify(jsonSchema).includes('"minLength":36'),
+    );
+    expect(takesId.map(({ name }) => name).sort()).toEqual(Object.keys(wrong).sort());
+    for (const [name, ids] of Object.entries(wrong)) {
+      for (const id of ids) {
+        const result = await callTool(token, name, { id });
+        expect(result, name).toMatchObject({ isError: true, data: { codigo: "nao_encontrado" } });
+        expect(result.text).not.toContain("Sigiloso");
+      }
     }
   });
 

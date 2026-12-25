@@ -10,7 +10,7 @@ import {
 } from "@/lib/billing/constants";
 import { defineTool } from "@/lib/tools/define-tool";
 import { freeText, idField, pageField } from "@/lib/tools/fields";
-import { ok, pickList, thirdParty } from "@/lib/tools/outcome";
+import { ok, pickList, routePage, thirdParty } from "@/lib/tools/outcome";
 
 /**
  * O conjunto único da conexão da plataforma: só consulta, só o proprietário, com o 2FA ligado. Projeção
@@ -39,19 +39,6 @@ const PLATFORM_ROLES: Record<string, string> = {
 const { aviso } = thirdParty(null);
 /** Nome e e-mail foram escritos por quem se cadastrou. O aviso sai uma vez, por fora da lista. */
 const written = (content: unknown) => ({ third_party_content: content });
-
-/** A página que a própria rota já cortou. */
-function serverPage(data: unknown, page: number | undefined, project: (item: Row) => unknown) {
-  const { items, total, pageSize } = data as { items: Row[]; total: number; pageSize: number };
-  const pagina = page ?? 1;
-  return {
-    aviso,
-    itens: items.map(project),
-    pagina,
-    total,
-    tem_mais: pagina * pageSize < total,
-  };
-}
 
 const account = ({ platformRole, banned, emailVerified }: Row) => ({
   papel_na_plataforma: PLATFORM_ROLES[String(platformRole)] ?? null,
@@ -122,8 +109,9 @@ export const listarOrganizacoes = defineTool({
       query: { q: busca, status: situacao && STATES[situacao][0], page: pagina },
     });
     if (!response.ok) return response.failure;
-    return ok(
-      serverPage(response.data, pagina, (item) => ({
+    return ok({
+      aviso,
+      ...routePage(response.data, pagina, (item) => ({
         id: item.id,
         ...written({ nome: item.name }),
         situacao: stateLabel(item.state),
@@ -132,7 +120,7 @@ export const listarOrganizacoes = defineTool({
         pessoas_na_equipe: item.members,
         criada_em: item.createdAt,
       })),
-    );
+    });
   },
 });
 
@@ -242,8 +230,9 @@ export const listarUsuariosDaPlataforma = defineTool({
   async execute(ctx, { busca, pagina }) {
     const response = await ctx.call("contas", { query: { q: busca, page: pagina } });
     if (!response.ok) return response.failure;
-    return ok(
-      serverPage(response.data, pagina, (item) => ({
+    return ok({
+      aviso,
+      ...routePage(response.data, pagina, (item) => ({
         id: item.id,
         ...written({
           nome: item.name,
@@ -254,7 +243,7 @@ export const listarUsuariosDaPlataforma = defineTool({
         ...(item.more ? { outras_organizacoes: item.more } : {}),
         criada_em: item.createdAt,
       })),
-    );
+    });
   },
 });
 

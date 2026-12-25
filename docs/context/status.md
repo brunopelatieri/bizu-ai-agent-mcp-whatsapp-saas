@@ -79,7 +79,9 @@ OAuth 2.1, em módulo opcional e desligado.
 - **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
-- **Próxima:** M3 e M4 (consultas).
+- **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
+  pessoais) e de `organizacao` (quatro).
+- **Próxima:** M4 (consultas do atendimento).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
@@ -105,7 +107,7 @@ OAuth 2.1, em módulo opcional e desligado.
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
 - **Fases:** falta AC3 a AC6 e AC8 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 parcial)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 sem chat nem agente)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
@@ -128,10 +130,11 @@ OAuth 2.1, em módulo opcional e desligado.
 - **KB1 feita** (bases e ingestão, sem busca): `tech/36-conhecimento.md`; migration `0044`. O banco
   passa a exigir pgvector (`atualizar-template.md`). Falta pôr `/api/knowledge/*` na lista negra do
   núcleo de ferramentas, que só existe na M2 do MCP.
-- **KB2 parcial** (2026-12-25): busca por vetor, `GET /api/knowledge/search` e a tela "testar
-  busca", sem migration. **Falta:** as ferramentas `conhecimento`, a citação e o uso no chat e no
-  agente. **Proprietário confirma:** limiar de corte 0,69 (medido, só corta o muito distante).
-- **Fases:** faltam AG2 a AG8, o resto da KB2, KB3 e EV1 a EV3; dependem do núcleo de ferramentas
+- **KB2** (2026-12-25): busca por vetor, `GET /api/knowledge/search`, a tela "testar busca" e o conjunto
+  `conhecimento` (listar bases e buscar, com a citação numerada), sem migration; hoje só o `/api/mcp` o usa.
+  **Falta:** o uso no chat com a seção "Fontes" (AC3) e no agente (AG2 e AG8). **Proprietário confirma:** limiar
+  de corte 0,69 (medido, só corta o muito distante).
+- **Fases:** faltam AG2 a AG8, o resto da KB2 (chat e agente), KB3 e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas

@@ -44,6 +44,13 @@ export const fail = (code: string, content: Record<string, unknown> = {}): Outco
   content,
 });
 
+/** CPF, CNPJ ou outro documento: só os dois últimos caracteres saem. */
+export function maskDocument(value: unknown) {
+  const text = typeof value === "string" ? value.replace(/[^\p{L}\p{N}]/gu, "") : "";
+  if (!text) return null;
+  return text.length < 5 ? "***" : `***${text.slice(-2)}`;
+}
+
 /** Valor do produto dentro de um resumo: entre aspas JSON, em uma linha. */
 export const quoted = (value: unknown) =>
   JSON.stringify(
@@ -101,14 +108,30 @@ export function pageOf<T>(
   key: string,
   page: number | undefined,
   project: (item: Record<string, unknown>) => T,
+  size = PAGE_SIZE,
 ) {
   const list = listOf(data, key);
   const pagina = page ?? 1;
-  const start = (pagina - 1) * PAGE_SIZE;
+  const start = (pagina - 1) * size;
   return {
-    itens: list.slice(start, start + PAGE_SIZE).map(project),
+    itens: list.slice(start, start + size).map(project),
     pagina,
     total: list.length,
-    tem_mais: start + PAGE_SIZE < list.length,
+    tem_mais: start + size < list.length,
   };
+}
+
+/** A página que a própria rota já cortou: `{ items, total, pageSize }`. */
+export function routePage<T>(
+  data: unknown,
+  page: number | undefined,
+  project: (item: Record<string, unknown>) => T,
+) {
+  const list = listOf(data, "items");
+  const { total, pageSize } = data as { total?: unknown; pageSize?: unknown };
+  if (typeof total !== "number" || typeof pageSize !== "number") {
+    throw new Error("A resposta da rota não traz o total da lista");
+  }
+  const pagina = page ?? 1;
+  return { itens: list.map(project), pagina, total, tem_mais: pagina * pageSize < total };
 }

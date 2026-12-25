@@ -81,7 +81,6 @@ const BY_API_CODE: Record<string, ToolErrorCode> = {
   TENANT_READ_ONLY: "organizacao_bloqueada",
   TENANT_2FA_REQUIRED: "organizacao_bloqueada",
   PLAN_LIMIT_REACHED: "limite_do_plano",
-  FEATURE_NOT_IN_PLAN: "limite_do_plano",
 };
 
 const BY_STATUS: Record<number, ToolErrorCode> = {
@@ -95,6 +94,8 @@ const BY_STATUS: Record<number, ToolErrorCode> = {
 };
 
 const API_CODE = /^[A-Z][A-Z0-9_]{2,60}$/;
+// Todo recurso fora do plano recusa com este final, seja qual for o módulo.
+const NOT_IN_PLAN = /_NOT_IN_PLAN$/;
 
 /** A resposta de erro da API, traduzida. */
 export function apiFailure(status: number, body: unknown): Outcome {
@@ -103,7 +104,8 @@ export function apiFailure(status: number, body: unknown): Outcome {
   const { code, error } = (body ?? {}) as { code?: unknown; error?: unknown };
   const known = typeof code === "string" && API_CODE.test(code) ? code : null;
   const motivo = typeof error === "string" && error ? { motivo: error.slice(0, 300) } : {};
-  const mapped = (known && BY_API_CODE[known]) || BY_STATUS[status] || "entrada_invalida";
+  const byCode = known && (NOT_IN_PLAN.test(known) ? "limite_do_plano" : BY_API_CODE[known]);
+  const mapped = byCode || BY_STATUS[status] || "entrada_invalida";
 
   // O conflito leva o código da própria API: é ele que diz o que fazer.
   if (mapped === "conflito" && known) {

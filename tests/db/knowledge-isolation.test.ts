@@ -1,17 +1,23 @@
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import type { MockEmbeddingModelV4 } from "ai/test";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "@/api/app";
 import { withPlatformData, withPlatformScope, withTenant } from "@/db/rls";
-import { aiModel, aiUsage, knowledgeBase } from "@/db/schema";
+import { aiModel, aiUsage, knowledgeBase, toolCall } from "@/db/schema";
 import { resetBudgetCache } from "@/lib/ai/budget";
 import { resetCatalogCache } from "@/lib/ai/catalog";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
 import { fakeEmbeddingProvider } from "@/lib/ai/testing";
+import { runAs, type ToolPrincipal } from "@/lib/auth/principal";
 import { ingestDocument } from "@/lib/knowledge/ingest";
 import { type KnowledgeSearchInput, searchKnowledge } from "@/lib/knowledge/search";
 import type { KnowledgeSearchResult } from "@/lib/schemas/knowledge";
+import { TOOLS } from "@/lib/tools/catalog";
+import { textForModel } from "@/lib/tools/outcome";
+import { runTool, selectTools } from "@/lib/tools/registry";
+import type { DefinedTool, Outcome, ToolAccess } from "@/lib/tools/types";
 import { clearAi, currentDefaultModel, overrideEnv } from "./ai-helpers";
 import { cleanUpBilling, makePlatformUser } from "./billing-helpers";
 import { embeddingModel, knowledgeTenant } from "./knowledge-helpers";
@@ -556,6 +562,320 @@ describe("busca na base de conhecimento", () => {
 
       expect(statuses.slice(0, 60).every((status) => status === 200)).toBe(true);
       expect(statuses[60]).toBe(429);
+    });
+  });
+
+  describe("pelas ferramentas", () => {
+    let mine: TestUser;
+    let mineId: string;
+    let myTenant: string;
+    let open: string;
+    let closed: string;
+    let theirs: string;
+
+    const LIST = "listar_bases_de_conhecimento";
+    const SEARCH = "buscar_na_base_de_conhecimento";
+
+    const principalOf = (changes: Partial<ToolPrincipal> = {}): ToolPrincipal => {
+      const id = randomUUID();
+      return {
+        via: "mcp",
+        viaId: id,
+        budgetKey: id,
+        userId: mineId,
+        scope: "tenant",
+        tenantId: myTenant,
+        ...changes,
+      };
+    };
+    const accessOf = (changes: Partial<ToolAccess> = {}): ToolAccess => ({
+      role: "owner",
+      tenantName: "",
+      permissions: ["knowledge:read"],
+      locks: { write: false, configure: false, delete: false },
+      sets: ["basico", "conhecimento"],
+      ...changes,
+    });
+    const agentRun = (
+      knowledgeBaseIds: string[],
+      audience: "internal" | "external" = "internal",
+    ): Partial<ToolPrincipal> => ({
+      via: "agent",
+      run: { runId: randomUUID(), rootRunId: randomUUID(), knowledgeBaseIds, audience },
+    });
+
+    const toolNamed = (name: string) => TOOLS.find((tool) => tool.name === name) as DefinedTool;
+    const use = (
+      name: string,
+      args: Record<string, unknown> = {},
+      principal: Partial<ToolPrincipal> = {},
+      access: Partial<ToolAccess> = {},
+    ) => runTool(toolNamed(name), args, { principal: principalOf(principal), access: accessOf(access) });
+
+    type Excerpt = { numero: number; texto: string; fonte?: Record<string, unknown> };
+    const contentOf = (outcome: Outcome) => {
+      expect(outcome.kind, textForModel(outcome)).toBe("ok");
+      const data = (outcome as { data: Record<string, unknown> }).data;
+      return data as {
+        third_party_content: { trechos: Excerpt[]; bases_nao_lidas?: unknown };
+        como_citar?: string;
+      };
+    };
+    const excerpts = (outcome: Outcome) => contentOf(outcome).third_party_content.trechos;
+    const listedIds = (outcome: Outcome) => {
+      expect(outcome.kind, textForModel(outcome)).toBe("ok");
+      return (outcome as { data: { itens: { id: string }[] } }).data.itens.map(({ id }) => id).sort();
+    };
+
+    beforeAll(async () => {
+      const world = await knowledgeTenant(owner, { bases: 10, documents: 20 });
+      mine = world.user;
+      mineId = world.actor.userId;
+      myTenant = world.tenantId;
+      open = await newBase("Aberta a clientes", mine, {
+        audience: "external",
+        identity: { password: "Senha-forte-123" },
+      });
+      closed = await newBase("Interna da casa", mine);
+      theirs = await newBase("De outra organização", stranger);
+      for (const [base, title, text] of [
+        [open, "Política pública", "férias coletivas avisadas aos clientes"],
+        [closed, "Ata reservada", "férias da diretoria"],
+      ] as const) {
+        const response = await post(`/api/knowledge/bases/${base}/documents`, { title, text }, mine);
+        const { id } = ((await response.json()) as { document: { id: string } }).document;
+        await ingestDocument({ tenantId: myTenant, documentId: id });
+      }
+      await newText(theirs, "Segredo alheio", "férias do concorrente", stranger);
+    });
+
+    it("lista só as bases da organização: id, nome e descrição", async () => {
+      const outcome = await use(LIST);
+
+      expect(listedIds(outcome)).toEqual([open, closed].sort());
+      const { itens } = (outcome as { data: { itens: object[] } }).data;
+      expect(Object.keys(itens[0] ?? {}).sort()).toEqual(["descricao", "id", "nome"]);
+    });
+
+    it("busca com número e fonte, em conteúdo de terceiros", async () => {
+      const outcome = await use(SEARCH, { consulta: "férias" });
+      const found = excerpts(outcome);
+
+      expect(found.map(({ numero }) => numero)).toEqual([1, 2]);
+      expect(found.map(({ fonte }) => fonte?.documento).sort()).toEqual([
+        "Ata reservada",
+        "Política pública",
+      ]);
+      expect(found[0]?.fonte).toMatchObject({ base_id: expect.any(String), documento_id: expect.any(String) });
+      expect(contentOf(outcome).como_citar).toContain("[1]");
+      expect(textForModel(outcome)).not.toContain("concorrente");
+    });
+
+    it("base_id escolhe entre as permitidas", async () => {
+      const found = excerpts(await use(SEARCH, { consulta: "férias", base_id: closed }));
+
+      expect(found.map(({ fonte }) => fonte?.base_id)).toEqual([closed]);
+    });
+
+    it("base de outra organização é recusada, sem gastar vetor", async () => {
+      const before = provider.embeddingCalls.length;
+
+      const outcome = await use(SEARCH, { consulta: "férias", base_id: theirs });
+
+      expect(outcome).toMatchObject({ kind: "error", code: "nao_encontrado" });
+      expect(textForModel(outcome)).not.toContain("outra organização");
+      expect(provider.embeddingCalls.length).toBe(before);
+    });
+
+    it("principal de outra organização não lê esta", async () => {
+      const outcome = await use(SEARCH, { consulta: "férias" }, { tenantId });
+
+      expect(outcome).toMatchObject({ kind: "refused" });
+    });
+
+    it.each([LIST, SEARCH])("agente sem execução é recusado: %s", async (name) => {
+      const before = provider.embeddingCalls.length;
+
+      const outcome = await use(name, name === SEARCH ? { consulta: "férias" } : {}, { via: "agent" });
+
+      expect(outcome).toMatchObject({ kind: "refused", code: "sem_permissao" });
+      expect(provider.embeddingCalls.length).toBe(before);
+    });
+
+    it("execução sem base nenhuma é nenhuma base, sem chamar o provedor", async () => {
+      const before = provider.embeddingCalls.length;
+
+      expect(listedIds(await use(LIST, {}, agentRun([])))).toEqual([]);
+      expect(excerpts(await use(SEARCH, { consulta: "férias" }, agentRun([])))).toEqual([]);
+      expect(provider.embeddingCalls.length).toBe(before);
+    });
+
+    it("com execução, só as bases da versão, listadas, buscadas ou pedidas", async () => {
+      const run = agentRun([closed, theirs]);
+
+      expect(listedIds(await use(LIST, {}, run))).toEqual([closed]);
+      const found = excerpts(await use(SEARCH, { consulta: "férias" }, run));
+      expect(found.map(({ fonte }) => fonte?.base_id)).toEqual([closed]);
+      for (const base of [open, theirs]) {
+        const outcome = await use(SEARCH, { consulta: "férias", base_id: base }, run);
+        expect(outcome).toMatchObject({ kind: "error", code: "nao_encontrado" });
+      }
+    });
+
+    it("a execução vale também no assistente de chat", async () => {
+      const run = { ...agentRun([open]), via: "assistant" as const };
+
+      expect(listedIds(await use(LIST, {}, run))).toEqual([open]);
+    });
+
+    it("resposta externa: só bases externas, sem nome, título nem fonte", async () => {
+      const external = agentRun([open, closed], "external");
+      const outcome = await use(SEARCH, { consulta: "férias" }, external, { audience: "external" });
+
+      expect(excerpts(outcome)).toEqual([
+        { numero: 1, texto: "férias coletivas avisadas aos clientes" },
+      ]);
+      const sent = textForModel(outcome);
+      for (const hidden of ["Aberta a clientes", "Política pública", "diretoria", open]) {
+        expect(sent).not.toContain(hidden);
+      }
+      expect(contentOf(outcome).como_citar).toBeUndefined();
+
+      const asked = await use(SEARCH, { consulta: "férias", base_id: closed }, external, {
+        audience: "external",
+      });
+      expect(asked).toMatchObject({ code: "nao_encontrado" });
+    });
+
+    it("em conversa externa só a busca aparece", () => {
+      const names = selectTools(TOOLS, accessOf({ audience: "external" })).map(({ name }) => name);
+
+      expect(names).toEqual([SEARCH]);
+    });
+
+    it("acesso externo sem execução externa não lê nada", async () => {
+      const before = provider.embeddingCalls.length;
+
+      for (const principal of [{}, agentRun([open, closed])]) {
+        const outcome = await use(SEARCH, { consulta: "férias" }, principal, { audience: "external" });
+        expect(outcome).toMatchObject({ kind: "refused", code: "sem_permissao" });
+      }
+      expect(provider.embeddingCalls.length).toBe(before);
+    });
+
+    it("audiência desconhecida na execução vale como externa", async () => {
+      const outcome = await use(SEARCH, { consulta: "férias" }, agentRun([open, closed], "x" as never));
+
+      expect(excerpts(outcome)).toEqual([
+        { numero: 1, texto: "férias coletivas avisadas aos clientes" },
+      ]);
+    });
+
+    it("o gasto e a chamada ficam na execução, sem o texto", async () => {
+      const run = agentRun([closed]);
+      const runId = run.run?.runId ?? "";
+
+      await use(SEARCH, { consulta: "férias secretas" }, run);
+
+      const usage = await withPlatformScope("conferência de teste", (tx) =>
+        tx.select().from(aiUsage).where(eq(aiUsage.runId, runId)),
+      );
+      expect(usage).toHaveLength(1);
+      expect(usage[0]).toMatchObject({ tenantId: myTenant, userId: mineId, purpose: "embedding" });
+      const calls = await withTenant(myTenant, (tx) =>
+        tx.select().from(toolCall).where(eq(toolCall.runId, runId)),
+      );
+      expect(calls).toMatchObject([{ tool: SEARCH, via: "agent", outcome: "ok" }]);
+      expect(JSON.stringify([usage, calls], (_key, value) => String(value))).not.toContain("secretas");
+    });
+
+    it("plano sem a feature recusa a busca sem gastar vetor", async () => {
+      const without = await knowledgeTenant(owner, { features: [] });
+      const before = provider.embeddingCalls.length;
+
+      const outcome = await use(
+        SEARCH,
+        { consulta: "férias" },
+        { userId: without.actor.userId, tenantId: without.tenantId },
+      );
+
+      expect(outcome).toMatchObject({ kind: "refused", code: "limite_do_plano" });
+      expect(provider.embeddingCalls.length).toBe(before);
+    });
+
+    it("somente leitura vale pela ferramenta", async () => {
+      await owner`update organization set access_mode = 'read_only' where id = ${myTenant}`;
+      const before = provider.embeddingCalls.length;
+
+      try {
+        const outcome = await use(SEARCH, { consulta: "férias" });
+        expect(outcome).toMatchObject({ kind: "refused", code: "organizacao_bloqueada" });
+        expect(provider.embeddingCalls.length).toBe(before);
+      } finally {
+        await owner`update organization set access_mode = 'full' where id = ${myTenant}`;
+      }
+    });
+
+    it.each([LIST, SEARCH])("organização suspensa recusa: %s", async (name) => {
+      await owner`update organization set status = 'suspended' where id = ${myTenant}`;
+
+      try {
+        const outcome = await use(name, name === SEARCH ? { consulta: "férias" } : {});
+        expect(outcome).toMatchObject({ kind: "refused", code: "organizacao_bloqueada" });
+      } finally {
+        await owner`update organization set status = 'active' where id = ${myTenant}`;
+      }
+    });
+
+    it("sem a permissão, a rota recusa mesmo que o acesso diga que tem", async () => {
+      const outsider = await createUser(owner);
+      await createRole(mine, "so-arquivo", ["file:read"]);
+      await addMember(owner, myTenant, outsider, "so-arquivo");
+      const [row] = await owner<{ id: string }[]>`select id from "user" where email = ${outsider.email}`;
+
+      const outcome = await use(SEARCH, { consulta: "férias" }, { userId: row?.id ?? "" });
+
+      expect(outcome).toMatchObject({ kind: "refused", code: "sem_permissao" });
+    });
+
+    it("falha do provedor é erro, nunca lista vazia", async () => {
+      broken = Object.assign(new Error("upstream"), { statusCode: 503 });
+      try {
+        const outcome = await use(SEARCH, { consulta: "férias" });
+
+        expect(outcome).toMatchObject({ kind: "error", code: "erro_interno" });
+        expect(textForModel(outcome)).not.toContain("trechos");
+      } finally {
+        broken = undefined;
+      }
+    });
+
+    it("o limite por minuto da pessoa vale pela ferramenta, em qualquer conexão", async () => {
+      const eager = await createUser(owner);
+      await addMember(owner, myTenant, eager, "member");
+      const [row] = await owner<{ id: string }[]>`select id from "user" where email = ${eager.email}`;
+      const codes: (string | undefined)[] = [];
+
+      for (let attempt = 0; attempt < 61; attempt += 1) {
+        const outcome = await use(SEARCH, { consulta: "nada" }, { userId: row?.id ?? "" });
+        codes.push(outcome.kind === "ok" ? undefined : outcome.code);
+      }
+
+      expect(codes.slice(0, 60).every((code) => code === undefined)).toBe(true);
+      expect(codes[60]).toBe("limite_de_chamadas");
+    });
+
+    it("o principal só ganhou a busca: mudar a base continua recusado", async () => {
+      const response = await runAs(principalOf(), () =>
+        api.request("/api/knowledge/bases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Pela ferramenta", embeddingModelRef: modelRef }),
+        }),
+      );
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "ASSISTANT_NOT_ALLOWED" });
     });
   });
 });

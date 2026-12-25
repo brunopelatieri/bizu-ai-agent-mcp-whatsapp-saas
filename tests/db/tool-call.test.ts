@@ -6,6 +6,7 @@ import { withPlatformData, withTenant } from "@/db/rls";
 import { toolCall } from "@/db/schema";
 import { pruneOldData } from "@/jobs/maintenance";
 import type { ToolPrincipal } from "@/lib/auth/principal";
+import { allPermissions } from "@/lib/auth/permissions";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { resetEnvForTests } from "@/lib/env";
@@ -13,6 +14,7 @@ import { executeDeletion } from "@/lib/lgpd/deletion";
 import { TOOLS } from "@/lib/tools/catalog";
 import { recordToolCall } from "@/lib/tools/call-store";
 import { runTool } from "@/lib/tools/registry";
+import { TOOL_SETS } from "@/lib/tools/sets";
 import type { DefinedTool, ToolAccess } from "@/lib/tools/types";
 import { asPlatform } from "./billing-helpers";
 import {
@@ -65,11 +67,22 @@ const accessOf = (changes: Partial<ToolAccess> = {}): ToolAccess => ({
   ...changes,
 });
 
-/** As da plataforma têm outro principal: `mcp-platform.test.ts`. */
-const TENANT_TOOLS = TOOLS.filter(({ scope }) => scope === "tenant");
+// A base de conhecimento é de módulo opcional: os casos dela ficam em `knowledge-isolation.test.ts`.
+const NUCLEO = TOOLS.filter(({ set }) => set !== "conhecimento");
+
 const toolNamed = (name: string) => TOOLS.find((tool) => tool.name === name) as DefinedTool;
-const run = (name: string, principal: ToolPrincipal, access = accessOf()) =>
-  runTool(toolNamed(name), {}, { principal, access });
+const run = (name: string, principal: ToolPrincipal, access = accessOf(), args = {}) =>
+  runTool(toolNamed(name), args, { principal, access });
+
+/** Toda ferramenta da organização, com o acesso todo aberto: quem recusa é a API. */
+const refusedBy = (name: string, principal: ToolPrincipal) =>
+  run(
+    name,
+    principal,
+    accessOf({ sets: TOOL_SETS, permissions: allPermissions }),
+    name === "ler_cliente" ? { id: randomUUID() } : {},
+  );
+const ofTenant = () => NUCLEO.filter(({ scope }) => scope === "tenant");
 
 const record = (principal: ToolPrincipal) =>
   recordToolCall({
@@ -119,7 +132,7 @@ describe("RLS", () => {
 
 describe("runTool contra a API de verdade", () => {
   it("as seis do básico respondem, e cada uma deixa uma linha sem conteúdo", async () => {
-    for (const { name } of TENANT_TOOLS) {
+    for (const { name } of TOOLS.filter(({ set }) => set === "basico")) {
       const principal = principalOf(boss.id, tenantA);
       const outcome = await run(name, principal);
       expect(outcome, name).toMatchObject({ kind: "ok" });
@@ -157,8 +170,8 @@ describe("runTool contra a API de verdade", () => {
   it("quem não é da organização não recebe nada dela, em nenhuma ferramenta", async () => {
     const stranger = await createUser(owner);
     await createTenant(stranger, "Clínica C");
-    for (const { name } of TENANT_TOOLS) {
-      const outcome = await run(name, principalOf(stranger.id, tenantA));
+    for (const { name } of ofTenant()) {
+      const outcome = await refusedBy(name, principalOf(stranger.id, tenantA));
       expect(outcome, name).toMatchObject({ kind: "refused" });
       expect(JSON.stringify(outcome)).not.toContain("Clínica");
     }
@@ -168,8 +181,8 @@ describe("runTool contra a API de verdade", () => {
     const person = await createUser(owner);
     const { id } = await createTenant(person, "Clínica S");
     await asPlatform(owner, (tx) => tx`update organization set status = 'suspended' where id = ${id}`);
-    for (const { name } of TENANT_TOOLS) {
-      expect(await run(name, principalOf(person.id, id)), name).toMatchObject({
+    for (const { name } of ofTenant()) {
+      expect(await refusedBy(name, principalOf(person.id, id)), name).toMatchObject({
         kind: "refused",
         code: "organizacao_bloqueada",
       });

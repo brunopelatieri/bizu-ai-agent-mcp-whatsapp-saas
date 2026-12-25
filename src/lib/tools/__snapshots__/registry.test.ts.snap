@@ -284,5 +284,228 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
     "name": "listar_numeros_de_whatsapp",
     "title": "Listar números de WhatsApp",
   },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Buscar clientes",
+    },
+    "description": "Busca clientes e leads, 20 por página: id, nome, situação e etiquetas. A busca casa com nome, e-mail, telefone ou documento. Não traz telefone nem e-mail, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "busca": {
+          "description": "Trecho do nome, e-mail, telefone ou documento (até 100 caracteres)",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "etiquetas": {
+          "description": "Quem tem qualquer uma destas etiquetas (até 20).",
+          "items": {
+            "description": "Id de listar_etiquetas",
+            "maxLength": 36,
+            "minLength": 36,
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "situacao": {
+          "description": "Só os clientes nesta situação.",
+          "enum": [
+            "lead",
+            "ativo",
+            "bloqueado",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "buscar_clientes",
+    "title": "Buscar clientes",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler cliente",
+    },
+    "description": "Lê a ficha de um cliente: nome, situação, etiquetas, observações, campos adicionais preenchidos e documento mascarado. Não traz telefone nem e-mail, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id de buscar_clientes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "ler_cliente",
+    "title": "Ler cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler organização",
+    },
+    "description": "Mostra a organização: nome, identificador no portal, situação, modo de acesso e se exige verificação em duas etapas. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "ler_organizacao",
+    "title": "Ler organização",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler assinatura",
+    },
+    "description": "Mostra a assinatura da organização: plano, situação, prazos e os dados de cobrança com o documento mascarado. Não traz e-mail nem endereço de cobrança, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "ler_assinatura",
+    "title": "Ler assinatura",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar faturas",
+    },
+    "description": "Lista as faturas da assinatura da organização, 20 por página, até as 50 mais recentes: valor, situação, forma de pagamento e datas. Não traz link, Pix nem boleto.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_faturas",
+    "title": "Listar faturas",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar auditoria",
+    },
+    "description": "Lista o registro de auditoria da organização, do mais novo ao mais antigo, 25 por página: ação, quando, quem fez e sobre o quê. Não traz os detalhes internos, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "acao": {
+          "description": "Começo do código da ação, como customer. ou billing. (até 60 caracteres)",
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string",
+        },
+        "origem": {
+          "description": "Só o feito por assistente externo (mcp), pelo chat (assistant) ou por agente (agent).",
+          "enum": [
+            "mcp",
+            "assistant",
+            "agent",
+          ],
+          "type": "string",
+        },
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_auditoria",
+    "title": "Listar auditoria",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar bases de conhecimento",
+    },
+    "description": "Lista as bases de conhecimento da organização que dá para consultar: id, nome e descrição, para escolher onde buscar. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_bases_de_conhecimento",
+    "title": "Listar bases de conhecimento",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Buscar na base de conhecimento",
+    },
+    "description": "Busca por sentido os trechos das bases de conhecimento que respondem à pergunta. Ao responder à equipe com um trecho, cite o número dele, como [1]. Falha de busca não significa que não há nada. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "base_id": {
+          "description": "Id vindo de listar_bases_de_conhecimento. Omita para buscar em todas as permitidas.",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "consulta": {
+          "description": "Pergunta ou assunto a procurar (até 500 caracteres)",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "consulta",
+      ],
+      "type": "object",
+    },
+    "name": "buscar_na_base_de_conhecimento",
+    "title": "Buscar na base de conhecimento",
+  },
 ]
 `;
