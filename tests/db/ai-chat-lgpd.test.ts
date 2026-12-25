@@ -127,9 +127,10 @@ beforeAll(async () => {
 afterAll(async () => {
   restoreEnv();
   setEmailProviderForTests(undefined);
+  const subjects = [...people, tenantA, tenantB];
   await asPlatform(owner, async (tx) => {
     await tx`delete from ai_usage where model_id = 'test-ia/lgpd'`;
-    await tx`delete from deletion_request where subject_id in ${tx([...people, tenantA, tenantB])}`;
+    await tx`delete from deletion_request where subject_id in ${tx(subjects)}`;
   });
   await removeTenants(owner, [tenantA, tenantB]);
   await cleanUpPortal(owner);
