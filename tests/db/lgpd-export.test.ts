@@ -185,6 +185,7 @@ describe("exportação de dados da equipe", () => {
         "LEIA-ME.txt",
         "auditoria.json",
         "consentimentos.json",
+        "conversas-com-o-assistente.json",
         `clientes-${tenant.slug}.json`,
         "organizacoes-e-papeis.json",
         "perfil.json",
@@ -324,6 +325,7 @@ describe("exportação de dados do portal", () => {
         "conversas-whatsapp.json",
         "cadastros-nas-organizacoes.json",
         "consentimentos.json",
+        "conversas-com-o-assistente.json",
         "perfil.json",
       ].sort(),
     );
