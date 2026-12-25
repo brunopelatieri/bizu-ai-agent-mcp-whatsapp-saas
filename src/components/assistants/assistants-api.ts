@@ -39,6 +39,20 @@ export const useTeamConnections = (page: number) =>
     ["team", page],
   );
 
+/**
+ * Revogada a única linha da última página, volta à última que existe: vazia e sem paginação, a lista
+ * diria que ninguém está conectado.
+ */
+export function stayInRange(
+  data: AssistantPage<unknown> | undefined,
+  page: number,
+  setPage: (page: number) => void,
+) {
+  if (data && page > 1 && data.items.length === 0) {
+    setPage(Math.max(1, Math.ceil(data.total / data.pageSize)));
+  }
+}
+
 /** Revoga pelo caminho dado (a própria, da organização ou pela plataforma) e recarrega as listas. */
 export function useRevokeConnection() {
   const queryClient = useQueryClient();

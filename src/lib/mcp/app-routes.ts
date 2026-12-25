@@ -29,6 +29,7 @@ import {
   clientOrigin,
   CONSENT_PAGE,
   isDocumentClient,
+  declaredName,
   issuer,
 } from "@/lib/mcp/config";
 import { phoneAllows } from "@/lib/mcp/connections";
@@ -102,8 +103,7 @@ async function requestedApp(query: URLSearchParams) {
     .where(eq(oauthClient.clientId, clientId));
   if (!allowed || !origin || !client || client.disabled) return null;
 
-  // O nome é declarado pelo aplicativo: só para mostrar, em uma linha.
-  const name = (client.name ?? "").replace(/[\p{C}\p{Z}]+/gu, " ").trim().slice(0, 80);
+  const name = declaredName(client.name);
   return { clientId, origin, name: name || new URL(origin).host };
 }
 

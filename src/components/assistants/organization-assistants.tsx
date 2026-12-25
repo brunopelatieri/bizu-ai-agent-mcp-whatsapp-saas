@@ -5,6 +5,7 @@ import { Pager } from "@/components/admin/pager";
 import { QueryState } from "@/components/admin/query-state";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import {
+  stayInRange,
   useAssistantSettings,
   useRevokeConnection,
   useTeamConnections,
@@ -44,6 +45,9 @@ function useSaveSettings() {
     try {
       await save.mutateAsync({ ...body, identity });
     } catch (failure) {
+      if (failure instanceof ApiError && failure.code === "TERMS_OUTDATED") {
+        void queryClient.invalidateQueries({ queryKey: ["assistants"] });
+      }
       if (failure instanceof ApiError && failure.code === "IDENTITY_REQUIRED") setPending(body);
       // Com o diálogo aberto, o texto no cartão ficaria atrás dele.
       else if (pending) toast.error((failure as Error).message);
@@ -77,7 +81,9 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
     sets: settings.sets,
     personalDataEnabled: settings.personalDataEnabled,
   });
-  const [accepted, setAccepted] = useState(false);
+  // A marca vale para a versão lida: termo novo volta desmarcado.
+  const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
+  const accepted = acceptedVersion === terms.version;
   const [confirmingOff, setConfirmingOff] = useState(false);
   const current = settings.termsVersion === terms.version;
 
@@ -100,7 +106,7 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
         terms={terms}
         open={!current}
         accepted={current ? undefined : accepted}
-        onAccept={setAccepted}
+        onAccept={(checked) => setAcceptedVersion(checked ? terms.version : null)}
       />
 
       <fieldset className="space-y-2">
@@ -217,7 +223,14 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
         onCancel={() => setConfirmingOff(false)}
         onConfirm={() => {
           setConfirmingOff(false);
-          void send({ ...body(false) });
+          // Manda o teto gravado: uma caixa marcada e não salva viraria "ampliar" e travaria o corte.
+          void send({
+            enabled: false,
+            writeEnabled: settings.writeEnabled,
+            deleteEnabled: settings.deleteEnabled,
+            sets: settings.sets,
+            personalDataEnabled: settings.personalDataEnabled,
+          });
         }}
       />
     </div>
@@ -228,6 +241,7 @@ function TeamConnections() {
   const [page, setPage] = useState(1);
   const list = useTeamConnections(page);
   const revoke = useRevokeConnection();
+  stayInRange(list.data, page, setPage);
 
   return (
     <Card>

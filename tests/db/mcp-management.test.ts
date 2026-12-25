@@ -709,6 +709,19 @@ describe("/api/admin/assistants", () => {
     }
   });
 
+  it("o nome declarado pelo aplicativo chega limpo à lista", async () => {
+    const clientId = `https://claude.ai/oauth/${randomUUID()}`;
+    await owner`insert into oauth_client (id, client_id, name, redirect_uris)
+      values (${randomUUID()}, ${clientId}, ${"  0 Claude\u202E\n oficial "}, ${["https://claude.ai/x"]})`;
+    try {
+      const view = await json<AdminView>(await list(platformOwner.cookie));
+
+      expect(view.apps).toContainEqual({ name: "0 Claude oficial", host: "claude.ai", disabled: false });
+    } finally {
+      await owner`delete from oauth_client where client_id = ${clientId}`;
+    }
+  });
+
   it("quem é só de organização não entra", async () => {
     expect((await list(world.person.cookie)).status).toBe(403);
     const response = await call("DELETE", `/api/admin/assistants/connections/${connectionId}`, {

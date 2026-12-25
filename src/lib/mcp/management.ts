@@ -9,7 +9,7 @@ import { revokeConnections, revokeConnectionsInTransaction } from "@/lib/auth/mc
 import { MCP_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
-import { isDocumentClient, MCP_SCOPES, resource } from "@/lib/mcp/config";
+import { declaredName, isDocumentClient, MCP_SCOPES, resource } from "@/lib/mcp/config";
 import { effectiveAccess, PERSONAL_DATA_SETS } from "@/lib/mcp/sets";
 import { MCP_TERMS_VERSION, mcpTerms } from "@/lib/mcp/terms";
 import {
@@ -317,7 +317,7 @@ async function knownApps(): Promise<AdminAssistantsView["apps"]> {
   return rows.map(({ name, clientId, redirectUris, disabled }) => {
     const address = isDocumentClient(clientId) ? clientId : (redirectUris?.[0] ?? "");
     const host = URL.canParse(address) ? new URL(address).host : "";
-    return { name: name?.trim().slice(0, 80) || host, host, disabled: disabled === true };
+    return { name: declaredName(name) || host, host, disabled: disabled === true };
   });
 }
 

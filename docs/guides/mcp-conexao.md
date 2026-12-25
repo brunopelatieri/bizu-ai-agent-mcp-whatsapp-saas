@@ -68,8 +68,9 @@ Depois disso, cada pessoa da equipe conecta a própria conta. Você vê e revoga
 **Desligar assistentes** revoga todas de uma vez.
 
 Com a organização em somente leitura (assinatura vencida), os botões de revogar e desligar ficam
-recusados. Para cortar um acesso nesse estado: a pessoa troca a senha ou remove o conector no
-aplicativo, ou o proprietário da plataforma revoga.
+recusados. Para cortar um acesso nesse estado, a pessoa troca a senha ou o proprietário da
+plataforma revoga. Remover o conector no aplicativo para o uso ali, mas não garante a revogação no
+Bizu: nem todo aplicativo avisa o servidor.
 
 ## 3. Passo a passo por aplicativo
 

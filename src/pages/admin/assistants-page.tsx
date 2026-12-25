@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type Page, useAdminQuery, useIsPlatformOwner } from "@/components/admin/admin-api";
 import { Pager } from "@/components/admin/pager";
 import { PageTitle, QueryState } from "@/components/admin/query-state";
-import { useRevokeConnection } from "@/components/assistants/assistants-api";
+import { stayInRange, useRevokeConnection } from "@/components/assistants/assistants-api";
 import { ConnectionList } from "@/components/assistants/connection-list";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,6 +61,7 @@ function AssistantsPanel() {
   const owner = useIsPlatformOwner();
   const revoke = useRevokeConnection();
   const data = view.data;
+  stayInRange(data, page, setPage);
 
   return (
     <>
@@ -127,7 +128,7 @@ function AssistantsPanel() {
 }
 
 export function AdminAssistantsPage() {
-  const { mcpModule } = useAuth();
+  const { mcpModule, accountLoading } = useAuth();
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -135,7 +136,7 @@ export function AdminAssistantsPage() {
         title="Assistentes"
         description="Conexões de assistentes de IA (MCP) em toda a plataforma."
       />
-      {mcpModule ? (
+      {accountLoading ? null : mcpModule ? (
         <AssistantsPanel />
       ) : (
         <p className="text-sm text-muted-foreground">
