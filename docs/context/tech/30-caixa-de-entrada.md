@@ -163,7 +163,7 @@ Erros saem por `handleTenantError`.
 | `GET /api/inbox/conversations/:id/templates` | `inbox:reply` | `listConversationTemplates`: modelos aprovados do WABA do canal, já analisados |
 | `GET /api/inbox/media-out/:token` | **sem sessão**, token assinado | `openOutboundMedia` (só a Evolution chama; ver "Anexo de saída") |
 | `POST /api/inbox/messages/:id/retry` | `inbox:reply`, 60/min | `retryMessage` |
-| `PUT /api/inbox/messages/:id/favorite` | `inbox:reply`, 60/min | `setMessageFavorite` (`favorite.ts`): `{ favorite: boolean }`, idempotente; grava ou zera `is_favorite`, `favorited_at` e `favorited_by`; 404 fora da visibilidade; auditoria `inbox.message_favorited` e `inbox.message_unfavorited` (só ids); `notifyInbox` com `k = "status"` |
+| `PUT /api/inbox/messages/:id/favorite` | `inbox:reply`, 60/min | `setMessageFavorite` (`favorite.ts`): `{ favorite: boolean }`, idempotente (um só `UPDATE ... WHERE is_favorite <> alvo`: audita e avisa **só quando muda**); grava os três campos juntos ou zera os três, `is_favorite`, `favorited_at` e `favorited_by` (o `CHECK` exige); 404 fora da visibilidade (`findVisibleMessage`); auditoria `inbox.message_favorited` e `inbox.message_unfavorited` (só ids); `notifyInbox` com `k = "status"` |
 | `GET /api/inbox/messages/:id/media` | `inbox:read` | `openMessageMedia` |
 | `POST /api/inbox/messages/:id/media/retry` | `inbox:read`, 20/min | `retryMessageMedia`: 202 |
 | `POST /api/inbox/conversations/:id/claim` | `inbox:reply` | `claimConversation` |
@@ -501,7 +501,15 @@ Limites por pessoa: `admin-inbox-send` 60/min, `-upload` 20/min, `-start` 20/min
 
 - Conteúdo de mensagem, telefone e nome nunca vão a `logError`, `audit_log` ou Sentry; o erro do
   `channel_event` continua passando por `sanitizeChannelError`.
-- `tenant_id` sempre do `Scope`, nunca do aviso. O LID de um tenant não acha contato de outro.
+- `tenant_id` sempre do `Scope`, nunca do aviso nem do corpo. O LID de um tenant não acha contato de outro.
+- Conteúdo de mensagem também nunca vai a `console.*`, a log nem a `channel_event.error`; telefone e nome idem.
+- A tela nunca monta `/api/inbox` nem `/app/atendimento` à mão (`useInboxScope`, `useInboxPath`), e o seletor de
+  emoji nunca busca dados em CDN. O `localStorage` do emoji só sob `bizu:emoji:*`, sempre por `storage.ts`.
+- Dado pessoal novo do atendimento entra em `privacy.ts` e em `docs/context/lgpd.md` no mesmo trabalho.
+- **Retenção:** só `retention.ts` apaga por retenção, e nenhuma rota de tenant apaga por retenção. A limpeza é
+  job de infraestrutura: se precisar de `withPlatformScope`, leva `tenant_id` explícito em toda sentença.
+  `retention_policy` e `message_retention_state` são `platformOnlyPolicy()`; gravar a política é só do
+  `platform_owner`, com `blockWhileImpersonating` e auditoria sem `tenant_id`.
 - **Personificação:** toda escrita de `/api/inbox` (inclusive marcar como lida) passa por
   `blockMutationsWhileImpersonating` e responde 403 `IMPERSONATION_BLOCKED` (o código do projeto; a
   SPEC citava `IMPERSONATION_READ_ONLY`); a leitura segue liberada. Tenant `read_only` lê, mas não

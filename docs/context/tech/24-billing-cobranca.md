@@ -107,7 +107,9 @@ diz `duplicate`.
 ## Estados
 
 `transition(atual, evento, agora)` (`state-machine.ts`) é pura; `applyDecision` (`apply.ts`) grava
-com a linha travada por `lockSubscription` e registra `subscription_event`.
+com a linha travada por `lockSubscription` e registra `subscription_event`. Toda transição de
+`subscription.status` passa por esse par; a única exceção é `changeTenantPlan`
+(`subscription.ts`), a troca manual de plano pelo admin.
 
 | De | Para | Gatilho |
 |---|---|---|
