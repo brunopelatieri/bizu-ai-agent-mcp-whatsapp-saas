@@ -136,6 +136,7 @@ OTHER_MODULES.mcp = {
   paths: [
     "src/lib/mcp",
     "src/lib/schemas/assistants.ts",
+    "src/lib/email/templates/assistant-connected.ts",
     "src/components/assistants",
     "src/pages/authorize-assistant-page.tsx",
     "src/pages/app/assistentes-page.tsx",
@@ -145,6 +146,7 @@ OTHER_MODULES.mcp = {
     "src/routes/admin/assistants.tsx",
     "tests/db/mcp-helpers.ts",
     "tests/db/mcp-audit.test.ts",
+    "tests/db/mcp-email.test.ts",
     "tests/db/mcp-management.test.ts",
     "tests/db/mcp-authorization.test.ts",
     "tests/db/mcp-connections.test.ts",
