@@ -9,7 +9,13 @@ import { CLIENT_IP_HEADER } from "@/lib/auth/constants";
 import { revokeConnections } from "@/lib/auth/mcp-connections";
 import { getAuth } from "@/lib/auth/server";
 import { appOrigin } from "@/lib/mcp/config";
-import { activateConnection, dropGrants, findRefresh, tokenHash } from "@/lib/mcp/connections";
+import {
+  activateConnection,
+  connectionOfSpentCode,
+  dropGrants,
+  findRefresh,
+  tokenHash,
+} from "@/lib/mcp/connections";
 import { issuedConnection } from "@/lib/mcp/token";
 
 /**
@@ -86,10 +92,11 @@ type Refresh = NonNullable<Awaited<ReturnType<typeof findRefresh>>>;
 /** Folga para não entregar à biblioteca um refresh cuja tolerância acaba no caminho. */
 const MARGIN_MS = 2_000;
 
+const isSpent = ({ revoked, rotatedAt }: Refresh) => revoked !== null || rotatedAt !== null;
+
 /** Já trocado (ou revogado) e fora da tolerância: alguém o guardou. */
-const isReplay = ({ revoked, rotatedAt, replayExpiresAt }: Refresh) =>
-  (revoked !== null || rotatedAt !== null) &&
-  (replayExpiresAt?.getTime() ?? 0) - MARGIN_MS <= Date.now();
+const isReplay = (refresh: Refresh) =>
+  isSpent(refresh) && (refresh.replayExpiresAt?.getTime() ?? 0) - MARGIN_MS <= Date.now();
 
 /**
  * Um pedido por vez para o mesmo refresh, em todas as réplicas: sem a fila, de três renovações
@@ -110,9 +117,9 @@ async function oneAtATime<T>(token: string, run: (refresh: Refresh | undefined) 
 }
 
 /** Derruba só a conexão do refresh copiado. A biblioteca derrubaria a pessoa em toda organização. */
-const contain = ({ referenceId }: Refresh, c: Context) =>
+const contain = ({ referenceId }: Refresh, c: Context, reason: "replay" | "app" = "replay") =>
   referenceId
-    ? revokeConnections({ id: referenceId }, { reason: "replay", ip: clientKey(c) })
+    ? revokeConnections({ id: referenceId }, { reason, ip: clientKey(c) })
     : Promise.resolve(0);
 
 async function renew(c: Context, body: string, token: string) {
@@ -126,7 +133,15 @@ async function renew(c: Context, body: string, token: string) {
   return invalidGrant();
 }
 
-async function exchangeCode(c: Context, body: string) {
+async function exchangeCode(c: Context, body: string, code: string) {
+  // Código que já virou token e voltou: alguém o copiou. A biblioteca só apagaria o refresh, e o token
+  // de acesso seguiria valendo.
+  const spent = await connectionOfSpentCode(code);
+  if (spent) {
+    await revokeConnections({ id: spent }, { reason: "replay", ip: clientKey(c) });
+    return invalidGrant();
+  }
+
   const response = await forward(c, body);
   if (!response.ok) return response;
 
@@ -164,10 +179,13 @@ export async function tokenRoute(c: Context) {
   const limited = await tooMany(credential);
   if (limited) return limited;
 
-  return grant === "refresh_token" ? renew(c, body, credential) : exchangeCode(c, body);
+  return grant === "refresh_token" ? renew(c, body, credential) : exchangeCode(c, body, credential);
 }
 
-/** Revoga a conexão só se a biblioteca aceitou o aplicativo: aí o refresh fica marcado. */
+/**
+ * Revoga a conexão só se a biblioteca aceitou o aplicativo: aí o refresh fica marcado. O refresh já
+ * trocado nem chega a ela, também na tolerância: ela derrubaria a pessoa em toda organização.
+ */
 export async function revokeRoute(c: Context) {
   const input = await readForm(c);
   if (!input) return badForm();
@@ -179,16 +197,16 @@ export async function revokeRoute(c: Context) {
   if (limited) return limited;
 
   const outcome = await oneAtATime(token, async (refresh) => {
-    if (refresh && isReplay(refresh)) return { replayed: refresh, response: null, dropped: null };
+    if (refresh && isSpent(refresh)) return { spent: refresh, response: null, dropped: null };
     const response = await forward(c, input.body);
     // Lido por fora da transação: quem marcou foi a biblioteca, em outra conexão.
     const after = refresh && response.ok ? await findRefresh(getDb(), token) : undefined;
     const accepted = refresh !== undefined && response.ok && (!after || after.revoked !== null);
-    return { replayed: null, response, dropped: accepted ? refresh.referenceId : null };
+    return { spent: null, response, dropped: accepted ? refresh.referenceId : null };
   });
 
-  if (outcome.replayed) {
-    await contain(outcome.replayed, c);
+  if (outcome.spent) {
+    await contain(outcome.spent, c, isReplay(outcome.spent) ? "replay" : "app");
     return new Response(null, { status: 200, headers: NO_STORE });
   }
   if (outcome.dropped) {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { APIError } from "better-auth/api";
 import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { logError } from "@/api/log";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
 import {
   mcpConnection,
@@ -13,10 +14,12 @@ import {
 } from "@/db/schema";
 import type { McpTenantToolSet } from "@/db/schema/mcp";
 import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
+import { permissionsOf } from "@/lib/auth/permissions";
 import { MCP_FEATURE, MCP_PENDING_MINUTES } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { stillAllowed } from "@/lib/mcp/config";
 import { effectiveAccess } from "@/lib/mcp/sets";
+import { loadRoleCatalog } from "@/lib/tenant/roles";
 
 /** A conexão é a verdade: o token só diz qual ela é, e tudo é relido a cada pedido. */
 
@@ -84,7 +87,7 @@ export function activateConnection(id: string) {
 export const dropGrants = (connectionId: string) =>
   getDb().delete(oauthRefreshToken).where(eq(oauthRefreshToken.referenceId, connectionId));
 
-/** Como a biblioteca guarda o refresh. */
+/** Como a biblioteca guarda o refresh e o código. */
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("base64url");
 
 export async function findRefresh(db: Tx | ReturnType<typeof getDb>, token: string) {
@@ -99,6 +102,20 @@ export async function findRefresh(db: Tx | ReturnType<typeof getDb>, token: stri
     .where(eq(oauthRefreshToken.token, tokenHash(token)));
 
   return row;
+}
+
+/**
+ * A conexão que um código **já trocado** criou. O refresh guarda o código de origem, também depois de
+ * renovado. Sem `offline_access` não há refresh, e o token de acesso vence em 1 hora.
+ */
+export async function connectionOfSpentCode(code: string) {
+  const [row] = await getDb()
+    .select({ referenceId: oauthRefreshToken.referenceId })
+    .from(oauthRefreshToken)
+    .where(eq(oauthRefreshToken.authorizationCodeId, tokenHash(code)))
+    .limit(1);
+
+  return row?.referenceId ?? null;
 }
 
 export type TokenClaims = {
@@ -167,10 +184,15 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
     !banned &&
     !needs2fa &&
     stillAllowed(connection);
-  // Fora da transação: lê o plano por outra conexão do pool.
-  if (!valid || !(await hasFeature(claims.tenant, MCP_FEATURE))) return null;
+  if (!valid) return null;
 
-  await touch(connection);
+  // Fora da transação: leem o plano e os papéis por outras conexões do pool.
+  if (!(await hasFeature(claims.tenant, MCP_FEATURE))) return null;
+  const permissions = permissionsOf(await loadRoleCatalog(claims.tenant), role);
+  if (!permissions.includes("assistant:connect")) return null;
+
+  // Só para mostrar o último uso: a falha não recusa um pedido já autorizado.
+  await touch(connection).catch((error) => logError("Falha ao gravar o uso do assistente", error));
 
   return {
     id: connection.id,

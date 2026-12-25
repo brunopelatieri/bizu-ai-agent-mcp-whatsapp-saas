@@ -26,6 +26,7 @@ import {
   form,
   ISSUER,
   memberOf,
+  mcp,
   openAuthorize,
   RESOURCE,
   raw,
@@ -495,8 +496,11 @@ describe("troca do código", () => {
 
     const once = authorizeRequest(CLAUDE);
     const good = await approve(once, world.person.cookie, choices);
-    expect((await exchange(once, good.code)).status).toBe(200);
-    expect((await exchange(once, good.code)).status).toBeGreaterThanOrEqual(400);
+    const token = String((await json(await exchange(once, good.code))).access_token);
+    expect((await mcp(token)).status).toBe(200);
+    // O código que voltou é sinal de cópia: cai também o que ele já tinha emitido.
+    expect((await exchange(once, good.code)).status).toBe(400);
+    expect((await mcp(token)).status).toBe(401);
   });
 
   it("autorização de mais de 10 minutos não ativa, e não sobra refresh", async () => {

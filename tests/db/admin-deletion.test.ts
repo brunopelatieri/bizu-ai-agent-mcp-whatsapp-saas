@@ -609,6 +609,18 @@ describe("usuários de equipe e suporte", () => {
     const person = await newUser();
     const tenant = await newTenant(person, "Dono Único Ltda");
 
+    // Um assistente conectado pelo MCP: o banimento o derruba, e cancelar a exclusão não o devolve.
+    const [connection] = await asPlatform(
+      owner,
+      (tx) => tx<{ id: string }[]>`
+        insert into mcp_connection
+          (tenant_id, user_id, client_id, app_name, app_origin, terms_version, terms_accepted_at, status)
+        values (${tenant.id}, ${person.id}, 'https://claude.ai/app', 'Claude', 'https://claude.ai', '1',
+          now(), 'active')
+        returning id
+      `,
+    );
+
     const refused = await send(platformOwner, "DELETE", `/api/admin/users/${person.id}`, {
       mode: "scheduled",
       confirm: person.email,
@@ -636,6 +648,11 @@ describe("usuários de equipe e suporte", () => {
     });
     expect(await userRow(person.id)).toMatchObject({ banned: true });
     expect(await sessionsOf("session", person.id)).toBe(0);
+    const [revoked] = await asPlatform(
+      owner,
+      (tx) => tx`select status, revoked_reason from mcp_connection where id = ${connection?.id ?? null}`,
+    );
+    expect(revoked).toEqual({ status: "revoked", revoked_reason: "platform" });
     expect(await signInStatus(person.email)).not.toBe(200);
 
     // Cancelar a conta desbaneia; a organização tem o próprio cancelamento.

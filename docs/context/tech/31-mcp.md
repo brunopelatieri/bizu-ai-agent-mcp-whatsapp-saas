@@ -46,11 +46,13 @@ refresh dura 30 dias e troca a cada uso, com 30 s de tolerância para a repetiç
 sem a feature, para não revelar qual; `ASSISTANT_ABOVE_CEILING` (403), `TENANT_2FA_REQUIRED` (403),
 `PLAN_LIMIT_REACHED` (403), `TERMS_OUTDATED` (409), `ASSISTANT_REQUEST_INVALID` (400).
 
-## Reuso do refresh
+## Reuso do refresh e do código
 
 `tokenRoute` toma uma trava por refresh e olha antes da biblioteca. Refresh trocado fora da tolerância
 revoga **só** a conexão dele (motivo `replay`) e responde `invalid_grant`. A biblioteca, sozinha, apagaria
-tudo da pessoa no aplicativo, inclusive em outra organização.
+tudo da pessoa no aplicativo, inclusive em outra organização. Por isso `/oauth2/revoke` trata aqui todo
+refresh já trocado, também na tolerância. Código que já virou token e volta revoga a conexão que ele criou
+(`replay`); sem `offline_access` não há refresh que ligue os dois, e resta o access token de 1 h.
 
 ## Conexão
 
@@ -59,8 +61,8 @@ tudo da pessoa no aplicativo, inclusive em outra organização.
 mesma transação; o access token cai no pedido seguinte, porque a conexão é relida.
 
 Quem revoga: a pessoa ou o aplicativo (`/oauth2/revoke`), troca de senha, remoção da equipe, banimento e
-exclusão da conta ou da organização. `currentConnection` também recusa, sem revogar: pessoa banida ou sem
-o 2FA que a organização exige, módulo desligado, plano sem `mcp`, organização suspensa ou bloqueada,
+exclusão da conta (a agendada pela plataforma também) ou da organização. `currentConnection` também recusa,
+sem revogar: papel sem `assistant:connect`, pessoa banida ou sem o 2FA que a organização exige, módulo desligado, plano sem `mcp`, organização suspensa ou bloqueada,
 aplicativo fora da lista. `read_only` segue consultando, como na tela.
 
 ## Principal

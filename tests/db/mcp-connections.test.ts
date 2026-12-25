@@ -170,6 +170,16 @@ describe("/api/mcp", () => {
   describe("cada pedido relê tudo", () => {
     it.each<[string, (ids: { tenant: string; person: string; conn: string }) => Promise<unknown>]>([
       ["conexão revogada", ({ conn }) => revokeConnections({ id: conn }, { reason: "owner" })],
+      [
+        "papel sem assistant:connect",
+        async ({ tenant, person }) => {
+          await owner`
+            insert into organization_role (organization_id, role, permission)
+            values (${tenant}, 'sem-assistente', '{"customer":["read"]}')
+          `;
+          await owner`update member set role = 'sem-assistente' where user_id = ${person}`;
+        },
+      ],
       ["recurso desligado", ({ tenant }) => enableAssistants(owner, tenant, { enabled: false })],
       [
         "organização suspensa",
@@ -353,6 +363,21 @@ describe("revogação pelo aplicativo", () => {
 
     await revoke(CLAUDE, tokens.refresh_token);
     expect((await connectionById(owner, connectionId))?.status).toBe("revoked");
+    expect((await renew(CLAUDE, b.tokens.refresh_token)).status).toBe(200);
+  });
+
+  it("refresh trocado há instantes, na tolerância, também derruba só a conexão dele", async () => {
+    const { tokens, connectionId, person } = await connected();
+    const other = await assistantWorld(owner);
+    await addMember(owner, other.tenant.id, person, "member");
+    const b = await connect(CLAUDE, person.cookie, { tenantId: other.tenant.id });
+    await renew(CLAUDE, tokens.refresh_token);
+
+    expect((await revoke(CLAUDE, tokens.refresh_token)).status).toBe(200);
+    expect(await connectionById(owner, connectionId)).toMatchObject({
+      status: "revoked",
+      revoked_reason: "app",
+    });
     expect((await renew(CLAUDE, b.tokens.refresh_token)).status).toBe(200);
   });
 
