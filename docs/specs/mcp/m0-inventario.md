@@ -18,7 +18,7 @@ no `proto/m0`: 27 de 27 passam. Nenhuma evidência traz token, código ou cookie
 |---|---|---|---|
 | 1 | Versão exata que instala junto e passa os testes de auth | **Provado: `1.7.32`**, com seis pacotes presos e um `overrides` | "Versões". 18 arquivos de testes de auth: 1.042 de 1.042 só com a troca de versão. Com os plugins ligados, 1.041; o que falha é o esperado (linha 12) |
 | 2 | `auth` com `mcp()` e `portalAuth` sem: isoladas? | **Provado** | No `portalAuth`, `jwks`, `oauth2/authorize`, `oauth2/token`, `token` e os metadados dão 404, e as tabelas são as seis de sempre. O `auth` ganha 33 rotas |
-| 3 | Claude conecta por CIMD com `none` e renova | **Local provado; aplicativo real espera o proprietário** | Com o documento real do Claude: autorização, troca 200, `tools/list` 200, renovação 200 com rotação e a mesma conexão. Claude Code: 200 com retorno em `localhost` e porta qualquer. Sair do Bizu não derruba a renovação |
+| 3 | Claude conecta por CIMD com `none` e renova | **Provado com o Claude real** (2026-12-25, "Resultado no Claude") | Com o documento real do Claude: autorização, troca 200, `tools/list` 200, renovação 200 com rotação e a mesma conexão. Claude Code: 200 com retorno em `localhost` e porta qualquer. Sair do Bizu não derruba a renovação |
 | 4 | ChatGPT conecta por CIMD com `private_key_jwt` (#10660) | **Local provado; aplicativo real espera o proprietário** | Com chave própria no lugar da dele: troca e renovação 200, com audiência igual ao endpoint de token ou ao emissor; asserção repetida 400; sem asserção, 400 `invalid_client`. Com o documento real chega à tela e a troca sem a chave é recusada, como deve |
 | 5 | Como o Grok se identifica | **Não deu para provar: espera o proprietário** | Não há documento em `grok.com/oauth/client.json` nem em `/.well-known/oauth-client` (404). O caminho por DCR foi simulado com o retorno relatado: registro 201, tela, troca 200, `tools/list` 200; outra origem, 400 |
 | 6 | Metadados na raiz com Hono e `resource` certo | **Provado** | Os três endereços dão 200 chamando `auth.handler`, sem rota que monte JSON à mão. `resource` = `${APP_URL}/api/mcp`, `issuer` = `${APP_URL}/api/auth`, também com `APP_URL` `https` atrás de proxy simulado. `offline_access` só no servidor de autorização |
@@ -126,13 +126,20 @@ A fila provada vale para um processo. Com réplicas, a M1a precisa de trava no P
 
 ## Roteiro do teste com os três aplicativos (aguardando o proprietário)
 
-Leva cerca de 30 minutos, mais uma volta depois de 1 hora. Precisa do Docker aberto. Enquanto o
-túnel estiver no ar, o protótipo fica público: use **só dados inventados** e uma senha que não use
-em outro lugar.
+Revisto em 2026-12-25 contra as páginas oficiais. O passo do Claude foi feito nesse dia; os do
+ChatGPT e do Grok, não. Cada
+passo de aplicativo diz se foi **conferido** na documentação ou **não conferido**. Precisa do
+Docker aberto. Enquanto o túnel estiver no ar, o protótipo fica público: use **só dados
+inventados** e uma senha que não use em outro lugar. O computador não pode suspender até o fim.
 
-**1. Túnel.** O `ngrok` já está instalado e configurado neste computador. Deixe esta janela aberta
-e copie o endereço `https://…` da linha "Forwarding". O `--inspect=false` evita que o ngrok guarde
-os tokens na tela dele.
+**Ordem:** Claude (o relógio de 1h05 começa no **Autorizar**), ChatGPT, Grok, ferramenta pesada no
+ChatGPT, volta ao Claude. A pesada fica por último entre os testes curtos para não entrar na lista
+que o Grok lê.
+
+**1. Túnel.** Deixe esta janela aberta e copie o endereço `https://…` da linha "Forwarding". O
+`--inspect=false` desliga a tela local do ngrok, que guardaria os tokens. O painel dele na internet
+guarda só metadados, a menos que a "Full capture" da conta esteja ligada
+([ngrok](https://ngrok.com/docs/obs/traffic-inspection/http-requests.md)).
 
 ```powershell
 ngrok http 6173 --inspect=false
@@ -145,65 +152,88 @@ Set-Location .claude\worktrees\proto-m0
 ```
 
 ```powershell
-node scripts/proto-m0.mjs https://COLE-O-ENDERECO-DO-TUNEL
+node scripts/proto-m0.mjs https://COLE-O-ENDERECO-DO-TUNEL --sem-build
 ```
 
-Espere "Server started on port 6173". O script sobe o Postgres próprio (porta 15460), cria o
-`.env.local`, compila e serve. O banco de desenvolvimento não é tocado. Se o worktree tiver sido
-apagado, refaça-o com `git worktree add .claude/worktrees/proto-m0 proto/m0` e `npm ci` dentro dele.
+Espere "Server started on port 6173". O `--sem-build` serve porque a compilação de 2026-12-24 está
+no worktree e o endereço é lido ao iniciar, não ao compilar; sem ela, tire a opção. O script sobe o
+Postgres próprio (porta 15460) e aplica as migrations. O banco de desenvolvimento não é tocado. Se
+o worktree tiver sido apagado, refaça-o com `git worktree add .claude/worktrees/proto-m0 proto/m0`
+e `npm ci` dentro dele.
 
-**3. Conta de teste.** No navegador, abra `https://…/cadastro` (o ngrok mostra um aviso na primeira
-visita: clique em **Visit Site**), crie a conta e a organização "Clínica Teste". Opcional: ligue o
-2FA no perfil, para ver a retomada.
+**3. Conta de teste.** No navegador em que você usa os três aplicativos, abra `https://…/cadastro`.
+O ngrok mostra um aviso na primeira visita: clique em **Visit** (vale 7 dias nesse navegador). Crie
+a conta e a organização "Clínica Teste". Opcional: ligue o 2FA, para ver a retomada.
 
-**4. Claude** (`https://claude.ai/customize/connectors`; no plano Free cabe um conector próprio)
+**4. Claude** (`https://claude.ai/customize/connectors`). Todos os planos; no Free cabe um conector
+próprio; em Team e Enterprise quem adiciona é o dono da organização.
+[Ajuda](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp),
+[documentação](https://claude.com/docs/connectors/custom/add-unlisted).
 
-1. **Add** → **Add custom connector**. Endereço: `https://…/api/mcp`. Não preencha ID nem segredo.
-   Se perguntar o tipo de cliente, escolha **Claude's OAuth client (CIMD)**.
-2. **Connect**. Observe: a tela do Bizu mostra "Claude (claude.ai)" e "Retorno: claude.ai"?
-   Escolha a organização e clique em **Autorizar**.
-3. Em uma conversa: "Use o conector e me diga o contexto da conexão". Deve responder "Clínica Teste".
-4. **Depois de 1h05**, sem fechar o túnel, repita a pergunta. Responde sem pedir login? É a renovação.
+1. **Add** → **Add custom connector** → endereço `https://…/api/mcp` → **Continue**. (conferido)
+2. Entrada: **OAuth**. Cliente OAuth: **Claude's OAuth client (CIMD)**, ou **Use Claude's published
+   identity**. O Claude detecta e já marca; não preencha ID nem segredo. **Add** e, se aparecer,
+   **Connect**. (conferido)
+3. A tela do Bizu mostra "Claude (claude.ai)" e "Retorno: claude.ai"? Escolha a organização,
+   **Autorizar** e anote a hora.
+4. Em conversa nova: **+** → **Connectors** → ligue o conector (conferido). Peça "Use o conector e
+   me diga o contexto da conexão". Deve responder "Clínica Teste".
+5. **Depois de 1h05**, sem fechar o túnel, repita a pergunta. Responde sem pedir login? É a
+   renovação.
 
-**5. ChatGPT** (web, `https://chatgpt.com/plugins`; as fontes oficiais divergem sobre os planos:
-Business, Enterprise e Edu com certeza, Plus e Pro talvez)
+**5. ChatGPT** (só na web, `https://chatgpt.com/plugins`).
+[Ajuda](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt),
+[documentação](https://developers.openai.com/api/docs/guides/custom-mcp-server). As fontes ainda
+divergem sobre os planos: a ajuda cita só Business (dono ou administrador), Enterprise e Edu; a
+[tabela de preços](https://chatgpt.com/pricing) marca "Modo desenvolvedor (beta)" em Plus e Pro.
 
-1. Botão **+** → **Add custom MCP server**. Nome "Bizu M0", endereço `https://…/api/mcp`,
-   autenticação **OAuth** → **Create as a plugin**.
-2. Conecte. A tela mostra "ChatGPT (chatgpt.com)"? **Autorizar**. Volta conectado, ou aparece
-   erro? Copie o texto do erro.
-3. Peça o contexto da conexão.
-4. Teto de tokens (linha 16): no protótipo, Ctrl+C e rode de novo com `--sem-build --pesada` no fim
-   do comando. No ChatGPT, abra o plugin e clique em **Refresh**. A "Ferramenta pesada" aparece, ou
-   vem erro sobre 5.000 tokens? Copie o texto.
+1. **+** → **Add custom MCP server**. Nome "Bizu M0", endereço `https://…/api/mcp`, autenticação
+   **OAuth**, marque **I understand and want to continue** → **Create as a plugin**. (conferido)
+2. Se a tela oferecer o tipo de registro, escolha **CIMD** e deixe ID e segredo vazios. A
+   documentação diz que o CIMD depende dessa escolha, mas não dá o nome do campo. (não conferido)
+3. Autorize quando ele pedir; o botão que abre a autorização não é documentado (não conferido). A
+   tela do Bizu mostra "ChatGPT (chatgpt.com)"? **Autorizar**. Volta conectado, ou com erro? Copie o
+   texto do erro.
+4. Instale o plugin, abra conversa nova, digite `@`, escolha-o (conferido) e peça o contexto.
 
-**6. Grok** (`https://grok.com/connectors`)
+**6. Grok** (`https://grok.com/connectors`).
+[Documentação](https://docs.grok.com/grok/connectors): conectores valem para todos os usuários, sem
+dizer se o **Custom** exige plano pago; em conta Business ou Enterprise, um administrador cadastra
+antes em `console.x.ai`.
 
-1. **New Connector** → **Custom**. Endereço `https://…/api/mcp`. Não preencha ID nem segredo.
-2. Conclua a autorização. A tela mostra "registrado automaticamente" (DCR) ou um host (CIMD)?
-3. Peça o contexto da conexão. Se falhar antes da tela, copie a mensagem: o registro de tráfego
-   mostra até onde ele foi.
+1. **New Connector** → **Custom** → endereço `https://…/api/mcp`. (conferido) Se houver campo de ID
+   ou segredo, deixe vazio. (não conferido)
+2. Autorize. A tela mostra "registrado automaticamente" (DCR) ou um host (CIMD)? Se falhar antes da
+   tela, copie a mensagem: o tráfego mostra até onde ele foi.
+3. Peça o contexto da conexão em conversa nova.
 
-**7. Guardar e encerrar.** O registro já sai sem token, código, segredo e cookie:
+**7. Ferramenta pesada no ChatGPT** (linha 16). Só se o passo 5 conectou. No protótipo, Ctrl+C e:
 
 ```powershell
-Copy-Item .data\trafego.ndjson "$HOME\Desktop\trafego-m0.ndjson"
+node scripts/proto-m0.mjs https://COLE-O-ENDERECO-DO-TUNEL --sem-build --pesada
 ```
 
-Ctrl+C nas duas janelas; depois:
+Em `https://chatgpt.com/plugins`, abra o plugin → **Refresh** → conversa nova (conferido). A
+"Ferramenta pesada" aparece, ou vem erro sobre 5.000 tokens? Copie o texto. O limite não está em
+página oficial da OpenAI, só em
+[relato de fórum](https://community.openai.com/t/token-limit-when-connecting-chatgpt-with-external-mcp/1371022).
+
+**8. Encerrar**, depois da volta de 1h05. Ctrl+C nas duas janelas (primeiro a do túnel); depois:
 
 ```powershell
 docker stop bizu-proto-m0-pg
 ```
 
-Apague o conector nos três aplicativos. Cole os resultados na tabela abaixo (ou mande a tabela e o
-arquivo na sessão principal, que lê o tráfego e fecha as linhas).
+Apague o conector: no Claude, em `https://claude.ai/customize/connectors/yours`, abra o conector →
+três pontos → **Remove** (conferido); no ChatGPT e no Grok a documentação não descreve o caminho
+(não conferido). O registro fica em `.claude/worktrees/proto-m0/.data/trafego.ndjson`, já sem token,
+código, segredo e cookie.
 
 | Linha | O que responder | O que procurar em `trafego.ndjson` | Resultado |
 |---|---|---|---|
-| 3 | Conectou? Respondeu? Respondeu depois de 1h05? | `passo: "token"` com `status: 200` e `grant_type` `authorization_code` e, depois, `refresh_token` | aguardando |
-| 4 | Conectou? Texto do erro | `passo: "token"` com `client_id` do ChatGPT: `assercao` presente e 200, ou `error: "invalid_client"` | aguardando |
-| 5 (P6) | O que a tela mostrou? | `passo: "register"` = DCR (`pedido.redirect_uris`, `token_endpoint_auth_method`); `authorize` com `client_id` em `https://` = CIMD; `code_challenge_method`; `rpc.protocolo` | aguardando |
+| 3 | Conectou? Respondeu? Respondeu depois de 1h05? | `passo: "token"` com `status: 200` e `grant_type` `authorization_code` e, depois, `refresh_token` | **conectou, respondeu e renovou** |
+| 4 | Conectou? Texto do erro | `passo: "token"` com `client_id` do ChatGPT: `assercao` presente e 200, ou `error: "invalid_client"`. `passo: "register"` com 400 = ele tentou DCR, que o protótipo só aceita do Grok | aguardando |
+| 5 (P6) | O que a tela mostrou? | `passo: "register"` = DCR (`pedido.redirect_uris`, `token_endpoint_auth_method`, `permitido`); `authorize` com `client_id` em `https://` = CIMD, e `recusado` diz se a origem não estava na lista; `code_challenge_method`; `rpc.protocolo` | aguardando |
 | 16 | A ferramenta pesada apareceu? Texto do erro | `tools/list` 200 depois do **Refresh** | aguardando |
 
 Se o ngrok atrapalhar (página de aviso no lugar da resposta), a alternativa é
@@ -211,18 +241,44 @@ Se o ngrok atrapalhar (página de aviso no lugar da resposta), a alternativa é
 (`winget install --id Cloudflare.cloudflared`). O túnel rápido dele não tem suporte oficial a SSE,
 e o `initialize` responde em SSE: por isso é a segunda opção.
 
+### Resultado no Claude (2026-12-25)
+
+Só o Claude foi testado, por decisão do proprietário; ChatGPT, Grok e as linhas 4, 5 e 16 seguem
+abertas. O conector foi criado e autorizado por ele, e as chamadas saíram de uma sessão de código do
+Claude Desktop, com o conector da conta. Não foi exercitado numa conversa comum do aplicativo.
+
+- **Conexão:** `client_id` `https://claude.ai/oauth/mcp-oauth-client-metadata` (CIMD), PKCE `S256`, sem
+  asserção (`none`), retorno `https://claude.ai/api/mcp/auth_callback`, escopos `mcp:read
+  offline_access`, `resource` certo, troca do código 200. Não tentou DCR.
+- **Protocolo:** antes do token, `initialize` em `2025-11-25`; com o token, `server/discover`,
+  `tools/list` e `tools/call` em `2026-07-28`. Todos 200.
+- **Renovação, sem esperar 1h05:** a validade foi baixada de 3600 para 120 s só no compilado do
+  protótipo, e a chave de assinatura foi apagada para invalidar o acesso já emitido.
+  - Acesso recusado: 401, `refresh_token` 200 e a mesma chamada concluída, em 3 s, sem pedir login.
+  - Acesso vencido: renovou **antes** de chamar, sem 401, e fez **uma** renovação para três chamadas
+    simultâneas. O refresh foi trocado a cada vez e a conexão continuou a mesma.
+  - Não provado: o prazo real de 1 hora e o refresh de 30 dias.
+- **Ferramenta pesada:** chamada em sessão nova de código, respondeu `ok`. O Claude relatou a descrição
+  cortada no item 484 de 700, por volta de 16.384 dos 23.741 caracteres, com `[truncated]`: corta em vez de
+  recusar. Não responde a linha 16, que é do ChatGPT.
+- **Lista de ferramentas:** a sessão aberta antes de a ferramenta existir não a viu; só a sessão nova pediu
+  `tools/list` outra vez. Ferramenta nova pode exigir conversa nova.
+- **Revogação:** com a conexão revogada e o refresh apagado no banco de teste, a chamada seguinte falhou
+  na hora (`refresh_token` 400 `invalid_grant`; `/api/mcp` 401) e o Claude avisou: "The user needs to
+  reconnect it from connector settings". Feita por SQL, não pela tela.
+- **Não testado:** conversa comum do aplicativo, celular, reconexão depois da revogação e 2FA no caminho.
+
 ### Risco enquanto o teste não é feito
 
 | Linha | Risco | Se falhar |
 |---|---|---|
-| 3 | Baixo: documento real, cliente oficial e fluxo inteiro passam | Não há plano B; trocar de versão e refazer |
 | 4 | Médio: há relato de 2026-12-14 de que o painel de plugins da OpenAI troca o código só com PKCE, sem a asserção, e recebe "client registered for private_key_jwt cannot use none" | Não afrouxar a autenticação sozinho: volta ao proprietário (esperar a OpenAI, ou aceitar `none` com PKCE só para esse documento) |
 | 5 | Alto: nada é documentado para o grok.com | DCR restrito por `MCP_DCR_ORIGINS`, já simulado; ou Grok fora do primeiro guia |
 | 16 | Médio: só há relato de fórum | O guia manda ligar menos áreas no ChatGPT |
 
 ## Não conferido
 
-- Nenhum aplicativo real conectou; nenhum túnel foi aberto.
+- ChatGPT e Grok reais; o Claude conectou em 2026-12-25 ("Resultado no Claude").
 - `npm run test:db` completo no protótipo: rodaram os 18 arquivos ligados a auth, não os demais.
 - Fila de renovação com mais de um processo.
 - O fechamento de `continue` e `consent` também no `hooks.before`, com a exceção do aceite em

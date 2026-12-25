@@ -62,13 +62,12 @@ texto legal, senha forte, bloqueio de login, importação de clientes, atendimen
 `docs/specs/mcp/`, PRD e SPEC aprovados em 2026-12-24: `/api/mcp` para Claude, ChatGPT e Grok, por
 OAuth 2.1, em módulo opcional e desligado.
 
-- **Feito:** fase M0, parte local (`better-auth` 1.7.32); mudanças A1 a A8 aprovadas e na spec.
-- **Depende do proprietário:**
-  - o teste com Claude, ChatGPT e Grok reais (linhas 3, 4, 5 e 16 de `m0-inventario.md`; a 5 fecha
-    a P6, o registro automático do Grok). O branch local `proto/m0` fica até lá;
-  - quatro ajustes que vieram com A1 a A8: `continue` e `consent` fechadas por fora, com exceção
-    para o `POST` do aceite; a conexão é lida com `withPlatformScope` ao montar o token; o limite de
-    conexões do plano conta as autorizações não concluídas; motivo de revogação novo, `replay`.
+- **Feito:** fase M0 (`better-auth` 1.7.32); mudanças A1 a A8 e os quatro ajustes que vieram com
+  elas, aceitos em 2026-12-25 e na spec. **Claude real provado** em 2026-12-25: conexão por CIMD,
+  renovação e revogação (`m0-inventario.md`, "Resultado no Claude").
+- **Sem prova, por decisão do proprietário:** ChatGPT e Grok reais (linhas 4, 5 e 16; a 5 fecha a
+  P6). A M1a começa assim mesmo e os deixa marcados; se um falhar, a autenticação não é afrouxada
+  sem decisão dele. O branch local `proto/m0` fica até esses testes.
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
