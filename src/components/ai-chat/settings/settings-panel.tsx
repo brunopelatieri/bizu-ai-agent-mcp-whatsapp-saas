@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { QueryState } from "@/components/admin/query-state";
 import { aiKeys } from "@/components/ai-chat/queries";
 import { EnableDialog } from "@/components/ai-chat/settings/enable-dialog";
+import { KeysCard, RefusedKeyNotice } from "@/components/ai-chat/settings/keys-card";
 import { settingsLabels as text } from "@/components/ai-chat/settings/labels";
 import { UsageCard } from "@/components/ai-chat/settings/usage-card";
 import { Button } from "@/components/ui/button";
@@ -153,6 +154,7 @@ export default function SettingsPanel() {
       {settings ? (
         <div className="space-y-6 text-sm">
           {readOnly ? <p role="status">{text.readOnly}</p> : null}
+          <RefusedKeyNotice />
 
           <Card>
             <CardHeader>
@@ -170,7 +172,7 @@ export default function SettingsPanel() {
                   </Link>
                 </p>
               )}
-              {settings.configured ? null : <p className="text-destructive">{text.notConfigured}</p>}
+              {settings.configured || settings.keyRefused ? null : <p className="text-destructive">{text.notConfigured}</p>}
               {settings.enabled && settings.terms.acceptedVersion && settings.terms.acceptedAt ? (
                 <p className="text-muted-foreground">
                   {text.acceptedAt(
@@ -192,6 +194,7 @@ export default function SettingsPanel() {
           </Card>
 
           <PreferencesForm settings={settings} readOnly={readOnly} pending={save.isPending} onSave={save.mutate} />
+          <KeysCard readOnly={readOnly} featureInPlan={settings.featureInPlan} />
           <UsageCard />
 
           {enabling ? (

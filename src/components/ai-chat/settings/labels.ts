@@ -32,8 +32,33 @@ export const settingsLabels = {
   save: "Salvar",
   saved: "Configurações salvas.",
 
+  keysTitle: "Chave própria",
+  keysHint:
+    "Com a chave da organização, o provedor cobra direto de vocês, e as mensagens não gastam o limite do plano.",
+  keysEmpty: "Nenhum provedor de IA disponível.",
+  keyAbsent: "Sem chave própria: vale a da plataforma, com o limite do plano.",
+  keyActive: (last4: string, date: string) => `Em uso, final ${last4}. Testada em ${date}.`,
+  keyInvalid: (last4: string) => `Recusada, final ${last4}. Troque ou remova a chave.`,
+  keyRefused: (providers: string) =>
+    `A chave própria foi recusada (${providers}). As conversas que usam esse provedor estão paradas até você trocar ou remover a chave.`,
+  keyActionOf: (action: string, provider: string) => `${action} a chave de ${provider}`,
+  keyAdd: "Cadastrar",
+  keyReplace: "Trocar",
+  keyRemove: "Remover",
+  keySave: "Testar e salvar",
+  keyField: "Chave do provedor",
+  keySaveTitle: (provider: string) => `Chave própria: ${provider}`,
+  keySaveHint:
+    "A chave é testada no provedor antes de salvar, fica cifrada e não aparece de novo. Confirme sua identidade.",
+  keyRemoveTitle: (provider: string) => `Remover a chave de ${provider}?`,
+  keyRemoveHint:
+    "As conversas voltam a usar a chave da plataforma, se houver, e a gastar o limite do plano. Confirme sua identidade.",
+  keySaved: "Chave testada e salva.",
+  keyRemoved: "Chave removida.",
+
   usageTitle: "Uso do mês",
   usageTotal: (used: number, limit: number) => `${used} de ${limit} mensagens`,
+  usageHint: "O total é o que conta para o plano. A lista por pessoa inclui as mensagens com a chave própria.",
   person: "Pessoa",
   messages: "Mensagens",
   gone: "Quem saiu da equipe",
