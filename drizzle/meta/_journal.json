@@ -316,6 +316,13 @@
       "when": 1798183498798,
       "tag": "0044_base_conhecimento",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798211686223,
+      "tag": "0045_mcp_autorizacao",
+      "breakpoints": true
     }
   ]
 }

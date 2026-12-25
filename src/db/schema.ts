@@ -18,3 +18,5 @@ export * from "./schema/phone";
 export * from "./schema/ai";
 export * from "./schema/agents";
 export * from "./schema/knowledge";
+export * from "./schema/oauth";
+export * from "./schema/mcp";
