@@ -20,6 +20,9 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   `compose.prod.yml` já define `SMTP_PORT`.
   - **Migração:** troque `SMTP_PORT` no `.env.local` para `42025`, rode `docker compose up -d` e abra a caixa de e-mails em
     `http://localhost:42825`.
+- **Postgres e Mailpit de desenvolvimento escutam só em `127.0.0.1`** (`docker-compose.yml`). Antes ficavam abertos a toda a
+  rede, com as senhas de exemplo. **Migração:** `docker compose up -d`. Quem acessa o banco local de outra máquina troca o
+  endereço no `docker-compose.override.yml`.
 - **Trava contra corrida nos limites de clientes e membros (bloco Q de `docs/specs/pre-producao/spec.md`, Q1)**.
   - A conferência do limite e a gravação de `customers` e `members` correm na mesma transação, sob `pg_advisory_xact_lock` por
     organização e métrica (`withinLimit`, `src/lib/billing/limits.ts`): com uma vaga só e pedidos simultâneos, passa um e os outros

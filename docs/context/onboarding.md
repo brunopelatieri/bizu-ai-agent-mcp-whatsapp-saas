@@ -25,7 +25,7 @@ npm run dev
   (runtime, sem `BYPASSRLS`) no primeiro start do volume.
 - Volume antigo (banco `portal`, de antes do Bizu SaaS): `docker compose down -v` e suba de novo.
 - Porta `42432` ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado
-  pelo git) com `services.postgres.ports: !override ["42433:5432"]` e troque a porta em
+  pelo git) com `services.postgres.ports: !override ["127.0.0.1:42433:5432"]` e troque a porta em
   `.env.local`.
 - Mailpit captura todo e-mail enviado por SMTP em `localhost:42025`; a interface fica em
   `http://localhost:42825`. Nada sai para a internet com `EMAIL_PROVIDER=smtp` apontando

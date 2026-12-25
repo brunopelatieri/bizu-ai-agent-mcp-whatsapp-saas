@@ -182,7 +182,7 @@ npm run dev
 |---|---|
 | `drizzle-kit` não encontrado | Rode `npm install` antes do migrate |
 | Erro de conexão | Confira `docker compose ps` e se `.env.local` aponta para `localhost:42432` |
-| Porta `42432` ocupada | Crie `docker-compose.override.yml` (ignorado pelo git) com `services.postgres.ports: !override ["42433:5432"]` e troque a porta em `DATABASE_URL` e `DIRECT_URL` |
+| Porta `42432` ocupada | Crie `docker-compose.override.yml` (ignorado pelo git) com `services.postgres.ports: !override ["127.0.0.1:42433:5432"]` e troque a porta em `DATABASE_URL` e `DIRECT_URL` |
 | `role "bizu_owner" does not exist` | O volume é antigo: `docker compose down -v` e suba de novo |
 | O app não sobe e lista variáveis | `src/lib/env.ts` valida tudo na inicialização, sem imprimir valores; compare com `.env.example` |
 | `CREDENTIALS_ENCRYPTION_KEY` inválida | Precisa ser base64 de exatamente 32 bytes (use um dos comandos acima) |
