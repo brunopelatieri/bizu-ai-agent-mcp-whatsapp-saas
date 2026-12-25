@@ -152,13 +152,12 @@ function Actions({ agent }: { agent: AgentDetail }) {
         confirmLabel="Excluir"
         pending={act.isPending}
         onCancel={() => setDeleting(false)}
+        // Pela promessa: recarregar o agente excluído dá 404 e desmonta este botão, e o retorno
+        // passado a `mutate` não chega a rodar.
         onConfirm={() =>
-          act.mutate(
-            { path: base, method: "DELETE" },
-            {
-              onSuccess: () => navigate("/app/agentes"),
-              onSettled: () => setDeleting(false),
-            },
+          void act.mutateAsync({ path: base, method: "DELETE" }).then(
+            () => navigate("/app/agentes"),
+            () => setDeleting(false),
           )
         }
       />

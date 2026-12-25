@@ -1,7 +1,8 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { agentSlotLockKey } from "@/lib/agents/usage-store";
-import type { AgentSettingsView } from "@/lib/schemas/agent";
+import { resetEnvForTests } from "@/lib/env";
+import type { AgentDetail, AgentSettingsView } from "@/lib/schemas/agent";
 import { createAgent, createAgentOrg, enableBody, jsonAs, setPlan } from "./agent-helpers";
 import { removeTenants } from "./ai-helpers";
 import { bodyOf } from "./billing-helpers";
@@ -129,5 +130,44 @@ describe("limites do plano dos agentes", () => {
     const response = await send(boss, "GET", "");
 
     expect(await bodyOf(response)).toMatchObject({ code: "FEATURE_NOT_IN_PLAN" });
+  });
+
+  it("o plano que perde a automação não trava o resto do teto, e não deixa religar", async () => {
+    const { boss, tenantId } = await org({
+      features: ["agents", "agent_automation"],
+      limits: { agents: 1 },
+    });
+    const identity = enableBody().identity;
+    const on = await send(boss, "PUT", "/settings", { automationEnabled: true, identity });
+    expect(on.status).toBe(200);
+    await setPlan(owner, tenantId, { features: ["agents"], limits: { agents: 1 } });
+
+    // A tela reenvia o que já está ligado, junto com o que a pessoa mudou.
+    const same = await send(boss, "PUT", "/settings", {
+      automationEnabled: true,
+      monthlyBudgetMicroUsd: 1_000_000,
+    });
+    expect(same.status).toBe(200);
+
+    await send(boss, "PUT", "/settings", { automationEnabled: false });
+    const again = await send(boss, "PUT", "/settings", { automationEnabled: true, identity });
+    expect(await bodyOf(again)).toMatchObject({ code: "FEATURE_NOT_IN_PLAN" });
+  });
+
+  it("com o teto de passos abaixo do padrão, o agente novo já nasce dentro dele", async () => {
+    const { boss } = await org();
+    process.env.AGENT_MAX_STEPS = "4";
+    resetEnvForTests();
+
+    try {
+      const id = await createAgent(boss);
+      const { agent } = await jsonAs<{ agent: AgentDetail }>(await send(boss, "GET", `/${id}`));
+
+      expect(agent.draft?.definition.limits.maxSteps).toBe(4);
+      expect(agent.draft?.issues.filter((issue) => issue.level === "refuse")).toEqual([]);
+    } finally {
+      delete process.env.AGENT_MAX_STEPS;
+      resetEnvForTests();
+    }
   });
 });

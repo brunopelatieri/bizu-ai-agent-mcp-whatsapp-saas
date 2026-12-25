@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { QueryState } from "@/components/admin/query-state";
 import {
   useAgentMutation,
@@ -34,6 +35,8 @@ function useSaveSettings() {
       return true;
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === "IDENTITY_REQUIRED") setPending(body);
+      // Com o diálogo aberto, o texto no cartão ficaria atrás dele.
+      else if (pending) toast.error((failure as Error).message);
       else setError((failure as Error).message);
       return false;
     }

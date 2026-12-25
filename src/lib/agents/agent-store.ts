@@ -426,9 +426,17 @@ async function insertAgent(
   return row.id;
 }
 
+/** O ponto de partida dentro do teto desta instalação: sem isso, um teto baixo recusa o 1º salvamento. */
+function initialDraft(): AgentDefinition {
+  const draft = emptyDefinition();
+  const maxSteps = Math.min(draft.limits.maxSteps, getEnv().AGENT_MAX_STEPS);
+
+  return { ...draft, limits: { ...draft.limits, maxSteps } };
+}
+
 export async function createAgent(tenantId: string, input: CreateAgentInput, actor: AgentActor) {
   return withAgentSlot(tenantId, (tx) =>
-    insertAgent(tx, tenantId, { ...input, draft: emptyDefinition() }, actor, { source: "new" }),
+    insertAgent(tx, tenantId, { ...input, draft: initialDraft() }, actor, { source: "new" }),
   );
 }
 

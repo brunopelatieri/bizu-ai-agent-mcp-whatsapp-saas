@@ -29,12 +29,31 @@ export function useDraft(
   const failed = useRef(-1);
   const save = useAgentMutation<Saved>({ silent: true });
   const mutate = save.mutateAsync;
+  /** A gravação em andamento: quem vem depois espera por ela para usar a data nova. */
+  const inflight = useRef<Promise<unknown>>(Promise.resolve());
   const dirty = revision !== savedRevision;
 
   const change = useCallback((changes: Partial<AgentDefinition>) => {
     setDefinition((current) => ({ ...current, ...changes }));
     setRevision((value) => value + 1);
   }, []);
+
+  const send = useCallback(
+    (next: AgentDefinition) => {
+      const request = mutate({
+        path: `/api/agents/${id}/draft`,
+        method: "PUT",
+        body: { definition: next, draftUpdatedAt: updatedAt.current },
+      }).then((saved) => {
+        updatedAt.current = saved.draftUpdatedAt;
+        return saved;
+      });
+      inflight.current = request.catch(() => {});
+
+      return request;
+    },
+    [id, mutate],
+  );
 
   useEffect(() => {
     if (!editable || !dirty || saving || conflict || failed.current === revision) return;
@@ -49,12 +68,7 @@ export function useDraft(
 
       setSaving(true);
       try {
-        const saved = await mutate({
-          path: `/api/agents/${id}/draft`,
-          method: "PUT",
-          body: { definition: parsed.data, draftUpdatedAt: updatedAt.current },
-        });
-        updatedAt.current = saved.draftUpdatedAt;
+        const saved = await send(parsed.data);
         setIssues(saved.issues);
         setSavedRevision(revision);
         setError(null);
@@ -71,7 +85,7 @@ export function useDraft(
     }, DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [conflict, definition, dirty, editable, id, mutate, revision, saving]);
+  }, [conflict, definition, dirty, editable, revision, saving, send]);
 
   /** O que falta gravar, para quem sai da tela antes do salvamento. */
   const pending = useRef<AgentDefinition | null>(null);
@@ -82,14 +96,10 @@ export function useDraft(
       const parsed = pending.current && agentDefinitionSchema.safeParse(pending.current);
       if (!parsed?.success) return;
 
-      // Data velha (outra gravação passou na frente) é recusada pelo servidor: nada se perde lá.
-      void mutate({
-        path: `/api/agents/${id}/draft`,
-        method: "PUT",
-        body: { definition: parsed.data, draftUpdatedAt: updatedAt.current },
-      }).catch(() => {});
+      // Data velha (outra pessoa gravou no meio) é recusada pelo servidor: nada se perde lá.
+      void inflight.current.then(() => send(parsed.data)).catch(() => {});
     },
-    [id, mutate],
+    [send],
   );
 
   // Sair com alteração ainda não gravada pede confirmação do navegador.

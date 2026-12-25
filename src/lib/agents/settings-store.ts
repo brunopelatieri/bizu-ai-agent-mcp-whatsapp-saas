@@ -99,7 +99,12 @@ const invalid = (code: string, message: string) => new TenantRuleError(400, code
 export const identityRequired = () =>
   new TenantRuleError(403, "IDENTITY_REQUIRED", "Confirme sua senha para ligar ou ampliar.");
 
-async function assertAllowed(tenantId: string, patch: UpdateAgentSettingsInput) {
+/** A feature do plano só é exigida para **ligar**: o que já estava ligado não trava o resto. */
+async function assertAllowed(
+  tenantId: string,
+  patch: UpdateAgentSettingsInput,
+  current: AgentSettings,
+) {
   const known = new Set(getToolCatalog().sets.map((set) => set.id));
 
   if (patch.toolSets?.some((set) => !known.has(set))) {
@@ -107,12 +112,12 @@ async function assertAllowed(tenantId: string, patch: UpdateAgentSettingsInput) 
   }
 
   const needed = [
-    [patch.automationEnabled, AGENT_AUTOMATION_FEATURE],
-    [patch.autoReplyEnabled, AGENT_AUTO_REPLY_FEATURE],
+    ["automationEnabled", AGENT_AUTOMATION_FEATURE],
+    ["autoReplyEnabled", AGENT_AUTO_REPLY_FEATURE],
   ] as const;
 
-  for (const [turningOn, feature] of needed) {
-    if (turningOn && !(await hasFeature(tenantId, feature))) {
+  for (const [key, feature] of needed) {
+    if (patch[key] && !current[key] && !(await hasFeature(tenantId, feature))) {
       throw new TenantRuleError(403, "FEATURE_NOT_IN_PLAN", "Seu plano não inclui este recurso.");
     }
   }
@@ -129,9 +134,9 @@ export async function updateAgentSettings(
   actor: SettingsActor,
   confirm: () => Promise<void>,
 ): Promise<AgentSettings> {
-  await assertAllowed(tenantId, patch);
-
   const before = await readAgentSettings(tenantId);
+  await assertAllowed(tenantId, patch, before);
+
   const widening = widenedBy(before, patch).length > 0;
   if (widening) await confirm();
 
