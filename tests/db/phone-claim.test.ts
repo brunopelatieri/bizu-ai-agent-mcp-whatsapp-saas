@@ -128,7 +128,7 @@ async function portalTenant(kind: "cloud" | "qr" = "cloud") {
 async function portalSignup(org: string, phone: string, name = "Pessoa do portal") {
   const email = customerEmail();
   const signup = await call("POST", "/api/portal/auth-ext/sign-up", {
-    body: { name, email, password: PASSWORD, org, phone, acceptTerms: true, termsVersion: "2026-11" },
+    body: { name, email, password: PASSWORD, org, phone, acceptTerms: true, termsVersion: "2026-12" },
   });
   expect(signup.status).toBe(200);
   await waitForBackgroundTasks();
