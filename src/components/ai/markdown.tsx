@@ -12,7 +12,8 @@ import remarkGfm from "remark-gfm";
 
 const APP_AREA = /^\/(app|admin|portal)(\/|$)/;
 const DISGUISED = /[\\\s\p{Cc}\p{Cf}]/u;
-const BASE = "http://app.invalid";
+/** `?` e `#` que sobraram codificados, e `..`: o roteador resolveria outro caminho, fora da área conferida. */
+const DETOUR = /[?#]|(^|\/)\.\.?(\/|$)/;
 
 /** O endereço, se for uma tela do próprio app; senão `null`. */
 export function internalPath(href: string): string | null {
@@ -25,10 +26,9 @@ export function internalPath(href: string): string | null {
   } catch {
     return null;
   }
-  if (path.startsWith("//") || DISGUISED.test(path)) return null;
+  if (DISGUISED.test(path) || DETOUR.test(path)) return null;
 
-  const url = new URL(path, BASE);
-  return url.origin === BASE && APP_AREA.test(url.pathname) ? href : null;
+  return APP_AREA.test(path) ? href : null;
 }
 
 function textOf(node: ReactNode): string {

@@ -82,6 +82,13 @@ describe("markdown da resposta da IA", () => {
     expect(internalPath("/app/\u0000")).toBeNull();
   });
 
+  it.each(["/app%3F/../../api/x", "/app%23/..//evil.com", "/app/../api/x", "/app/%2e%2e/api/x", "//evil.com", "/api/x"])(
+    "caminho que sai das áreas do app não vira link: %s",
+    (href) => {
+      expect(internalPath(href)).toBeNull();
+    },
+  );
+
   it("link para uma tela do app é clicável", () => {
     expect(hrefs(render("[clientes](/app/clientes?q=a%20b) [início](/app)"))).toEqual([
       "/app/clientes?q=a%20b",
