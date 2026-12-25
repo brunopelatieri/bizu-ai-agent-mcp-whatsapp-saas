@@ -329,6 +329,9 @@ export const envSchema = z
     AGENT_RUN_TIMEOUT_S: boundedInteger(300, 10, 3600),
     AGENT_RUN_BUDGET_USD: usdAmount(1, 0.01),
 
+    // Ferramentas dos assistentes (`docs/context/tech/37-ferramentas.md`): dias de `tool_call`, sem conteúdo.
+    TOOL_CALL_RETENTION_DAYS: boundedInteger(90, 1, 3650),
+
     // Assistentes de terceiros pelo MCP (`docs/context/tech/31-mcp.md`). Mesma regra: só o texto `true` liga.
     MCP_ENABLED: z.preprocess(
       emptyToUndefined,

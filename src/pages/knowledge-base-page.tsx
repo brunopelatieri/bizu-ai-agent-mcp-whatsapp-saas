@@ -8,6 +8,7 @@ import { AddDocument } from "@/components/knowledge/add-document";
 import { BaseSettings } from "@/components/knowledge/base-settings";
 import { DocumentStatus, needsConfirmation } from "@/components/knowledge/document-status";
 import { FindCard } from "@/components/knowledge/find-card";
+import { SearchCard } from "@/components/knowledge/search-card";
 import {
   useBase,
   useDocuments,
@@ -124,6 +125,8 @@ export function KnowledgeBasePage() {
                 </QueryState>
               </CardContent>
             </Card>
+
+            <SearchCard key={baseId} baseId={baseId} external={external} />
 
             <Can resource="knowledge" action="manage">
               <FindCard baseId={baseId} />

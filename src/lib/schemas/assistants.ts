@@ -135,3 +135,36 @@ export type AdminAssistantsView = AssistantPage<
   installation: { allowedClients: string[]; dcrOrigins: string[] };
   apps: { name: string; host: string; disabled: boolean }[];
 };
+
+export const ACTIVITY_PAGE_SIZE = 25;
+export const activityPeriods = ["7", "30", "90"] as const;
+export type ActivityPeriod = (typeof activityPeriods)[number];
+
+/** `GET /api/assistants/activity`: `period` em dias, contados para trás a partir de agora. */
+export const assistantActivityQuerySchema = z.object({
+  connection: z.uuid().optional(),
+  period: z.enum(activityPeriods).default("30"),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type AssistantActivityQuery = z.infer<typeof assistantActivityQuerySchema>;
+
+/** Uma chamada de ferramenta. Não há argumento nem resultado para mostrar: o banco não os guarda. */
+export type AssistantActivityItem = {
+  id: string;
+  /** O nome técnico e o título que a pessoa lê. */
+  tool: string;
+  title: string;
+  category: "read" | "write" | "configure" | "delete";
+  outcome: "ok" | "refused" | "error" | "simulated";
+  createdAt: string;
+  connectionId: string;
+  /** Nulos quando a conexão já saiu pela retenção ou a pessoa foi removida. */
+  app: string | null;
+  person: string | null;
+};
+export type AssistantActivityPage = {
+  items: AssistantActivityItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};

@@ -1,5 +1,5 @@
 {
-  "id": "22976415-f1fa-402c-a067-48dbc87204af",
+  "id": "e1070953-ea52-418f-8418-f03e872aedf7",
   "prevId": "a5e9e984-97f4-4ecc-906f-26a77f24ec2c",
   "version": "7",
   "dialect": "postgresql",
@@ -1815,18 +1815,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "via": {
-          "name": "via",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "via_id": {
-          "name": "via_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "action": {
           "name": "action",
           "type": "text",
@@ -1934,16 +1922,7 @@
           "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')"
         }
       },
-      "checkConstraints": {
-        "audit_log_via_check": {
-          "name": "audit_log_via_check",
-          "value": "\"audit_log\".\"via\" in ('mcp', 'assistant', 'agent')"
-        },
-        "audit_log_via_pair_check": {
-          "name": "audit_log_via_pair_check",
-          "value": "(\"audit_log\".\"via\" is null) = (\"audit_log\".\"via_id\" is null)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "public.contact_messages": {
@@ -12800,6 +12779,241 @@
         "mcp_tenant_setting_sets_known": {
           "name": "mcp_tenant_setting_sets_known",
           "value": "\"mcp_tenant_setting\".\"sets\" <@ array['clientes', 'atendimento', 'organizacao', 'conhecimento']::text[]"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.tool_call": {
+      "name": "tool_call",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via_id": {
+          "name": "via_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "portal_user_id": {
+          "name": "portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_ms": {
+          "name": "duration_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tool_call_origin_idx": {
+          "name": "tool_call_origin_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "via_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tool_call_created_idx": {
+          "name": "tool_call_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tool_call_user_idx": {
+          "name": "tool_call_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tool_call_portal_user_idx": {
+          "name": "tool_call_portal_user_idx",
+          "columns": [
+            {
+              "expression": "portal_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tool_call_tenant_id_organization_id_fk": {
+          "name": "tool_call_tenant_id_organization_id_fk",
+          "tableFrom": "tool_call",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tool_call_user_id_user_id_fk": {
+          "name": "tool_call_user_id_user_id_fk",
+          "tableFrom": "tool_call",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "tool_call_portal_user_id_portal_user_id_fk": {
+          "name": "tool_call_portal_user_id_portal_user_id_fk",
+          "tableFrom": "tool_call",
+          "tableTo": "portal_user",
+          "columnsFrom": [
+            "portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "scope_isolation": {
+          "name": "scope_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid or (tenant_id is null and current_setting('app.platform_scope', true) = 'on')"
+        }
+      },
+      "checkConstraints": {
+        "tool_call_via_known": {
+          "name": "tool_call_via_known",
+          "value": "\"tool_call\".\"via\" in ('mcp', 'assistant', 'agent')"
+        },
+        "tool_call_category_known": {
+          "name": "tool_call_category_known",
+          "value": "\"tool_call\".\"category\" in ('read', 'write', 'configure', 'delete')"
+        },
+        "tool_call_outcome_known": {
+          "name": "tool_call_outcome_known",
+          "value": "\"tool_call\".\"outcome\" in ('ok', 'refused', 'error', 'simulated')"
+        },
+        "tool_call_one_person": {
+          "name": "tool_call_one_person",
+          "value": "\"tool_call\".\"user_id\" is null or \"tool_call\".\"portal_user_id\" is null"
         }
       },
       "isRLSEnabled": true

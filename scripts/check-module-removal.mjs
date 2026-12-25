@@ -114,6 +114,7 @@ OTHER_MODULES.knowledge = {
     "tests/db/knowledge-api.test.ts",
     "tests/db/knowledge-ingest.test.ts",
     "tests/db/knowledge-lgpd.test.ts",
+    "tests/db/knowledge-isolation.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/conhecimento.md",
     ".cursor/rules/conhecimento.mdc",
@@ -150,6 +151,8 @@ OTHER_MODULES.mcp = {
     "tests/db/mcp-management.test.ts",
     "tests/db/mcp-authorization.test.ts",
     "tests/db/mcp-connections.test.ts",
+    "tests/db/mcp-contract.test.ts",
+    "tests/db/mcp-activity.test.ts",
     "tests/db/mcp-disabled.test.ts",
     "tests/db/mcp-limits.test.ts",
     "tests/db/mcp-principal.test.ts",

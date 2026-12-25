@@ -58,9 +58,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Núcleo de ferramentas dos assistentes (fase M2 de `docs/specs/mcp/`)**, em `src/lib/tools/`, fora do módulo MCP.
+  - `/api/mcp` passa a listar e chamar seis consultas (contexto da conexão, plano e uso, equipe, etiquetas, campos
+    adicionais e números de WhatsApp), pela mesma cadeia de permissões da tela. Nenhuma escreve.
+  - Tabela `tool_call`: uma linha por chamada, sem argumento nem resultado, podada em `TOOL_CALL_RETENTION_DAYS` (90).
+  - `GET /api/assistants/activity` (só o proprietário) e o componente "Atividade dos assistentes", em `/app/configuracoes/assistentes`.
+  - Ação de auditoria `tool.write_executed`, para a escrita por ferramenta que a rota não auditou (nenhuma existe ainda).
+  - **Migração:** `npm run db:migrate` (`*_nucleo_ferramentas`). Rota nova que grava reprova
+    `src/lib/tools/blocked-routes.test.ts` até ser classificada, também em projeto derivado.
 - **Autorização de assistentes por MCP (fase M1a de `docs/specs/mcp/`)**, módulo opcional e desligado (`MCP_ENABLED`).
   - Provedor OAuth 2.1 na instância da equipe, conexão por pessoa, organização e aplicativo, e `/api/mcp` com uma
-    ferramenta, `contexto_da_conexao`. Ainda não há telas: elas vêm na M1b. ChatGPT e Grok reais seguem sem prova.
+    ferramenta, `contexto_da_conexao`. As telas são da M1b, abaixo. ChatGPT e Grok reais seguem sem prova.
   - `requireAuth` reconhece o principal de ferramenta (`src/lib/auth/principal.ts`), que só existe em processo. Permissões
     `assistant:connect` e `assistant:manage`, feature `mcp` e limite `mcp_connections`.
   - Trocar a senha, sair da equipe, ser banido ou excluir a conta revoga as conexões. LGPD e retenção de 90 dias incluídas.
@@ -114,7 +122,10 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
     "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
     (`scripts/rules-sync.mjs`).
-- **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão. Ainda não há busca: nada lê a base.
+- **Busca na base de conhecimento (primeira parte da fase KB2)**: `GET /api/knowledge/search` e o cartão "Testar busca" na tela da base, que mostra os trechos, a origem e a relevância. Busca exata por vetor, com teto de 100.000 trechos, corte por distância (0,69, proposta medida a confirmar) e falha distinta de resultado vazio. Os agentes e o assistente ainda não usam a base.
+  - Cada busca gera um vetor da pergunta, medido em `ai_usage` e sujeito ao teto do dia; a pergunta vai ao provedor de vetores e não é gravada. Recusada em somente leitura e na personificação.
+  - **Migração:** nenhuma.
+- **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão.
   - `/app/conhecimento` e `/api/knowledge/*`: bases, envio de TXT, Markdown, CSV, JSON, PDF ou texto digitado, preparo em job (trechos de texto, aviso de dado pessoal, vetores), conferência dos trechos, busca literal e exclusão.
   - Permissões `knowledge:read` e `knowledge:manage`; feature de plano `knowledge` e limites `knowledge_bases` e `knowledge_documents`, em que **vazio vale zero**; exportação e exclusão LGPD.
   - Vetores na camada de modelo (`embedModel`, `ai_model.kind = embedding`) em `openrouter`, `openai` e `google`.

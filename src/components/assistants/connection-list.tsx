@@ -26,11 +26,13 @@ export function ConnectionList({
   items,
   empty,
   onRevoke,
+  onActivity,
   pending = false,
 }: {
   items: Row[];
   empty: string;
   onRevoke?: (connection: Row) => void;
+  onActivity?: (connection: Row) => void;
   pending?: boolean;
 }) {
   const [target, setTarget] = useState<Row | null>(null);
@@ -65,16 +67,23 @@ export function ConnectionList({
                   : "Ainda sem uso."}
               </p>
             </div>
-            {onRevoke ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending}
-                onClick={() => setTarget(connection)}
-              >
-                Revogar
-              </Button>
-            ) : null}
+            <div className="flex gap-2">
+              {onActivity ? (
+                <Button variant="ghost" size="sm" onClick={() => onActivity(connection)}>
+                  Ver atividade
+                </Button>
+              ) : null}
+              {onRevoke ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => setTarget(connection)}
+                >
+                  Revogar
+                </Button>
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>

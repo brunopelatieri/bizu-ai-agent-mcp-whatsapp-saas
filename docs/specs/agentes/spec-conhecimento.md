@@ -267,7 +267,9 @@ minuto por pessoa, `q` até 500 caracteres.
 
    Distância de cosseno. Busca exata: o Postgres lê os trechos das bases pedidas e ordena.
 4. **Corte:** trecho com distância acima do limiar é descartado. O limiar é uma constante
-   (`limits.ts`), calibrada na KB0 com um conjunto de perguntas em português.
+   (`limits.ts`): **0,69, proposta medida na KB2 (2026-12-25), a confirmar pelo proprietário**
+   (`kb0-inventario.md`, item 7). Não perde resposta certa nos três modelos medidos, mas só corta o
+   muito distante.
 5. **Resposta:** até 6 trechos (máximo 12), cada um com o texto, a base, o documento (id e
    título), a página quando há, e a relevância. Total cortado em 10.000 caracteres (seis
    trechos inteiros de 1.600).

@@ -135,6 +135,8 @@ export type LiveConnection = {
   tenantName: string;
   userId: string;
   role: string;
+  /** As da pessoa agora, na organização da conexão. */
+  permissions: readonly string[];
   clientId: string;
   appName: string;
   canWrite: boolean;
@@ -211,6 +213,7 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
     tenantName: tenant.name,
     userId: person.id,
     role,
+    permissions,
     clientId: connection.clientId,
     appName: connection.appName,
     ...effectiveAccess(connection, setting, claims.scopes),

@@ -1,15 +1,15 @@
 # MCP: autorização dos assistentes
 
-- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal, `/api/mcp`, telas e rotas de gestão. As ferramentas são da M2 em diante
+- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal, `/api/mcp`, telas e rotas de gestão. As ferramentas ficam em `37-ferramentas.md`
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
 - **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fases M1a e M1b)
+## Estado atual (fases M1a, M1b e M2)
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
-descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com
-**uma** ferramenta (`contexto_da_conexao`), as telas, o e-mail de conexão, a auditoria "via assistente"
-e o guia `docs/guides/mcp-conexao.md`.
+descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
+seis consultas do conjunto `basico` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
+"via assistente" e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
 pela spec e testados só com clientes simulados. Se um falhar, a autenticação não é afrouxada sem decisão
@@ -101,7 +101,21 @@ aplicativo fora da lista. `read_only` segue consultando, como na tela.
 
 `requireAuth` responde pelo principal quando há um, sem olhar o cookie, e as demais guardas seguem iguais.
 `requirePlatform` e `blockWhileImpersonating` o negam (`ASSISTANT_NOT_ALLOWED`), e `clientKey` conta por
-`budgetKey`. O principal nasce só em `runAs`, em processo: nenhum cabeçalho o cria. O chat (AC3) usa o mesmo.
+`budgetKey`. O principal nasce só em `runAs`, em processo, e só o despachante de ferramentas o chama: nenhum cabeçalho o cria. O chat (AC3) usa o mesmo.
+
+## Protocolo
+
+`server.ts` cria um servidor por pedido, sem sessão, e registra o que `selectTools` devolve para a conexão relida agora.
+Atende `initialize` (`2025-11-25`, resposta em SSE com um evento) e `server/discover` (`2026-07-28`, JSON). A validação da
+entrada é a do núcleo, não a da biblioteca, para o erro sair em português e com a dica. Recusa e erro vão com `isError: true`.
+`INSTRUCTIONS` precisa bastar nos 512 primeiros caracteres. Contrato: `tests/db/mcp-contract.test.ts`.
+
+## Atividade dos assistentes
+
+`GET /api/assistants/activity` (`assistant:manage`, só o owner) lista as chamadas do MCP em `tool_call`: ferramenta, tipo,
+desfecho, quando, aplicativo e pessoa, por conexão e período. `<AssistantActivity connectionId?>`
+(`src/components/assistants/assistant-activity.tsx`) fica na seção do owner de `/app/configuracoes/assistentes`; "Ver
+atividade" numa conexão da equipe filtra por ela.
 
 ## Aplicativos
 

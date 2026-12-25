@@ -11,6 +11,7 @@ import { blockWhileImpersonating } from "@/api/impersonation";
 import { clientKey } from "@/api/rate-limit";
 import { monthlyMessagesUsed } from "@/lib/ai/usage-store";
 import { audit } from "@/lib/audit";
+import { currentPrincipal } from "@/lib/auth/principal";
 import { getEnv } from "@/lib/env";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import {
@@ -49,8 +50,9 @@ async function resolveActiveTenant(
   const current = memberships.find(({ id }) => id === activeId);
   if (current) return current;
 
-  // A sessão de suporte vale para um tenant só: nunca escorrega para outro da mesma pessoa.
-  if (user.impersonatedBy) return null;
+  // A sessão de suporte e o assistente valem para um tenant só: nunca escorregam para outro da mesma
+  // pessoa. E o assistente não troca a organização aberta na tela de ninguém.
+  if (user.impersonatedBy || currentPrincipal()) return null;
 
   const preferredId = await preferredTenantId(user.id);
   const preferred = memberships.find(({ id }) => id === preferredId) ?? null;

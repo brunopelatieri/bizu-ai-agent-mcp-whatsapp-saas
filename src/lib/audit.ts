@@ -4,7 +4,7 @@ import { logError } from "@/api/log";
 import { auditLog } from "@/db/schema";
 import type { AuditActorType } from "@/db/schema/audit";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
-import { currentPrincipal } from "@/lib/auth/principal";
+import { currentPrincipal, type PrincipalVia } from "@/lib/auth/principal";
 import { getEnv } from "@/lib/env";
 
 export type AuditAction =
@@ -184,7 +184,10 @@ export type AuditAction =
   | "mcp.setting_updated"
   | "mcp.terms_accepted"
   | "mcp.connection_authorized"
-  | "mcp.connection_revoked";
+  | "mcp.connection_revoked"
+  // Ferramenta de assistente que escreveu por uma rota que não audita (`src/lib/tools/registry.ts`):
+  // `metadata` só com o nome da ferramenta, a origem e a contagem.
+  | "tool.write_executed";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };
@@ -196,6 +199,11 @@ export type AuditEntry = {
   /** Só ids e enums: nunca e-mail, nome ou texto livre. */
   metadata?: Record<string, string | number | boolean | null>;
   ip?: string | null;
+  /**
+   * Só para o que um assistente fez e é gravado **fora** de `runAs` (o `tool.write_executed`).
+   * Dentro dele o principal vence: nenhuma rota escolhe a própria origem.
+   */
+  origin?: { via: PrincipalVia; viaId: string };
 };
 
 /** O IP nunca é gravado em claro. Sem `AUDIT_SALT`, o hash seria reversível por tabela. */
@@ -215,18 +223,27 @@ export function withImpersonator<T>(id: string, fn: () => Promise<T>) {
   return impersonator.run(id, fn);
 }
 
+const rowCount = new AsyncLocalStorage<{ rows: number }>();
+
+/** Quantas linhas de auditoria `fn` gravou, em qualquer rota que chamou. Não lança por ela. */
+export async function countAuditRows<T>(fn: () => Promise<T>) {
+  const count = { rows: 0 };
+  const [result] = await rowCount.run(count, () => Promise.allSettled([fn()]));
+  return { result, rows: count.rows };
+}
+
 function toRow(action: AuditAction, entry: AuditEntry) {
   const ip = entry.ip && entry.ip !== "unknown" ? entry.ip : null;
-  // Lido do principal, e nunca passado por quem audita: nenhuma rota esquece nem escolhe a origem.
-  const principal = currentPrincipal();
+  // Lido do principal, sem a rota precisar lembrar; a entrada só vale onde não há principal.
+  const origin = currentPrincipal() ?? entry.origin;
 
   return {
     tenantId: entry.tenantId ?? null,
     actorType: entry.actor.type ?? ("user" as const),
     actorId: entry.actor.id,
     impersonatorId: entry.impersonatorId ?? impersonator.getStore(),
-    via: principal?.via,
-    viaId: principal?.viaId,
+    via: origin?.via,
+    viaId: origin?.viaId,
     action,
     targetType: entry.target?.type,
     targetId: entry.target?.id,
@@ -245,6 +262,8 @@ export async function auditInTransaction(
   entry: AuditEntry,
 ) {
   await tx.insert(auditLog).values(toRow(action, entry));
+  const count = rowCount.getStore();
+  if (count) count.rows += 1;
 }
 
 /**

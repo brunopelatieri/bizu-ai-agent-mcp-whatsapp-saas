@@ -6,6 +6,7 @@ import type {
   KnowledgeBaseView,
   KnowledgeChunkView,
   KnowledgeDocumentView,
+  KnowledgeSearchResult,
 } from "@/lib/schemas/knowledge";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -92,6 +93,18 @@ export function useDocument(documentId: string, page: number) {
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       query.state.data && working(query.state.data.document) ? 5000 : false,
+  });
+}
+
+/**
+ * A busca da tela "testar busca". É pedida a cada envio, e não guardada: cada uma chama o modelo.
+ */
+export function useKnowledgeSearch(baseId: string) {
+  return useMutation({
+    mutationFn: (q: string) =>
+      apiFetch<KnowledgeSearchResult>(
+        `${PATH}/search?${new URLSearchParams({ q, baseIds: baseId })}`,
+      ),
   });
 }
 

@@ -53,11 +53,11 @@ distância; se a sessão principal preferir uma versão com mais tempo de uso, e
 | 3 | Drizzle 0.45.4 tem `vector`? | **Sim** | Migration gerada com `vector(1536)`; `<=>` sai parametrizado |
 | 4 | Tempo da busca exata | **Bom para 20 mil; limite para 100 mil** | 2 vCPU: 0,3 s (20 mil) e 0,9 a 1,2 s (100 mil); com 4 buscas simultâneas de 100 mil, ~4,9 s |
 | 5 | Biblioteca de PDF | **`unpdf` 3.1.0**, com vigia de memória | MIT, sem binário nativo; `terminate` para em menos de 100 ms; `resourceLimits` **não** limita a memória da descompressão |
-| 6 | Vetores pelos três caminhos, com uso | **Não medido com provedor** (sem chave) | Formato do pedido conferido no SDK; o OpenRouter **não** envia `dimensions` por `providerOptions` |
-| 7 | Qualidade em português | **Não medido** (sem chave) | Roteiro pronto, abaixo |
+| 6 | Vetores pelos três caminhos, com uso | **Medido só no OpenRouter** (2026-12-25) | 1.536 e tokens nos três modelos; OpenAI e Google diretos seguem sem chave. O OpenRouter **não** envia `dimensions` por `providerOptions` |
+| 7 | Qualidade em português | **Medido no OpenRouter** (2026-12-25) | recall@6 de 29 ou 30 em 30 no corte 1.600/200; limiar sem perder certo de 0,42 a 0,69, conforme o modelo |
 | 8 | 1.600 caracteres cabem? | **Sim em texto normal; pior caso do Google em aberto** | 593 tokens em prosa; até 3.200 em caracteres raros (tokenizador da OpenAI) |
 | 9 | Backup e restauração | **O backup funciona; o `restore-test.sh` falha** | Correção testada: `template1` + filtrar um `COMMENT` |
-| 10 | `halfvec` perde qualidade? | **Não em vetores aleatórios; reais não medidos** | recall@6 100% contra `vector`; tabela 58% menor |
+| 10 | `halfvec` perde qualidade? | **Não** (vetores aleatórios e reais) | Mesmo recall e mesmo top-6 nos três modelos; tabela 58% menor |
 
 ## 1. Imagem do pgvector
 
@@ -304,8 +304,28 @@ tamanho do vetor devolvido antes de gravar.
 
 ## 7. Qualidade em português
 
-**Não medido** (sem chave). Também não há limiar, tamanho de trecho nem sobreposição calibrados:
-os números da spec seguem como ponto de partida.
+**Medido em 2026-12-25 (KB2), só pelo OpenRouter.** Método: o `qualidade.mjs` do branch `proto/kb0`,
+rodado de uma cópia fora do repositório (única mudança: imprimir as distâncias), com a chave lida só no
+ambiente do processo. Textos inventados, 30 perguntas com trecho esperado, 8 sem resposta, 18 distratores,
+dimensão 1.536; menos de US$ 0,01. O roteiro divide o texto por conta própria, parecido com o `chunk.ts`,
+mas não igual. No corte do produto (1.600/200, 22 trechos), distância de cosseno:
+
+| Modelo | recall@1 / @6 | Trecho certo: mediana / máx | Melhor trecho das 8 sem resposta | Limiar sem perder certo | Sem resposta que passam |
+|---|---|---|---|---|---|
+| `openai/text-embedding-3-small` | 20 / 29 | 0,519 / 0,677 | 0,511 a 0,846 | 0,687 | 5 de 8 |
+| `google/gemini-embedding-001` | 20 / 30 | 0,347 / 0,414 | 0,361 a 0,524 | 0,424 | 5 de 8 |
+| `google/gemini-embedding-2` | 21 / 29 | 0,346 / 0,430 | 0,318 a 0,521 | 0,440 | 5 de 8 |
+
+- As duas distribuições **se sobrepõem** nos três: o limiar só corta o muito distante, não separa.
+- **Uma constante não serve igual aos três.** A KB2 usa **0,69** (proposta, a confirmar): não perde certo
+  em nenhum; no `text-embedding-3-small` barra 3 das 8 sem resposta, e nos Gemini não barra nenhuma. Um
+  limiar por modelo pede coluna em `ai_model`: decisão à parte.
+- Na tela (roteiro 12, `3-small`), um texto de horário de atendimento voltou numa pergunta sobre reembolso
+  de viagem, com distância 0,66: abaixo do corte e sem relação com a pergunta.
+- Trechos menores separam um pouco melhor (400/50: 2 de 8 sem resposta passam no `3-small`, com 0,555). O
+  tamanho do trecho não mudou.
+- Pior caso de 1.600 caracteres (item 8): `gemini-embedding-001` **corta em silêncio** em escrita rara
+  (distância 0 entre finais diferentes); os outros dois não.
 
 O roteiro está pronto e rodou em modo seco: 3 documentos inventados, 30 perguntas, 8 perguntas sem
 resposta, 18 trechos de distração, cortes 1.600/200, 800/100 e 400/50, `vector` e `halfvec`,
@@ -422,7 +442,7 @@ marcadas **(KB0)**, e entram na KB1.
 
 ## Sem medir
 
-- Itens 6 e 7 contra os provedores, e a qualidade do `halfvec` com vetores reais (sem chave).
+- Itens 6 e 7 pela OpenAI e pelo Google diretos (sem chave).
 - Tokens do Gemini no pior caso (item 8).
 - Tempo numa VPS de verdade: simulada com limite de container, em máquina ocupada.
 - PDFs reais (editor de texto, digitalizados, formulários).

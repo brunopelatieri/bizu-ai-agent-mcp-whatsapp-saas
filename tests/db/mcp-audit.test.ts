@@ -169,4 +169,26 @@ describe("GET /api/admin/audit", () => {
     expect(total).toBe(1);
     expect(items.map(({ via, app }) => [via, app])).toEqual([["mcp", "ChatGPT"]]);
   });
+
+  it("fora de `runAs` a origem vem da entrada; dentro, o principal vence", async () => {
+    const entry = {
+      actor: { id: world.person.id },
+      tenantId: world.tenant.id,
+      origin: { via: "mcp" as const, viaId: claudeId },
+    };
+    await audit("tool.write_executed", { ...entry, target: { type: "tool", id: "de-fora" } });
+    await runAs(principal(world, chatgptId), () =>
+      audit("tool.write_executed", { ...entry, target: { type: "tool", id: "de-dentro" } }),
+    );
+
+    const rows = await owner`
+      select target_id, via, via_id from audit_log
+      where action = 'tool.write_executed' and tenant_id = ${world.tenant.id}`;
+    expect(new Map(rows.map((row) => [row.target_id, [row.via, row.via_id]]))).toEqual(
+      new Map([
+        ["de-fora", ["mcp", claudeId]],
+        ["de-dentro", ["mcp", chatgptId]],
+      ]),
+    );
+  });
 });

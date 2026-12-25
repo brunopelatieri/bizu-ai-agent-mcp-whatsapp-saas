@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Pager } from "@/components/admin/pager";
 import { QueryState } from "@/components/admin/query-state";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { AssistantActivity } from "@/components/assistants/assistant-activity";
 import {
   stayInRange,
   useAssistantSettings,
@@ -237,7 +238,9 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
   );
 }
 
-function TeamConnections() {
+type Filter = { id: string; label: string } | null;
+
+function TeamConnections({ onActivity }: { onActivity: (filter: Filter) => void }) {
   const [page, setPage] = useState(1);
   const list = useTeamConnections(page);
   const revoke = useRevokeConnection();
@@ -257,6 +260,9 @@ function TeamConnections() {
                 empty="Ninguém da organização conectou um assistente."
                 pending={revoke.isPending}
                 onRevoke={({ id }) => revoke.mutate(`/api/assistants/connections/${id}`)}
+                onActivity={({ id, appName, personName }) =>
+                  onActivity({ id, label: [appName, personName].filter(Boolean).join(", de ") })
+                }
               />
               {list.data.total > list.data.pageSize ? (
                 <Pager
@@ -274,10 +280,35 @@ function TeamConnections() {
   );
 }
 
-/** Seção de quem tem `assistant:manage`: o teto da organização e as conexões de todos. */
+/** A atividade da organização, ou a de uma conexão escolhida na lista acima. */
+function Activity({ filter, onClear }: { filter: Filter; onClear: () => void }) {
+  const top = useRef<HTMLDivElement>(null);
+
+  // A lista fica acima: sem rolar, o clique em "Ver atividade" parece não fazer nada.
+  useEffect(() => {
+    if (filter) top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [filter]);
+
+  return (
+    <div ref={top} className="space-y-2">
+      {filter ? (
+        <p className="text-sm text-muted-foreground">
+          Mostrando só a conexão {filter.label}.{" "}
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={onClear}>
+            Ver todas
+          </Button>
+        </p>
+      ) : null}
+      <AssistantActivity key={filter?.id ?? "todas"} connectionId={filter?.id} />
+    </div>
+  );
+}
+
+/** Seção de quem tem `assistant:manage`: o teto, as conexões de todos e a atividade. */
 export function OrganizationAssistants() {
   const view = useAssistantSettings();
   const enabled = view.data?.settings.enabled;
+  const [filter, setFilter] = useState<Filter>(null);
 
   return (
     <>
@@ -298,7 +329,8 @@ export function OrganizationAssistants() {
           </QueryState>
         </CardContent>
       </Card>
-      <TeamConnections />
+      <TeamConnections onActivity={setFilter} />
+      <Activity filter={filter} onClear={() => setFilter(null)} />
     </>
   );
 }
