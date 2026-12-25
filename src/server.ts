@@ -6,6 +6,7 @@ import { api } from "@/api/app";
 import { logError } from "@/api/log";
 import { requestLogger } from "@/api/request-logger";
 import { SCHEMA_BEHIND_MESSAGE, schemaIsBehind } from "@/db/schema-status";
+import { VECTOR_EXTENSION_MESSAGE, vectorExtensionMissing } from "@/db/vector-extension";
 import { getAiProviders, loadAiProviders } from "@/lib/ai/registry";
 import { cspNonceRouterContext } from "@/lib/csp-nonce";
 import { EnvError, getEnv } from "@/lib/env";
@@ -53,6 +54,16 @@ try {
 } catch (error) {
   // Banco fora ou sem permissão não prova que falta migration; /api/ready segue acusando.
   logError("Não foi possível conferir as migrations na subida", error);
+}
+
+// A base de conhecimento ligada sem o pgvector falharia em cada documento: melhor não subir.
+try {
+  if (await vectorExtensionMissing(getEnv().KNOWLEDGE_ENABLED)) {
+    console.error(VECTOR_EXTENSION_MESSAGE);
+    process.exit(1);
+  }
+} catch (error) {
+  logError("Não foi possível conferir a extensão vector na subida", error);
 }
 
 // `node build/server/index.js --worker`: só os workers de jobs, sem HTTP (JOBS_MODE=worker).
