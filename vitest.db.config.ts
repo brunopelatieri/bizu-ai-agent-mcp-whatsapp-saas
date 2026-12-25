@@ -31,6 +31,10 @@ export default defineConfig({
       // pendente para conferir outras regras (pedidos, envio, unicidade, vínculo). O portão é
       // conferido em `tests/db/phone-gate.test.ts`, que liga a variável e percorre todas as rotas.
       PHONE_VERIFICATION_REQUIRED: "false",
+      // Módulo de IA ligado: com ele desligado as rotas respondem 404 antes de qualquer guarda, e os
+      // testes que percorrem todas as rotas não as provariam. Nenhum teste fala com provedor.
+      AI_CHAT_ENABLED: "true",
+      AI_PROVIDERS: "",
     },
     // Testes compartilham um banco: nada de paralelismo entre arquivos.
     fileParallelism: false,

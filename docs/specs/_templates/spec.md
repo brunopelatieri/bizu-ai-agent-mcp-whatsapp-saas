@@ -41,6 +41,18 @@ Dados passam sempre pelo Drizzle.
 
 - <dados sensíveis, segredos e o que nunca pode ir para o HTML inicial>
 
+## Impacto no MCP
+
+<"Nenhum", com o motivo (só tela pública, ação de saída, o proprietário deixou para depois), ou a
+tabela abaixo, uma linha por ferramenta.>
+
+| Ferramenta | Faz | Rota | Conjunto | Categoria | Permissão | Confirmação | Dado pessoal |
+|---|---|---|---|---|---|---|---|
+| `verbo_recurso` | <uma frase> | `GET /api/<recurso>` | <um de `sets.ts`> | read / write / configure / delete | `recurso:ação` | nenhuma / código / aprovação na tela (só `delete`) | não / sim (qual conjunto com interruptor) |
+
+- **Peso:** <KB estimados> contra a folga medida por `registry.test.ts`.
+- **Vai junto:** nome escrito à mão no teste de registro, snapshot, `tech/31-mcp.md`.
+
 ## Plano de implementação
 
 Etapas pequenas, cada uma verificável por conta própria.
@@ -58,9 +70,11 @@ Etapas pequenas, cada uma verificável por conta própria.
 
 ## Atualização de contexto
 
-- [ ] Arquivo de domínio em `docs/context/`: <qual>
+- [ ] Arquivo de domínio em `docs/context/`: <qual> (domínio novo: `docs/context/receitas.md`)
 - [ ] `docs/context/INDEX.md`, se o escopo mudou
-- [ ] Rules em `.claude/rules/` e `.cursor/rules/`, se a decisão vale para agentes futuros
+- [ ] Rules só em `.claude/rules/`, se a decisão vale para agentes futuros; `npm run rules:sync`
+      gera o `.cursor/rules/`
+- [ ] `npm run context:check` e `npm run rules:check` passam
 
 ## Decisões
 

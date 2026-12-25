@@ -1,4 +1,5 @@
 ---
+description: Canais de WhatsApp (módulos, caixa de avisos e segredos)
 paths:
   - "src/lib/channels/**"
   - "src/db/schema/channels.ts"
@@ -9,10 +10,6 @@ paths:
   - "src/jobs/channels.ts"
   - "src/lib/schemas/channels.ts"
   - "src/components/channels/**"
-  - "src/routes/app.settings.channels.tsx"
-  - "src/routes/admin/channels.tsx"
-  - "src/lib/phone/delivery.ts"
-  - "src/jobs/phone.ts"
 ---
 
 # Canais de WhatsApp (módulos, caixa de avisos e segredos)
@@ -21,6 +18,7 @@ paths:
 - Teste com banco de um módulo fica na pasta dele (`*.db.test.ts`); `tests/db/` não importa módulo.
 - Serviços recebem `Scope` e abrem `withScope`; `tenant_id` vem do escopo, nunca do corpo. Canal de outro escopo responde 404.
 - Segredo (`*_enc`) só entra por `sealSecret` e só se decifra em `credentials.ts`; nenhuma resposta, log ou auditoria o traz. `ChannelView` não tem coluna `_enc`.
+- Nenhum segredo, telefone ou corpo de aviso em log.
 - Webhook verifica sobre o corpo cru, grava em `channel_event` e enfileira `channel.inbound`; quem aplica é o job, com retry. Assinatura inválida: 401, sem gravar. Sem `app_secret`, não há canal Cloud (falha fechada).
 - Webhook, rotas de tipo e edição são declarados pelo módulo em `ChannelModule` (`webhook`, `routes(kit)`, `update`); `src/api/webhooks-channels.ts` e `src/api/channels.ts` só iteram `getModules()`. Chave desconhecida responde igual a assinatura errada.
 - Rota de canal é escrita uma vez: comum em `buildChannelRoutes` (`src/api/channels.ts`), de tipo em `routes(kit)` do módulo. Ela vale para `/api/channels` (tenant) e `/api/admin/channels` (plataforma, `src/api/admin-channels.ts`); base, escopo, ator e autorização vêm do kit, nunca do caminho escrito à mão nem da sessão lida no módulo. Rate limit só por `kit.limit` (prefixo por base).
@@ -28,7 +26,7 @@ paths:
 - `registry.ts` não tem `await` no topo (ciclo módulo → serviço → registro); script `tsx` chama `loadChannelModules()`.
 - Tela: um tipo novo entra com uma linha em `src/components/channels/channel-dialogs.tsx` e o texto em `channel-kinds.tsx`. Componentes recebem `basePath` por props: nada de `/api/channels` escrito dentro deles (o modelo de verificação de telefone da Cloud é `verification-template-card.tsx`, dentro de "Gerenciar").
 - Roteamento por `phone_number_id` só entre os canais do escopo do canal verificado.
-- Link de verificação de telefone (`src/lib/phone/delivery.ts`): sai **só** por canal do mesmo escopo do pedido (`phone_verification.tenant_id`); a conferência fica na função que envia e num gatilho do banco. O módulo diz como levar o link por `ChannelModule.verificationDelivery` (a Cloud exige o modelo escolhido, com o botão no `APP_URL`); o envio não entra na caixa de entrada, e o token nunca vai a payload de job, log, auditoria nem `attempts`. O pedido `claim` segue a mesma cascata (Cloud, depois QR Code); não crie restrição de canal própria para ele.
+- Link de verificação de telefone: o módulo diz como levá-lo por `ChannelModule.verificationDelivery` (a Cloud exige o modelo escolhido, com o botão no `APP_URL`). Sai **só** por canal do mesmo escopo do pedido, e o token nunca vai a log, auditoria nem payload de job (quem envia é `src/lib/phone/delivery.ts`, rule `telefone`).
 - Falar com o provedor vem antes da transação local. Erro de provedor vai a log só por `logChannelError` (sem a mensagem dele).
 - Limite do plano: `assertChannelWithinLimit` com `lockScopeType` na mesma transação da criação.
 - Mudança aqui atualiza `docs/context/tech/29-canais-whatsapp.md`.

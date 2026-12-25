@@ -21,7 +21,8 @@ Mudança de código em um domínio exige atualizar, no mesmo trabalho:
 - o arquivo correspondente em `docs/context/`;
 - `docs/context/INDEX.md`, se o escopo mudar;
 - `README.md`, se afetar onboarding;
-- as rules em `.claude/rules/` e `.cursor/rules/`, se afetar agentes futuros.
+- as rules em `.claude/rules/`, se afetar agentes futuros (o `.mdc` se gera com
+  `npm run rules:sync`; não o edite à mão).
 
 ## Regras globais
 

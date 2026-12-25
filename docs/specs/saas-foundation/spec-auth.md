@@ -213,7 +213,7 @@ enviamos um link."
 ## Dados de demonstração e testes locais
 
 - Seed marca `emailVerified: true` e registra no `README`.
-- Teste local do fluxo: cadastrar em `/cadastro`, abrir `http://localhost:8025`
+- Teste local do fluxo: cadastrar em `/cadastro`, abrir `http://localhost:42825`
   (Mailpit), clicar, confirmar. `npm run test:email-flow` roda o cenário com
   provedor fake (`EmailProvider` em memória) e `api.request()`.
 

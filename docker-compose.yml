@@ -3,8 +3,9 @@ services:
   postgres:
     image: postgres:16-alpine
     ports:
-      # 15437 no host evita conflito com portas reservadas no Windows (5432/5433)
-      - "15437:5432"
+      # 42432 no host evita conflito com portas reservadas no Windows (5432/5433). Só em 127.0.0.1:
+      # o banco de dev usa senhas de exemplo e não deve ficar aberto à rede.
+      - "127.0.0.1:42432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -20,12 +21,12 @@ services:
       timeout: 3s
       retries: 10
 
-  # Captura todo e-mail enviado por SMTP em dev. Interface: http://localhost:8025
+  # Captura todo e-mail enviado por SMTP em dev. Interface: http://localhost:42825
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:42025:1025"
+      - "127.0.0.1:42825:8025"
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"

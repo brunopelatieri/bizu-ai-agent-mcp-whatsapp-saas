@@ -12,6 +12,7 @@ import {
   session,
   verification,
 } from "@/db/schema";
+import { closeStaleUsage, pruneUsage } from "@/lib/ai/usage-store";
 import { pruneLoginThrottle } from "@/lib/auth/login-throttle-store";
 import { prunePhoneVerifications } from "@/lib/phone/requests";
 import { loadSettings } from "@/lib/billing/settings";
@@ -39,7 +40,9 @@ const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * DAY
  * - `audit_log` mais antigo que `platform_setting.audit_retention_days` (padrão 365);
  * - buckets vencidos de rate limit e contadores vencidos do bloqueio de login;
  * - pedidos de verificação de telefone encerrados há mais de 30 dias (o link vencido volta a
- *   esperar a liberação).
+ *   esperar a liberação);
+ * - `ai_usage` com mais de `AI_USAGE_RETENTION_DAYS` (padrão 400); a linha aberta por um processo que
+ *   caiu é fechada antes (`AI_INTERRUPTED`), com o custo do pior caso.
  *
  * Faturas (5 anos) e `consent_log` (prova de consentimento) nunca passam por aqui.
  * Idempotente: rodar duas vezes seguidas não apaga nada a mais.
@@ -133,6 +136,8 @@ export async function pruneOldData(now = new Date()) {
     rateLimitBuckets: await pruneRateLimitBuckets(now),
     loginThrottles: await pruneLoginThrottle(now),
     phoneVerifications: await prunePhoneVerifications(now),
+    aiUsageClosed: await closeStaleUsage(now),
+    aiUsage: await pruneUsage(now),
   };
 }
 

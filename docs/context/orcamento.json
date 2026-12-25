@@ -1,0 +1,101 @@
+{
+  "bytesPorToken": 3.5,
+  "camadas": ["api-hono", "rotas-ssr", "banco-drizzle", "ui-tema"],
+  "fixo": {
+    "arquivos": ["CLAUDE.md"],
+    "teto": 12000,
+    "modo": "falha",
+    "motivo": "É a meta que já existia (3 mil tokens x 4 bytes). A projeção depois dos cortes e dos itens 1 a 3 é 11.400, com folga de 5%."
+  },
+  "ruleSemPaths": {
+    "teto": 0,
+    "modo": "falha",
+    "motivo": "Rule sem caminho é CLAUDE.md com outro nome. O que vale sempre mora no CLAUDE.md."
+  },
+  "indexLinha": {
+    "teto": 200,
+    "modo": "falha",
+    "motivo": "Cabem a tarefa e dois arquivos. Na linha de base, 23 das 38 linhas já cumpriam e a mediana era 130."
+  },
+  "skillDescricao": {
+    "teto": 130,
+    "modo": "falha",
+    "motivo": "O dobro da mediana da linha de base (63). Cabe \"Use ao planejar...\" e cinco termos."
+  },
+  "ruleCorpo": {
+    "teto": 4000,
+    "modo": "falha",
+    "motivo": "\"Até 40 linhas\" a 100 bytes por linha, que é a largura de linha do repositório."
+  },
+  "cargaPorArquivo": {
+    "teto": 9000,
+    "modo": "falha",
+    "motivo": "Duas rules cheias (8.000 de corpo) e 1.000 para os dois frontmatters: a do domínio e uma de camada."
+  },
+  "globSemArquivo": {
+    "teto": 0,
+    "modo": "falha",
+    "motivo": "Glob morto é rule que nunca carrega ou que sobrou de código removido."
+  },
+  "indexDestino": {
+    "teto": 0,
+    "modo": "falha",
+    "motivo": "O roteador não pode mandar para lugar nenhum."
+  },
+  "indexCaminhoDeCodigo": {
+    "teto": 0,
+    "modo": "falha",
+    "motivo": "Caminho de código mora na rule e no cabeçalho do arquivo de domínio."
+  },
+  "semMapa": {
+    "teto": 0,
+    "limiteBytes": 30000,
+    "modo": "falha",
+    "motivo": "30.000 bytes são 8.600 tokens, mais que o dobro do fixo. O NexWei usa o mesmo corte."
+  },
+  "status": {
+    "teto": 15000,
+    "modo": "falha",
+    "motivo": "É lido no começo de quase toda sessão de feature. 15.000 comportam a tabela de fases e uma linha por programa."
+  },
+  "partilha": {
+    "teto": {
+      "CLAUDE.md": 5400,
+      "docs/context/INDEX.md": 5200,
+      "skills": 1400
+    },
+    "modo": "aviso",
+    "motivo": "Soma 12.000. Indica quem está comendo a folga do fixo, sem travar."
+  },
+  "skillCorpo": {
+    "teto": 1500,
+    "modo": "aviso",
+    "motivo": "O corpo fica na conversa depois de chamado. Cabe um roteiro de seis passos."
+  },
+  "ruleItem": {
+    "teto": 400,
+    "modo": "aviso",
+    "motivo": "Quatro linhas de 100 colunas. Acima disso o item explica em vez de restringir."
+  },
+  "rulePaths": {
+    "teto": 16,
+    "modo": "aviso",
+    "motivo": "Lista longa de arquivos soltos indica dois domínios na mesma rule ou glob que faltou."
+  },
+  "arquivoGrande": {
+    "teto": 0,
+    "limiteBytes": 60000,
+    "modo": "aviso",
+    "motivo": "Recomendação de dividir por subtema."
+  },
+  "cursorSempre": {
+    "teto": 3000,
+    "modo": "aviso",
+    "motivo": "Uma rule de governança (até 1.800) e uma de conduta (até 1.200, PX5)."
+  },
+  "ruleDeDominio": {
+    "teto": 0,
+    "modo": "falha",
+    "motivo": "Um arquivo, um dono (RF-07). Duas rules de domínio no mesmo arquivo são a mesma fronteira escrita duas vezes."
+  }
+}

@@ -17,6 +17,19 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - No `/app/assinatura`, o campo do documento abre o teclado de texto quando o tipo é CNPJ.
   - O boleto do Checkout do Stripe pode não aceitar o formato novo (não confirmado na documentação deles): ver o README do módulo.
   - **Migração:** nenhuma (a coluna `billing_profile.document` é `text` sem restrição).
+- **Porta local do Postgres: de `15437` para `42432`** (`docker-compose.yml`, `.env.example` e documentação).
+  - A `15437` é a porta dos projetos já derivados do template: com um deles de pé na mesma máquina, o template não subia
+    sem `docker-compose.override.yml`. Projeto derivado novo herda a `42432`; se tiver outro na máquina, troque a porta dele.
+  - **Migração:** troque a porta em `DATABASE_URL` e `DIRECT_URL` do `.env.local` e rode `docker compose up -d`, que recria o
+    contêiner com o mesmo volume (os dados ficam). Quem já usa `docker-compose.override.yml` para a porta não precisa mudar nada.
+- **Portas locais do Mailpit: SMTP de `1025` para `42025` e interface de `8025` para `42825`** (`docker-compose.yml`,
+  `.env.example`, o padrão de `SMTP_PORT` em `src/lib/env.ts` e documentação), pelo mesmo motivo. Produção não muda: o
+  `compose.prod.yml` já define `SMTP_PORT`.
+  - **Migração:** troque `SMTP_PORT` no `.env.local` para `42025`, rode `docker compose up -d` e abra a caixa de e-mails em
+    `http://localhost:42825`.
+- **Postgres e Mailpit de desenvolvimento escutam só em `127.0.0.1`** (`docker-compose.yml`). Antes ficavam abertos a toda a
+  rede, com as senhas de exemplo. **Migração:** `docker compose up -d`. Quem acessa o banco local de outra máquina troca o
+  endereço no `docker-compose.override.yml`.
 - **Trava contra corrida nos limites de clientes e membros (bloco Q de `docs/specs/pre-producao/spec.md`, Q1)**.
   - A conferência do limite e a gravação de `customers` e `members` correm na mesma transação, sob `pg_advisory_xact_lock` por
     organização e métrica (`withinLimit`, `src/lib/billing/limits.ts`): com uma vaga só e pedidos simultâneos, passa um e os outros
@@ -44,6 +57,22 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - **Migração:** nenhuma.
 
 ### Adicionado
+
+- **Orçamento de contexto para os agentes de código (`docs/specs/otimizacao-contexto/`, fases CT1 a CT6)**.
+  - Tetos em bytes, cada um com o motivo, em `docs/context/orcamento.json`; `npm run context:budget` mede e `npm run context:check`
+    reprova, também no CI. Registro das medições em `docs/context/contexto-medicoes.md`.
+  - A rule se edita só em `.claude/rules/`; o `.cursor/rules/` se gera com `npm run rules:sync` e `npm run rules:check` confere no CI.
+  - Menos contexto carregado: índice, `CLAUDE.md`, rules e skills menores, `status.md` só com o estado (relato em
+    `status-historico.md`) e "Mapa do arquivo" nos documentos grandes. Receita de "domínio novo" em `docs/context/receitas.md`.
+  - **Migração:** `.cursor/rules/*.mdc` passam a ser gerados. Dê `description:` e `paths:` a cada rule sua, rode `npm run rules:sync`
+    e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
+    "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
+    (`scripts/rules-sync.mjs`).
+- **Camada de modelo de IA (fase AC1 de `docs/specs/assistant-chat/`)**, módulo opcional e desligado por padrão. Ainda não há conversa: é a base do assistente.
+  - `src/lib/ai/`: provedores `openrouter`, `anthropic`, `openai`, `xai` e `google` em pastas removíveis, chamada única ao modelo com reserva, medição de custo, cota de mensagens por
+    mês e tetos de gasto por dia, por organização e por resposta.
+  - Tela `/admin/ia` e rotas `/api/admin/ai/{providers,models,usage}`. Feature de plano `ai_chat` e limite `ai_messages_month`, em que **vazio vale zero**. `GET /api/me` ganha `usage` e `ai`.
+  - **Migração:** `0041_camada_modelo_ia` (tabelas `ai_model`, `ai_usage`, `ai_usage_month`). Variáveis `AI_*`, todas opcionais. Dependências novas: `ai` e cinco pacotes de provedor.
 
 - **Atendimento: continuar a conversa por outro número (bloco X de `docs/specs/pre-producao/spec.md`, fase X2)**.
   - Botão "Continuar por outro número" na faixa "Janela de 24 horas encerrada" e em "Também neste contato", em `/app/atendimento` e `/admin/atendimento`: o diálogo mostra o nome do número de

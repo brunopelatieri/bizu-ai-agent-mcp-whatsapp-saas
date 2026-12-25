@@ -60,9 +60,9 @@ export interface EmailProvider {
 
 ### Desenvolvimento
 
-- `docker-compose.yml` ganha `mailpit` (`axllent/mailpit`, SMTP `1025`, UI `8025`,
+- `docker-compose.yml` ganha `mailpit` (`axllent/mailpit`, SMTP `42025`, UI `42825`,
   `MP_SMTP_AUTH_ACCEPT_ANY=1`, `MP_SMTP_AUTH_ALLOW_INSECURE=1`). `.env.example`
-  aponta `EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`.
+  aponta `EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=42025`.
 - `EMAIL_PROVIDER=memory` para testes: provedor em memória com `sent[]` inspecionável
   (`src/lib/email/providers/memory.ts`), usado por `npm test`.
 - `npm run email:preview` renderiza todos os templates com dados fake em

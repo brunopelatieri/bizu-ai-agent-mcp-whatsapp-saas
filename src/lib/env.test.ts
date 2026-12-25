@@ -3,8 +3,8 @@ import { EnvError, parseEnv } from "@/lib/env";
 
 const base = {
   APP_URL: "http://localhost:5173",
-  DATABASE_URL: "postgresql://bizu_app:bizu_app@localhost:15437/bizu",
-  DIRECT_URL: "postgresql://bizu_owner:bizu_owner@localhost:15437/bizu",
+  DATABASE_URL: "postgresql://bizu_app:bizu_app@localhost:42432/bizu",
+  DIRECT_URL: "postgresql://bizu_owner:bizu_owner@localhost:42432/bizu",
   BETTER_AUTH_SECRET: "change-me-better-auth-secret-with-32-bytes",
   CREDENTIALS_ENCRYPTION_KEY: "Y2hhbmdlLW1lLWNyZWRlbnRpYWxzLWtleS0zMmJ5dGU=",
   AUDIT_SALT: "change-me-audit-salt",
@@ -142,7 +142,7 @@ describe("parseEnv", () => {
       expect(problemsOf({ ...production, DATABASE_URL: url })).toEqual([]);
     });
 
-    it.each(["localhost:15437", "127.0.0.1:5432", "[::1]:5432"])(
+    it.each(["localhost:42432", "127.0.0.1:5432", "[::1]:5432"])(
       "aceita senha de desenvolvimento em loopback: é o smoke de npm run start (%s)",
       (host) => {
         const problems = problemsOf({
@@ -254,6 +254,65 @@ describe("parseEnv", () => {
       expect(
         problemsOf({ ...production, EVOLUTION_GLOBAL_API_KEY: "k3y-gerada-no-servidor-evolution" }),
       ).toEqual([]);
+    });
+  });
+
+  describe("assistente de IA", () => {
+    it("ausente: desligado, sem provedor e com os tetos padrão", () => {
+      expect(parseEnv(base)).toMatchObject({
+        AI_CHAT_ENABLED: false,
+        AI_PROVIDERS: [],
+        AI_DAILY_BUDGET_USD: 5,
+        AI_TENANT_DAILY_SHARE_PCT: 25,
+        AI_TURN_BUDGET_USD: 0.5,
+        AI_RATE_PER_MIN: 10,
+        AI_MAX_STEPS: 8,
+        AI_MAX_OUTPUT_TOKENS: 4096,
+        AI_MAX_INPUT_CHARS: 8000,
+        AI_TURN_TIMEOUT_S: 120,
+        AI_THREAD_RETENTION_DAYS: 180,
+        AI_USAGE_RETENTION_DAYS: 400,
+      });
+    });
+
+    it.each(["TRUE", "1", "sim", "", "false"])("AI_CHAT_ENABLED=%s não liga o módulo", (value) => {
+      const source = { ...base, AI_CHAT_ENABLED: value };
+      const enabled = problemsOf(source).length === 0 && parseEnv(source).AI_CHAT_ENABLED;
+      expect(enabled).toBe(false);
+    });
+
+    it("lê provedores e teto zero, e vazio é o padrão", () => {
+      expect(
+        parseEnv({
+          ...base,
+          AI_CHAT_ENABLED: "true",
+          AI_PROVIDERS: "openrouter, xai",
+          AI_DAILY_BUDGET_USD: "0",
+          AI_TURN_BUDGET_USD: "",
+          AI_OPENROUTER_API_KEY: "",
+        }),
+      ).toMatchObject({
+        AI_CHAT_ENABLED: true,
+        AI_PROVIDERS: ["openrouter", "xai"],
+        AI_DAILY_BUDGET_USD: 0,
+        AI_TURN_BUDGET_USD: 0.5,
+        AI_OPENROUTER_API_KEY: undefined,
+      });
+    });
+
+    it.each([
+      ["AI_DAILY_BUDGET_USD", "-1"],
+      ["AI_DAILY_BUDGET_USD", "cinco"],
+      ["AI_TENANT_DAILY_SHARE_PCT", "101"],
+      ["AI_TURN_BUDGET_USD", "0"],
+      ["AI_MAX_STEPS", "0"],
+      ["AI_MAX_INPUT_CHARS", "8001"],
+      ["AI_USAGE_RETENTION_DAYS", "30"],
+      ["AI_SEED_MODEL", "sem-provedor"],
+    ])("%s=%s derruba a subida", (key, value) => {
+      const problems = problemsOf({ ...base, [key]: value });
+
+      expect(problems.some((problem) => problem.startsWith(`${key}:`))).toBe(true);
     });
   });
 

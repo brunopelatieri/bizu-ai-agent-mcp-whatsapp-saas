@@ -78,6 +78,96 @@ const { data } = useQuery({
 });
 ```
 
+## Domínio novo: arquivo, rule, skill e linha do índice
+
+Domínio é uma parte do produto com código próprio (agenda, estoque). Faça os passos no mesmo
+trabalho que cria o código: rule sem arquivo coberto reprova. Os tetos, citados abaixo pelo nome
+da chave, estão em `docs/context/orcamento.json`.
+
+1. **Arquivo de domínio:** crie `docs/context/tech/NN-<dominio>.md`, com o próximo número livre.
+   É onde fica como o domínio funciona. Comece pelo cabeçalho:
+
+   ```markdown
+   # <Domínio>
+
+   - **Escopo:** <o que o arquivo cobre>
+   - **Specs relacionadas:** <`docs/specs/...` ou nenhuma>
+   - **Paths do código:** `src/lib/<dominio>/`, `src/api/<dominio>.ts`
+   ```
+
+   Acima de `semMapa.limiteBytes`, ele ganha `## Mapa do arquivo` logo abaixo do cabeçalho.
+
+2. **Rule:** crie `.claude/rules/<dominio>.md`, só com o que não se pode quebrar:
+
+   ```markdown
+   ---
+   description: <uma linha sobre o domínio>
+   paths:
+     - "src/lib/<dominio>/**"
+     - "src/api/<dominio>.ts"
+   ---
+
+   # <Domínio>: o que não quebrar
+
+   - <Restrição que se confere ao editar: sempre, nunca ou só por.>
+
+   Detalhe e motivo: `docs/context/tech/NN-<dominio>.md`.
+   ```
+
+   - O frontmatter aceita só `description` e `paths`, os dois obrigatórios; glob sempre entre
+     aspas, e `description` com `: ` também.
+   - Toda entrada de `paths` casa com um arquivo que existe (`globSemArquivo`).
+   - Um arquivo de código casa com no máximo uma rule de domínio. Por cima dela só entram as rules
+     listadas em `camadas`. Se outra rule de domínio já cobre o caminho, estreite a entrada dela.
+   - Não repita o `CLAUDE.md` nem outra rule. Tamanho: `ruleCorpo`, `cargaPorArquivo`,
+     `ruleItem` e `rulePaths`.
+
+3. **Cursor:** `npm run rules:sync` gera `.cursor/rules/<dominio>.mdc`. Não o edite à mão.
+
+4. **Skill, só se há leitura em ordem a indicar** (mais de um arquivo, ou um arquivo acima de
+   `semMapa.limiteBytes`): crie `.claude/skills/ctx-<dominio>/SKILL.md`. Descrição:
+   `skillDescricao`.
+
+   ```markdown
+   ---
+   name: ctx-<dominio>
+   description: Use ao planejar mudança em <três a seis termos que a pessoa diria>.
+   ---
+
+   Leia nesta ordem, só o que a tarefa pede:
+
+   1. `docs/context/tech/NN-<dominio>.md`: a seção da tarefa.
+   2. `docs/specs/<feature>/spec.md`, se a feature está em andamento.
+
+   As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/<dominio>.md`).
+   Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.
+   ```
+
+5. **Índice:** acrescente na tabela de `docs/context/INDEX.md` uma linha, sem caminho de código
+   e dentro de `indexLinha`:
+
+   ```markdown
+   | <como a pessoa pediria a tarefa> | `tech/NN-<dominio>.md` |
+   ```
+
+6. **Confira:** `npm run context:check` e `npm run rules:check`.
+
+Para remover um domínio, apague o código, o arquivo de domínio, a rule, a skill e a linha do
+índice; depois rode `npm run rules:sync`, que apaga o `.mdc`, e os dois comandos do passo 6.
+
+## Adicionar um provedor de IA
+
+1. Crie `src/lib/ai/providers/<id>/index.ts` com `default: AiProviderModule` (`src/lib/ai/types.ts`); copie o mais parecido.
+2. Passe chave e endereço explícitos, desligue a guarda de dados e use em `validateKey` um endereço que exija a chave.
+3. Declare `AI_<ID>_API_KEY` em `src/lib/env.ts` e siga "Adicionar uma variável de ambiente"; repasse em `docker/compose.prod.yml`.
+4. Pacote em versão exata. Cubra o corpo do pedido e os erros em `src/lib/ai/providers.test.ts`.
+5. Inclua o id em `scripts/check-module-removal.mjs` e rode `npm run check:module-removal -- ai_<id>`.
+
+## Adicionar um modelo de IA
+
+Sem código: `/admin/ia`, aba "Modelos", com o id exato do provedor, a janela, as capacidades e os preços em dólar por
+milhão de tokens. Sem preço de entrada e de saída ele não roda com a chave da plataforma.
+
 ## Adicionar recursos opcionais
 
 O template não instala o que nem todo projeto usa. Quando precisar:

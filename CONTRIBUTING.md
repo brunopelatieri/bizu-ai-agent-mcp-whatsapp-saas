@@ -19,7 +19,8 @@ PRD -> SPEC -> implementação -> lint + tipos + testes + build -> revisão -> c
 3. **Contexto vivo**: mudança de código em um domínio atualiza, no mesmo PR, o arquivo
    correspondente em `docs/context/` (o mapa está em `docs/context/INDEX.md`). Arquivo ou
    responsabilidade nova atualiza também o `INDEX.md`. Mudança de paths ou de regra atualiza as
-   rules, sempre em par: `.claude/rules/` e `.cursor/rules/`.
+   rules, editadas só em `.claude/rules/`; rode `npm run rules:sync` para gerar o `.cursor/rules/`
+   (o CI confere).
 4. **Segurança**: auth, tenant, RLS, billing, webhooks e arquivos pedem revisão extra
    (`/security-review` no Claude Code, ou revisão manual contra
    `docs/specs/saas-foundation/spec-seguranca.md`). Não abra issue pública para vulnerabilidade:
@@ -37,6 +38,8 @@ Todos os comandos abaixo devem passar:
 
 ```bash
 npm run lint
+npm run context:check   # tetos do contexto dos agentes
+npm run rules:check     # .cursor/rules/ em dia
 npm run typecheck
 npm test
 npm run test:db      # com o Postgres do Docker no ar

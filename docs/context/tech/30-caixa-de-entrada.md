@@ -24,7 +24,7 @@
   `tests/db/inbox-realtime.test.ts` e `tests/db/fixtures/inbox-realtime-worker.ts` (C4),
   `tests/db/inbox-media-send.test.ts` (C5),
   `src/lib/channels/providers/*/inbox.db.test.ts`,
-  da X3: `src/components/inbox/emoji-button.tsx`, `emoji-panel.tsx`, `src/components/ui/popover.tsx`, `src/lib/emoji/` (`insert-at-cursor.ts`, `recents.ts`, `preferences.ts`, `storage.ts`), `scripts/sync-emojibase.mjs`, `public/emojibase/`,
+  da X3: `src/components/inbox/emoji-button.tsx`, `emoji-panel.tsx`, `src/components/ui/popover.tsx`, `src/lib/emoji/` (`insert-at-cursor.ts`, `recents.ts`, `preferences.ts`, `storage.ts`), `scripts/sync-emojibase.mjs` (`npm run emoji:sync`), `public/emojibase/`,
   da X1: `src/components/inbox/channel-filter.ts` (e o teste), `use-inbox-path.ts`, `related-conversations.tsx`, `listRelatedConversations` em `conversations.ts`,
   `tests/db/inbox-related.test.ts`,
   da X2: `src/lib/inbox/transfer.ts` (e o teste), `transfer-actions.ts`, `openConversation` em `contact-actions.ts`, `src/components/inbox/continue-on-channel.tsx`, `transfer-entry.ts` (e o teste),
@@ -32,6 +32,37 @@
   da C7: `tests/db/inbox-lgpd.test.ts` e os ganchos em `src/lib/lgpd/deletion.ts`, `src/lib/lgpd/export.ts`,
   `src/lib/tenant/customers.ts` (`deleteCustomer`), `src/lib/channels/events.ts` (`purgeTenantChannelEvents`) e
   `src/api/roles.ts`
+
+## Mapa do arquivo
+
+| Seção | O que há nela |
+|---|---|
+| Estado | Que fases (C1 a C7) estão feitas. |
+| Modelo | `chat_contact`, `conversation`, `message`, o que mudou em `file`, `tenant_id` e RLS. |
+| Ingestão (`src/lib/inbox/ingest.ts`) | Como o aviso do canal vira contato, conversa, mensagem ou status (`applyChannelEvent`, `autoLinkContact`). |
+| Job `inbox.media` | Download da mídia recebida (`processInboxMedia`, `sniffMime`, tentativas e `failed`). |
+| API do atendimento (C2, `src/api/inbox.ts`) | Rotas `/api/inbox/*`, permissão e serviço de cada uma. |
+| ↳ Visibilidade (`visibility.ts`) | Quem vê qual conversa: `visibleConversation` e `readsCustomers`. |
+| ↳ Fila (`assignment.ts`) | Assumir, devolver, transferir, situação, `ALREADY_ASSIGNED` e `releaseAssignments`. |
+| ↳ Listas e cursor (`cursor.ts`, `views.ts`) | Paginação por cursor, ordem das conversas e mensagens e a busca `q`. |
+| ↳ Envio (`send.ts`) | Envio de texto: `queueMessage`, `sendChannelText`, reenvio e `inbox.sweep` (`UNKNOWN_RESULT`). |
+| ↳ Anexo de saída, modelo e citação (C5) | Anexo, template e `replyTo`: validação, limite de 16 MB, MIME e o token de `media-out`. |
+| ↳ Contato e início de conversa (`contact-actions.ts`) | Vincular, salvar como cliente (`PHONE_IN_USE`, `CONTACT_ALREADY_LINKED`) e iniciar conversa. |
+| ↳ Mídia servida (`media-access.ts`) | Quem baixa a mídia e o que abre no navegador (`INLINE_SAFE_MIME`). |
+| Tela do atendimento (C3) | `/app/atendimento`: `inbox-api.ts`, abas, composer, painel do contato e polling. |
+| Tempo real (C4) | `notifyInbox` (`pg_notify`), `LISTEN`, SSE `/api/inbox/events` e a reconexão do cliente. |
+| Atendimento da plataforma (C6) | `/admin/atendimento` e `/api/admin/inbox/*`: quem responde e o que fica de fora (fila, clientes). |
+| Segurança e privacidade | O que nunca vai a log, de onde vem o `tenant_id`, personificação e retenção. |
+| LGPD (C7, `src/lib/inbox/privacy.ts`) | O que se apaga ou exporta (`purgeCustomerContacts`, `detachUserFromInbox`, `purgeTenantInbox`). |
+| Continuar por outro número (X2) | `continueOnChannel`, números elegíveis, `openConversation` e idempotência. |
+| Testes | Que arquivo de teste cobre cada fase. |
+| Limites conhecidos (todas as fases) | Falhas aceitas por fase (C1 a R2): mídia `pending`, reenvio em dobro, exportação limitada. |
+| Desvios da SPEC (C7) | Exclusão de `user`, `channel_event`, canais que ficam e retenção. |
+| Desvios da SPEC (C6) | Rota sem `tab`, `unread`, junção com `customer` e vínculo manual na plataforma. |
+| Desvios da SPEC (C5) | Rota de modelos, `variables` em lista, `media-out` e limites de anexo. |
+| Desvios da SPEC (C4) | Carga do aviso, recusa da 4ª conexão, `useInboxEvents` no layout e Caddy. |
+| Desvios da SPEC (C3) | Polling, botão "Conversar", `phoneKind` e `INVALID_PHONE`. |
+| Desvios da SPEC (C2) | Códigos de erro, envio só de texto, `assign` e o dono ao iniciar conversa. |
 
 ## Estado
 
@@ -163,7 +194,7 @@ Erros saem por `handleTenantError`.
 | `GET /api/inbox/conversations/:id/templates` | `inbox:reply` | `listConversationTemplates`: modelos aprovados do WABA do canal, já analisados |
 | `GET /api/inbox/media-out/:token` | **sem sessão**, token assinado | `openOutboundMedia` (só a Evolution chama; ver "Anexo de saída") |
 | `POST /api/inbox/messages/:id/retry` | `inbox:reply`, 60/min | `retryMessage` |
-| `PUT /api/inbox/messages/:id/favorite` | `inbox:reply`, 60/min | `setMessageFavorite` (`favorite.ts`): `{ favorite: boolean }`, idempotente; grava ou zera `is_favorite`, `favorited_at` e `favorited_by`; 404 fora da visibilidade; auditoria `inbox.message_favorited` e `inbox.message_unfavorited` (só ids); `notifyInbox` com `k = "status"` |
+| `PUT /api/inbox/messages/:id/favorite` | `inbox:reply`, 60/min | `setMessageFavorite` (`favorite.ts`): `{ favorite: boolean }`, idempotente (um só `UPDATE ... WHERE is_favorite <> alvo`: audita e avisa **só quando muda**); grava os três campos juntos ou zera os três, `is_favorite`, `favorited_at` e `favorited_by` (o `CHECK` exige); 404 fora da visibilidade (`findVisibleMessage`); auditoria `inbox.message_favorited` e `inbox.message_unfavorited` (só ids); `notifyInbox` com `k = "status"` |
 | `GET /api/inbox/messages/:id/media` | `inbox:read` | `openMessageMedia` |
 | `POST /api/inbox/messages/:id/media/retry` | `inbox:read`, 20/min | `retryMessageMedia`: 202 |
 | `POST /api/inbox/conversations/:id/claim` | `inbox:reply` | `claimConversation` |
@@ -501,7 +532,15 @@ Limites por pessoa: `admin-inbox-send` 60/min, `-upload` 20/min, `-start` 20/min
 
 - Conteúdo de mensagem, telefone e nome nunca vão a `logError`, `audit_log` ou Sentry; o erro do
   `channel_event` continua passando por `sanitizeChannelError`.
-- `tenant_id` sempre do `Scope`, nunca do aviso. O LID de um tenant não acha contato de outro.
+- `tenant_id` sempre do `Scope`, nunca do aviso nem do corpo. O LID de um tenant não acha contato de outro.
+- Conteúdo de mensagem também nunca vai a `console.*`, a log nem a `channel_event.error`; telefone e nome idem.
+- A tela nunca monta `/api/inbox` nem `/app/atendimento` à mão (`useInboxScope`, `useInboxPath`), e o seletor de
+  emoji nunca busca dados em CDN. O `localStorage` do emoji só sob `bizu:emoji:*`, sempre por `storage.ts`.
+- Dado pessoal novo do atendimento entra em `privacy.ts` e em `docs/context/lgpd.md` no mesmo trabalho.
+- **Retenção:** só `retention.ts` apaga por retenção, e nenhuma rota de tenant apaga por retenção. A limpeza é
+  job de infraestrutura: se precisar de `withPlatformScope`, leva `tenant_id` explícito em toda sentença.
+  `retention_policy` e `message_retention_state` são `platformOnlyPolicy()`; gravar a política é só do
+  `platform_owner`, com `blockWhileImpersonating` e auditoria sem `tenant_id`.
 - **Personificação:** toda escrita de `/api/inbox` (inclusive marcar como lida) passa por
   `blockMutationsWhileImpersonating` e responde 403 `IMPERSONATION_BLOCKED` (o código do projeto; a
   SPEC citava `IMPERSONATION_READ_ONLY`); a leitura segue liberada. Tenant `read_only` lê, mas não
@@ -551,7 +590,7 @@ cascata com o arquivo órfão.
   pessoa ou a organização, `lgpd.md`). R1 (schema, variáveis e precedência) e R2 (limpeza, prévia, job e rotas) feitas:
   - `message.is_favorite`, `favorited_at`, `favorited_by` (a favorita é da conversa, não de quem marcou; a anonimização da conta
     zera só o autor), `retention_policy` e `message_retention_state` (só o proprietário da plataforma; `tech/07`).
-  - `src/lib/inbox/retention-policy.ts` (puro): linha da política, depois padrão do `.env` do tipo de canal, depois sem
+  - `src/lib/inbox/retention-policy.ts` (puro): linha da política, depois padrão do `.env` do tipo de canal (`MESSAGE_RETENTION_*`), depois sem
     limite; `0` é sem limite e `NULL` herda; retenção desligada, valor torto ou tipo sem variável **nunca apaga**; o piso de
     idade (`MESSAGE_RETENTION_MIN_AGE_HOURS`, nunca abaixo de 24 h) vale nas três fases. `planRetention` devolve `run` (o que
     uma limpeza pode aplicar, tudo nulo com a retenção desligada) e `retentionCutoffs` os instantes do piso e da idade.

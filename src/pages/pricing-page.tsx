@@ -14,12 +14,20 @@ import type { PublicPlan } from "@/lib/billing/public-plans.server";
 import { cn } from "@/lib/utils";
 
 const FEATURE_LABELS: Record<string, string> = {
+  ai_chat: "Assistente de IA",
   audit_export: "Exportação da auditoria",
   custom_roles: "Papéis personalizados",
 };
 
-/** Canais de WhatsApp só aparecem com valor no plano (e módulo ativo: o loader filtra). */
-const OPTIONAL_METRICS = new Set<LimitMetric>(["channels_whatsapp_cloud", "channels_whatsapp_qr"]);
+/**
+ * Canais de WhatsApp e mensagens de IA só aparecem com valor no plano (e módulo ativo: o loader
+ * filtra). Na IA, ausente é zero, e a página nunca pode dizer "ilimitadas".
+ */
+const OPTIONAL_METRICS = new Set<LimitMetric>([
+  "channels_whatsapp_cloud",
+  "channels_whatsapp_qr",
+  "ai_messages_month",
+]);
 
 function limitLines(plan: PublicPlan) {
   const metrics = limitMetrics.filter(

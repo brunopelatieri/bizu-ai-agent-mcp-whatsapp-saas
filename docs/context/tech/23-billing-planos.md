@@ -14,8 +14,8 @@
 | `subscription` | tenant, RLS forçado | uma por tenant. Estados e colunas do provedor em `tech/24-billing-cobranca.md` |
 | `subscription_event` | tenant, RLS forçado | toda transição grava uma linha (`system`, `admin`, `job`, `owner`, `webhook`) |
 
-`plan.limits`: `{ members, customers, storage_mb, custom_roles, organizations, channels_whatsapp_cloud, channels_whatsapp_qr }`. Chave ausente ou
-`null` = ilimitado; `0` não deixa criar nada.
+`plan.limits`: `{ members, customers, storage_mb, custom_roles, organizations, channels_whatsapp_cloud, channels_whatsapp_qr, ai_messages_month }`. Chave ausente ou
+`null` = ilimitado; `0` não deixa criar nada. Exceções: `organizations` (vazio vale 1) e `ai_messages_month` (vazio vale **0**).
 
 ## Configurações da plataforma
 
@@ -76,8 +76,10 @@ O banner de `/app` (`BillingBanner`) só informa; quem barra é a API.
 - `custom_roles` conta `organization_role` e é aplicado em `POST /api/roles`; sem limite no plano,
   vale o teto fixo de 20 do plugin. `customers` conta as linhas de `customer` do tenant e é
   aplicado em todo caminho que cria ficha (abaixo); `storage_mb` conta 0 até a fase 10.
-- Features: `GET /api/me` entrega a lista; `hasFeature` no servidor e `tenant_feature_override`
-  ficam para quando a primeira feature for cobrada.
+- Features: `GET /api/me` entrega a lista; no servidor, `hasFeature(tenantId, feature)` (`features.ts`) lê o plano que vale
+  agora e falha fechada: sem assinatura, vencida, cancelada, não paga, pausada ou organização suspensa = sem feature.
+  A primeira é `ai_chat`. `tenant_feature_override` não existe.
+- `ai_messages_month` não passa por `checkLimit`: a vaga é reivindicada no banco (`tech/33-ia-modelos.md`).
 - `organizations` é da **pessoa**, não do tenant (`organizations.ts`): conta as organizações não
   excluídas em que ela é owner e vale o maior limite entre elas. Só assinatura em dia (`active`
   ou `past_due`, tenant ativo) libera o limite do plano; trial, vencida, cancelada, suspensa ou
@@ -151,7 +153,8 @@ configurações (`trial_plan_id` = `pro`, 14 e 7 dias), `owner@bizu.local` (`pla
 `acme.membro`, trial no `pro`) e três tenants na cobrança manual, cada um com owner próprio:
 `cliente-em-dia` (pago), `cliente-atrasado` (`past_due`, fatura aberta) e `cliente-vencido`
 (`unpaid` + `read_only`, fatura `failed`). Só cria o que falta: planos e configurações editados em
-`/admin` não são sobrescritos; plano existente sem `organizations` ou sem as chaves de canal ganha só essas chaves.
+`/admin` não são sobrescritos; plano existente sem `organizations`, sem as chaves de canal ou sem `ai_messages_month` ganha só
+essas chaves (e, na última, a feature `ai_chat`). Mensagens de IA: 100, 1.000 e 5.000 (`SEED_AI_MESSAGES`, QC3 em aberto).
 Os limites de canal (`free` 1/1, `basic` 2/2, `pro` 3/3, oficial/QR) ainda não são **aplicados**: a contagem
 em `databaseLimitSource.used` e o `assertWithinLimit` na criação entram com a tabela `channel` (B1 de
 `docs/specs/whatsapp-canais/`). A página `/precos` só mostra o limite de canal cujo módulo está em

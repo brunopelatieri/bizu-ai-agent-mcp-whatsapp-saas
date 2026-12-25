@@ -1,4 +1,5 @@
 ---
+description: Componentes shadcn/ui, Tailwind v4, tokens e tema
 paths:
   - "src/components/ui/**"
   - "src/styles/**"

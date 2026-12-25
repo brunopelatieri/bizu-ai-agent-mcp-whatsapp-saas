@@ -1,10 +1,12 @@
 ---
 name: ctx-auth
-description: Use ao mexer em login, sessão ou integração de provedor de autenticação.
+description: Use ao planejar mudança em login, sessão, verificação de e-mail, perfil da conta ou provedor de autenticação.
 ---
 
-Leia `docs/context/tech/08-auth.md` antes de planejar ou implementar.
+Leia nesta ordem, só o que a tarefa pede:
 
-Lembre: nunca abra o gate para contornar a falta de provedor.
+1. `docs/context/tech/08-auth.md`: a seção da tarefa.
+2. `docs/context/tech/27-lgpd-arquivos.md`, se a tarefa mexer na foto da conta.
 
-Se a mudança alterar o que esse arquivo descreve, atualize-o no mesmo trabalho.
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/auth.md`; no telefone, `telefone.md`).
+Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

@@ -230,6 +230,13 @@ plataforma **sobre** o tenant, e o tenant não lê nem grava (`withTenant` devol
 um tipo de canal novo não exige migration. `tests/db/retention-schema.test.ts`; o inventário de `tests/db/rls.test.ts` passou a listar
 quatro tabelas só da plataforma.
 
+## Tabelas de IA (migration `0041_camada_modelo_ia`)
+
+- `ai_model`: catálogo da plataforma, sem `tenant_id`, `platformOnlyPolicy()`; um padrão só (índice único parcial); preços em `numeric`.
+- `ai_usage`: um turno por linha, sem conteúdo, `scopedPolicy()` (`tenant_id` nulo = `/admin`); `CHECK` de um ator só e de custo conhecido com a chave da plataforma.
+- `ai_usage_month`: PK `(tenant_id, period)`, contadores `messages` e `portal_messages`, `tenantPolicy()`.
+- As três com `FORCE` e `GRANT` no fim do SQL. Regras em `tech/33-ia-modelos.md`.
+
 ## Tabelas da fase 10
 
 - `consent_log` (sem tenant, sem RLS): aceite e recusa por `subject_type`/`subject_id`, `kind`, `version`, hash de IP.

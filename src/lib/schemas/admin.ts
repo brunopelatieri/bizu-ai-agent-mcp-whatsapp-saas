@@ -37,6 +37,8 @@ export const planLimitsSchema = z.strictObject({
   organizations: optionalLimit,
   channels_whatsapp_cloud: optionalLimit,
   channels_whatsapp_qr: optionalLimit,
+  /** Ausente ou `null` = **zero**, e não ilimitado (`src/lib/ai/usage-store.ts`). */
+  ai_messages_month: optionalLimit,
 });
 
 const featureSchema = z

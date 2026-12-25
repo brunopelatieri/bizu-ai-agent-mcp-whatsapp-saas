@@ -64,6 +64,12 @@ const csvList = z.preprocess(
     ),
 );
 
+const boundedInteger = (defaultValue: number, min: number, max: number) =>
+  z.preprocess(emptyToUndefined, z.coerce.number().int().min(min).max(max).default(defaultValue));
+
+const usdAmount = (defaultValue: number, min: number) =>
+  z.preprocess(emptyToUndefined, z.coerce.number().min(min).max(100_000).default(defaultValue));
+
 const secret = z.string().min(16, "mínimo de 16 caracteres");
 
 /** `openssl rand -base64 32`: AES-256 precisa de exatamente 32 bytes. */
@@ -138,7 +144,7 @@ export const envSchema = z
     EMAIL_FROM: z.string().min(3).default("Bizu SaaS <no-reply@localhost>"),
     EMAIL_REPLY_TO: optionalString,
     SMTP_HOST: optionalString,
-    SMTP_PORT: integerString(1025),
+    SMTP_PORT: integerString(42025),
     SMTP_USER: optionalString,
     SMTP_PASS: optionalString,
     SMTP_SECURE: booleanString(false),
@@ -247,6 +253,48 @@ export const envSchema = z
       emptyToUndefined,
       z.coerce.number().int().min(1000).default(60_000),
     ),
+
+    // Assistente de IA (`docs/context/tech/33-ia-modelos.md`). Só o texto `true` liga; qualquer outro
+    // valor além de `false` derruba a subida.
+    AI_CHAT_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
+    ),
+    // Provedores de IA registrados, como PAYMENT_PROVIDERS. Vazio: nenhum modelo roda.
+    AI_PROVIDERS: csvList,
+    // Chaves da plataforma. O prefixo `AI_` é de propósito: o AI SDK lê sozinho `OPENAI_API_KEY` e
+    // parecidas, e aqui a chave é sempre passada de forma explícita (`src/lib/ai/keys.ts`).
+    AI_OPENROUTER_API_KEY: optionalString,
+    AI_ANTHROPIC_API_KEY: optionalString,
+    AI_OPENAI_API_KEY: optionalString,
+    AI_XAI_API_KEY: optionalString,
+    AI_GOOGLE_API_KEY: optionalString,
+    // Só o seed: `provedor:id-do-modelo`, cadastrado como padrão se o catálogo estiver vazio.
+    AI_SEED_MODEL: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^[a-z][a-z0-9_]*:\S+$/, "use provedor:id-do-modelo")
+        .optional(),
+    ),
+    // Teto do dia (UTC) com as chaves da plataforma, somando todas as organizações. 0 desliga a chave.
+    AI_DAILY_BUDGET_USD: usdAmount(5, 0),
+    // Parte do teto do dia que uma organização pode gastar, em %.
+    AI_TENANT_DAILY_SHARE_PCT: boundedInteger(25, 1, 100),
+    // Custo máximo de um turno com a chave da plataforma: passou, o turno é interrompido.
+    AI_TURN_BUDGET_USD: usdAmount(0.5, 0.001),
+    AI_RATE_PER_MIN: boundedInteger(10, 1, 1000),
+    AI_MAX_STEPS: boundedInteger(8, 1, 50),
+    AI_MAX_OUTPUT_TOKENS: boundedInteger(4096, 64, 200_000),
+    AI_MAX_INPUT_CHARS: boundedInteger(8000, 1, 8000),
+    AI_TURN_TIMEOUT_S: boundedInteger(120, 5, 900),
+    // 0 desliga a poda das conversas.
+    AI_THREAD_RETENTION_DAYS: boundedInteger(180, 0, 3650),
+    // Vida de `ai_usage`, sem conteúdo. O piso cobre o mês que a tela de uso mostra.
+    AI_USAGE_RETENTION_DAYS: boundedInteger(400, 31, 3650),
 
     STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
     STORAGE_LOCAL_DIR: z.string().default(".data/storage"),

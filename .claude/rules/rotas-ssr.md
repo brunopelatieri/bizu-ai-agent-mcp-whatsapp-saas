@@ -1,4 +1,5 @@
 ---
+description: Rotas do React Router Framework Mode, SSR, loaders e meta
 paths:
   - "src/routes/**"
   - "src/routes.ts"

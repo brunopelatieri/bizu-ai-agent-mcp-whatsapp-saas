@@ -13,8 +13,7 @@ Antes de explorar o projeto, use o INDEX para decidir qual contexto carregar.
 @docs/context/INDEX.md
 
 - Comece por `docs/context/core.md` quando a tarefa envolver decisão de arquitetura.
-- A feature em andamento é `docs/specs/saas-foundation/`: abra `spec.md` (índice) e
-  só o arquivo do domínio tocado. `spec-plano.md` diz a fase e o modelo recomendado.
+- Estado e fase atual: `docs/context/status.md`.
 - Carregue só os arquivos do domínio tocado. Prefira ler um trecho a abrir um arquivo.
 
 ## Domínio
@@ -26,11 +25,6 @@ somem ao apagar a pasta e uma linha de registro.
 
 Níveis de acesso: **proprietário da plataforma** (`/admin`), **owner** e
 **colaboradores** do tenant (`/app`), **clientes/leads** do tenant (`/portal`).
-
-- Público com SSR: `/`, `/sobre`, `/projetos`, `/contato`, `/blog`, `/blog/:slug`.
-- Auth standalone: `/login`, `/cadastro`, `/verificar-email`, `/esqueci-senha`,
-  `/redefinir-senha`, `/convite/:id`.
-- Áreas autenticadas client-only: `/app/**`, `/admin/**`, `/portal/**`.
 
 Fora do escopo: subdomínio por tenant, login social, API pública, nota fiscal e o
 fluxo em que o owner cobra seus clientes (reservado como módulo futuro).
@@ -69,6 +63,7 @@ fluxo em que o owner cobra seus clientes (reservado como módulo futuro).
 - Áreas autenticadas sem `loader` server-side com dados sensíveis; use TanStack Query
   e `apiFetch`.
 - `VITE_*` vai para o navegador: só valores públicos.
+- Chave de provedor de IA só em `src/lib/ai/keys.ts`; modelo só se chama por `src/lib/ai/run.ts`.
 - Segredos nunca são commitados; só `.env.example` é versionado, com valores de exemplo.
 - Erro interno vai para `logError`, nunca `console.error` com dados pessoais.
 
@@ -78,14 +73,17 @@ fluxo em que o owner cobra seus clientes (reservado como módulo futuro).
 
 ## Fluxo de trabalho
 
-1. **PRD/spec:** feature relevante começa em `docs/specs/<feature>/`, antes do código
-   (`/prd`, `/spec`). Método completo: `docs/context/ai-engineering.md`.
-2. **Plano:** defina onde entra (pública SSR, API Hono, `/app`, `/admin` ou `/portal`).
-3. **Implementação:** mudanças pequenas e cirúrgicas, verificáveis por etapa.
-4. **Verificação:** `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db`
-   (com o Postgres do Docker) e `npm run build`.
-5. **`/code-review`:** revisão antes de entregar; `/security-review` em auth, tenant,
-   billing e webhooks.
+PRD/spec antes do código; o fluxo completo está em `docs/context/ai-engineering.md`.
+Toda SPEC de feature nova traz a seção "Impacto no MCP", inclusive quando a resposta é
+**nenhum**, com o motivo. É aviso e sugestão: criar a ferramenta é decisão e trabalho à
+parte. Ação de saída ou de compromisso (enviar WhatsApp ou e-mail, convidar, cobrar,
+exclusão da LGPD, personificar) nunca vira ferramenta sem spec própria; exclusão de
+registro é sempre um pedido que a pessoa aprova na tela; token OAuth nunca vale como
+sessão da API.
+
+- Verificação: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:db` (com o
+  Postgres do Docker) e `npm run build`.
+- Antes de entregar: `/code-review`; `/security-review` em auth, tenant, billing e webhooks.
 
 ## Regra de contexto vivo
 
@@ -93,4 +91,5 @@ Mudança de código em um domínio exige atualizar, no mesmo trabalho, o arquivo
 correspondente em `docs/context/`. Se surgir um arquivo ou uma responsabilidade
 nova, atualize também `docs/context/INDEX.md`. Se os paths do domínio mudarem,
 atualize as rules. Se afetar onboarding, atualize `README.md`. Se afetar decisões
-futuras de agentes, atualize as rules em `.claude/rules/` e `.cursor/rules/`.
+futuras de agentes, atualize as rules. Rule se edita só em `.claude/rules/`;
+`npm run rules:sync` gera o `.cursor/rules/`.

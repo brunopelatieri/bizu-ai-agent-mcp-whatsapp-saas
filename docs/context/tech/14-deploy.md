@@ -118,11 +118,11 @@ descartado e a sessão nunca se forma. Fora de `localhost`, só HTTPS.
 
 `docker-compose.yml` é só de desenvolvimento:
 
-- `postgres:16-alpine`, porta local `15437`, superusuário `postgres`, volume `postgres_data`.
+- `postgres:16-alpine`, porta local `42432`, superusuário `postgres`, volume `postgres_data`.
   `docker/postgres/init.sql` roda no primeiro start do volume (senhas de desenvolvimento por
   padrão) e cria o banco `bizu` e os papéis `bizu_owner` (migrations) e `bizu_app` (runtime, sem
   `BYPASSRLS`).
-- `axllent/mailpit`: SMTP `1025`, interface `8025`; captura todo e-mail de dev.
+- `axllent/mailpit`: SMTP `42025`, interface `42825`; captura todo e-mail de dev.
 - Perfil `backup` e MinIO comentado, opcionais.
 - Porta ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado pelo git)
   com `ports: !override` e ajuste `.env.local`.
@@ -156,6 +156,8 @@ Runtime (a lista completa está em `.env.example`; a validação, em `src/lib/en
   `MESSAGE_RETENTION_BATCH_LIMIT` (1 a 100000, padrão 5000). Valor torto derruba a subida. A R1 só valida e repassa as variáveis (o
   `compose.prod.yml` as expõe sem padrão de limite: sem a variável não há limite); a limpeza que as usa chega na R2
 - Canais de mensagem: `CHANNEL_PROVIDERS` (vazio = sem WhatsApp), `CHANNEL_EVENT_RETENTION_DAYS` (opcional, padrão 30: dias que o aviso de canal tratado, com telefone e texto, fica guardado) e, com `whatsapp_qr`, `EVOLUTION_API_URL` e `EVOLUTION_GLOBAL_API_KEY` (obrigatórias; a chave de exemplo `change-me*` é recusada em produção), mais `EVOLUTION_WEBHOOK_PUBLIC_URL` (também é a base do endereço de 5 min do anexo de saída, `GET /api/inbox/media-out/:token`: o servidor Evolution precisa alcançá-lo), `EVOLUTION_INSTANCE_PREFIX`, `EVOLUTION_MAX_INSTANCES_TOTAL`, `EVOLUTION_MEDIA_ORIGINS` e os dois timeouts. A Cloud API não tem variável (credenciais por canal)
+- Assistente de IA (opcional): `AI_CHAT_ENABLED` (só `true` liga), `AI_PROVIDERS`, a chave de cada provedor usado (`AI_*_API_KEY`) e os
+  tetos (`AI_DAILY_BUDGET_USD`, `AI_TURN_BUDGET_USD` e outros, todos com padrão). Lista comentada em `docker/.env.prod.example`; passos em `tech/33-ia-modelos.md`
 - Pagamentos: só `STRIPE_*` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), obrigatórias com `stripe` em `PAYMENT_PROVIDERS`. Variáveis de outros provedores entram junto com o módulo em `src/lib/payments/providers/<id>/`
 
 Em Postgres próprio, as migrations rodam em etapa separada (`npm run db:migrate` com `DIRECT_URL`),

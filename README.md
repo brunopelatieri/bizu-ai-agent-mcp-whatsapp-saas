@@ -140,7 +140,7 @@ contas de exemplo e só vale para desenvolvimento.
 docker compose up -d
 ```
 
-Sobe o Postgres 16 (porta `15437` do host; no Windows a `5432` costuma estar reservada) e o
+Sobe o Postgres 16 (porta `42432` do host; no Windows a `5432` costuma estar reservada) e o
 **Mailpit**. No primeiro start, `docker/postgres/init.sql` cria o banco `bizu` e dois papéis:
 
 | Papel | Usado por | Permissão |
@@ -173,16 +173,16 @@ npm run dev
 | Serviço | Endereço |
 |---|---|
 | App em desenvolvimento | `http://localhost:5173` |
-| Postgres | `localhost:15437`, banco `bizu` |
-| Mailpit (e-mails capturados) | `http://localhost:8025` |
+| Postgres | `localhost:42432`, banco `bizu` |
+| Mailpit (e-mails capturados) | `http://localhost:42825` |
 
 **Se algo falhar:**
 
 | Problema | Solução |
 |---|---|
 | `drizzle-kit` não encontrado | Rode `npm install` antes do migrate |
-| Erro de conexão | Confira `docker compose ps` e se `.env.local` aponta para `localhost:15437` |
-| Porta `15437` ocupada | Crie `docker-compose.override.yml` (ignorado pelo git) com `services.postgres.ports: !override ["15438:5432"]` e troque a porta em `DATABASE_URL` e `DIRECT_URL` |
+| Erro de conexão | Confira `docker compose ps` e se `.env.local` aponta para `localhost:42432` |
+| Porta `42432` ocupada | Crie `docker-compose.override.yml` (ignorado pelo git) com `services.postgres.ports: !override ["127.0.0.1:42433:5432"]` e troque a porta em `DATABASE_URL` e `DIRECT_URL` |
 | `role "bizu_owner" does not exist` | O volume é antigo: `docker compose down -v` e suba de novo |
 | O app não sobe e lista variáveis | `src/lib/env.ts` valida tudo na inicialização, sem imprimir valores; compare com `.env.example` |
 | `CREDENTIALS_ENCRYPTION_KEY` inválida | Precisa ser base64 de exatamente 32 bytes (use um dos comandos acima) |
@@ -221,7 +221,7 @@ a falta dele.
   cai no Mailpit e abre `/portal/entrar`. Depois, a pessoa pede um link de 10 minutos em
   `/portal/login?org=<slug>` ou define uma senha em `/portal/conta`. Quem é cliente de mais de um
   tenant escolhe em `/portal/escolher`.
-- **Mailpit:** todo e-mail do app aparece em `http://localhost:8025`. Para revisar os templates sem
+- **Mailpit:** todo e-mail do app aparece em `http://localhost:42825`. Para revisar os templates sem
   enviar nada: `npm run email:preview` (grava `.tmp/emails/index.html`).
 
 Detalhes em [`docs/context/tech/08-auth.md`](docs/context/tech/08-auth.md),
@@ -240,7 +240,7 @@ padrão.
 Para exigir a confirmação, ponha `EMAIL_VERIFICATION_REQUIRED=true` no `.env.local` e reinicie:
 
 1. Cadastre-se em `/cadastro`.
-2. Abra o Mailpit em `http://localhost:8025` e clique no link recebido.
+2. Abra o Mailpit em `http://localhost:42825` e clique no link recebido.
 3. Na página aberta, clique em **Confirmar meu e-mail**. O link vale 1 hora e só pode ser usado
    uma vez; abrir a página não o consome.
 
@@ -323,7 +323,7 @@ real cadastrando uma conta e abrindo o link. Detalhes e templates em
   e revise com um advogado (`docs/context/lgpd.md`).
 - **Planos:** edite em `/admin/planos`; para mudar os do seed, `src/db/seed.ts`.
 - **Contexto e agentes:** adapte o [`CLAUDE.md`](CLAUDE.md), `docs/context/` e as rules em
-  `.claude/rules/` e `.cursor/rules/` (sempre em par) ao seu produto. Método e receitas:
+  `.claude/rules/` ao seu produto (o `.cursor/rules/` se gera com `npm run rules:sync`). Método e receitas:
   [`docs/context/ai-engineering.md`](docs/context/ai-engineering.md) e
   [`docs/context/receitas.md`](docs/context/receitas.md).
 - **Repositório derivado:** troque o canal de [`SECURITY.md`](SECURITY.md), o
@@ -336,6 +336,7 @@ continua compilando e passando nos testes sem ele:
 npm run check:module-removal -- stripe   # pagamento: src/lib/payments/providers/stripe/
 npm run check:module-removal -- sentry   # monitoramento: src/lib/monitoring/sentry/
 npm run check:module-removal -- s3       # arquivos: src/lib/storage/providers/s3/
+npm run check:module-removal -- ai_openrouter   # IA: src/lib/ai/providers/openrouter/ (ou anthropic, openai, xai, google)
 ```
 
 ---
@@ -455,6 +456,7 @@ Variáveis, topologia e riscos: [`docs/context/infra-deploy.md`](docs/context/in
 | `TRUSTED_PROXY_HOPS` | Proxies na frente do app; `1` atrás do Caddy |
 | `RATE_LIMIT_STORE` | `memory` em dev; `postgres` é obrigatório em produção |
 | `LOGIN_LOCKOUT_SCOPE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_MINUTES`, `LOGIN_LOCKOUT_MINUTES` | Bloqueio de login por tentativas: escopo (`email`, `email_ip` ou `off`), falhas até bloquear, janela e duração em minutos |
+| `AI_CHAT_ENABLED`, `AI_PROVIDERS`, `AI_*_API_KEY` | Opcional: camada de modelo de IA e a tela `/admin/ia`; desligada por padrão. Tetos de gasto em `.env.example` |
 | `PHONE_VERIFICATION_REQUIRED` | `true` (padrão): a conta com WhatsApp pendente só vê "Confirme seu WhatsApp" (403 `PHONE_UNVERIFIED` na API); `false`: entra com um aviso |
 | `PHONE_VERIFICATION_TTL_MINUTES` | Validade, em minutos, do link de verificação de telefone (padrão 30) |
 | `PHONE_VERIFICATION_CHANNELS` | Ordem dos tipos de canal que enviam o link de verificação (`whatsapp_cloud,whatsapp_qr`); vazio: todo pedido espera a liberação à mão |
@@ -504,6 +506,10 @@ npm run jobs:install # tabelas e filas do pg-boss (rode após db:migrate)
 npm run db:seed      # dados de exemplo (SEED_PASSWORD); idempotente
 npm run email:preview # renderiza os e-mails em .tmp/emails/
 npm run check:module-removal -- <módulo>   # prova que o módulo sai sem quebrar
+npm run context:budget # mede o contexto que os agentes de código carregam
+npm run context:check  # o mesmo, e reprova se passar dos tetos (docs/context/orcamento.json)
+npm run rules:sync     # gera .cursor/rules/ a partir de .claude/rules/
+npm run rules:check    # confere se o .cursor/rules/ está em dia
 ```
 
 **Metodologia:** PRD e SPEC antes do código, contexto enxuto carregado sob demanda e mudanças
@@ -514,7 +520,7 @@ PRD -> SPEC -> implementação -> lint + tipos + testes + build -> /code-review 
 ```
 
 No Claude Code: `/prd <feature>`, `/spec <feature>`, `/ctx-banco-drizzle`, `/ctx-auth`, `/ctx-api-hono`,
-`/ctx-dashboard`, `/ctx-infra-deploy`, `/ctx-canais`, `/ctx-inbox`, `/context-budget`.
+`/ctx-dashboard`, `/ctx-infra-deploy`, `/ctx-canais`, `/ctx-inbox`, `/ctx-cadastro`, `/context-budget`.
 
 | Arquivo | Conteúdo |
 |---|---|

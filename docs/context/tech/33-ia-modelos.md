@@ -1,0 +1,104 @@
+# Camada de modelo de IA
+
+- **Escopo:** provedores, catálogo de modelos, chave da plataforma, chamada ao modelo, erros, custo, cota do mês e tetos em dinheiro. Conversa, ferramentas e chave própria da organização são de outras fases.
+- **Specs relacionadas:** `docs/specs/assistant-chat/spec-modelo.md`, `spec-limites.md`; versões e fatos dos pacotes em `ac0-inventario.md`
+- **Paths do código:** `src/lib/ai/`, `src/db/schema/ai.ts`, `src/api/admin-ai.ts`, `src/lib/schemas/ai.ts`, `src/lib/billing/features.ts`, `src/pages/admin/ai/`, `src/routes/admin/ai.tsx`, `drizzle/0041_camada_modelo_ia.sql`, `tests/db/ai-budget.test.ts`, `tests/db/admin-ai.test.ts`
+
+## Estado
+
+Fase AC1 feita: a camada existe e é usada só por testes e por `/admin/ia`. **Nenhuma rota conversa com
+um modelo ainda** (AC2). Módulo desligado por padrão (`AI_CHAT_ENABLED=false`): as rotas respondem 404 e
+o menu "IA" some.
+
+## Arquivos de `src/lib/ai/`
+
+| Arquivo | Faz |
+|---|---|
+| `providers/<id>/index.ts` | Um provedor: `openrouter` (recomendado), `anthropic`, `openai`, `xai`, `google` |
+| `registry.ts` | Provedores ativos (`AI_PROVIDERS`); id sem pasta derruba a subida (`src/server.ts`). Script `tsx` chama `loadAiProviders()` antes |
+| `keys.ts` | **Único** que lê chave de provedor. Devolve `AiKey`, opaca em log e JSON |
+| `catalog.ts` | Leitura (cache de 30 s) e escrita de `ai_model`, com auditoria |
+| `resolve.ts` | Que modelo e que chave rodam; o reserva |
+| `run.ts` | `streamModel` e `generateModel`: **único** caminho até um provedor |
+| `errors.ts` | Códigos estáveis e `releasesMessage` |
+| `usage.ts`, `usage-store.ts` | Custo em milionésimos de dólar (`bigint`); **único** escritor de `ai_usage` e `ai_usage_month` |
+| `budget.ts` | Teto do dia, fatia da organização, teto do turno |
+| `testing.ts` | Provedor de mentira para testes, sem rede |
+
+`architecture.test.ts` prova as fronteiras: só `providers/` importa pacote `@ai-sdk/<provedor>`, só `run.ts`
+chama o AI SDK, só `keys.ts` cita as variáveis de chave.
+
+## Como chamar um modelo
+
+1. `hasFeature(tenantId, "ai_chat")` e a permissão (a camada não confere nenhuma das duas).
+2. `resolveModel({ tenantId, surface })`. Lança `AI_NO_MODEL`, `AI_NO_KEY` ou `AI_KEY_INVALID`.
+3. Chave da plataforma e mensagem nova: `claimMessage(tenantId)`. Continuação depois de um clique não gasta vaga.
+4. `streamModel({ purpose, actor, resolved, instructions, messages, tools, abortSignal })`.
+5. Se 4 lançar e `releasesMessage(erro)` for verdadeiro: `releaseMessage(vaga)`.
+
+`streamModel` devolve `{ usageId, model, stream, done }`. `done` resolve em todo desfecho, depois de fechar
+a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
+
+## Regras de escolha
+
+- Só roda modelo ligado, de provedor registrado, com chave. Com a chave da plataforma, também com preço de
+  entrada e de saída: sem preço não há teto.
+- Chave própria **inválida nunca cai para a da plataforma**, nem no reserva. O reserva usa a mesma origem de
+  chave do principal.
+- Reserva: só antes do primeiro pedaço e só em `AI_PROVIDER_UNAVAILABLE` (uma repetição do mesmo modelo, depois
+  o reserva). 400, 401, 402 e 403 não trocam de modelo.
+- Chave da plataforma recusada vira `AI_NO_KEY` (503) para a pessoa e uma linha no log para quem opera.
+
+## Dinheiro
+
+| Trava | Onde | Falha |
+|---|---|---|
+| Mensagens por mês | `ai_messages_month` do plano; `ai_usage_month`, em uma instrução SQL | **Ausente ou `null` = 0**, ao contrário dos outros limites |
+| Teto do dia | `AI_DAILY_BUDGET_USD`, soma de todas as organizações e do `/admin`, dia em UTC | `AI_BUDGET_REACHED` 429; `0` desliga a chave da plataforma |
+| Fatia da organização | `AI_TENANT_DAILY_SHARE_PCT` do teto | o mesmo, só para ela |
+| Teto do turno | `AI_TURN_BUDGET_USD`, conferido entre passos | o turno termina em `error` |
+| Portal | `claimPortalMessage`, contador próprio | AC8 |
+
+- Os três tetos em dinheiro valem só com a chave da plataforma. O teto do turno é conferido **entre** passos:
+  o passo em curso termina, então o gasto pode passar do teto por um passo.
+- A linha de `ai_usage` abre antes da chamada (não abriu: não roda) e é atualizada a cada passo. Processo caiu:
+  conta o pior caso (`AI_TURN_BUDGET_USD`) até o `maintenance.prune` fechá-la com `AI_INTERRUPTED`.
+- Custo informado pelo provedor (OpenRouter) vale quando é maior que zero; senão, tokens × preço do catálogo.
+- `ai_usage` não guarda conteúdo. Poda em `AI_USAGE_RETENTION_DAYS`.
+- Devolve a vaga: só erro **antes** do primeiro pedaço. Parada da pessoa e tempo limite não devolvem.
+
+## Privacidade e erros
+
+- O erro do provedor nunca sai de `src/lib/ai/`: a mensagem pode trazer o corpo do pedido ou parte da chave. Para a
+  rota vai um `AiError`; para o log, provedor, código, status e origem da chave.
+- Cada módulo passa chave **e** endereço explícitos (os pacotes leem os dois do ambiente se faltarem) e pede o que
+  o provedor oferece contra guarda de dados: `store: false` na OpenAI e na xAI, sem coleta no OpenRouter.
+- Nenhuma ferramenta executada pelo provedor (busca, código, leitura de URL).
+- A camada gratuita do Google usa os dados para treinar: só para teste.
+
+**Para a AC2 e a AC3 lembrarem:** as partes do `stream` trazem `providerMetadata`, raciocínio e o erro cru de
+ferramenta (`tool-error`). Tire ou traduza antes de mandar ao navegador. O limite por minuto (`AI_RATE_PER_MIN`)
+ainda não é aplicado em rota nenhuma. `kind: "continue"` não gasta a cota do plano: quem o decide é o servidor, pela
+conversa gravada, nunca o corpo do pedido.
+
+## `/api/admin/ai/*` e `/admin/ia`
+
+| Rota | Quem |
+|---|---|
+| `GET providers` (id, nome da variável, se há chave) e `GET models` | `platform_owner` |
+| `POST models`, `PATCH` e `DELETE models/:id` | `platform_owner`, com `identity` (senha e código do 2FA), fora da personificação, 5 por minuto |
+| `GET usage?days=7\|30\|90` (`truncated`: passou de 200 linhas por organização e dia) | plataforma, inclusive suporte |
+
+Regras do catálogo: um padrão só, sempre ligado; provedor não muda na edição; reserva não fecha ciclo; saída máxima
+cabe na janela; PDF não vale na xAI. Auditoria `ai.model_created`, `ai.model_updated` e `ai.model_deleted`, sem o id do modelo.
+
+`/api/me` devolve `usage.ai_messages_month`, `limits.ai_messages_month` (sempre presente) e, com o módulo ligado, `ai: { admin }`.
+
+## Ligar em um servidor
+
+1. `AI_CHAT_ENABLED=true`, `AI_PROVIDERS=openrouter`, `AI_OPENROUTER_API_KEY`; reinicie.
+2. `/admin/ia`, aba "Modelos": cadastre o modelo **com preço** e marque como padrão. Com `AI_SEED_MODEL`, o
+   `db:seed` cria um em catálogo vazio, sem preço: falta preenchê-lo.
+3. Nos planos: feature `ai_chat` e "mensagens de IA por mês".
+
+Provedor novo e modelo novo: `docs/context/receitas.md`. Remoção: `npm run check:module-removal -- ai_<provedor>`.

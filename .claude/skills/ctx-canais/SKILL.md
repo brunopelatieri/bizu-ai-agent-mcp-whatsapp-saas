@@ -1,10 +1,12 @@
 ---
 name: ctx-canais
-description: Use ao mexer em canais de WhatsApp (Cloud API, Evolution Go), webhooks de canal, channel_event ou limites de canal por plano.
+description: Use ao planejar mudança em canais de WhatsApp (Cloud API, Evolution Go), webhooks de canal, channel_event ou limites.
 ---
 
-Leia `docs/context/tech/29-canais-whatsapp.md` e a SPEC `docs/specs/whatsapp-canais/spec.md` antes de planejar ou implementar.
+Leia nesta ordem, só o que a tarefa pede:
 
-Lembre: segredo só cifrado e só decifrado em `src/lib/channels/credentials.ts`; o núcleo nunca importa a pasta de um módulo; webhook grava e enfileira, quem aplica é o job; nenhum segredo, telefone ou corpo de aviso em log.
+1. `docs/context/tech/29-canais-whatsapp.md`: a seção da tarefa.
+2. `docs/specs/whatsapp-canais/spec.md`: decisões e desenho da feature.
 
-Se a mudança alterar o que esse arquivo descreve, atualize-o no mesmo trabalho.
+As regras do domínio carregam sozinhas ao abrir o código (`.claude/rules/canais.md`).
+Mudou o que esses arquivos descrevem: atualize-os no mesmo trabalho.

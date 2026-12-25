@@ -288,6 +288,13 @@
       "when": 1794665944622,
       "tag": "0040_telefone_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798160700708,
+      "tag": "0041_camada_modelo_ia",
+      "breakpoints": true
     }
   ]
 }
