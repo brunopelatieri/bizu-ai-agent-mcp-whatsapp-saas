@@ -1,9 +1,10 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { plan, planPrice } from "@/db/schema";
-import { MANUAL_PROVIDER, type PriceInterval } from "@/lib/billing/constants";
+import { AI_CHAT_FEATURE, MANUAL_PROVIDER, type PriceInterval } from "@/lib/billing/constants";
 import { isProviderEnabled } from "@/lib/channels/registry";
 import { CHANNEL_LIMIT_METRICS, channelTypes } from "@/lib/channels/types";
+import { getEnv } from "@/lib/env";
 import { getProviders, isPriceUsable } from "@/lib/payments/registry";
 
 /** O que `/precos` mostra de um plano. Nada de ids de provedor nem de uso interno. */
@@ -43,6 +44,13 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
       .filter((type) => !isProviderEnabled(type))
       .map((type) => CHANNEL_LIMIT_METRICS[type]),
   );
+  // O mesmo com a IA. Plano sem a feature também não anuncia mensagens.
+  const aiEnabled = getEnv().AI_CHAT_ENABLED;
+  const showsAi = (features: string[]) => aiEnabled && features.includes(AI_CHAT_FEATURE);
+  const visible = (metric: string, value: number, features: string[]) =>
+    metric === "ai_messages_month"
+      ? value > 0 && showsAi(features)
+      : !hiddenMetrics.has(metric);
 
   return plans.map((row) => {
     const own = prices.filter(
@@ -69,10 +77,10 @@ export async function listPublicPlans(): Promise<PublicPlan[]> {
       isFree: row.isFree,
       limits: Object.fromEntries(
         Object.entries(row.limits).flatMap(([metric, value]) =>
-          typeof value === "number" && !hiddenMetrics.has(metric) ? [[metric, value]] : [],
+          typeof value === "number" && visible(metric, value, row.features) ? [[metric, value]] : [],
         ),
       ),
-      features: row.features,
+      features: row.features.filter((feature) => feature !== AI_CHAT_FEATURE || aiEnabled),
       prices: row.isFree ? {} : cheapest,
     };
   });

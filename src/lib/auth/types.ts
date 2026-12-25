@@ -25,8 +25,15 @@ export type MeResponse = {
   /** `null` sem tenant ativo. */
   billing: BillingSummary | null;
   features: string[];
-  /** Só os limites definidos pelo plano; chave ausente = ilimitado. */
+  /**
+   * Só os limites definidos pelo plano; chave ausente = ilimitado. `ai_messages_month` é a exceção:
+   * com organização ativa vem sempre, e zero é zero.
+   */
   limits: Record<string, number>;
+  /** Uso do mês civil (UTC) das cotas mensais do plano. `null` sem tenant ativo. */
+  usage: { ai_messages_month: number } | null;
+  /** Só com o módulo de IA ligado (`AI_CHAT_ENABLED`). `admin`: vê `/admin/ia`. */
+  ai?: { admin: boolean };
   /** Falta 2FA para seguir: a API responde 403 até a pessoa configurar. */
   security: { tenantRequires2fa: boolean; platformRequires2fa: boolean };
   /** Documentos legais com versão nova a aceitar. Vazio: nada pendente (ou sessão de suporte). */

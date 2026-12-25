@@ -129,7 +129,7 @@ describe("trial no onboarding", () => {
       trialDaysLeft: 14,
     });
     expect(body.features).toEqual(["audit_export"]);
-    expect(body.limits).toEqual({ members: 2, customers: 5 });
+    expect(body.limits).toEqual({ members: 2, customers: 5, ai_messages_month: 0 });
   });
 
   it("sem tenant, /api/me não traz cobrança", async () => {
@@ -139,7 +139,7 @@ describe("trial no onboarding", () => {
 
     expect(body.billing).toBeNull();
     expect(body.features).toEqual([]);
-    expect(body.limits).toEqual({});
+    expect(body.limits).toEqual({ ai_messages_month: 0 });
   });
 
   it("mudar a configuração não altera tenants já criados", async () => {
@@ -240,7 +240,7 @@ describe("estados que bloqueiam", () => {
     expect(body.billing).toMatchObject({ state: "locked" });
     expect(body.permissions).toEqual([]);
     expect(body.features).toEqual([]);
-    expect(body.limits).toEqual({});
+    expect(body.limits).toEqual({ ai_messages_month: 0 });
   });
 
   it("volta ao normal quando o acesso é restaurado", async () => {
