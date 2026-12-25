@@ -296,6 +296,21 @@ export const envSchema = z
     // Vida de `ai_usage`, sem conteúdo. O piso cobre o mês que a tela de uso mostra.
     AI_USAGE_RETENTION_DAYS: boundedInteger(400, 31, 3650),
 
+    // Agentes (`docs/context/tech/35-agentes.md`). Mesma regra do chat: só o texto `true` liga.
+    AGENTS_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
+    ),
+    // Tetos da plataforma para a definição de um agente; a definição só pode pedir menos.
+    AGENT_MAX_STEPS: boundedInteger(12, 1, 50),
+    // Profundidade de delegação (a raiz é 0). 0 desliga sub-agentes.
+    AGENT_MAX_DEPTH: boundedInteger(2, 0, 5),
+    AGENT_RUN_TIMEOUT_S: boundedInteger(300, 10, 3600),
+    AGENT_RUN_BUDGET_USD: usdAmount(1, 0.01),
+
     STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
     STORAGE_LOCAL_DIR: z.string().default(".data/storage"),
     S3_BUCKET: optionalString,
