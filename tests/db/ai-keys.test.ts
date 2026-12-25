@@ -282,6 +282,27 @@ describe("cadastrar e remover", () => {
     }
   });
 
+  it("organização excluída durante o teste da chave: nada é gravado", async () => {
+    const provider = fakeProvider([]);
+    provider.validateKey = async () => {
+      await asPlatform(
+        owner,
+        (tx) => tx`update organization set status = 'deleted' where id = ${b.tenantId}`,
+      );
+      return "ok";
+    };
+    setAiProvidersForTests([provider]);
+    try {
+      expect((await put(b.owner.cookie, OWN)).status).toBe(404);
+      expect(await rawKey(b.tenantId)).toBeUndefined();
+    } finally {
+      await asPlatform(
+        owner,
+        (tx) => tx`update organization set status = 'active' where id = ${b.tenantId}`,
+      );
+    }
+  });
+
   it("cinco tentativas por minuto por organização", async () => {
     use([], { keyCheck: "unavailable" });
     const statuses: number[] = [];

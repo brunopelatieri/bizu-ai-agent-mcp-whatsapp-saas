@@ -41,6 +41,8 @@ export const labels = {
   model: "Modelo",
   modelDefault: (label: string | null) => (label ? `Padrão da organização (${label})` : "Padrão da organização"),
 
+  modelMissing: "Modelo indisponível",
+
   search: "Buscar conversas",
   active: "Ativas",
   archived: "Arquivadas",

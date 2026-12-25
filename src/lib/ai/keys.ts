@@ -1,7 +1,7 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 import { logError } from "@/api/log";
 import { type Tx, withTenant } from "@/db/rls";
-import { aiProviderKey } from "@/db/schema";
+import { aiProviderKey, organization } from "@/db/schema";
 import type { AiProviderKeyRow } from "@/db/schema/ai";
 import type { AiKeyOrigin, AiProviderKeyStatus } from "@/lib/ai/constants";
 import type { AiProviderModule } from "@/lib/ai/types";
@@ -164,6 +164,15 @@ export async function saveTenantKey(
   };
 
   await withTenant(tenantId, async (tx) => {
+    // O teste levou segundos, e a organização pode ter sido excluída nesse meio. A linha dela fica
+    // (anonimizada), então a chave estrangeira não barraria, e a chave sobraria sem ninguém para apagar.
+    const [tenant] = await tx
+      .select({ status: organization.status })
+      .from(organization)
+      .where(eq(organization.id, tenantId))
+      .for("share");
+    if (tenant?.status !== "active") throw notFound("Organização não encontrada.");
+
     const [row] = await tx
       .insert(aiProviderKey)
       .values({ tenantId, provider: provider.id, ...values })

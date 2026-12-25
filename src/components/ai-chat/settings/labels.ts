@@ -17,7 +17,7 @@ export const settingsLabels = {
   acceptedAt: (version: string, date: string) => `Termo ${version} aceito em ${date}.`,
   notInPlan: "Seu plano não inclui o assistente.",
   changePlan: "Ver planos",
-  notConfigured: "Ainda não há modelo de IA configurado. Fale com quem administra a plataforma.",
+  notConfigured: "Ainda não há modelo de IA pronto para responder. Cadastre uma chave própria ou fale com quem administra a plataforma.",
   readOnly: "A organização está em somente leitura: só é possível desligar.",
   limit: (limit: number) => `Limite do plano: ${limit} mensagens por mês.`,
 

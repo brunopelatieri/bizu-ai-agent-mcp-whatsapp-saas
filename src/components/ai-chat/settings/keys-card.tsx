@@ -134,7 +134,7 @@ function KeyDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onCancel}>
+            <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
               {text.cancel}
             </Button>
             <Button
@@ -182,7 +182,7 @@ export function KeysCard({ readOnly, featureInPlan }: { readOnly: boolean; featu
       await queryClient.invalidateQueries({ queryKey: ["ai", tenantId] });
     },
     onError: (error) => toast.error(error.message),
-    // A chave digitada não fica guardada no cache das mutações.
+    // Com o `reset` do envio, a chave digitada não fica guardada no estado da mutação.
     gcTime: 0,
   });
   const providers = query.data?.providers ?? [];
@@ -242,16 +242,17 @@ export function KeysCard({ readOnly, featureInPlan }: { readOnly: boolean; featu
             change={change}
             needsTotp={Boolean(user?.twoFactorEnabled)}
             pending={save.isPending}
-            onCancel={() => {
-              setChange(null);
-              save.reset();
-            }}
+            // Enquanto a chave é testada, fechar pareceria cancelar o que o servidor ainda vai gravar.
+            onCancel={() => !save.isPending && setChange(null)}
             onConfirm={(body) =>
-              save.mutate({
-                providerId: change.provider.id,
-                method: change.action === "save" ? "PUT" : "DELETE",
-                body,
-              })
+              save.mutate(
+                {
+                  providerId: change.provider.id,
+                  method: change.action === "save" ? "PUT" : "DELETE",
+                  body,
+                },
+                { onSettled: () => save.reset() },
+              )
             }
           />
         ) : null}

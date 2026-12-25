@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { QueryState } from "@/components/admin/query-state";
+import { labels } from "@/components/ai-chat/labels";
 import { aiKeys } from "@/components/ai-chat/queries";
 import { EnableDialog } from "@/components/ai-chat/settings/enable-dialog";
 import { KeysCard, RefusedKeyNotice } from "@/components/ai-chat/settings/keys-card";
@@ -71,6 +72,11 @@ function PreferencesForm({
               className="h-9 rounded-lg border border-input bg-background px-2"
             >
               <option value="">{text.platformDefault}</option>
+              {modelId && !settings.models.some(({ id }) => id === modelId) ? (
+                <option value={modelId} disabled>
+                  {labels.modelMissing}
+                </option>
+              ) : null}
               {settings.models.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.label}
