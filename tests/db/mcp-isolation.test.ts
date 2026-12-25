@@ -145,9 +145,22 @@ describe("isolamento entre organizações", () => {
   });
 
   it("a auditoria é a da própria organização", async () => {
+    // A resposta não traz id nenhum: o que prova o isolamento é o total ser o da própria organização.
+    const linesOf = (tenantId: string) =>
+      owner.begin(async (tx) => {
+        await tx`select set_config('app.bypass_tenant', 'on', true)`;
+        const [row] = await tx`
+          select count(*)::int as total from audit_log
+          where tenant_id = ${tenantId} and action like 'customer.%'
+        `;
+        return row?.total as number;
+      });
+    const mine = await linesOf(a.tenant.id);
+    expect(mine).toBeGreaterThan(0);
+    expect(await linesOf(b.tenant.id)).toBeGreaterThan(0);
+
     const { text } = await callTool(a.token, "listar_auditoria", { acao: "customer." });
-    expect(text).toContain(a.customerId);
-    expect(text).not.toContain(b.customerId);
+    expect(JSON.parse(text).total).toBe(mine);
   });
 });
 
