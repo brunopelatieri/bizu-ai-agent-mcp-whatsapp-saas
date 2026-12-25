@@ -1,4 +1,5 @@
-import type { McpTenantToolSet } from "@/db/schema/mcp";
+import { type McpTenantToolSet, mcpTenantToolSets } from "@/db/schema/mcp";
+import { getEnv } from "@/lib/env";
 
 /** Áreas com dado pessoal de terceiros: pedem o interruptor próprio do owner. */
 export const PERSONAL_DATA_SETS: readonly McpTenantToolSet[] = [
@@ -11,10 +12,17 @@ export const PERSONAL_DATA_SETS: readonly McpTenantToolSet[] = [
 type Access = { writeEnabled: boolean; deleteEnabled: boolean; sets: string[] };
 type Ceiling = Access & { personalDataEnabled: boolean };
 
+/** A área de um módulo opcional só existe com ele ligado no servidor. */
+const moduleOn = (set: McpTenantToolSet) =>
+  set !== "conhecimento" || getEnv().KNOWLEDGE_ENABLED;
+
+/** As áreas que este servidor oferece. */
+export const availableSets = () => mcpTenantToolSets.filter(moduleOn);
+
 /** As áreas que o teto deixa marcar. */
 export const allowedSets = (ceiling: Ceiling) =>
   (ceiling.sets as McpTenantToolSet[]).filter(
-    (set) => ceiling.personalDataEnabled || !PERSONAL_DATA_SETS.includes(set),
+    (set) => moduleOn(set) && (ceiling.personalDataEnabled || !PERSONAL_DATA_SETS.includes(set)),
   );
 
 /** O pedido cabe no teto da organização? Acima dele é recusado, nunca aparado. */

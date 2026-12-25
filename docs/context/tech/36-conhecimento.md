@@ -1,15 +1,16 @@
 # Base de conhecimento (RAG)
 
-- **Escopo:** bases de conhecimento do tenant, documentos, ingestão (extração, trechos, dado pessoal, vetores), busca, limites do plano e LGPD. A ferramenta dos agentes e do chat é a segunda parte da KB2; a troca do modelo de vetores, da KB3.
+- **Escopo:** bases de conhecimento do tenant, documentos, ingestão (extração, trechos, dado pessoal, vetores), busca, as duas ferramentas, limites do plano e LGPD. A troca do modelo de vetores é a KB3.
 - **Specs relacionadas:** `docs/specs/agentes/spec-conhecimento.md`, `spec-seguranca.md`, `spec-interface.md`; fatos medidos em `kb0-inventario.md`
-- **Paths do código:** `src/lib/knowledge/`, `src/api/knowledge.ts`, `src/jobs/knowledge.ts`, `src/components/knowledge/`, `src/pages/knowledge-*`, `src/routes/app.knowledge*`, `src/lib/schemas/knowledge.ts`, `src/lib/privacy/`, `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts`, `drizzle/0044_base_conhecimento.sql`, `tests/db/knowledge-*`
+- **Paths do código:** `src/lib/knowledge/`, `src/api/knowledge.ts`, `src/jobs/knowledge.ts`, `src/components/knowledge/`, `src/pages/knowledge-*`, `src/routes/app.knowledge*`, `src/lib/schemas/knowledge.ts`, `src/lib/privacy/`, `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts`, `src/lib/tools/catalog/conhecimento.ts`, `drizzle/0044_base_conhecimento.sql`, `tests/db/knowledge-*`
 
 ## Estado
 
 Fase KB1 feita: criar bases, enviar documentos, preparar (job), conferir trechos, procurar um texto na base,
-exportar e excluir. **KB2 parcial**: a busca por vetor, a rota e a tela "testar busca" existem; **ainda não há
-ferramenta**, então nenhum agente nem o assistente lê a base. Módulo desligado por padrão (`KNOWLEDGE_ENABLED`): rotas em 404 e o menu "Conhecimento" some
-(`/api/me` devolve `knowledge: true` só quando ligado).
+exportar e excluir. **KB2**: a busca por vetor, a rota, a tela "testar busca" e as ferramentas do conjunto
+`conhecimento`, que hoje só o `/api/mcp` usa. **Falta** o uso no chat (AC3) e no agente (AG2 e AG8). Módulo
+desligado por padrão (`KNOWLEDGE_ENABLED`): rotas em 404, o menu "Conhecimento" some (`/api/me` devolve
+`knowledge: true` só quando ligado) e o conjunto não é oferecido.
 
 ## Banco
 
@@ -75,13 +76,30 @@ abre as internas; externa aceita apenas lista (`"all"` lança).
 `KNOWLEDGE_SEARCH_FAILED` (502 ou 503, com `reason`); lista vazia é "nada encontrado". A pergunta e o trecho
 não vão para log; a falha do banco grava só o nome e o SQLSTATE.
 
-**Para a ferramenta (segunda parte da KB2):** a rota usa `allowedBaseIds: "all"` e `audience: "internal"`. Com
-`principal.run`, ela precisa passar as bases da versão, a audiência e o `runId` da execução, sempre tirados do
-principal, nunca dos argumentos do modelo, e recusar agente sem `run`; antes de pôr a rota na lista positiva,
-um teste **pela rota** com `via: "agent"` e `"assistant"` (lista vazia, base forjada, externa). Permissão, feature,
-`read_only`, limite por minuto e os 500 caracteres são da rota: chamar `searchKnowledge` direto pula os cinco.
-Em resposta externa, nome de base, título e `skippedBases` não vão ao modelo. `blockWhileImpersonating` passará a
-recusar todo principal: troque por uma guarda que recuse só a sessão personificada, sem apagá-la.
+## Pela ferramenta (`src/lib/tools/catalog/conhecimento.ts`)
+
+`listar_bases_de_conhecimento` e `buscar_na_base_de_conhecimento` chamam `GET /api/knowledge/bases` e
+`GET /api/knowledge/search`. Permissão, feature, `read_only`, o limite de 60 por minuto e os 500 caracteres são
+da rota: chamar `searchKnowledge` direto pula os cinco.
+
+**Alcance** (`reachOfCaller`, `src/api/knowledge.ts`), sempre do principal, nunca de argumento:
+
+| Quem chama | Bases | Audiência |
+|---|---|---|
+| Sessão da tela ou principal sem `run` (`mcp`, `assistant`) | todas da organização | interna |
+| Principal com `run` | `run.knowledgeBaseIds` (vazia ou ausente é nenhuma) | a da execução; só `"internal"` exato é interna |
+| `agent` sem `run` | recusado (`ASSISTANT_NOT_ALLOWED`) | – |
+
+- Para um principal, `base_id` fora do alcance é 404 (`nao_encontrado`), sem gastar vetor. A tela segue
+  respondendo vazio. A lista só mostra o que o principal alcança, e o `runId` vai à `ai_usage`.
+- A busca usa `blockImpersonatedSession` (`src/api/impersonation.ts`): recusa a sessão personificada e deixa o
+  principal. `blockWhileImpersonating` segue recusando os dois em toda escrita.
+- **Saída:** a lista devolve id, nome e descrição como dado do produto (é texto da equipe, como o nome das
+  etiquetas). Na busca, tudo vai em `thirdParty()`. Para a equipe, trecho com `numero`, texto, relevância e `fonte` (documento,
+  base e página), `bases_nao_lidas` e `como_citar`: é o formato que a seção "Fontes" do chat (AC3) vai ler. A
+  numeração recomeça a cada chamada. Em execução externa, só `numero` e texto, e o corte vira
+  `busca_parcial: true`, sem nome, título nem id.
+- Falha de busca chega como erro (`erro_interno`), nunca lista vazia.
 
 ## Rotas (`/api/knowledge/*`)
 
@@ -92,7 +110,7 @@ recusar todo principal: troque por uma guarda que recuse só a sessão personifi
 | `GET options` | Modelos de vetores para escolher (`manage`) |
 | `GET/POST bases`, `GET/PATCH/DELETE bases/:id` | Base; o modelo de vetores não muda depois de criada |
 | `GET/POST bases/:id/documents` | Lista (20 por página) e envio (20 por minuto) |
-| `GET search?q&baseIds&limit` | Busca por sentido (`knowledge:read`, 60 por minuto por pessoa, `q` até 500). Pede a feature do plano; recusa personificação, `read_only` e navegação vinda de outro site |
+| `GET search?q&baseIds&limit` | Busca por sentido (`knowledge:read`, 60 por minuto por pessoa, `q` até 500). Pede a feature do plano; recusa sessão personificada, `read_only` e navegação vinda de outro site |
 | `POST bases/:id/find` | Procura literal (`ILIKE`) nos trechos, títulos e textos ainda não preparados: é o que acha o titular de um dado |
 | `GET/DELETE documents/:id`, `GET .../file` | Trechos (20 por página), excluir e baixar o original (sempre anexo) |
 | `POST documents/:id/retry`, `.../confirm-pii` | Tentar de novo (`failed` ou `pending`) e confirmar o dado pessoal |
@@ -137,7 +155,6 @@ chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada
 - Excluir documento ou base apaga as linhas de `file` na mesma transação; os objetos saem depois do commit.
 - Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
 
-Falta (segunda parte da KB2): o conjunto `conhecimento` com as duas ferramentas, a citação da fonte e o uso no
-chat e no agente. As rotas `/api/knowledge/*` estão na lista negra do núcleo de ferramentas
-(`37-ferramentas.md`), menos os `GET` de listar bases e de buscar (`/api/knowledge/search`), que são as duas
-rotas de leitura das ferramentas.
+Falta: o uso no chat com a seção "Fontes" (AC3) e no agente, com a resposta automática (AG2 e AG8). As rotas
+`/api/knowledge/*` estão na lista negra do núcleo de ferramentas (`37-ferramentas.md`), menos os `GET` de listar
+bases e de buscar, que são as duas rotas de leitura das ferramentas.

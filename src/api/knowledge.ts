@@ -13,10 +13,11 @@ import {
   validationError,
   validId,
 } from "@/api/guards";
-import { blockWhileImpersonating } from "@/api/impersonation";
+import { blockImpersonatedSession, blockWhileImpersonating } from "@/api/impersonation";
 import { requirePermission, requireTenant, type TenantEnv } from "@/api/permissions";
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
+import { ASSISTANT_NOT_ALLOWED, currentPrincipal } from "@/lib/auth/principal";
 import { getEnv } from "@/lib/env";
 import { attachmentHeader } from "@/lib/files/types";
 import {
@@ -26,6 +27,7 @@ import {
   getBase,
   type KnowledgeActor,
   listBases,
+  searchableBases,
   updateBase,
 } from "@/lib/knowledge/base-store";
 import { findInBase } from "@/lib/knowledge/chunk-store";
@@ -52,7 +54,7 @@ import {
   titleSchema,
   updateBaseSchema,
 } from "@/lib/schemas/knowledge";
-import { TenantRuleError } from "@/lib/tenant/errors";
+import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 
 /**
  * `/api/knowledge/*`: bases de conhecimento e documentos do tenant. Com `KNOWLEDGE_ENABLED` desligado,
@@ -121,6 +123,54 @@ const identityLimit = createMiddleware(async (c, next) => {
   return body?.identity === undefined ? next() : passwordLimit(c, next);
 });
 
+/** O par que `searchKnowledge` aceita: quem responde a clientes diz quais bases, nunca todas. */
+type Reach = { runId?: string } & (
+  | { audience: "internal"; allowedBaseIds: "all" | readonly string[] }
+  | { audience: "external"; allowedBaseIds: readonly string[] }
+);
+
+/**
+ * O que quem chama pode ler. Na tela e nos assistentes, todas as bases da organização. Com a execução
+ * de um agente, as da versão e a audiência dela. Tudo sai do principal, **nunca da entrada**: falha
+ * fechada para o agente sem execução e para a execução com o contexto malformado.
+ */
+function reachOfCaller(): Reach {
+  const principal = currentPrincipal();
+  const run = principal?.run;
+  if (!run) {
+    if (principal?.via === "agent") {
+      throw new TenantRuleError(403, ASSISTANT_NOT_ALLOWED.code, ASSISTANT_NOT_ALLOWED.error);
+    }
+    return { audience: "internal", allowedBaseIds: "all" };
+  }
+
+  return {
+    audience: run.audience === "internal" ? "internal" : "external",
+    allowedBaseIds: Array.isArray(run.knowledgeBaseIds) ? run.knowledgeBaseIds : [],
+    runId: run.runId,
+  };
+}
+
+const reaches = (
+  { audience, allowedBaseIds }: Reach,
+  base: { id: string; audience: string },
+) =>
+  (allowedBaseIds === "all" || allowedBaseIds.includes(base.id)) &&
+  (audience === "internal" || base.audience === "external");
+
+/**
+ * O assistente que pede uma base que não alcança (de outra organização, fora da versão, interna em
+ * conversa externa) recebe "não encontrada", e não "nada encontrado".
+ */
+async function requireReachable(tenantId: string, reach: Reach, baseIds: string[]) {
+  const asked = [...new Set(baseIds)];
+  const { allowedBaseIds, audience } = reach;
+  const allowed =
+    allowedBaseIds === "all" ? asked : asked.filter((id) => allowedBaseIds.includes(id));
+  const found = await searchableBases(tenantId, allowed, audience);
+  if (found.length !== asked.length) throw notFound("Base não encontrada.");
+}
+
 const actorOf = (c: Context<TenantEnv>): KnowledgeActor => ({
   userId: c.get("user").id,
   ip: clientKey(c),
@@ -148,30 +198,34 @@ knowledgeRoutes.get("/api/knowledge/options", ...manage, async (c) =>
 /**
  * A busca por sentido. Quem tem `knowledge:read` lê todas as bases da organização. A pergunta vai na
  * URL (a spec a quer em `GET`, para a ferramenta de leitura): o log grava só o caminho.
+ *
+ * É a rota de `buscar_na_base_de_conhecimento`: aceita o principal, e tudo o que freia a tela (plano,
+ * somente leitura, limite por minuto) vale para ele.
  */
 knowledgeRoutes.get(
   "/api/knowledge/search",
   blockFromOtherSites,
   ...read,
-  blockWhileImpersonating,
+  blockImpersonatedSession,
   blockWhenReadOnly,
   searchLimit,
   zValidator("query", searchQuerySchema, validationError),
   async (c) => {
     const tenantId = c.get("tenant").id;
     const { q, baseIds, limit } = c.req.valid("query");
+    const reach = reachOfCaller();
     // Os vetores são pagos pela plataforma (ou pela chave da organização): pede a feature do plano.
     await requireKnowledgeLimits(tenantId);
+    if (currentPrincipal() && baseIds) await requireReachable(tenantId, reach, baseIds);
 
     return c.json(
       await searchKnowledge({
         tenantId,
         userId: c.get("user").id,
         query: q,
-        allowedBaseIds: "all",
         baseIds,
-        audience: "internal",
         limit,
+        ...reach,
       }),
     );
   },
@@ -179,13 +233,14 @@ knowledgeRoutes.get(
 
 knowledgeRoutes.get("/api/knowledge/bases", ...read, async (c) => {
   const tenantId = c.get("tenant").id;
+  const reach = reachOfCaller();
   const [bases, limits, documentsUsed] = await Promise.all([
     listBases(tenantId),
     knowledgeLimits(tenantId),
     countDocuments(tenantId),
   ]);
 
-  return c.json({ bases, limits, documentsUsed });
+  return c.json({ bases: bases.filter((base) => reaches(reach, base)), limits, documentsUsed });
 });
 
 knowledgeRoutes.post(

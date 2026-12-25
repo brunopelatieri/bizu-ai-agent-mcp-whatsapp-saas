@@ -294,5 +294,60 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
     "name": "listar_auditoria",
     "title": "Listar auditoria",
   },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar bases de conhecimento",
+    },
+    "description": "Lista as bases de conhecimento da organização que dá para consultar: id, nome e descrição, para escolher onde buscar. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_bases_de_conhecimento",
+    "title": "Listar bases de conhecimento",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Buscar na base de conhecimento",
+    },
+    "description": "Busca por sentido os trechos das bases de conhecimento que respondem à pergunta. Ao responder à equipe com um trecho, cite o número dele, como [1]. Falha de busca não significa que não há nada. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "base_id": {
+          "description": "Id vindo de listar_bases_de_conhecimento. Omita para buscar em todas as permitidas.",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "consulta": {
+          "description": "Pergunta ou assunto a procurar (até 500 caracteres)",
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "consulta",
+      ],
+      "type": "object",
+    },
+    "name": "buscar_na_base_de_conhecimento",
+    "title": "Buscar na base de conhecimento",
+  },
 ]
 `;

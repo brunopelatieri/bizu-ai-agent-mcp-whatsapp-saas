@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { effectiveAccess, withinCeiling } from "@/lib/mcp/sets";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { availableSets, effectiveAccess, withinCeiling } from "@/lib/mcp/sets";
+
+const env = vi.hoisted(() => ({ KNOWLEDGE_ENABLED: true }));
+vi.mock("@/lib/env", () => ({ getEnv: () => env }));
+
+afterEach(() => {
+  env.KNOWLEDGE_ENABLED = true;
+});
 
 const none = { writeEnabled: false, deleteEnabled: false, sets: [] as string[] };
 const closed = { ...none, personalDataEnabled: false };
@@ -49,5 +56,25 @@ describe("effectiveAccess", () => {
       sets: ["basico"],
     });
     expect(effectiveAccess(none, open, ALL).sets).toEqual(["basico"]);
+  });
+});
+
+describe("módulo desligado", () => {
+  it("a base de conhecimento não é oferecida, não vale e não cabe no teto", () => {
+    env.KNOWLEDGE_ENABLED = false;
+    const asked = { ...none, sets: ["conhecimento", "organizacao"] };
+
+    expect(availableSets()).toEqual(["clientes", "atendimento", "organizacao"]);
+    expect(withinCeiling(asked, open)).toBe(false);
+    expect(effectiveAccess(asked, open, ALL).sets).toEqual(["basico", "organizacao"]);
+  });
+
+  it("ligado, só entra na conexão que o marcou", () => {
+    expect(availableSets()).toContain("conhecimento");
+    expect(effectiveAccess(none, open, ALL).sets).toEqual(["basico"]);
+    expect(effectiveAccess({ ...none, sets: ["conhecimento"] }, open, ALL).sets).toEqual([
+      "basico",
+      "conhecimento",
+    ]);
   });
 });

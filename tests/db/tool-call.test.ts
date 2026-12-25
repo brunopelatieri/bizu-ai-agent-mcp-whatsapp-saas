@@ -67,6 +67,9 @@ const accessOf = (changes: Partial<ToolAccess> = {}): ToolAccess => ({
   ...changes,
 });
 
+// A base de conhecimento é de módulo opcional: os casos dela ficam em `knowledge-isolation.test.ts`.
+const NUCLEO = TOOLS.filter(({ set }) => set !== "conhecimento");
+
 const toolNamed = (name: string) => TOOLS.find((tool) => tool.name === name) as DefinedTool;
 const run = (name: string, principal: ToolPrincipal, access = accessOf(), args = {}) =>
   runTool(toolNamed(name), args, { principal, access });
@@ -79,7 +82,7 @@ const refusedBy = (name: string, principal: ToolPrincipal) =>
     accessOf({ sets: TOOL_SETS, permissions: allPermissions }),
     name === "ler_cliente" ? { id: randomUUID() } : {},
   );
-const ofTenant = () => TOOLS.filter(({ scope }) => scope === "tenant");
+const ofTenant = () => NUCLEO.filter(({ scope }) => scope === "tenant");
 
 const record = (principal: ToolPrincipal) =>
   recordToolCall({

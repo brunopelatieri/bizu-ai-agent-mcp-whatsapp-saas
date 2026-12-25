@@ -6,8 +6,8 @@
 
 ## Estado atual (fases M2 e M3)
 
-Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de três conjuntos:
-`basico` (seis), `clientes` (duas) e `organizacao` (quatro). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de quatro conjuntos:
+`basico` (seis), `clientes` (duas), `organizacao` (quatro) e `conhecimento` (duas, KB2). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Quem o usa hoje é só o `/api/mcp`.
 
 Ainda fechado de propósito: confirmação por código e por clique (M5), pedido de exclusão (M6) e conexão da
@@ -54,6 +54,8 @@ chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error`
 |---|---|
 | `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas` | recusa |
 | `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
+
+Código da API terminado em `_NOT_IN_PLAN` vira `limite_do_plano`, seja de que módulo for.
 
 Texto escrito por gente de fora sai só em `thirdParty()` (em lista, `third_party_content` por item e um `aviso` só).
 Lista sai por `pageOf` (50 por página, ou o tamanho pedido), por `routePage` (a página que a própria rota já cortou) ou
@@ -106,6 +108,18 @@ Só consulta, sem o interruptor.
 | `ler_assinatura` | `GET /api/billing/subscription` | `billing:read` | plano, situação, prazos; nome de cobrança e documento mascarado (sem e-mail nem endereço) |
 | `listar_faturas` | `GET /api/billing/invoices` | `billing:read` | 20 por página, das 50 da rota: valor, situação, forma e datas; nunca link, Pix ou boleto |
 | `listar_auditoria` | `GET /api/audit` | `audit:read` | 25 por página (a da rota): ação, quando, origem, tipo do alvo e, como texto de terceiros, autor e aplicativo; nunca o `metadata` nem o id do alvo (a tela não o mostra) |
+
+## Conjunto `conhecimento`
+
+Pede consentimento (entra em `PERSONAL_DATA_SETS`) e nasce desligado, em conexão nova ou antiga. Quem decide se o
+módulo existe é o adaptador (`availableSets`, `src/lib/mcp/sets.ts`): o núcleo não lê `KNOWLEDGE_ENABLED`. As
+duas ferramentas pedem `knowledge:read`; o alcance e os freios são da rota (`36-conhecimento.md`, "Pela
+ferramenta").
+
+| Ferramenta | Rota | Devolve |
+|---|---|---|
+| `listar_bases_de_conhecimento` | `GET /api/knowledge/bases` | id, nome e descrição |
+| `buscar_na_base_de_conhecimento` | `GET /api/knowledge/search` | trechos numerados com a fonte; `external` |
 
 ## `tool_call`
 

@@ -63,6 +63,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     nem e-mail, documento mascarado e texto do cadastro marcado como de terceiros.
   - `ler_organizacao`, `ler_assinatura`, `listar_faturas` e `listar_auditoria`, com a permissão que a tela já exige.
   - **Migração:** nenhuma. Conexão que já tinha marcado essas áreas passa a ver as ferramentas sem novo consentimento.
+- **Ferramentas da base de conhecimento (segunda parte da fase KB2)**: conjunto `conhecimento`, com `listar_bases_de_conhecimento` e
+  `buscar_na_base_de_conhecimento`, para os assistentes conectados por MCP. Os trechos saem numerados, com a fonte.
+  - Aparece na tela "Assistentes" só com o módulo `knowledge` ligado, sempre desligado: nenhuma conexão o ganha sem a pessoa ligar.
+    Quem já o tinha marcado antes desta versão passa a ter as ferramentas.
+  - `GET /api/knowledge/search` passa a atender o principal de ferramenta, com os mesmos freios da tela; sessão personificada segue
+    recusada. Um agente sem execução é recusado.
+  - **Migração:** nenhuma.
 - **Núcleo de ferramentas dos assistentes (fase M2 de `docs/specs/mcp/`)**, em `src/lib/tools/`, fora do módulo MCP.
   - `/api/mcp` passa a listar e chamar seis consultas (contexto da conexão, plano e uso, equipe, etiquetas, campos
     adicionais e números de WhatsApp), pela mesma cadeia de permissões da tela. Nenhuma escreve.

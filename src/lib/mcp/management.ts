@@ -2,7 +2,6 @@ import { and, asc, count, desc, eq, ilike, type SQL, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
 import { mcpConnection, mcpTenantSetting, oauthClient, organization, user } from "@/db/schema";
-import { mcpTenantToolSets } from "@/db/schema/mcp";
 import { escapeLike } from "@/lib/admin/tenants";
 import { auditInTransaction } from "@/lib/audit";
 import { revokeConnections, revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
@@ -10,7 +9,7 @@ import { MCP_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 import { declaredName, isDocumentClient, MCP_SCOPES, resource } from "@/lib/mcp/config";
-import { effectiveAccess, PERSONAL_DATA_SETS } from "@/lib/mcp/sets";
+import { availableSets, effectiveAccess, PERSONAL_DATA_SETS } from "@/lib/mcp/sets";
 import { MCP_TERMS_VERSION, mcpTerms } from "@/lib/mcp/terms";
 import {
   type AdminAssistantsView,
@@ -37,7 +36,7 @@ type Connection = typeof mcpConnection.$inferSelect;
 type Actor = { userId: string; ip: string | null };
 
 export const setOptions = (): AssistantSetOption[] =>
-  mcpTenantToolSets.map((id) => ({
+  availableSets().map((id) => ({
     id,
     label: ASSISTANT_SET_LABELS[id],
     personalData: PERSONAL_DATA_SETS.includes(id),
