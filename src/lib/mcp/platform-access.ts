@@ -5,7 +5,7 @@ import { platformSetting } from "@/db/schema";
 
 /**
  * As travas da conexão da plataforma (`docs/context/tech/31-mcp.md`, "Conexão da plataforma"), em um
- * lugar só: a tela de autorização, o aceite e cada pedido usam as mesmas. Folha: não importe daqui as
+ * lugar só: a tela de autorização, o aceite, a ativação e cada pedido usam as mesmas. Folha: não importe daqui as
  * guardas nem `auth/server`.
  */
 
@@ -20,6 +20,13 @@ type Db = Tx | ReturnType<typeof getDb>;
 /** Só o proprietário, com o 2FA ligado, com qualquer `NODE_ENV`. */
 export const maySeePlatform = (person: { platformRole: string; twoFactorEnabled: boolean }) =>
   person.platformRole === "platform_owner" && person.twoFactorEnabled;
+
+/**
+ * Ligar, desligar, autorizar e ativar passam um de cada vez: sem isso, uma autorização começada antes de
+ * desligar poderia nascer depois da revogação. Tome antes de travar qualquer linha de `mcp_connection`.
+ */
+export const lockPlatform = (tx: Tx) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('mcp.platform', 0))`);
 
 /** O Postgres compara: lido aqui, o texto JSON `"true"` passaria duas vezes pelo `JSON.parse` e viraria `true`. */
 const isTrue = sql<boolean>`${platformSetting.value} = 'true'::jsonb`;

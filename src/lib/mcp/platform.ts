@@ -1,13 +1,14 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { type Tx, withPlatformData } from "@/db/rls";
-import { mcpConnection, platformSetting } from "@/db/schema";
+import { mcpConnection, platformSetting, user } from "@/db/schema";
 import { MCP_PLATFORM_TOOL_SET } from "@/db/schema/mcp";
 import { auditInTransaction } from "@/lib/audit";
 import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import type { AuthUser } from "@/lib/auth/types";
 import { resource } from "@/lib/mcp/config";
 import {
+  lockPlatform,
   maySeePlatform,
   PLATFORM_KEYS,
   platformEnabled,
@@ -38,20 +39,13 @@ export const platformTermsView = (): AssistantTerms => ({
 export const canConnectPlatform = async (person: AuthUser) =>
   maySeePlatform(person) && (await platformEnabled(getDb()));
 
-/**
- * Ligar, desligar e autorizar passam um de cada vez: sem isso, uma autorização começada antes de
- * desligar poderia nascer depois da revogação.
- */
-const lock = (tx: Tx) =>
-  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('mcp.platform', 0))`);
-
 /** `pending`, como a de organização. `null`: desligaram no meio. */
 export function createPlatformPending(
   userId: string,
   app: { clientId: string; origin: string; name: string },
 ) {
   return withPlatformData(async (tx) => {
-    await lock(tx);
+    await lockPlatform(tx);
     if (!(await platformEnabled(tx))) return null;
 
     const [row] = await tx
@@ -75,20 +69,16 @@ export function createPlatformPending(
   });
 }
 
+/** Com as conexões de todos os proprietários: é por aqui que um vê, e revoga, a que o outro abriu. */
 export async function readPlatformView(person: AuthUser): Promise<PlatformAssistantsView> {
   const { setting, rows } = await withPlatformData(async (tx) => ({
     setting: await readPlatformSetting(tx),
     rows: await tx
-      .select()
+      .select({ connection: mcpConnection, personName: user.name })
       .from(mcpConnection)
-      .where(
-        and(
-          eq(mcpConnection.scope, "platform"),
-          eq(mcpConnection.userId, person.id),
-          eq(mcpConnection.status, "active"),
-        ),
-      )
-      .orderBy(desc(mcpConnection.createdAt)),
+      .innerJoin(user, eq(user.id, mcpConnection.userId))
+      .where(and(eq(mcpConnection.scope, "platform"), eq(mcpConnection.status, "active")))
+      .orderBy(asc(user.name), desc(mcpConnection.createdAt)),
   }));
 
   return {
@@ -96,8 +86,9 @@ export async function readPlatformView(person: AuthUser): Promise<PlatformAssist
     terms: platformTermsView(),
     address: resource(),
     twoFactorEnabled: person.twoFactorEnabled,
-    items: rows.map((row) => ({
+    items: rows.map(({ connection: row, personName }) => ({
       id: row.id,
+      personName,
       appName: row.appName,
       appHost: new URL(row.appOrigin).host,
       canWrite: false,
@@ -143,7 +134,7 @@ export async function updatePlatformSetting(
   }
 
   await withPlatformData(async (tx) => {
-    await lock(tx);
+    await lockPlatform(tx);
     // Outra pessoa desligou no meio: a mudança virou "ligar", e sem senha não passa.
     if (input.enabled && !confirmed && !(await platformEnabled(tx))) throw identityRequired();
 

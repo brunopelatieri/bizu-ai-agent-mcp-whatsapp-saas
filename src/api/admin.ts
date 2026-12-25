@@ -170,7 +170,8 @@ function auditAdmin(
 
 /**
  * Só as rotas de `PLATFORM_READABLE` chegam a perguntar isto: as outras já recusaram o principal. O
- * assistente da plataforma não lê os clientes dos owners, nem contados, nem as anotações dela.
+ * assistente da plataforma não lê os clientes dos owners, nem contados. Os demais campos que ele não vê
+ * (etiquetas, telefone, sessões) quem corta é a projeção da ferramenta (`catalog/plataforma.ts`).
  */
 const byAssistant = () => currentPrincipal() !== undefined;
 

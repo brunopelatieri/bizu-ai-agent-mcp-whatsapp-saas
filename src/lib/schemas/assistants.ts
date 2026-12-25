@@ -163,8 +163,8 @@ export type PlatformAssistantsView = {
   address: string;
   /** Sem 2FA a pessoa liga o recurso, mas não conecta. */
   twoFactorEnabled: boolean;
-  /** Só as próprias. */
-  items: AssistantConnection[];
+  /** As de todos os proprietários. */
+  items: TeamAssistantConnection[];
 };
 
 export type AdminAssistantsView = AssistantPage<

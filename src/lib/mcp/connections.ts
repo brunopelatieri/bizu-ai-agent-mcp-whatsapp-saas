@@ -26,7 +26,7 @@ import { MCP_FEATURE, MCP_PENDING_MINUTES } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 import { stillAllowed } from "@/lib/mcp/config";
-import { maySeePlatform, platformEnabled } from "@/lib/mcp/platform-access";
+import { lockPlatform, maySeePlatform, platformEnabled } from "@/lib/mcp/platform-access";
 import { effectiveAccess } from "@/lib/mcp/sets";
 import { teamPhoneGatePasses } from "@/lib/phone/gate";
 import { loadRoleCatalog } from "@/lib/tenant/roles";
@@ -69,7 +69,8 @@ export async function connectionClaims(referenceId: string | undefined) {
 
 /**
  * O aplicativo trocou o código: a conexão passa a valer e, na mesma transação, a anterior da mesma
- * pessoa, no mesmo aplicativo e organização (ou plataforma), dá o lugar. `false`: venceu ou foi revogada nesse meio.
+ * pessoa, no mesmo aplicativo e organização (ou plataforma), dá o lugar. `false`: venceu, foi revogada
+ * nesse meio ou, na da plataforma, uma trava fechou.
  */
 export function activateConnection(id: string) {
   return withPlatformScope("mcp.activate", async (tx) => {
@@ -78,6 +79,14 @@ export function activateConnection(id: string) {
 
     const { tenantId, userId, clientId } = row;
     const place = tenantId ? { tenantId } : { scope: "platform" as const };
+    if (!tenantId) {
+      await lockPlatform(tx);
+      const [person] = await tx
+        .select({ platformRole: user.role, twoFactorEnabled: user.twoFactorEnabled })
+        .from(user)
+        .where(eq(user.id, userId));
+      if (!person || !maySeePlatform(person) || !(await platformEnabled(tx))) return false;
+    }
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`mcp.activate:${tenantId ?? "platform"}:${userId}:${clientId}`}, 0))`,
     );

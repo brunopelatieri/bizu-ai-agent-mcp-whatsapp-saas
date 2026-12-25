@@ -475,7 +475,9 @@ describe("as seis ferramentas", () => {
       }),
     ]);
 
+    await owner`update "user" set email_verified = false where id = ${client.person.id}`;
     const person = await run("ler_usuario_da_plataforma", { id: client.person.id });
+    expect(person).toMatchObject({ situacao: "ativa", email_confirmado: false });
     expect(person.organizacoes).toEqual([
       expect.objectContaining({ id: client.tenant.id, papel: expect.any(String) }),
     ]);
@@ -502,6 +504,53 @@ describe("as seis ferramentas", () => {
     expect(missing).toMatchObject({ isError: true, data: { codigo: "nao_encontrado" } });
     const extra = await callTool(token, "listar_usuarios_da_plataforma", { scope: "portal" });
     expect(extra).toMatchObject({ isError: true, data: { codigo: "entrada_invalida" } });
+  });
+
+  it("cada resposta tem só as chaves previstas", async () => {
+    const id = client.person.id;
+    const calls: [string, Record<string, unknown> | undefined, string[]][] = [
+      [
+        "ler_resumo_da_plataforma",
+        undefined,
+        ["organizacoes", "contas", "testes_que_vencem_em_7_dias", "planos_ativos", "avisos_de_pagamento_com_falha", "tarefas_com_falha"],
+      ],
+      [
+        "listar_organizacoes",
+        { busca: "Clínica do Cliente" },
+        ["id", "third_party_content", "situacao", "plano", "teste_ate", "pessoas_na_equipe", "criada_em"],
+      ],
+      [
+        "ler_organizacao_da_plataforma",
+        { id: client.tenant.id },
+        ["id", "third_party_content", "aviso", "situacao", "criada_em", "pessoas_na_equipe", "plano", "assinatura", "limites"],
+      ],
+      [
+        "listar_planos",
+        undefined,
+        ["id", "nome", "gratuito", "ativo", "organizacoes", "recursos", "limites", "precos"],
+      ],
+      [
+        "listar_usuarios_da_plataforma",
+        { busca: client.person.email },
+        ["id", "third_party_content", "papel_na_plataforma", "situacao", "email_confirmado", "outras_organizacoes", "criada_em"],
+      ],
+      [
+        "ler_usuario_da_plataforma",
+        { id },
+        ["id", "third_party_content", "aviso", "papel_na_plataforma", "situacao", "email_confirmado", "criada_em", "organizacoes"],
+      ],
+    ];
+    for (const [name, args, allowed] of calls) {
+      const { data } = await callTool(token, name, args);
+      const list = (data.itens ?? data.planos) as Record<string, unknown>[] | undefined;
+      for (const row of list ?? [data]) {
+        expect(Object.keys(row).filter((key) => !allowed.includes(key)), name).toEqual([]);
+        expect(Object.keys((row.third_party_content ?? {}) as object).join(), name).toMatch(
+          /^(|nome|nome,email|nome,email,organizacoes)$/,
+        );
+      }
+      if (list) expect(list.length, name).toBeGreaterThan(0);
+    }
   });
 
   it("a chamada fica em `tool_call` sem organização, e a organização não a vê", async () => {
@@ -560,11 +609,19 @@ describe("o principal da plataforma nas rotas da API", () => {
       open.push(`${method} ${path}`);
     }
     expect(passed.sort()).toEqual(PLATFORM_READABLE.map((path) => `GET ${path}`).sort());
-    // Pública de propósito: o anexo é autorizado pelo token do endereço, sem sessão.
-    const byToken = "GET /api/inbox/media-out/:token";
+    // Públicas de propósito: domínios sem a sessão da equipe e, uma a uma, as demais.
+    const publicRoutes = [
+      "GET /api/health",
+      "GET /api/ready",
+      "GET /api/inbox/media-out/:token",
+      "GET /api/invitations/:id",
+      "POST /api/contact",
+      "POST /api/csp-report",
+    ];
     expect(
       open.filter(
-        (key) => key !== byToken && /^\w+ \/api\/(admin|tenant|team|customers|inbox|me)\b/.test(key),
+        (key) =>
+          !/^\w+ \/api\/(auth|auth-ext|portal|webhooks)\//.test(key) && !publicRoutes.includes(key),
       ),
     ).toEqual([]);
   }, 120_000);
@@ -694,7 +751,7 @@ describe("o interruptor", () => {
   });
 
   it("nasce desligado, e só o proprietário o vê e muda", async () => {
-    expect(await view(plain)).toMatchObject({ enabled: false, termsVersion: null, items: [] });
+    expect(await view(plain)).toMatchObject({ enabled: false, termsVersion: null });
     const support = await makePlatformUser(owner, "platform_support");
     expect(await view(support)).toBeNull();
     for (const person of [support, client.person]) {
@@ -760,7 +817,12 @@ describe("o interruptor", () => {
     const tenant = await connect(CLAUDE, boss.cookie, { tenantId: world.tenant.id });
     const mine = await connectPlatform(boss);
     const theirs = await connectPlatform(second);
-    expect((await view(second))?.items).toHaveLength(1);
+    // Cada proprietário vê também as dos outros, com o nome da pessoa.
+    const listed = (await view(second))?.items as { id: string; personName: string }[];
+    expect(listed.map(({ id }) => id)).toEqual(
+      expect.arrayContaining([mine.connectionId, theirs.connectionId]),
+    );
+    expect(listed.every(({ personName }) => personName.length > 0)).toBe(true);
 
     expect((await put(plain, { enabled: false })).status).toBe(200);
     for (const { tokens, connectionId } of [mine, theirs]) {
@@ -778,14 +840,38 @@ describe("o interruptor", () => {
     expect((await mcp(mine.tokens.access_token)).status).toBe(401);
   });
 
-  it("autorizar e desligar ao mesmo tempo nunca deixa conexão de pé", async () => {
+  /** Segura a trava da plataforma e enfileira os pedidos, na ordem: o Postgres atende por chegada. */
+  async function inOrder(...requests: (() => Response | Promise<Response>)[]) {
+    const waiting = async () => {
+      const [row] = await owner<{ total: number }[]>`
+        select count(*)::int as total from pg_locks l join pg_database d on d.oid = l.database
+        where l.locktype = 'advisory' and not l.granted and d.datname = current_database()
+      `;
+      return row?.total ?? 0;
+    };
+    let sent: (Response | Promise<Response>)[] = [];
+    await owner.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtextextended('mcp.platform', 0))`;
+      for (const [index, send] of requests.entries()) {
+        sent = [...sent, send()];
+        await expect.poll(waiting, { timeout: 10_000 }).toBe(index + 1);
+      }
+    });
+    return Promise.all(sent);
+  }
+
+  it.each(["autorizar", "desligar"])("ao mesmo tempo, %s primeiro: nada fica de pé", async (first) => {
     await setSwitch(true);
     const person = await newBoss();
     const signed = await signedRequest(authorizeRequest(CLAUDE), person.cookie);
-    await Promise.all([
-      answer(signed, person.cookie, { scope: "platform" }),
-      put(plain, { enabled: false }),
-    ]);
+    const accept = () => answer(signed, person.cookie, { scope: "platform" });
+    const off = () => put(plain, { enabled: false });
+    const [one, two] = await inOrder(...(first === "autorizar" ? [accept, off] : [off, accept]));
+    const [accepted, turnedOff] = first === "autorizar" ? [one, two] : [two, one];
+    expect(turnedOff?.status).toBe(200);
+    // Depois de desligar, o aceite é recusado. Antes, a revogação alcança a `pending` que ele criou.
+    if (first === "desligar") expect(accepted?.status).toBe(403);
+    else expect([200, 400]).toContain(accepted?.status);
     const live = (await connectionsOf(owner, person.id)).filter(
       ({ scope, status }) => scope === "platform" && status !== "revoked",
     );
@@ -793,7 +879,44 @@ describe("o interruptor", () => {
   });
 });
 
+describe("ao trocar o código", () => {
+  it.each<[string, (id: string) => Promise<unknown>]>([
+    ["2FA desligado", (id) => setPerson(id, { twoFactor: false })],
+    ["papel perdido", (id) => setPerson(id, { role: "user" })],
+    ["interruptor desligado direto no banco", () => setSwitch(false)],
+  ])("%s depois do aceite: não ativa, não emite e não derruba a anterior", async (_name, lock) => {
+    const person = await newBoss();
+    const previous = await connectPlatform(person);
+    const request = authorizeRequest(CLAUDE);
+    const { code } = await approve(request, person.cookie, { scope: "platform" });
+    await lock(person.id);
+
+    const response = await exchange(request, code);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid_grant" });
+    const states = (await connectionsOf(owner, person.id)).map(({ id, status }) => [id, status]);
+    expect(states).toContainEqual([previous.connectionId, "active"]);
+    expect(states.filter(([, status]) => status === "active")).toHaveLength(1);
+  });
+});
+
 describe("revogação", () => {
+  it("trocar a senha derruba a da plataforma", async () => {
+    // Sem 2FA no login: só a marca, que `newBoss` grava, é o que a conexão confere.
+    const person = await newBoss();
+    const { connectionId, tokens } = await connectPlatform(person);
+    const response = await call("POST", "/api/auth/change-password", {
+      cookie: person.cookie,
+      body: { currentPassword: PASSWORD, newPassword: "Outra-senha-456" },
+    });
+    expect(response.status).toBe(200);
+    expect(await connectionById(owner, connectionId)).toMatchObject({
+      status: "revoked",
+      revoked_reason: "password",
+    });
+    expect((await mcp(tokens.access_token)).status).toBe(401);
+  });
+
   it("o proprietário revoga pela tela; o suporte não", async () => {
     // Outra pessoa: `authorize` aceita 30 por minuto de cada uma, e `boss` já gastou as dela.
     const person = await newBoss();

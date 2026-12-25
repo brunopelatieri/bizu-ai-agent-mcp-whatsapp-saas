@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type { PlatformAssistantsInput, PlatformAssistantsView } from "@/lib/schemas/assistants";
 
-/** O interruptor da conexão da plataforma, o termo e as próprias conexões. Só o proprietário vê. */
+/** O interruptor da conexão da plataforma, o termo e as conexões. Só o proprietário vê. */
 export function PlatformAssistants({ view }: { view: PlatformAssistantsView }) {
   const queryClient = useQueryClient();
   const revoke = useRevokeConnection();
@@ -111,10 +111,10 @@ export function PlatformAssistants({ view }: { view: PlatformAssistantsView }) {
               <ConnectorAddress address={view.address} />
             </div>
             <div className="space-y-2">
-              <p className="font-medium">Suas conexões da plataforma</p>
+              <p className="font-medium">Conexões da plataforma</p>
               <ConnectionList
                 items={view.items}
-                empty="Nenhum assistente conectado à plataforma pela sua conta."
+                empty="Nenhum assistente conectado à plataforma."
                 pending={revoke.isPending}
                 onRevoke={({ id }) => revoke.mutate(`/api/admin/assistants/connections/${id}`)}
               />

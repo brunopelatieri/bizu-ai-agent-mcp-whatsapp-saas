@@ -55,7 +55,9 @@ function serverPage(data: unknown, page: number | undefined, project: (item: Row
 
 const account = ({ platformRole, banned, emailVerified }: Row) => ({
   papel_na_plataforma: PLATFORM_ROLES[String(platformRole)] ?? null,
-  situacao: banned ? "banida" : emailVerified ? "ativa" : "e-mail não confirmado",
+  situacao: banned ? "banida" : "ativa",
+  // À parte: com a confirmação desligada, o padrão, quase ninguém a tem, e a conta está ativa.
+  email_confirmado: emailVerified,
 });
 
 export const lerResumoDaPlataforma = defineTool({

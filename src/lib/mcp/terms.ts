@@ -17,8 +17,11 @@ export const mcpTerms = {
   ],
 } as const;
 
-/** O da conexão da plataforma: aqui quem controla os dados é a própria plataforma. */
-export const MCP_PLATFORM_TERMS_VERSION = "2026-12";
+/**
+ * O da conexão da plataforma: aqui quem controla os dados é a própria plataforma. A versão tem nome
+ * próprio: aceitar um termo nunca vale pelo outro.
+ */
+export const MCP_PLATFORM_TERMS_VERSION = "plataforma-2026-12";
 
 export const platformTerms = {
   version: MCP_PLATFORM_TERMS_VERSION,

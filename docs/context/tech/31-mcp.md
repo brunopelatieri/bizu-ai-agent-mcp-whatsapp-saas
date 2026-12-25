@@ -113,7 +113,7 @@ uma, e a de organização nunca vê `plataforma`.
 **Travas** (`platform-access.ts`), conferidas na tela, no aceite, ao ativar e **a cada pedido**: papel `platform_owner` (o
 suporte não conecta), 2FA ligado com qualquer `NODE_ENV`, `MCP_ENABLED` e o interruptor
 `platform_setting.mcp_platform_enabled`, desligado por padrão (só o `true` do JSON liga). A recusa é
-`ASSISTANT_FORBIDDEN`, sem dizer qual falta.
+`ASSISTANT_FORBIDDEN`, sem dizer qual falta; ao trocar o código, `invalid_grant`.
 
 | Onde | O que garante |
 |---|---|
@@ -124,10 +124,10 @@ suporte não conecta), 2FA ligado com qualquer `NODE_ENV`, `MCP_ENABLED` e o int
 | Rotas da lista | com o principal, não leem os clientes dos owners: `overview` e `users/:id` vêm sem eles, `?scope=portal` é 403 |
 
 **Interruptor:** `PUT /api/admin/assistants/platform`. Ligar pede senha (e 2FA) e o termo (`MCP_PLATFORM_TERMS_VERSION`);
-desligar não pede nada e revoga todas as da plataforma (`platform`). Aceite e desligamento tomam a mesma trava do banco:
+desligar não pede nada e revoga todas as da plataforma (`platform`). Aceite, ativação e desligamento tomam a mesma trava do banco (`lockPlatform`):
 nenhuma conexão nasce depois de desligar. `PATCH /api/admin/settings` não grava essa chave.
 
-**Revoga:** interruptor desligado, banimento, troca de senha, exclusão da conta, o próprio ou outro proprietário. **Recusa
+**Revoga:** interruptor desligado, banimento, troca de senha, exclusão da conta, o próprio ou outro proprietário (`/admin/assistentes` lista as de todos). **Recusa
 enquanto durar, sem revogar:** papel perdido e 2FA desligado; recuperados, a conexão volta a valer. Sem plano nem limite
 de conexões. Auditoria com `actor_type = platform`.
 
