@@ -16,6 +16,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   custom_field: "Campos adicionais",
   inbox: "Atendimento",
   phone: "Telefone",
+  ai_chat: "Assistente de IA",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -52,4 +53,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "inbox:assign": "Transferir conversas e devolver as de outros à fila",
   "inbox:supervise": "Ver as conversas de todos os atendentes",
   "phone:confirm": "Liberar à mão o telefone de membros e clientes",
+  "ai_chat:use": "Conversar com o assistente de IA",
+  "ai_chat:manage": "Ligar e configurar o assistente de IA",
 };

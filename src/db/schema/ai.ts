@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -19,10 +20,14 @@ import {
   type AiCapability,
   aiCostSources,
   aiKeyOrigins,
+  aiMessageRoles,
+  aiMessageStatuses,
   aiModelKinds,
   aiOutcomes,
   aiPurposes,
   aiSurfaces,
+  aiThreadScopes,
+  aiThreadStatuses,
   aiUsageKinds,
 } from "../../lib/ai/constants";
 import { platformOnlyPolicy, scopedPolicy, tenantPolicy } from "../tenant-policy";
@@ -40,6 +45,14 @@ import { organization } from "./tenant";
  * - `ai_usage`: uma linha por turno, **sem conteúdo**, aberta antes da primeira chamada ao
  *   provedor. Só `src/lib/ai/usage-store.ts` escreve.
  * - `ai_usage_month`: a cota do plano (`ai_messages_month`), reivindicada no banco.
+ *
+ * E o assistente de chat (`spec-conversa.md`, "Modelo de dados"):
+ *
+ * - `ai_thread` e `ai_message`: a conversa, **privada da pessoa**. A RLS separa organizações, não
+ *   pessoas: só `src/lib/ai-chat/thread-store.ts` lê e escreve, sempre com o dono, e
+ *   `src/lib/lgpd/ai-data.ts` exporta e apaga por dono.
+ * - `ai_tenant_setting`: o que o owner decidiu. Só `src/lib/ai-chat/settings-store.ts` escreve.
+ * - `ai_notice_acceptance`: o aceite do aviso, por pessoa, escopo e organização.
  */
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -181,5 +194,187 @@ export const aiUsageMonth = pgTable(
   ],
 ).enableRLS();
 
+export const aiThread = pgTable(
+  "ai_thread",
+  {
+    /** Gerado no navegador: a conversa existe na tela antes do primeiro pedido. */
+    id: uuid("id").primaryKey(),
+    scope: text("scope", { enum: aiThreadScopes }).notNull(),
+    /** Nulo só em `platform`. */
+    tenantId: uuid("tenant_id").references(() => organization.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    portalUserId: uuid("portal_user_id").references(() => portalUser.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id").references(() => customer.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    status: text("status", { enum: aiThreadStatuses }).notNull().default("active"),
+    /** O modelo que a pessoa escolheu nesta conversa. Nulo: o da organização ou o da plataforma. */
+    modelId: uuid("model_id").references(() => aiModel.id, { onDelete: "set null" }),
+    /** Sem FK: o módulo dos agentes pode não existir. */
+    agentId: uuid("agent_id"),
+    activeTurnId: uuid("active_turn_id"),
+    activeTurnAt: timestamptz("active_turn_at"),
+    stopRequestedAt: timestamptz("stop_requested_at"),
+    /** Há um clique aplicado esperando o modelo continuar. */
+    pendingContinue: boolean("pending_continue").notNull().default(false),
+    /** Continuações desde a última mensagem da pessoa. */
+    continueCount: integer("continue_count").notNull().default(0),
+    messageCount: integer("message_count").notNull().default(0),
+    lastMessageAt: timestamptz("last_message_at").notNull().defaultNow(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("ai_thread_owner_idx").on(
+      table.tenantId,
+      table.userId,
+      table.status,
+      table.lastMessageAt.desc(),
+    ),
+    index("ai_thread_customer_idx").on(
+      table.tenantId,
+      table.customerId,
+      table.lastMessageAt.desc(),
+    ),
+    // A poda por prazo e a contagem de turnos em curso da pessoa atravessam organizações.
+    index("ai_thread_last_message_idx").on(table.lastMessageAt),
+    index("ai_thread_active_turn_idx")
+      .on(table.userId)
+      .where(sql`${table.activeTurnId} is not null`),
+    check("ai_thread_status_known", sql`${table.status} in (${oneOf(aiThreadStatuses)})`),
+    // Exatamente um dono, coerente com o escopo.
+    check(
+      "ai_thread_owner_matches_scope",
+      sql`case ${table.scope}
+        when 'tenant' then ${table.tenantId} is not null and ${table.userId} is not null and ${table.portalUserId} is null and ${table.customerId} is null
+        when 'platform' then ${table.tenantId} is null and ${table.userId} is not null and ${table.portalUserId} is null and ${table.customerId} is null
+        when 'portal' then ${table.tenantId} is not null and ${table.userId} is null and ${table.portalUserId} is not null and ${table.customerId} is not null
+        else false end`,
+    ),
+    check("ai_thread_title_length", sql`char_length(${table.title}) <= 80`),
+    check(
+      "ai_thread_turn_consistent",
+      sql`(${table.activeTurnId} is null) = (${table.activeTurnAt} is null)`,
+    ),
+    check(
+      "ai_thread_counters_not_negative",
+      sql`${table.continueCount} >= 0 and ${table.messageCount} >= 0`,
+    ),
+    scopedPolicy(),
+  ],
+).enableRLS();
+
+export const aiMessage = pgTable(
+  "ai_message",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    threadId: uuid("thread_id")
+      .notNull()
+      .references(() => aiThread.id, { onDelete: "cascade" }),
+    /** Cópia da conversa, para a policy. */
+    tenantId: uuid("tenant_id").references(() => organization.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    role: text("role", { enum: aiMessageRoles }).notNull(),
+    /** As partes da mensagem, já filtradas: sem raciocínio e sem metadados do provedor. */
+    parts: json("parts").$type<unknown[]>().notNull().default([]),
+    /** Só o texto visível, para a busca. */
+    text: text("text").notNull().default(""),
+    status: text("status", { enum: aiMessageStatuses }).notNull().default("complete"),
+    errorCode: text("error_code"),
+    /** `provedor:id` que respondeu. */
+    model: text("model"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("ai_message_thread_seq_idx").on(table.threadId, table.seq),
+    check("ai_message_role_known", sql`${table.role} in (${oneOf(aiMessageRoles)})`),
+    check("ai_message_status_known", sql`${table.status} in (${oneOf(aiMessageStatuses)})`),
+    scopedPolicy(),
+  ],
+).enableRLS();
+
+export const aiTenantSetting = pgTable(
+  "ai_tenant_setting",
+  {
+    tenantId: uuid("tenant_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    termsVersion: text("terms_version"),
+    termsAcceptedBy: uuid("terms_accepted_by").references(() => user.id, { onDelete: "set null" }),
+    termsAcceptedAt: timestamptz("terms_accepted_at"),
+    /** Conjuntos do núcleo de ferramentas (fase AC3). */
+    sets: json("sets").$type<string[]>().notNull().default(["basico"]),
+    personalDataEnabled: boolean("personal_data_enabled").notNull().default(false),
+    writeEnabled: boolean("write_enabled").notNull().default(false),
+    deleteEnabled: boolean("delete_enabled").notNull().default(false),
+    defaultModelId: uuid("default_model_id").references(() => aiModel.id, { onDelete: "set null" }),
+    modelChoiceEnabled: boolean("model_choice_enabled").notNull().default(true),
+    instructions: text("instructions").notNull().default(""),
+    /** O chat do portal (fase AC8). */
+    portalEnabled: boolean("portal_enabled").notNull().default(false),
+    portalInstructions: text("portal_instructions").notNull().default(""),
+    portalModelId: uuid("portal_model_id").references(() => aiModel.id, { onDelete: "set null" }),
+    portalDailyPerCustomer: integer("portal_daily_per_customer").notNull().default(20),
+    /** Nulo: sem teto próprio, só a cota da organização. */
+    portalMonthlyCap: integer("portal_monthly_cap"),
+    updatedBy: uuid("updated_by").references(() => user.id, { onDelete: "set null" }),
+    updatedAt: timestamptz("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    // Ligada sem termo aceito não existe: a regra também é do banco.
+    check(
+      "ai_tenant_setting_terms_required",
+      sql`not ${table.enabled} or (${table.termsVersion} is not null and ${table.termsAcceptedAt} is not null)`,
+    ),
+    check("ai_tenant_setting_instructions_length", sql`char_length(${table.instructions}) <= 2000`),
+    check(
+      "ai_tenant_setting_portal_limits",
+      sql`char_length(${table.portalInstructions}) <= 4000 and ${table.portalDailyPerCustomer} between 1 and 200 and coalesce(${table.portalMonthlyCap}, 0) >= 0`,
+    ),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+export const aiNoticeAcceptance = pgTable(
+  "ai_notice_acceptance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    acceptedAt: timestamptz("accepted_at").notNull().defaultNow(),
+    ipHash: text("ip_hash"),
+    scope: text("scope", { enum: aiThreadScopes }).notNull(),
+    tenantId: uuid("tenant_id").references(() => organization.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }),
+    portalUserId: uuid("portal_user_id").references(() => portalUser.id, { onDelete: "cascade" }),
+    version: text("version").notNull(),
+  },
+  (table) => [
+    unique("ai_notice_acceptance_once")
+      .on(table.scope, table.tenantId, table.userId, table.portalUserId, table.version)
+      .nullsNotDistinct(),
+    check(
+      "ai_notice_acceptance_owner_matches_scope",
+      sql`case ${table.scope}
+        when 'tenant' then ${table.tenantId} is not null and ${table.userId} is not null and ${table.portalUserId} is null
+        when 'platform' then ${table.tenantId} is null and ${table.userId} is not null and ${table.portalUserId} is null
+        when 'portal' then ${table.tenantId} is not null and ${table.userId} is null and ${table.portalUserId} is not null
+        else false end`,
+    ),
+    scopedPolicy(),
+  ],
+).enableRLS();
+
 export type AiModelRow = typeof aiModel.$inferSelect;
 export type AiUsageRow = typeof aiUsage.$inferSelect;
+export type AiThreadRow = typeof aiThread.$inferSelect;
+export type AiMessageRow = typeof aiMessage.$inferSelect;
+export type AiTenantSettingRow = typeof aiTenantSetting.$inferSelect;

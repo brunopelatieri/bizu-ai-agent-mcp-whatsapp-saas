@@ -60,6 +60,11 @@ export const statements = {
    * número, por isso é só do owner: reservada, nunca entra em papel personalizado.
    */
   phone: ["confirm"],
+  /**
+   * Assistente de IA (`docs/specs/assistant-chat/spec.md`): `use` conversa; `manage` liga, aceita o
+   * termo e configura. `manage` é só do owner: reservada, nunca entra em papel personalizado.
+   */
+  ai_chat: ["use", "manage"],
 } as const;
 
 export type Resource = keyof typeof statements;
@@ -92,6 +97,7 @@ export const tenantRoles = {
     tag: ["manage"],
     custom_field: ["manage"],
     inbox: ["read", "reply", "assign", "supervise"],
+    ai_chat: ["use"],
   }),
   member: tenantAccessControl.newRole({
     customer: ["read", "create", "update", "invite"],
@@ -99,6 +105,7 @@ export const tenantRoles = {
     file: ["read", "upload"],
     channel: ["read"],
     inbox: ["read", "reply"],
+    ai_chat: ["use"],
   }),
 };
 
@@ -130,6 +137,7 @@ export const reservedPermissions: readonly Permission[] = [
   "billing:manage",
   "support:grant",
   "phone:confirm",
+  "ai_chat:manage",
 ];
 
 export const assignablePermissions = allPermissions.filter(
