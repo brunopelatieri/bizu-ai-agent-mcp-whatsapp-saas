@@ -8,7 +8,7 @@
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
 descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
-seis consultas do conjunto `basico` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
+seis consultas do conjunto `basico` e as duas do `conhecimento` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
 "via assistente" e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
@@ -25,7 +25,7 @@ do proprietário.
 | Aviso | `notify.ts` | e-mail `assistant-connected` quando a conexão ativa; falha não desfaz |
 | Conexão | `connections.ts` | claims, ativação e releitura a cada pedido (`currentConnection`) |
 | Token | `token.ts` | assinatura EdDSA, emissor, audiência, validade; chaves em cache de 60 s |
-| Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido) |
+| Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido); conjunto de módulo desligado sai em `availableSets` e não é oferecido nem vale |
 | Principal | `src/lib/auth/principal.ts` | `runAs`, lido por `requireAuth` |
 | Revogação | `src/lib/auth/mcp-connections.ts` | núcleo: vale com o módulo desligado ou apagado |
 

@@ -57,13 +57,11 @@ export async function refuseImpersonated(
 }
 
 /**
- * Vem depois de `requireAuth`. Recusa o que o suporte não faz em nome de ninguém: dinheiro,
- * propriedade, papéis e credenciais da conta (`spec-auth.md`). Assistente também não faz.
+ * Vem depois de `requireAuth`. Recusa **só** a sessão personificada: para a leitura que um assistente
+ * faz em nome da pessoa (a busca na base de conhecimento). No resto, use `blockWhileImpersonating`.
  */
-export const blockWhileImpersonating = createMiddleware<AuthEnv>(
+export const blockImpersonatedSession = createMiddleware<AuthEnv>(
   async (c, next) => {
-    if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
-
     const { id, impersonatedBy } = c.get("user");
 
     if (!impersonatedBy) return next();
@@ -73,6 +71,18 @@ export const blockWhileImpersonating = createMiddleware<AuthEnv>(
       userId: id,
       tenantId: c.get("activeOrganizationId"),
     });
+  },
+);
+
+/**
+ * Vem depois de `requireAuth`. Recusa o que o suporte não faz em nome de ninguém: dinheiro,
+ * propriedade, papéis e credenciais da conta (`spec-auth.md`). Assistente também não faz.
+ */
+export const blockWhileImpersonating = createMiddleware<AuthEnv>(
+  async (c, next) => {
+    if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
+
+    return blockImpersonatedSession(c, next);
   },
 );
 

@@ -79,7 +79,8 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
   const [ceiling, setCeiling] = useState({
     writeEnabled: settings.writeEnabled,
     deleteEnabled: settings.deleteEnabled,
-    sets: settings.sets,
+    // Só o que a tela mostra: área de módulo desligado no servidor não fica marcada escondida.
+    sets: settings.sets.filter((id) => view.sets.some((set) => set.id === id)),
     personalDataEnabled: settings.personalDataEnabled,
   });
   // A marca vale para a versão lida: termo novo volta desmarcado.

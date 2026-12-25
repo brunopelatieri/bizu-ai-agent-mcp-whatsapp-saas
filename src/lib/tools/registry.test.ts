@@ -50,7 +50,12 @@ const EXPECTED: Record<ToolSet, Record<"read" | ToolLock, string[]>> = {
   clientes: { read: [], write: [], configure: [], delete: [] },
   atendimento: { read: [], write: [], configure: [], delete: [] },
   organizacao: { read: [], write: [], configure: [], delete: [] },
-  conhecimento: { read: [], write: [], configure: [], delete: [] },
+  conhecimento: {
+    read: ["listar_bases_de_conhecimento", "buscar_na_base_de_conhecimento"],
+    write: [],
+    configure: [],
+    delete: [],
+  },
   plataforma: { read: [], write: [], configure: [], delete: [] },
   portal: { read: [], write: [], configure: [], delete: [] },
 };
