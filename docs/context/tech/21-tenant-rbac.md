@@ -67,6 +67,9 @@ do plugin em `tests/db/rbac.test.ts`.
 personalizado) valem para os números de WhatsApp (`docs/specs/whatsapp-canais/spec.md`); as rotas
 `/api/channels/*` entram com a etapa B1 e a matriz `tests/db/rbac.test.ts` as cobre então.
 
+`ai_chat:use` (todo papel estático) vale para conversar com o assistente de IA, e `ai_chat:manage`, **reservada** ao owner,
+para ligá-lo e ver o uso (`tech/34-assistente-chat.md`). Nenhuma das duas deixa ler a conversa de outra pessoa.
+
 `phone:confirm` (liberar à mão o telefone de membros e clientes, `tech/28`) é **reservada**: só o
 owner tem, e não entra em papel personalizado. Protege `GET /api/phone-verifications` e
 `POST /api/phone-verifications/:id/confirm`. O que o owner libera vale **só na organização**

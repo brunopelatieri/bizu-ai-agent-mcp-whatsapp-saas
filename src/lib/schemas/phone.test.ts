@@ -38,7 +38,7 @@ describe("quem exige WhatsApp", () => {
       email: "julia@exemplo.com",
       password: "Senha-forte-123",
       acceptTerms: true,
-      termsVersion: "2026-11",
+      termsVersion: "2026-12",
       org: "acme",
     };
 

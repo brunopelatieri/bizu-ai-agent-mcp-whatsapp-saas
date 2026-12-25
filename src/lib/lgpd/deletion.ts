@@ -59,6 +59,7 @@ import {
   purgeTenantInbox,
 } from "@/lib/inbox/privacy";
 import { deleteAvatarsOf } from "@/lib/profile/avatar";
+import { eraseAiData } from "@/lib/lgpd/ai-data";
 import { getStorage } from "@/lib/storage";
 import { TenantRuleError, notFound } from "@/lib/tenant/errors";
 import { soleOwnerTenants } from "@/lib/tenant/ownership";
@@ -790,6 +791,9 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   await releaseAssignments(tx, id);
   // Caixa de entrada: mensagens e anexos sem autor; contatos ligados a ela só perdem o vínculo.
   await detachUserFromInbox(tx, id);
+  // Conversas com o assistente e o aceite do aviso, em todas as organizações e no `/admin`; o uso de
+  // IA fica como contagem, sem a pessoa.
+  await eraseAiData(tx, { userId: id });
   // Pedidos de verificação de telefone da conta e o que as organizações atestaram sobre o
   // número dela: o número saiu, e a linha de `user` fica (o `cascade` não dispara).
   await deleteVerificationsOf(tx, "user", [id]);
@@ -852,6 +856,9 @@ async function anonymizePortalUser(tx: Tx, id: string): Promise<Anonymized> {
     "customer",
     customers.map((row) => row.id),
   );
+  // As conversas dela com o assistente do portal: pela conta e pelos cadastros anonimizados acima.
+  await eraseAiData(tx, { portalUserId: id });
+  for (const row of customers) await eraseAiData(tx, { customerId: row.id });
   // O `claim` aberto da pessoa (autocadastro com o número de outra ficha) guarda nome e e-mail dela.
   await deletePortalClaimsOf(tx, [id]);
 
@@ -918,6 +925,8 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
   // de canal, cujo `raw` tem telefone e texto. A mídia das mensagens é `file` do tenant (abaixo).
   const inbox = await purgeTenantInbox(tx, id);
   const inboundKeys = await purgeTenantChannelEvents(tx, id);
+  // Assistente de IA: conversas, aceites, configuração, uso e cotas.
+  await eraseAiData(tx, { tenantId: id });
 
   await tx
     .update(billingProfile)

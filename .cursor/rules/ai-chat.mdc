@@ -1,0 +1,35 @@
+---
+description: Assistente de chat (turno, conversa privada, configuração, LGPD e telas)
+globs: src/*/ai-chat/**,src/api/ai-chat.ts,src/lib/schemas/ai-chat.ts,src/components/ai/**
+alwaysApply: false
+---
+
+<!-- Gerado de `.claude/rules/ai-chat.md`: edite lá e rode `npm run rules:sync`. -->
+
+# Assistente de chat: o que não quebrar
+
+**Acesso**
+- A conversa é **da pessoa**: a RLS só separa organizações, então o dono (`ownedBy`) vai em todo `where`. De outra pessoa é 404, inclusive para o owner e o suporte. Só `thread-store.ts` e `turn-lock.ts` tocam `ai_thread` e `ai_message` (e `lgpd/ai-data.ts`). Prova: `architecture.test.ts`.
+- Rota nova usa `teamGuards`, a permissão, `blockWhileImpersonating` (também na leitura de conversa) e `requireChatOn`. Falha sempre fechada: feature ausente, chat desligado ou termo antigo é `AI_DISABLED`.
+- Exceção de `read_only` só por método e caminho exatos, nunca por prefixo.
+- Token OAuth nunca vale aqui; o corpo nunca decide dono, organização, modelo, histórico, instrução nem ferramenta (`strictObject`).
+
+**Turno**
+- Ordem das travas: da mais barata à mais cara, e `claimMessage` por último. A pergunta é gravada antes de chamar o provedor.
+- Quem decide que é continuação é o servidor (`pending_continue`), nunca o corpo.
+- Toda gravação do turno exige `active_turn_id` igual ao dele. A conversa é solta uma vez, em todo desfecho.
+- `acquireTurn` trava pessoa, vínculo e conversa, nesta ordem; a remoção de membro segue a mesma. Não inverta.
+- O turno não depende do navegador; parar é outro pedido. Entre passos e a cada 2 s, `stillAllowed` relê o que autorizou; não conseguiu conferir: para.
+- Nada do provedor sai: a lista de `ui-stream.ts` é do que **passa**. Raciocínio nunca é gravado nem exibido.
+- Conteúdo de conversa nunca vai para log, auditoria ou erro; as instruções do owner também não.
+
+**Termo, aviso e LGPD**
+- Mudou o sentido do termo ou do aviso (`terms.ts`): suba a versão. Ligar pede termo vigente e senha.
+- Tabela ou campo novo com dado da conversa entra em `src/lib/lgpd/ai-data.ts` (exportar, apagar, podar), que é núcleo e roda sem o módulo.
+
+**Tela**
+- Só `src/components/ai-chat/` importa `ai` e `@ai-sdk/react`; só `src/components/ai/markdown.tsx` importa `react-markdown`. A tela não importa de `src/lib/ai-chat/`.
+- Markdown sem HTML e sem imagem; só link interno é clicável.
+- Ferramenta de saída ou de compromisso nunca entra sem spec própria.
+
+Para entender este domínio, leia: docs/context/tech/34-assistente-chat.md

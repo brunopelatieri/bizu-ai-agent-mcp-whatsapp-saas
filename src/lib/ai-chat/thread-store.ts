@@ -1,0 +1,304 @@
+import { and, desc, eq, exists, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
+import { type Tx, withTenant } from "@/db/rls";
+import { aiMessage, aiThread } from "@/db/schema";
+import type { AiMessageRow, AiThreadRow } from "@/db/schema/ai";
+import { THREAD_NOT_FOUND } from "@/lib/ai-chat/errors";
+import {
+  HISTORY_MAX_MESSAGES,
+  MESSAGES_PAGE,
+  THREAD_MAX_MESSAGES,
+  THREADS_PAGE,
+  TURN_STALE_GRACE_S,
+} from "@/lib/ai-chat/limits";
+import type { AiMessageStatus } from "@/lib/ai/constants";
+import { textOf } from "@/lib/ai/ui-stream";
+import { escapeLike } from "@/lib/admin/tenants";
+import { getEnv } from "@/lib/env";
+import { afterCursor, cursorTime, decodeCursor, encodeCursor } from "@/lib/inbox/cursor";
+import type { AiThreadItem, AiThreadsQuery, UpdateAiThread } from "@/lib/schemas/ai-chat";
+import { notFound } from "@/lib/tenant/errors";
+
+/**
+ * Leitura e escrita de `ai_thread` e `ai_message`. Com `turn-lock.ts` (o turno) e
+ * `src/lib/lgpd/ai-data.ts` (exportar e apagar), é quem toca as duas tabelas.
+ *
+ * A conversa é **da pessoa** (C18): o RLS separa as organizações, e o dono vai em todo `where`. Conversa
+ * de outra pessoa responde como inexistente, para quem quer que seja.
+ */
+
+export type ThreadOwner = { tenantId: string; userId: string };
+
+export function ownedBy({ tenantId, userId }: ThreadOwner, threadId?: string): SQL {
+  return and(
+    eq(aiThread.scope, "tenant"),
+    eq(aiThread.tenantId, tenantId),
+    eq(aiThread.userId, userId),
+    threadId ? eq(aiThread.id, threadId) : undefined,
+  ) as SQL;
+}
+
+/** Turno aberto há mais tempo do que um turno pode durar: o processo dele caiu. */
+export const staleTurn = () =>
+  sql<boolean>`${aiThread.activeTurnAt} < now() - make_interval(secs => ${getEnv().AI_TURN_TIMEOUT_S + TURN_STALE_GRACE_S})`;
+
+const liveTurn = () =>
+  sql<boolean>`(${aiThread.activeTurnId} is not null and not (${staleTurn()}))`;
+
+/** Função: `liveTurn` lê o ambiente, que só existe na hora da requisição. */
+const itemColumns = () => ({
+  id: aiThread.id,
+  title: aiThread.title,
+  status: aiThread.status,
+  modelId: aiThread.modelId,
+  messageCount: aiThread.messageCount,
+  lastMessageAt: aiThread.lastMessageAt,
+  activeTurn: liveTurn(),
+});
+
+const toItem = ({
+  lastMessageAt,
+  ...row
+}: Omit<AiThreadItem, "lastMessageAt"> & { lastMessageAt: Date }): AiThreadItem => ({
+  ...row,
+  lastMessageAt: lastMessageAt.toISOString(),
+});
+
+export async function listThreads(owner: ThreadOwner, query: AiThreadsQuery) {
+  const filters = [ownedBy(owner), eq(aiThread.status, query.status)];
+  if (query.cursor) {
+    filters.push(afterCursor(decodeCursor(query.cursor), aiThread.lastMessageAt, aiThread.id));
+  }
+
+  return withTenant(owner.tenantId, async (tx) => {
+    if (query.q) {
+      const term = `%${escapeLike(query.q)}%`;
+      const inText = tx
+        .select({ one: sql`1` })
+        .from(aiMessage)
+        .where(and(eq(aiMessage.threadId, aiThread.id), ilike(aiMessage.text, term)));
+      filters.push(or(ilike(aiThread.title, term), exists(inText)) as SQL);
+    }
+
+    const rows = await tx
+      .select({ ...itemColumns(), cursorAt: cursorTime(aiThread.lastMessageAt) })
+      .from(aiThread)
+      .where(and(...filters))
+      .orderBy(desc(aiThread.lastMessageAt), desc(aiThread.id))
+      .limit(THREADS_PAGE + 1);
+    const page = rows.slice(0, THREADS_PAGE);
+    const last = page.at(-1);
+
+    return {
+      threads: page.map(({ cursorAt: _cursorAt, ...row }) => toItem(row)),
+      nextCursor:
+        rows.length > THREADS_PAGE && last
+          ? encodeCursor({ at: last.cursorAt, id: last.id })
+          : null,
+    };
+  });
+}
+
+export async function findThread(owner: ThreadOwner, id: string): Promise<AiThreadRow | null> {
+  const [row] = await withTenant(owner.tenantId, (tx) =>
+    tx.select().from(aiThread).where(ownedBy(owner, id)),
+  );
+
+  return row ?? null;
+}
+
+/** A conversa e uma página de mensagens, das mais novas para trás. */
+export async function readThread(owner: ThreadOwner, id: string, before?: number) {
+  return withTenant(owner.tenantId, async (tx) => {
+    const [thread] = await tx
+      .select({ ...itemColumns(), agentId: aiThread.agentId })
+      .from(aiThread)
+      .where(ownedBy(owner, id));
+    if (!thread) throw notFound(THREAD_NOT_FOUND);
+
+    const rows = await tx
+      .select()
+      .from(aiMessage)
+      .where(and(eq(aiMessage.threadId, id), before ? lt(aiMessage.seq, before) : undefined))
+      .orderBy(desc(aiMessage.seq))
+      .limit(MESSAGES_PAGE + 1);
+    const messages = rows.slice(0, MESSAGES_PAGE).reverse();
+    const { agentId, ...item } = thread;
+
+    return {
+      thread: toItem(item),
+      agentId,
+      full: thread.messageCount >= THREAD_MAX_MESSAGES,
+      messages,
+      nextBefore: rows.length > MESSAGES_PAGE ? (messages[0]?.seq ?? null) : null,
+    };
+  });
+}
+
+export async function updateThread(owner: ThreadOwner, id: string, changes: UpdateAiThread) {
+  const [row] = await withTenant(owner.tenantId, (tx) =>
+    tx.update(aiThread).set(changes).where(ownedBy(owner, id)).returning(itemColumns()),
+  );
+  if (!row) throw notFound(THREAD_NOT_FOUND);
+
+  return toItem(row);
+}
+
+/** Apaga a conversa e, por `cascade`, as mensagens. Devolve o turno que estava em curso, para parar. */
+export async function deleteThread(owner: ThreadOwner, id: string) {
+  const [row] = await withTenant(owner.tenantId, (tx) =>
+    tx
+      .delete(aiThread)
+      .where(ownedBy(owner, id))
+      .returning({ activeTurnId: aiThread.activeTurnId }),
+  );
+  if (!row) throw notFound(THREAD_NOT_FOUND);
+
+  return row.activeTurnId;
+}
+
+/** As últimas mensagens, na ordem da conversa, para `buildHistory`. */
+export async function recentMessages(owner: ThreadOwner, id: string): Promise<AiMessageRow[]> {
+  const rows = await withTenant(owner.tenantId, (tx) =>
+    tx
+      .select()
+      .from(aiMessage)
+      .where(
+        and(
+          eq(aiMessage.threadId, id),
+          exists(tx.select({ one: sql`1` }).from(aiThread).where(ownedBy(owner, id))),
+        ),
+      )
+      .orderBy(desc(aiMessage.seq))
+      // Uma folga: a resposta ainda vazia deste turno também está na lista.
+      .limit(HISTORY_MAX_MESSAGES + 1),
+  );
+
+  return rows.reverse();
+}
+
+/** O turno que escreve. Toda gravação dele exige que a conversa ainda seja dele. */
+export type TurnRef = ThreadOwner & { threadId: string; turnId: string };
+
+const heldBy = (turn: TurnRef) => and(ownedBy(turn, turn.threadId), eq(aiThread.activeTurnId, turn.turnId));
+
+/**
+ * Grava a pergunta e a resposta vazia. A pergunta é gravada **antes** de falar com o provedor: falhou
+ * aqui, o turno não começa.
+ */
+export async function addQuestion(turn: TurnRef, text: string, model: string): Promise<string> {
+  return withTenant(turn.tenantId, async (tx) => {
+    const [thread] = await tx
+      .update(aiThread)
+      .set({ messageCount: sql`${aiThread.messageCount} + 2`, lastMessageAt: sql`now()` })
+      .where(heldBy(turn))
+      .returning({ id: aiThread.id });
+    if (!thread) throw notFound(THREAD_NOT_FOUND);
+
+    const [last] = await tx
+      .select({ seq: sql<number>`coalesce(max(${aiMessage.seq}), 0)::int` })
+      .from(aiMessage)
+      .where(eq(aiMessage.threadId, turn.threadId));
+    const seq = last?.seq ?? 0;
+    const base = { threadId: turn.threadId, tenantId: turn.tenantId };
+    const [, answer] = await tx
+      .insert(aiMessage)
+      .values([
+        { ...base, seq: seq + 1, role: "user", parts: [{ type: "text", text }], text },
+        { ...base, seq: seq + 2, role: "assistant", status: "streaming", model },
+      ])
+      .returning({ id: aiMessage.id });
+    if (!answer) throw new Error("ai_message não foi criada");
+
+    return answer.id;
+  });
+}
+
+/** Na continuação não nasce mensagem: a resposta segue na última do assistente, com o mesmo id. */
+export async function reopenAnswer(turn: TurnRef, model: string) {
+  return withTenant(turn.tenantId, async (tx) => {
+    const [held] = await tx.select({ id: aiThread.id }).from(aiThread).where(heldBy(turn));
+    const [last] = held
+      ? await tx
+          .select({ id: aiMessage.id, role: aiMessage.role, parts: aiMessage.parts })
+          .from(aiMessage)
+          .where(eq(aiMessage.threadId, turn.threadId))
+          .orderBy(desc(aiMessage.seq))
+          .limit(1)
+      : [];
+    if (last?.role !== "assistant") return null;
+
+    await tx
+      .update(aiMessage)
+      .set({ status: "streaming", errorCode: null, model })
+      .where(eq(aiMessage.id, last.id));
+
+    return { id: last.id, parts: last.parts };
+  });
+}
+
+/** Depois de um passo. `false`: a conversa já não é deste turno, e nada foi gravado. */
+export async function saveAnswerProgress(turn: TurnRef, messageId: string, parts: unknown[]) {
+  const rows = await withTenant(turn.tenantId, (tx) =>
+    tx
+      .update(aiMessage)
+      .set({ parts, text: textOf(parts) })
+      .where(
+        and(
+          eq(aiMessage.id, messageId),
+          eq(aiMessage.threadId, turn.threadId),
+          inArray(aiMessage.threadId, tx.select({ id: aiThread.id }).from(aiThread).where(heldBy(turn))),
+        ),
+      )
+      .returning({ id: aiMessage.id }),
+  );
+
+  return rows.length === 1;
+}
+
+export type FinalAnswer = {
+  parts: unknown[];
+  status: Exclude<AiMessageStatus, "streaming">;
+  errorCode: string | null;
+  model: string;
+};
+
+/**
+ * A gravação final e a liberação, na mesma transação e só se a conversa ainda é deste turno: turno
+ * vencido que acorda tarde não solta nem sobrescreve o que veio depois.
+ */
+export async function finishAnswer(turn: TurnRef, messageId: string, answer: FinalAnswer) {
+  await withTenant(turn.tenantId, async (tx) => {
+    const [held] = await tx
+      .update(aiThread)
+      .set({ ...FREE, lastMessageAt: sql`now()` })
+      .where(heldBy(turn))
+      .returning({ id: aiThread.id });
+    if (!held) return;
+
+    await tx
+      .update(aiMessage)
+      .set({ ...answer, text: textOf(answer.parts) })
+      .where(and(eq(aiMessage.id, messageId), eq(aiMessage.threadId, turn.threadId)));
+  });
+}
+
+/** Conversa sem turno em curso. */
+export const FREE = { activeTurnId: null, activeTurnAt: null, stopRequestedAt: null } as const;
+
+/** A resposta que ficou aberta por um turno que morreu. */
+export const interruptAnswers = (tx: Tx, threadId: string) =>
+  tx
+    .update(aiMessage)
+    .set({ status: "error", errorCode: "AI_INTERRUPTED" })
+    .where(and(eq(aiMessage.threadId, threadId), eq(aiMessage.status, "streaming")));
+
+/** O turno não chegou a começar: solta a conversa e apaga a que nasceu só para ele. */
+export async function abandonTurn(turn: TurnRef) {
+  await withTenant(turn.tenantId, async (tx) => {
+    const removed = await tx
+      .delete(aiThread)
+      .where(and(heldBy(turn), eq(aiThread.messageCount, 0)))
+      .returning({ id: aiThread.id });
+    if (removed.length === 0) await tx.update(aiThread).set(FREE).where(heldBy(turn));
+  });
+}

@@ -17,6 +17,14 @@ export type TenantSummary = {
   status: string;
 };
 
+/** O assistente de chat para esta pessoa, na organização ativa. */
+export type AiChatInfo = {
+  /** Pode conversar agora: permissão, plano, chat ligado e termo vigente aceito. */
+  enabled: boolean;
+  /** Vê `/app/configuracoes/ia`, também com o chat desligado. */
+  manage: boolean;
+};
+
 /** Resposta de `GET /api/me`. `billing`, `features` e `limits` são do tenant ativo. */
 export type MeResponse = {
   user: AuthUser;
@@ -32,8 +40,11 @@ export type MeResponse = {
   limits: Record<string, number>;
   /** Uso do mês civil (UTC) das cotas mensais do plano. `null` sem tenant ativo. */
   usage: { ai_messages_month: number } | null;
-  /** Só com o módulo de IA ligado (`AI_CHAT_ENABLED`). `admin`: vê `/admin/ia`. */
-  ai?: { admin: boolean };
+  /**
+   * Só com o módulo de IA ligado (`AI_CHAT_ENABLED`). `admin`: vê `/admin/ia`. `chat`: o assistente na
+   * organização ativa; ausente sem organização ou sem a pasta do módulo.
+   */
+  ai?: { admin: boolean; chat?: AiChatInfo };
   /** Falta 2FA para seguir: a API responde 403 até a pessoa configurar. */
   security: { tenantRequires2fa: boolean; platformRequires2fa: boolean };
   /** Documentos legais com versão nova a aceitar. Vazio: nada pendente (ou sessão de suporte). */

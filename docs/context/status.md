@@ -71,22 +71,25 @@ OAuth 2.1, em módulo opcional e desligado.
     conexões do plano conta as autorizações não concluídas; motivo de revogação novo, `replay`.
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
-### Item 2: assistente de chat nativo (camada de modelo pronta)
+### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
 
 `docs/specs/assistant-chat/`, PRD e SPEC aprovados em 2026-12-24: chat em `/app`, `/admin` e
 `/portal` sobre o AI SDK 7, com camada de modelo em `src/lib/ai/`, em módulo opcional e desligado.
 
 - **Feito:** revisão de segurança do desenho (PC9 a PC11); fase AC0, com turno real em Anthropic,
   OpenAI, Google e OpenRouter (QC2: o padrão é o modelo mais barato); fase AC1, a camada de modelo
-  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`. Nenhuma rota conversa ainda.
+  (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
+  (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);
   - QC4, a equipe lê as conversas do portal? (recomendado: não na primeira versão).
-- **Em aberto:** a meta de 3 segundos do PRD, que não vale quando o modelo raciocina (fecha na AC2);
-  o turno real na xAI direta, adiado pelo proprietário.
-- **Fases:** falta AC2 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
+- **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
+  passa de 3 s quando o modelo raciocina.
+- **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
+  pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
+- **Fases:** falta AC3 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (sem código de produto)
 

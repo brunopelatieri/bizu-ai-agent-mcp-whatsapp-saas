@@ -235,6 +235,13 @@ quatro tabelas só da plataforma.
 - `ai_model`: catálogo da plataforma, sem `tenant_id`, `platformOnlyPolicy()`; um padrão só (índice único parcial); preços em `numeric`.
 - `ai_usage`: um turno por linha, sem conteúdo, `scopedPolicy()` (`tenant_id` nulo = `/admin`); `CHECK` de um ator só e de custo conhecido com a chave da plataforma.
 - `ai_usage_month`: PK `(tenant_id, period)`, contadores `messages` e `portal_messages`, `tenantPolicy()`.
+
+Assistente de chat (migration `0042_assistente_chat`), detalhe em `tech/34-assistente-chat.md`:
+
+- `ai_thread`: conversa da pessoa, `scopedPolicy()`; `CHECK` de um dono só, coerente com `scope`; a trava do turno mora nela.
+- `ai_message`: `seq` único por conversa, `parts` em `json` (mantém a ordem das chaves), `scopedPolicy()`. Sai por `cascade`.
+- `ai_tenant_setting`: PK `tenant_id`, `tenantPolicy()`; `CHECK`: ligada só com termo aceito.
+- `ai_notice_acceptance`: única por escopo, organização, pessoa e versão (`NULLS NOT DISTINCT`), `scopedPolicy()`.
 - As três com `FORCE` e `GRANT` no fim do SQL. Regras em `tech/33-ia-modelos.md`.
 
 ## Tabelas da fase 10
