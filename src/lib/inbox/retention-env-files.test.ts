@@ -32,8 +32,8 @@ function assignments(text: string) {
 
 const baseEnv = {
   APP_URL: "http://localhost:5173",
-  DATABASE_URL: "postgresql://bizu_app:bizu_app@localhost:15437/bizu",
-  DIRECT_URL: "postgresql://bizu_owner:bizu_owner@localhost:15437/bizu",
+  DATABASE_URL: "postgresql://bizu_app:bizu_app@localhost:42432/bizu",
+  DIRECT_URL: "postgresql://bizu_owner:bizu_owner@localhost:42432/bizu",
   BETTER_AUTH_SECRET: "change-me-better-auth-secret-with-32-bytes",
   CREDENTIALS_ENCRYPTION_KEY: "Y2hhbmdlLW1lLWNyZWRlbnRpYWxzLWtleS0zMmJ5dGU=",
   AUDIT_SALT: "change-me-audit-salt",

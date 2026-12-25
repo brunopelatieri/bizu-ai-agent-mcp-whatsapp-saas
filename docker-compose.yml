@@ -3,8 +3,8 @@ services:
   postgres:
     image: postgres:16-alpine
     ports:
-      # 15437 no host evita conflito com portas reservadas no Windows (5432/5433)
-      - "15437:5432"
+      # 42432 no host evita conflito com portas reservadas no Windows (5432/5433)
+      - "42432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

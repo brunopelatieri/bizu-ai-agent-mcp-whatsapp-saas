@@ -10,7 +10,7 @@
 nvm use                           # lê .nvmrc (Node 24); sem nvm, confira node -v >= 24.19
 npm install
 cp .env.example .env.local        # gere BETTER_AUTH_SECRET, CREDENTIALS_ENCRYPTION_KEY e AUDIT_SALT
-docker compose up -d              # Postgres em localhost:15437 e Mailpit em localhost:8025
+docker compose up -d              # Postgres em localhost:42432 e Mailpit em localhost:8025
 npm run db:migrate
 npm run dev
 ```
@@ -20,12 +20,12 @@ npm run dev
   (`nvm use`) em vez de remover a trava.
 - `drizzle-kit` está em **devDependencies**; os scripts `db:*` usam o binário local.
 - `drizzle.config.ts` carrega `.env.local` e usa `DIRECT_URL` (fallback `DATABASE_URL`).
-- Postgres local na porta **15437** do host (5432 costuma estar reservada no Windows).
+- Postgres local na porta **42432** do host (5432 costuma estar reservada no Windows).
   Banco `bizu`; `docker/postgres/init.sql` cria `bizu_owner` (migrations) e `bizu_app`
   (runtime, sem `BYPASSRLS`) no primeiro start do volume.
 - Volume antigo (banco `portal`, de antes do Bizu SaaS): `docker compose down -v` e suba de novo.
-- Porta `15437` ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado
-  pelo git) com `services.postgres.ports: !override ["15438:5432"]` e troque a porta em
+- Porta `42432` ocupada por outro projeto: crie `docker-compose.override.yml` (ignorado
+  pelo git) com `services.postgres.ports: !override ["42433:5432"]` e troque a porta em
   `.env.local`.
 - Mailpit captura todo e-mail enviado por SMTP em `localhost:1025`; a interface fica em
   `http://localhost:8025`. Nada sai para a internet com `EMAIL_PROVIDER=smtp` apontando
