@@ -90,8 +90,10 @@ Conteúdo de documento nunca vai para log, auditoria, erro ou job: a fila leva s
 3. `/admin/ia`: cadastre um modelo do tipo vetores, com 1.536 dimensões e preço de entrada.
 4. No plano: a feature `knowledge` e os dois limites.
 
-Remoção: `npm run check:module-removal -- knowledge`. As tabelas, as permissões e a LGPD ficam; para tirar o
-schema e a migration, faça antes da primeira aplicação.
+Remoção: apague o que o `npm run check:module-removal -- knowledge` move e as linhas `// módulo:knowledge`. As
+tabelas, as permissões e a LGPD ficam, e com elas a exigência do pgvector. Para um Postgres sem a extensão, saem
+também, **antes** da primeira aplicação: `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts` e as
+chamadas dele em `deletion.ts` e `export.ts`, e a migration `0042` com a entrada no journal e o snapshot.
 
 Falta: as rotas `/api/knowledge/*` entrarem na lista negra do núcleo de ferramentas, quando ele existir (fase M2
 do MCP).

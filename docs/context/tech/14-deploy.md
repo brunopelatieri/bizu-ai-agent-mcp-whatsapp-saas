@@ -45,7 +45,7 @@ O `.dockerignore` **não** exclui `drizzle/` (o estágio `build` precisa dele); 
 
 | Serviço | Perfil | O que faz |
 |---|---|---|
-| `postgres` | sempre | `postgres:16-alpine`, volume `postgres_data`, sem porta publicada. No primeiro start do volume, `docker/postgres/init-prod.sh` roda `docker/postgres/init.sql` com as senhas do ambiente (papéis `bizu_owner`, `bizu_app` e, com `BIZU_BACKUP_PASSWORD`, `bizu_backup`) |
+| `postgres` | sempre | imagem de `docker/postgres/` (`postgres:16-alpine` com pgvector; `POSTGRES_IMAGE`), `shm_size: 256mb`, volume `postgres_data`, sem porta publicada. No primeiro start do volume, `docker/postgres/init-prod.sh` roda `docker/postgres/init.sql` com as senhas do ambiente (papéis `bizu_owner`, `bizu_app` e, com `BIZU_BACKUP_PASSWORD`, `bizu_backup`) |
 | `app` | sempre | imagem `runtime`, `JOBS_MODE=${APP_JOBS_MODE:-inline}`, volume `storage` em `/data/storage`, healthcheck do Dockerfile |
 | `caddy` | sempre | portas `HTTP_PORT`/`HTTPS_PORT` (80/443), TLS para `SITE_ADDRESS`, volumes `caddy_data` e `caddy_config` |
 | `worker` | `worker` | mesma imagem, `--worker`, sem porta e sem healthcheck; use com `APP_JOBS_MODE=off` (esquecer gera `warn` no log e alerta em `/admin`, `tech/20-jobs.md`) |
@@ -92,7 +92,10 @@ serve), "Compose path" `docker/compose.prod.yml`, variáveis em "Environment var
 atualização; sem ele, o `up` da stack falha com o `app` em restart e a causa está nos logs do `app`
 (validado com `docker compose`, não no Portainer).
 
-**Postgres gerenciado:** apague o serviço `postgres`, rode `docker/postgres/init.sql` com o `psql` como
+**Imagem do banco:** não existe no Docker Hub; o `compose` a constrói no primeiro `up` (compila o pgvector, cerca
+de 3 minutos, e precisa de rede até o GitHub e o repositório do Alpine). O aviso de que o `pull` falhou é esperado.
+
+**Postgres gerenciado:** ele precisa oferecer o pgvector (a migration `0042` o exige). Apague o serviço `postgres`, rode `docker/postgres/init.sql` com o `psql` como
 superusuário (`-v bizu_owner_password=... -v bizu_app_password=...`) e ajuste `DATABASE_URL` e
 `DIRECT_URL` no compose. Sem as variáveis `-v`, o `init.sql` cria os papéis com as senhas de
 desenvolvimento e o app recusa subir: corrija com `ALTER ROLE ... PASSWORD`. `bizu_backup` precisa de
@@ -118,7 +121,8 @@ descartado e a sessão nunca se forma. Fora de `localhost`, só HTTPS.
 
 `docker-compose.yml` é só de desenvolvimento:
 
-- `postgres:16-alpine`, porta local `42432`, superusuário `postgres`, volume `postgres_data`.
+- Imagem de `docker/postgres/` (`postgres:16-alpine` com pgvector), porta local `42432`, superusuário `postgres`,
+  volume `postgres_data`.
   `docker/postgres/init.sql` roda no primeiro start do volume (senhas de desenvolvimento por
   padrão) e cria o banco `bizu` e os papéis `bizu_owner` (migrations) e `bizu_app` (runtime, sem
   `BYPASSRLS`).
@@ -226,6 +230,10 @@ pg_restore -h HOST -U bizu_owner --no-owner --dbname bizu_novo bizu.dump
 - Servidor novo (sem os papeis): rode antes `docker/postgres/init.sql`, que cria os papeis e o banco
   `bizu` vazio, e restaure nesse banco. O `init.sql` so mexe no banco `bizu`.
 - Um nome diferente de `bizu` (como `bizu_novo`) exige apontar `DATABASE_URL` e `DIRECT_URL` para ele.
+- **Extensao `vector`:** o banco de destino precisa te-la antes (o banco criado a partir do `template1` de um
+  servidor montado pelo `init.sql` ja nasce com ela; senao, `CREATE EXTENSION vector;` como superusuario). Como
+  `bizu_owner` nao e dono da extensao, pule o comentario dela, ou o `pg_restore` termina com erro:
+  `pg_restore -l bizu.dump | grep -v ' COMMENT - EXTENSION ' > bizu.list` e restaure com `--use-list=bizu.list`.
 - Dump de uma versao anterior ao schema atual: `npm run db:migrate` depois do restore.
 - Confira: `select count(*) from pg_tables where schemaname = 'public' and not has_table_privilege('bizu_app', format('%I.%I', schemaname, tablename), 'SELECT')` e
   `select has_table_privilege('bizu_app', 'drizzle.__drizzle_migrations', 'SELECT')` (0 e `t`).
@@ -252,7 +260,8 @@ Restaurar arquivos: `age --decrypt --identity chave.txt ...storage.tar.age | tar
 descartavel (`bizu_restore_test`) e confere tabelas, usuarios, migrations e o acesso do `bizu_app`
 (`has_table_privilege` em `public` e em `drizzle.__drizzle_migrations`). Um dump sem GRANTs reprova o
 teste. Ele restaura como o usuario do backup (nao e `bizu_owner`), entao pula as entradas `DEFAULT ACL`
-do dump, que so um membro de `bizu_owner` pode recriar:
+do dump, que so um membro de `bizu_owner` pode recriar, e o `COMMENT` da extensao `vector`, que e do
+superusuario:
 
 ```bash
 docker compose --profile backup run --rm -v /caminho/da/chave:/key:ro --entrypoint restore-test.sh   backup /backups/bizu-AAAAMMDD-HHMMSS.dump.age /key/chave.txt

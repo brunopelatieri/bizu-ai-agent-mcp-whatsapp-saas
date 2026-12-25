@@ -11,6 +11,7 @@ nvm use                           # lê .nvmrc (Node 24); sem nvm, confira node 
 npm install
 cp .env.example .env.local        # gere BETTER_AUTH_SECRET, CREDENTIALS_ENCRYPTION_KEY e AUDIT_SALT
 docker compose up -d              # Postgres em localhost:42432 e Mailpit em localhost:42825
+                                  # na primeira vez constrói a imagem do banco (pgvector, ~3 min)
 npm run db:migrate
 npm run dev
 ```

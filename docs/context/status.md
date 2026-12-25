@@ -88,7 +88,7 @@ OAuth 2.1, em módulo opcional e desligado.
   o turno real na xAI direta, adiado pelo proprietário.
 - **Fases:** falta AC2 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (sem código de produto)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (código: só a KB1)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
@@ -102,6 +102,9 @@ OAuth 2.1, em módulo opcional e desligado.
   corte.
 - **Em aberto:** qualidade em português e vetores pelos provedores (sem chave; roteiro no branch
   local `proto/kb0`); xAI direta, adiada pelo proprietário.
+- **KB1 feita** (bases e ingestão, sem busca): `tech/34-conhecimento.md`; migration `0042`. O banco
+  passa a exigir pgvector (`atualizar-template.md`). Falta pôr `/api/knowledge/*` na lista negra do
+  núcleo de ferramentas, que só existe na M2 do MCP.
 - **Fases:** AG1 a AG8, KB1 a KB3 e EV1 a EV3; dependem da AC1 e do núcleo de ferramentas (M2 em
   diante).
 
