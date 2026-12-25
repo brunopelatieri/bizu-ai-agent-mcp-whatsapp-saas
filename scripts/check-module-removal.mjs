@@ -9,6 +9,8 @@
 //   npm run check:module-removal -- ai_chat   (assistente de chat: src/lib/ai-chat/)
 //   npm run check:module-removal -- whatsapp_cloud | whatsapp_qr   (canais: src/lib/channels/providers/<id>/)
 //   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
+//   npm run check:module-removal -- knowledge   (base de conhecimento: várias pastas e arquivos, mais
+//                                                as linhas marcadas com "// módulo:knowledge")
 
 import { spawnSync } from "node:child_process";
 import {
@@ -89,6 +91,41 @@ OTHER_MODULES.agents = {
     "src/routes.ts": /routes\/app(\.settings)?\.agents[.$]/,
   },
   env: { AGENTS_ENABLED: "false" },
+};
+
+// Base de conhecimento: como os agentes, pastas e as linhas que a registram. Schema, migration, LGPD,
+// permissões e a feature do plano são do núcleo e ficam.
+OTHER_MODULES.knowledge = {
+  paths: [
+    "src/lib/knowledge",
+    "src/lib/schemas/knowledge.ts",
+    "src/api/knowledge.ts",
+    "src/jobs/knowledge.ts",
+    "src/components/knowledge",
+    "src/pages/knowledge-page.tsx",
+    "src/pages/knowledge-base-page.tsx",
+    "src/pages/knowledge-document-page.tsx",
+    "src/routes/app.knowledge.tsx",
+    "src/routes/app.knowledge.$baseId.tsx",
+    "src/routes/app.knowledge.$baseId.$documentId.tsx",
+    "tests/db/knowledge-helpers.ts",
+    "tests/db/knowledge-api.test.ts",
+    "tests/db/knowledge-ingest.test.ts",
+    "tests/db/knowledge-lgpd.test.ts",
+    // A rule aponta para os arquivos acima: fica órfã sem eles.
+    ".claude/rules/conhecimento.md",
+    ".cursor/rules/conhecimento.mdc",
+  ],
+  lines: Object.fromEntries(
+    [
+      "src/api/app.ts",
+      "src/jobs/index.ts",
+      "src/jobs/queues.ts",
+      "src/lib/constants/app-nav.ts",
+      "src/routes.ts",
+    ].map((file) => [file, /\/\/ módulo:knowledge\s*$/]),
+  ),
+  env: { KNOWLEDGE_ENABLED: "false" },
 };
 
 const other = OTHER_MODULES[id];

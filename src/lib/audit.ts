@@ -166,7 +166,15 @@ export type AuditAction =
   | "agent.archived"
   | "agent.restored"
   | "agent.deleted"
-  | "agent.setting_updated";
+  | "agent.setting_updated"
+  // Base de conhecimento. `metadata` só com contagens: nunca título nem conteúdo.
+  | "knowledge.base_created"
+  | "knowledge.base_updated"
+  | "knowledge.base_deleted"
+  | "knowledge.document_added"
+  | "knowledge.document_deleted"
+  | "knowledge.document_retried"
+  | "knowledge.pii_confirmed";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };

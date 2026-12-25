@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { aiCapabilities } from "@/lib/ai/constants";
+import { aiCapabilities, aiModelKinds } from "@/lib/ai/constants";
 import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
 
 /** Contratos de `/api/admin/ai/*` e dos formulários de `/admin/ia`. */
@@ -12,11 +12,12 @@ const priceSchema = z
   .refine((value) => Number(value.toFixed(6)) === value, "Use até seis casas decimais.")
   .nullable();
 
-const tokensSchema = z
+const wholeSchema = z
   .number("Informe um número.")
   .int("Use um número inteiro.")
-  .min(1, "Informe ao menos 1.")
   .max(100_000_000, "Valor muito alto.");
+
+const tokensSchema = wholeSchema.min(1, "Informe ao menos 1.");
 
 const fields = {
   modelId: z
@@ -33,7 +34,15 @@ const fields = {
     .max(aiCapabilities.length)
     .transform((values) => aiCapabilities.filter((value) => values.includes(value))),
   contextTokens: tokensSchema,
-  maxOutputTokens: tokensSchema,
+  /** Zero só em modelo de vetores: quem confere é o catálogo, que vê a linha inteira. */
+  maxOutputTokens: wholeSchema.min(0, "Não pode ser negativo."),
+  /** Só em modelo de vetores. Uma base de conhecimento aceita os de 1536. */
+  dimensions: z
+    .number("Informe um número.")
+    .int("Use um número inteiro.")
+    .min(1, "Informe ao menos 1.")
+    .max(16_000, "O pgvector guarda até 16.000.")
+    .nullable(),
   inputUsdPerMtok: priceSchema,
   outputUsdPerMtok: priceSchema,
   cacheReadUsdPerMtok: priceSchema,
@@ -45,7 +54,11 @@ const fields = {
 /** O modelo sem a prova de identidade: é o que o formulário edita. */
 export const aiModelFieldsSchema = z.strictObject({
   provider: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, "Escolha o provedor."),
+  /** Não muda na edição, como o provedor. */
+  kind: z.enum(aiModelKinds).default("chat"),
   ...fields,
+  // O padrão vale só no cadastro: na edição parcial, ele apagaria o tamanho de um modelo de vetores.
+  dimensions: fields.dimensions.default(null),
 });
 
 export const createAiModelSchema = aiModelFieldsSchema.extend({
@@ -70,7 +83,7 @@ export const aiUsageQuerySchema = z.object({
 });
 
 export type AiModelFields = z.infer<typeof aiModelFieldsSchema>;
-export type UpdateAiModelFields = Partial<Omit<AiModelFields, "provider">>;
+export type UpdateAiModelFields = Partial<Omit<AiModelFields, "provider" | "kind">>;
 
 export type AdminAiProvider = { id: string; label: string; envKey: string; hasKey: boolean };
 

@@ -46,6 +46,9 @@ export default [
       index("routes/app.tsx"),
       route("clientes", "routes/app.customers.tsx"),
       route("clientes/:id", "routes/app.customers.$id.tsx"),
+      route("conhecimento", "routes/app.knowledge.tsx"), // módulo:knowledge
+      route("conhecimento/:baseId", "routes/app.knowledge.$baseId.tsx"), // módulo:knowledge
+      route("conhecimento/:baseId/:documentId", "routes/app.knowledge.$baseId.$documentId.tsx"), // módulo:knowledge
       // Caixa de entrada (C3): o id da conversa é opcional na mesma rota.
       route("atendimento/:conversationId?", "routes/app.inbox.tsx"),
       route("assistente/:threadId?", "routes/app.assistant.tsx"),

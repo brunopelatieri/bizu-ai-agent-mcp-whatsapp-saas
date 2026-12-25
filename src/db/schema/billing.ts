@@ -73,6 +73,9 @@ export type PlanLimits = {
   agent_runs_month?: number | null;
   agent_triggers?: number | null;
   agent_replies_month?: number | null;
+  /** Bases e documentos da base de conhecimento. **Ausente ou `null` = zero** (`src/lib/knowledge/`). */
+  knowledge_bases?: number | null;
+  knowledge_documents?: number | null;
 };
 
 export const plan = pgTable(

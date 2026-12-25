@@ -1,12 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ReactNode } from "react";
-import { type FieldPath, useForm } from "react-hook-form";
+import { type FieldPath, useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 import { Field } from "@/components/admin/field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { AI_CAPABILITY_LABELS, aiCapabilities } from "@/lib/ai/constants";
+import {
+  AI_CAPABILITY_LABELS,
+  aiCapabilities,
+  aiModelKinds,
+  KNOWLEDGE_DIMENSIONS,
+} from "@/lib/ai/constants";
 import {
   type AdminAiModel,
   type AdminAiProvider,
@@ -18,6 +23,8 @@ type FormInput = z.input<typeof aiModelFieldsSchema>;
 
 const NEW_MODEL: FormInput = {
   provider: "",
+  kind: "chat",
+  dimensions: null,
   modelId: "",
   label: "",
   enabled: true,
@@ -37,6 +44,8 @@ const NEW_MODEL: FormInput = {
 const emptyAsNull = (value: unknown) => (value === "" || value == null ? null : value);
 const toNumber = (value: unknown) => (emptyAsNull(value) === null ? null : Number(value));
 
+const KIND_LABELS = { chat: "Conversa", embedding: "Vetores" } as const;
+
 const SELECT_CLASS =
   "h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm disabled:opacity-50";
 
@@ -53,10 +62,33 @@ export function ModelForm({
   onSubmit: (values: AiModelFields) => void;
   onCancel: () => void;
 }) {
-  const { register, handleSubmit, formState } = useForm<FormInput, unknown, AiModelFields>({
+  const { register, handleSubmit, formState, control, setValue } = useForm<
+    FormInput,
+    unknown,
+    AiModelFields
+  >({
     resolver: zodResolver(aiModelFieldsSchema),
     defaultValues: model ? fieldsOf(model) : NEW_MODEL,
   });
+  const vectors = useWatch({ control, name: "kind" }) === "embedding";
+
+  /** Ao trocar o tipo num cadastro novo, o que não vale para vetores volta ao vazio. */
+  function changeKind(kind: string) {
+    if (kind !== "embedding") {
+      setValue("maxOutputTokens", NEW_MODEL.maxOutputTokens);
+      setValue("dimensions", null);
+      return;
+    }
+    setValue("dimensions", KNOWLEDGE_DIMENSIONS);
+    setValue("maxOutputTokens", 0);
+    setValue("isDefault", false);
+    setValue("portalAllowed", false);
+    setValue("fallbackModelId", null);
+    setValue("capabilities", []);
+    setValue("outputUsdPerMtok", null);
+    setValue("cacheReadUsdPerMtok", null);
+    setValue("cacheWriteUsdPerMtok", null);
+  }
 
   const field = (
     name: FieldPath<FormInput>,
@@ -121,9 +153,32 @@ export function ModelForm({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            {number("contextTokens", "Janela de contexto (tokens)")}
-            {number("maxOutputTokens", "Saída máxima (tokens)")}
-            {field("fallbackModelId", "Modelo reserva", (id) => (
+            {field(
+              "kind",
+              "Tipo",
+              (id) =>
+                model ? (
+                  <Input id={id} value={KIND_LABELS[model.kind]} readOnly />
+                ) : (
+                  <select
+                    id={id}
+                    className={SELECT_CLASS}
+                    {...register("kind", { onChange: (event) => changeKind(event.target.value) })}
+                  >
+                    {aiModelKinds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {KIND_LABELS[kind]}
+                      </option>
+                    ))}
+                  </select>
+                ),
+              vectors ? "Usado pela base de conhecimento. Não conversa." : undefined,
+            )}
+            {number("contextTokens", vectors ? "Entrada máxima (tokens)" : "Janela de contexto (tokens)")}
+            {vectors
+              ? number("dimensions", "Tamanho do vetor", `A base de conhecimento usa ${KNOWLEDGE_DIMENSIONS}.`)
+              : number("maxOutputTokens", "Saída máxima (tokens)")}
+            {vectors ? null : field("fallbackModelId", "Modelo reserva", (id) => (
               <select
                 id={id}
                 className={SELECT_CLASS}
@@ -131,7 +186,7 @@ export function ModelForm({
               >
                 <option value="">Nenhum</option>
                 {models
-                  .filter((other) => other.id !== model?.id)
+                  .filter((other) => other.id !== model?.id && other.kind === "chat")
                   .map((other) => (
                     <option key={other.id} value={other.id}>
                       {other.label}
@@ -147,12 +202,16 @@ export function ModelForm({
               <span className="font-normal text-muted-foreground">(vazio = desconhecido)</span>
             </legend>
             {number("inputUsdPerMtok", "Entrada")}
-            {number("outputUsdPerMtok", "Saída")}
-            {number("cacheReadUsdPerMtok", "Leitura de cache", "Vazio cobra como entrada.")}
-            {number("cacheWriteUsdPerMtok", "Escrita de cache", "Vazio cobra como entrada.")}
+            {vectors ? null : (
+              <>
+                {number("outputUsdPerMtok", "Saída")}
+                {number("cacheReadUsdPerMtok", "Leitura de cache", "Vazio cobra como entrada.")}
+                {number("cacheWriteUsdPerMtok", "Escrita de cache", "Vazio cobra como entrada.")}
+              </>
+            )}
           </fieldset>
 
-          <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <fieldset className={vectors ? "hidden" : "flex flex-wrap gap-x-4 gap-y-2 text-sm"}>
             <legend className="mb-1 font-medium">Capacidades</legend>
             {aiCapabilities.map((capability) => (
               <label key={capability} className="flex items-center gap-2">
@@ -167,14 +226,18 @@ export function ModelForm({
               <input type="checkbox" {...register("enabled")} />
               Ligado
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" {...register("isDefault")} />
-              Padrão da plataforma (substitui o atual)
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" {...register("portalAllowed")} />
-              Permitido no portal dos clientes
-            </label>
+            {vectors ? null : (
+              <>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" {...register("isDefault")} />
+                  Padrão da plataforma (substitui o atual)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" {...register("portalAllowed")} />
+                  Permitido no portal dos clientes
+                </label>
+              </>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -192,6 +255,7 @@ export function ModelForm({
 type NumericField =
   | "contextTokens"
   | "maxOutputTokens"
+  | "dimensions"
   | "inputUsdPerMtok"
   | "outputUsdPerMtok"
   | "cacheReadUsdPerMtok"

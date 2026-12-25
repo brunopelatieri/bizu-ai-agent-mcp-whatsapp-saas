@@ -57,11 +57,23 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bizu_backup')
 GRANT pg_read_all_data TO bizu_backup;
 \endif
 
+-- Extensão `vector` (base de conhecimento). `CREATE EXTENSION` pede superusuário, e o dono das
+-- tabelas não é: por isso mora aqui, não numa migration. No `template1` antes de criar o banco,
+-- para o `bizu` e todo banco criado depois (restauração de backup, testes) já nascerem com ela.
+-- Precisa do pgvector no servidor: a imagem de docker/postgres/ já traz.
+\set init_database :DBNAME
+\connect template1
+CREATE EXTENSION IF NOT EXISTS vector;
+\connect :init_database
+
 SELECT 'CREATE DATABASE bizu OWNER bizu_owner'
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'bizu')
 \gexec
 
 \connect bizu
+
+-- Repetido para um `bizu` que já existia antes da extensão.
+CREATE EXTENSION IF NOT EXISTS vector;
 
 -- No Postgres 15+, o schema public pertence ao dono do banco (bizu_owner).
 -- O runtime só usa o schema; não cria objetos nele.

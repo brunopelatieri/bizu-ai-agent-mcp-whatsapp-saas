@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { MockEmbeddingModelV4, MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { AiModelRow } from "@/db/schema/ai";
 import type { AiKeyOrigin } from "@/lib/ai/constants";
 import { classifyFailure, readFailure } from "@/lib/ai/errors";
@@ -194,6 +194,7 @@ export const fakeModel = (values: Partial<AiModelRow> = {}): AiModelRow => ({
   capabilities: ["tools"],
   contextTokens: 32_000,
   maxOutputTokens: 4_096,
+  dimensions: null,
   inputUsdPerMtok: "1.000000",
   outputUsdPerMtok: "10.000000",
   cacheReadUsdPerMtok: null,
@@ -216,3 +217,90 @@ export const fakeResolved = (
   tenantId: "11111111-1111-4111-8111-111111111111",
   ...values,
 });
+
+/** Modelo de vetores do catálogo de mentira: 1 milionésimo de dólar por token. */
+export const fakeEmbeddingRow = (values: Partial<AiModelRow> = {}): AiModelRow =>
+  fakeModel({
+    modelId: "vetores-de-teste",
+    label: "Vetores de teste",
+    kind: "embedding",
+    capabilities: [],
+    maxOutputTokens: 0,
+    dimensions: 4,
+    outputUsdPerMtok: "0.000000",
+    ...values,
+  });
+
+export type FakeEmbeddingScript = {
+  /** Tokens que cada chamada informa. `null`: o provedor não informa (como o Google). */
+  usage?: number | null;
+  /** Custo informado por chamada, em milionésimos de dólar. */
+  reportedCost?: number;
+  /** Os vetores de uma chamada; o padrão tem o tamanho pedido ao provedor. */
+  vectors?: (values: string[], dimensions: number) => number[][];
+  /** Erro da chamada de número `call` (a primeira é 1); `undefined` responde. */
+  throws?: (call: number) => unknown;
+  delayMs?: number;
+};
+
+export type FakeEmbeddingCall = {
+  values: string[];
+  apiKey: string;
+  modelId: string;
+  dimensions: number | undefined;
+  providerOptions: unknown;
+};
+
+/** `fakeProvider` com modelo de vetores: registra cada chamada e o pico de chamadas simultâneas. */
+export function fakeEmbeddingProvider(script: FakeEmbeddingScript = {}, id = "fake") {
+  const calls: FakeEmbeddingCall[] = [];
+  const state = { running: 0, peak: 0 };
+  const provider = fakeProvider([], { id });
+
+  const createEmbeddingModel: NonNullable<AiProviderModule["createEmbeddingModel"]> = ({
+    apiKey,
+    modelId,
+    dimensions,
+  }) =>
+    new MockEmbeddingModelV4({
+      provider: id,
+      modelId,
+      maxEmbeddingsPerCall: 1000,
+      supportsParallelCalls: true,
+      doEmbed: async (options) => {
+        const values = options.values as string[];
+        calls.push({
+          values,
+          apiKey,
+          modelId,
+          dimensions: options.dimensions,
+          providerOptions: options.providerOptions,
+        });
+        const call = calls.length;
+        state.peak = Math.max(state.peak, ++state.running);
+
+        try {
+          await new Promise((resolve) => setTimeout(resolve, script.delayMs ?? 1));
+          const failure = script.throws?.(call);
+          if (failure) throw failure;
+
+          const usage = script.usage === undefined ? values.length * 10 : script.usage;
+          return {
+            embeddings:
+              script.vectors?.(values, dimensions) ??
+              values.map(() => Array.from({ length: dimensions }, () => 0.5)),
+            ...(usage !== null && { usage: { tokens: usage } }),
+            ...(script.reportedCost !== undefined && {
+              providerMetadata: { fake: { cost: script.reportedCost } },
+            }),
+            warnings: [],
+          };
+        } finally {
+          state.running -= 1;
+        }
+      },
+    });
+  provider.embeddingOptions = ({ kind }) => ({ [id]: { kind } });
+
+  return Object.assign(provider, { createEmbeddingModel, embeddingCalls: calls, state });
+}

@@ -64,6 +64,8 @@ autenticação, tenants, planos, e-mail, LGPD e deploy toda vez.
   ([`tech/30-caixa-de-entrada.md`](docs/context/tech/30-caixa-de-entrada.md)).
 - Auditoria, personificação com consentimento, LGPD (consentimento, exportação, exclusão com
   carência, retenção), módulo de arquivos, logs JSON e Sentry opcional.
+- Base de conhecimento (módulo `knowledge`, desligado): documentos do tenant preparados para os agentes de IA,
+  com pgvector ([`tech/36-conhecimento.md`](docs/context/tech/36-conhecimento.md)).
 - Docker de desenvolvimento, **stack de produção com Caddy e TLS**, backup cifrado, CI e este tutorial.
 
 **Demo:** em breve. Enquanto isso, o seed deste tutorial entrega um ambiente completo em minutos.
@@ -140,8 +142,9 @@ contas de exemplo e só vale para desenvolvimento.
 docker compose up -d
 ```
 
-Sobe o Postgres 16 (porta `42432` do host; no Windows a `5432` costuma estar reservada) e o
-**Mailpit**. No primeiro start, `docker/postgres/init.sql` cria o banco `bizu` e dois papéis:
+Sobe o Postgres 16 com pgvector (porta `42432` do host; no Windows a `5432` costuma estar reservada) e o
+**Mailpit**. Na primeira vez o Docker constrói a imagem do banco (`docker/postgres/`, cerca de 3 minutos; o aviso
+de `pull` é esperado). No primeiro start, `docker/postgres/init.sql` cria o banco `bizu` e dois papéis:
 
 | Papel | Usado por | Permissão |
 |---|---|---|
@@ -337,6 +340,7 @@ npm run check:module-removal -- stripe   # pagamento: src/lib/payments/providers
 npm run check:module-removal -- sentry   # monitoramento: src/lib/monitoring/sentry/
 npm run check:module-removal -- s3       # arquivos: src/lib/storage/providers/s3/
 npm run check:module-removal -- ai_openrouter   # IA: src/lib/ai/providers/openrouter/ (ou anthropic, openai, xai, google)
+npm run check:module-removal -- knowledge   # base de conhecimento: várias pastas e as linhas "// módulo:knowledge"
 ```
 
 ---
@@ -458,6 +462,7 @@ Variáveis, topologia e riscos: [`docs/context/infra-deploy.md`](docs/context/in
 | `LOGIN_LOCKOUT_SCOPE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_MINUTES`, `LOGIN_LOCKOUT_MINUTES` | Bloqueio de login por tentativas: escopo (`email`, `email_ip` ou `off`), falhas até bloquear, janela e duração em minutos |
 | `AI_CHAT_ENABLED`, `AI_PROVIDERS`, `AI_*_API_KEY` | Opcional: assistente de IA em `/app` e a tela `/admin/ia`; desligado por padrão, e cada organização o liga em `/app/configuracoes/ia`. Tetos de gasto em `.env.example` |
 | `AGENTS_ENABLED`, `AGENT_*` | Opcional: cadastro de agentes (`/app/agentes`); desligado por padrão. Publicar exige um modelo no catálogo |
+| `KNOWLEDGE_ENABLED`, `KNOWLEDGE_MAX_*` | Opcional: base de conhecimento; desligada por padrão. Ligada, exige o pgvector |
 | `PHONE_VERIFICATION_REQUIRED` | `true` (padrão): a conta com WhatsApp pendente só vê "Confirme seu WhatsApp" (403 `PHONE_UNVERIFIED` na API); `false`: entra com um aviso |
 | `PHONE_VERIFICATION_TTL_MINUTES` | Validade, em minutos, do link de verificação de telefone (padrão 30) |
 | `PHONE_VERIFICATION_CHANNELS` | Ordem dos tipos de canal que enviam o link de verificação (`whatsapp_cloud,whatsapp_qr`); vazio: todo pedido espera a liberação à mão |

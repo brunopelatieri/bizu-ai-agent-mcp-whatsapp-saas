@@ -64,6 +64,13 @@ const AUDIT_LABELS: Record<string, string> = {
   "agent.restored": "Agente restaurado",
   "agent.deleted": "Agente excluído",
   "agent.setting_updated": "Configuração dos agentes alterada",
+  "knowledge.base_created": "Base de conhecimento criada",
+  "knowledge.base_updated": "Base de conhecimento alterada",
+  "knowledge.base_deleted": "Base de conhecimento excluída",
+  "knowledge.document_added": "Documento enviado à base de conhecimento",
+  "knowledge.document_deleted": "Documento excluído da base de conhecimento",
+  "knowledge.document_retried": "Preparação de documento repetida",
+  "knowledge.pii_confirmed": "Documento com dado pessoal liberado para respostas a clientes",
 };
 
 export function auditActionLabel(action: string) {
@@ -82,4 +89,5 @@ export const AUDIT_ACTION_GROUPS = [
   { value: "platform.", label: "Suporte" },
   { value: "admin.", label: "Administração" },
   { value: "agent.", label: "Agentes" },
+  { value: "knowledge.", label: "Base de conhecimento" },
 ];

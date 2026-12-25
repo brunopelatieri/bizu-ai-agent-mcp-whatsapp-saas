@@ -4,7 +4,7 @@ import type { AiKeyOrigin, AiSurface } from "@/lib/ai/constants";
 import { AiError } from "@/lib/ai/errors";
 import { type AiKey, platformKey, type TenantKeyState, tenantKey } from "@/lib/ai/keys";
 import { findAiProvider } from "@/lib/ai/registry";
-import type { AiProviderModule, ModelRef, ResolvedModel } from "@/lib/ai/types";
+import type { AiProviderModule, ModelRef, ResolvedEmbedding, ResolvedModel } from "@/lib/ai/types";
 import { hasPrice } from "@/lib/ai/usage";
 
 /** O que a organização decidiu. A tabela (`ai_tenant_setting`) chega na fase AC2. */
@@ -43,7 +43,7 @@ export const modelRef = (model: Pick<AiModelRow, "provider" | "modelId">): Model
 
 /** O modelo pode rodar nesta superfície? Devolve o provedor, ou `null`. */
 function usable(model: AiModelRow | undefined, surface: AiSurface, deps: ResolveDeps) {
-  if (!model?.enabled) return null;
+  if (!model?.enabled || model.kind !== "chat") return null;
   if (surface === "portal" && !model.portalAllowed) return null;
 
   return deps.provider(model.provider);
@@ -138,4 +138,29 @@ async function keyOfOrigin(
 
   const own = await deps.tenantKey(tenantId, provider.id);
   return own.status === "active" ? own.key : null;
+}
+
+/**
+ * O modelo de vetores de uma referência, com provedor e chave. Sem substituto: outro modelo geraria
+ * vetores que não se comparam com os já gravados. Lança `AI_NO_MODEL`, `AI_NO_KEY` ou
+ * `AI_KEY_INVALID`, como `resolveModel`.
+ */
+export async function resolveEmbedding(
+  { tenantId, modelRef: ref }: { tenantId: string; modelRef: string },
+  overrides: Partial<ResolveDeps> = {},
+): Promise<ResolvedEmbedding> {
+  const deps = { ...defaults, ...overrides };
+  const model = (await deps.catalog()).find((row) => modelRef(row) === ref);
+  const provider = model?.enabled && model.kind === "embedding" ? deps.provider(model.provider) : null;
+  if (!model || !provider?.createEmbeddingModel) throw new AiError("AI_NO_MODEL");
+
+  const key = await pickKey(provider, { tenantId, surface: "app" }, deps);
+  if (key.origin === "platform" && !hasPrice(model)) throw new AiError("AI_NO_MODEL");
+
+  return {
+    model,
+    provider: provider as ResolvedEmbedding["provider"],
+    key,
+    tenantId,
+  };
 }

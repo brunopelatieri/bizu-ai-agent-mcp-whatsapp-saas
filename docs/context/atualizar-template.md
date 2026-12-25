@@ -82,6 +82,29 @@ O Git agora conhece o ancestral comum, e só o que você e o template mudaram no
   (a fila do pg-boss muda de versão com o pacote).
 - Em produção, as migrations rodam no serviço `migrate` do compose, nunca no start do app.
 
+## Banco com pgvector (a partir da base de conhecimento)
+
+A migration `0044` exige a extensão `vector`, **mesmo com o módulo desligado**. Volume criado antes disso não
+a tem: o `init.sql` não roda de novo. A imagem nova é a mesma `postgres:16-alpine` com o pgvector compilado, então
+o volume sobe sem `REINDEX` e sem dump. Faça um backup antes e, **antes** das migrations:
+
+```bash
+docker compose up -d --build postgres
+docker compose exec postgres psql -U postgres -d template1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker compose exec postgres psql -U postgres -d bizu -c "CREATE EXTENSION IF NOT EXISTS vector;"
+npm run db:migrate
+```
+
+Em produção, troque `docker compose` por
+`docker compose --env-file docker/.env.prod -f docker/compose.prod.yml` e rode as migrations pelo serviço
+`migrate`. O banco fica fora do ar só enquanto o contêiner é recriado. Repita o `CREATE EXTENSION` em cada outro
+banco em que as migrations rodem (um banco de testes, uma cópia). Trocar a versão do pgvector depois pede
+`ALTER EXTENSION vector UPDATE;` em cada banco.
+
+**Postgres gerenciado:** ative o pgvector no provedor e rode o `CREATE EXTENSION` com o usuário que ele permitir.
+Sem pgvector, o projeto derivado precisa remover o schema e a migration antes de aplicá-la
+(`tech/36-conhecimento.md`).
+
 ## Verificar antes de ir ao ar
 
 ```bash

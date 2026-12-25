@@ -85,8 +85,10 @@ describe("arquitetura da camada de IA", () => {
 
   it("só run.ts chama o modelo e abre a chave", () => {
     expect(where(({ text }) => /\b(streamText|generateText|streamObject|generateObject)\(/.test(text))).toEqual(["lib/ai/run.ts"]);
+    expect(where(({ text }) => /\b(embed|embedMany)\(/.test(text))).toEqual(["lib/ai/run.ts"]);
     expect(where(({ text }) => /\.reveal\(\)/.test(text))).toEqual(["lib/ai/run.ts"]);
     expect(where(({ text }) => /\.createModel\(\{/.test(text))).toEqual(["lib/ai/run.ts"]);
+    expect(where(({ text }) => /\.createEmbeddingModel\(\{/.test(text))).toEqual(["lib/ai/run.ts"]);
   });
 
   it("nenhuma ferramenta executada pelo provedor é usada", () => {
