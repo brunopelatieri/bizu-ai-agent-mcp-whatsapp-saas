@@ -11,6 +11,7 @@
 //   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
 //   npm run check:module-removal -- knowledge   (base de conhecimento: várias pastas e arquivos, mais
 //                                                as linhas marcadas com "// módulo:knowledge")
+//   npm run check:module-removal -- mcp   (assistentes por MCP: src/lib/mcp/, o schema da rota e os testes)
 
 import { spawnSync } from "node:child_process";
 import {
@@ -126,6 +127,25 @@ OTHER_MODULES.knowledge = {
     ].map((file) => [file, /\/\/ módulo:knowledge\s*$/]),
   ),
   env: { KNOWLEDGE_ENABLED: "false" },
+};
+
+// MCP: a pasta se registra sozinha. O principal, a revogação das conexões, as tabelas `oauth_*` e
+// `mcp_connection` e a LGPD delas são do núcleo e ficam.
+OTHER_MODULES.mcp = {
+  paths: [
+    "src/lib/mcp",
+    "src/lib/schemas/assistants.ts",
+    "tests/db/mcp-helpers.ts",
+    "tests/db/mcp-authorization.test.ts",
+    "tests/db/mcp-connections.test.ts",
+    "tests/db/mcp-disabled.test.ts",
+    "tests/db/mcp-limits.test.ts",
+    "tests/db/mcp-principal.test.ts",
+    // A rule aponta para os arquivos acima: fica órfã sem eles.
+    ".claude/rules/mcp.md",
+    ".cursor/rules/mcp.mdc",
+  ],
+  env: { MCP_ENABLED: "false" },
 };
 
 const other = OTHER_MODULES[id];
