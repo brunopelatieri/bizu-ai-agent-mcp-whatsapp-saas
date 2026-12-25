@@ -4,14 +4,13 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
 - **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
 
-## Estado atual (fases M2 e M3)
+## Estado atual (fases M2, M3 e M7)
 
-Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de quatro conjuntos:
-`basico` (seis), `clientes` (duas), `organizacao` (quatro) e `conhecimento` (duas, KB2). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de cinco conjuntos:
+`basico` (seis), `clientes` (duas), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Quem o usa hoje é só o `/api/mcp`.
 
-Ainda fechado de propósito: confirmação por código e por clique (M5), pedido de exclusão (M6) e conexão da
-plataforma (M7). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
+Ainda fechado de propósito: confirmação por código e por clique (M5) e pedido de exclusão (M6). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
 
 | Arquivo | Papel |
 |---|---|
@@ -120,6 +119,24 @@ ferramenta").
 |---|---|---|
 | `listar_bases_de_conhecimento` | `GET /api/knowledge/bases` | id, nome e descrição |
 | `buscar_na_base_de_conhecimento` | `GET /api/knowledge/search` | trechos numerados com a fonte; `external` |
+
+## Conjunto `plataforma`
+
+Só na conexão da plataforma (`31-mcp.md`), só consulta, sem `permission`: quem autoriza é `requirePlatform`. Toda rota está em
+`PLATFORM_READABLE` (`routes.ts`), e a definição que fugir dela não carrega.
+
+| Ferramenta | Rota | Devolve |
+|---|---|---|
+| `ler_resumo_da_plataforma` | `GET /api/admin/overview` | contagens; nunca a de clientes |
+| `listar_organizacoes` | `GET /api/admin/tenants` | nome, situação, plano, teste, pessoas na equipe |
+| `ler_organizacao_da_plataforma` | `GET /api/admin/tenants/:id` | o mesmo, com assinatura, limites e uso |
+| `listar_planos` | `GET /api/admin/plans` | preços, limites, recursos e organizações |
+| `listar_usuarios_da_plataforma` | `GET /api/admin/users` | nome, e-mail, papel, situação, organizações |
+| `ler_usuario_da_plataforma` | `GET /api/admin/users/:id` | o mesmo, com o papel em cada organização |
+
+- **Fora sempre:** telefone, sessões, 2FA, motivo de banimento, etiquetas e campos da plataforma, id do provedor de pagamento.
+- O e-mail das contas é a exceção à regra do `basico`: a plataforma é a controladora e aceita um termo próprio.
+- O uso de clientes e os contadores do mês não saem: contá-los lê tabelas dos clientes dos owners. O limite aparece sem uso.
 
 ## `tool_call`
 

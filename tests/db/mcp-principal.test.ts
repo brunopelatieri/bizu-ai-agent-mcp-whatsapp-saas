@@ -144,28 +144,22 @@ describe("requireAuth com principal", () => {
 describe("o que o principal nunca alcança", () => {
   const denied = { code: "ASSISTANT_NOT_ALLOWED" };
 
-  it("/api/admin/*, mesmo pelo proprietário da plataforma com 2FA", async () => {
+  it("/api/admin/* pela conexão de organização, mesmo pelo proprietário da plataforma com 2FA", async () => {
     await owner`
       update "user" set role = 'platform_owner', two_factor_enabled = true
       where id = ${world.person.id}
     `;
     try {
-      for (const scope of [{}, { scope: "platform" as const, tenantId: null }]) {
-        for (const [method, path] of [
-          ["GET", "/api/admin/tenants"],
-          ["GET", "/api/admin/users"],
-          ["GET", "/api/admin/plans"],
-          ["POST", "/api/admin/plans"],
-        ]) {
-          const response = await as(
-            principal(scope),
-            method,
-            path,
-            method === "POST" ? {} : undefined,
-          );
-          expect(response.status, `${method} ${path}`).toBe(403);
-          expect(await response.json()).toMatchObject(denied);
-        }
+      // O da plataforma lê o que está em `PLATFORM_READABLE`: `mcp-platform.test.ts`.
+      for (const [method, path] of [
+        ["GET", "/api/admin/tenants"],
+        ["GET", "/api/admin/users"],
+        ["GET", "/api/admin/plans"],
+        ["POST", "/api/admin/plans"],
+      ]) {
+        const response = await as(principal(), method, path, method === "POST" ? {} : undefined);
+        expect(response.status, `${method} ${path}`).toBe(403);
+        expect(await response.json()).toMatchObject(denied);
       }
     } finally {
       await owner`

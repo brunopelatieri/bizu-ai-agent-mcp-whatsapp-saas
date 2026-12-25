@@ -12,6 +12,7 @@ export async function notifyConnected(connectionId: string) {
     const [row] = await withPlatformScope("mcp.notify", (tx) =>
       tx
         .select({
+          scope: mcpConnection.scope,
           appName: mcpConnection.appName,
           appOrigin: mcpConnection.appOrigin,
           createdAt: mcpConnection.createdAt,
@@ -21,10 +22,11 @@ export async function notifyConnected(connectionId: string) {
         })
         .from(mcpConnection)
         .innerJoin(user, eq(user.id, mcpConnection.userId))
-        .innerJoin(organization, eq(organization.id, mcpConnection.tenantId))
+        .leftJoin(organization, eq(organization.id, mcpConnection.tenantId))
         .where(eq(mcpConnection.id, connectionId)),
     );
     if (!row) return;
+    const platform = row.scope === "platform";
 
     await sendEmail({
       to: row.email,
@@ -34,7 +36,7 @@ export async function notifyConnected(connectionId: string) {
         appHost: new URL(row.appOrigin).host,
         organizationName: row.organizationName,
         connectedAt: row.createdAt,
-        url: appUrl("/app/configuracoes/assistentes"),
+        url: appUrl(platform ? "/admin/assistentes" : "/app/configuracoes/assistentes"),
       }),
       tags: { template: "assistant-connected" },
     });

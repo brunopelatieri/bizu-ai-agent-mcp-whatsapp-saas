@@ -6,7 +6,8 @@ export type AssistantConnectedInput = {
   /** Declarado pelo aplicativo: o host é que foi conferido. */
   appName: string;
   appHost: string;
-  organizationName: string;
+  /** Nulo: a conexão da plataforma, que só consulta. */
+  organizationName: string | null;
   connectedAt: Date;
   url: string;
 };
@@ -24,15 +25,20 @@ export const previewInput: AssistantConnectedInput = {
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim().slice(0, 60);
 
 export function assistantConnectedTemplate(input: AssistantConnectedInput) {
+  const { organizationName } = input;
+  const where = organizationName
+    ? `a agir em seu nome na organização ${organizationName}`
+    : "a consultar, em seu nome, a administração da plataforma";
+
   return renderLayout({
     subject: "Um assistente foi conectado à sua conta",
     heading: `Olá, ${input.name}`,
     paragraphs: [
-      `O aplicativo ${oneLine(input.appName)} (${input.appHost}) passou a agir em seu nome na organização ${input.organizationName}, em ${formatDate(input.connectedAt)}.`,
+      `O aplicativo ${oneLine(input.appName)} (${input.appHost}) passou ${where}, em ${formatDate(input.connectedAt)}.`,
       "Você pode ver e revogar as suas conexões quando quiser.",
     ],
     action: { label: "Minhas conexões", url: assertAbsoluteUrl(input.url) },
     // A lista mostra só a organização aberta: o aviso diz qual abrir.
-    footnote: `Não foi você? Troque a sua senha, que encerra todas as conexões, ou abra a organização ${input.organizationName} e revogue esta.`,
+    footnote: `Não foi você? Troque a sua senha, que encerra todas as conexões, ou ${organizationName ? `abra a organização ${organizationName} e revogue esta` : "desligue o recurso em Assistentes, na administração"}.`,
   });
 }

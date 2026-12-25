@@ -16,6 +16,8 @@ export type ConnectionFilter = {
   userId?: string;
   tenantId?: string;
   clientId?: string;
+  /** `platform`: as conexões da plataforma, que não têm organização. */
+  scope?: "tenant" | "platform";
 };
 
 export type Revocation = {
@@ -27,12 +29,13 @@ export type Revocation = {
   ip?: string | null;
 };
 
-function conditions({ id, userId, tenantId, clientId }: ConnectionFilter): SQL[] {
+function conditions({ id, userId, tenantId, clientId, scope }: ConnectionFilter): SQL[] {
   const all = [
     id !== undefined && eq(mcpConnection.id, id),
     userId !== undefined && eq(mcpConnection.userId, userId),
     tenantId !== undefined && eq(mcpConnection.tenantId, tenantId),
     clientId !== undefined && eq(mcpConnection.clientId, clientId),
+    scope !== undefined && eq(mcpConnection.scope, scope),
   ].filter((condition) => condition !== false);
 
   // Filtro vazio revogaria todo mundo: é erro de quem chama.
@@ -65,7 +68,8 @@ export async function revokeConnectionsInTransaction(
 
   for (const { id, tenantId } of revoked) {
     await auditInTransaction(tx, "mcp.connection_revoked", {
-      actor: by ? { type: actorType, id: by } : { type: "system", id: null },
+      // Na conexão da plataforma quem age é sempre a plataforma, também sobre a própria conexão.
+      actor: by ? { type: tenantId ? actorType : "platform", id: by } : { type: "system", id: null },
       tenantId,
       target: { type: "mcp_connection", id },
       metadata: { reason },

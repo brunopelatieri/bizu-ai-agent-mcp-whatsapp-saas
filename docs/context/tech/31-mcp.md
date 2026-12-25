@@ -1,15 +1,15 @@
 # MCP: autorização dos assistentes
 
-- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal, `/api/mcp`, telas e rotas de gestão. As ferramentas ficam em `37-ferramentas.md`
+- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização ou à consulta do `/admin`: provedor OAuth, conexão, token, principal, `/api/mcp`, telas e rotas de gestão. As ferramentas ficam em `37-ferramentas.md`
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
 - **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fases M1a, M1b, M2 e M3)
+## Estado atual (fases M1a, M1b, M2, M3 e M7)
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
 descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
 consultas dos conjuntos `basico`, `clientes`, `organizacao` e `conhecimento` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
-"via assistente" e o guia `docs/guides/mcp-conexao.md`.
+"via assistente", a conexão da plataforma (abaixo) e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
 pela spec e testados só com clientes simulados. Se um falhar, a autenticação não é afrouxada sem decisão
@@ -26,6 +26,7 @@ do proprietário.
 | Conexão | `connections.ts` | claims, ativação e releitura a cada pedido (`currentConnection`) |
 | Token | `token.ts` | assinatura EdDSA, emissor, audiência, validade; chaves em cache de 60 s |
 | Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido); conjunto de módulo desligado sai em `availableSets` e não é oferecido nem vale |
+| Plataforma | `platform-access.ts`, `platform.ts` | as travas, em um lugar só; aceite, interruptor e termo |
 | Principal | `src/lib/auth/principal.ts` | `runAs`, lido por `requireAuth` |
 | Revogação | `src/lib/auth/mcp-connections.ts` | núcleo: vale com o módulo desligado ou apagado |
 
@@ -58,7 +59,7 @@ Só esse endereço faz o login e o 2FA carregarem a página inteira (`needsPageL
 |---|---|
 | `/autorizar-assistente` | aplicativo (hosts conferidos), organização, o que pode, áreas, termo, Autorizar e Recusar. O `GET` não grava nada |
 | `/app/configuracoes/assistentes` | "Minhas conexões" (`connect`) e "Organização" (`manage`): seções independentes, para a M2 acrescentar a atividade |
-| `/admin/assistentes` | instalação (só leitura), conexões por organização e aplicativos conhecidos |
+| `/admin/assistentes` | interruptor, termo e conexões da plataforma (só o proprietário), instalação (só leitura), conexões por organização e aplicativos conhecidos |
 
 | Rota | Quem |
 |---|---|
@@ -66,7 +67,7 @@ Só esse endereço faz o login e o 2FA carregarem a página inteira (`needsPageL
 | `GET`, `DELETE /api/me/assistants/connections[/:id]` | `assistant:connect`, só as próprias, na organização aberta |
 | `GET`, `PUT /api/assistants/settings`; `GET`, `DELETE /api/assistants/connections[/:id]` | `assistant:manage` (owner) |
 | `GET /api/admin/assistants` | `platform_owner` e `platform_support` |
-| `DELETE /api/admin/assistants/connections/:id` | só `platform_owner` |
+| `DELETE /api/admin/assistants/connections/:id`, `PUT /api/admin/assistants/platform` | só `platform_owner` |
 
 Toda rota de gestão: módulo ligado, `no-store`, **sem principal** (assistente não gerencia assistente),
 mesma origem e limite; quem personifica lê, mas não muda nem revoga. Ligar, liberar dado de cliente ou
@@ -100,8 +101,38 @@ aplicativo fora da lista. `read_only` segue consultando, como na tela.
 ## Principal
 
 `requireAuth` responde pelo principal quando há um, sem olhar o cookie, e as demais guardas seguem iguais.
-`requirePlatform` e `blockWhileImpersonating` o negam (`ASSISTANT_NOT_ALLOWED`), e `clientKey` conta por
-`budgetKey`. O principal nasce só em `runAs`, em processo, e só o despachante de ferramentas o chama: nenhum cabeçalho o cria. O chat (AC3) usa o mesmo.
+`blockWhileImpersonating` o nega (`ASSISTANT_NOT_ALLOWED`); `requirePlatform` também, menos na conexão da
+plataforma, abaixo; e `clientKey` conta por `budgetKey`. O principal nasce só em `runAs`, em processo, e só o despachante de ferramentas o chama: nenhum cabeçalho o cria. O chat (AC3) usa o mesmo.
+
+## Conexão da plataforma
+
+O proprietário consulta o `/admin` pelo assistente: `scope = 'platform'`, `tenant_id` nulo, `sets = {plataforma}`, sem
+escrita nem exclusão. É outro tipo de conexão, nunca misturado: não vê ferramenta de organização, mesmo de quem é owner de
+uma, e a de organização nunca vê `plataforma`.
+
+**Travas** (`platform-access.ts`), conferidas na tela, no aceite, ao ativar e **a cada pedido**: papel `platform_owner` (o
+suporte não conecta), 2FA ligado com qualquer `NODE_ENV`, `MCP_ENABLED` e o interruptor
+`platform_setting.mcp_platform_enabled`, desligado por padrão (só o `true` do JSON liga). A recusa é
+`ASSISTANT_FORBIDDEN`, sem dizer qual falta; ao trocar o código, `invalid_grant`.
+
+| Onde | O que garante |
+|---|---|
+| Aceite | corpo estrito: `sets`, `tenantId` ou trava de escrita junto é 400. O escopo é estreitado a `mcp:read offline_access` |
+| Token | leva `scope_kind: "platform"` e nunca `tenant`; os dois, ou nenhum, é 401 |
+| `requireAuth` | principal da plataforma fora de `isPlatformRead` (só `GET`, caminho inteiro de `PLATFORM_READABLE`) é 403, em qualquer rota |
+| `requirePlatform` | confere de novo a rota, o papel e o 2FA, e só aceita `via = "mcp"`: chat e agentes ficam fora |
+| Rotas da lista | com o principal, não leem os clientes dos owners: `overview` e `users/:id` vêm sem eles, `?scope=portal` é 403 |
+
+**Interruptor:** `PUT /api/admin/assistants/platform`. Ligar pede senha (e 2FA) e o termo (`MCP_PLATFORM_TERMS_VERSION`);
+desligar não pede nada e revoga todas as da plataforma (`platform`). Aceite, ativação e desligamento tomam a mesma trava do banco (`lockPlatform`):
+nenhuma conexão nasce depois de desligar. `PATCH /api/admin/settings` não grava essa chave.
+
+**Revoga:** interruptor desligado, banimento, troca de senha, exclusão da conta, o próprio ou outro proprietário (`/admin/assistentes` lista as de todos). **Recusa
+enquanto durar, sem revogar:** papel perdido e 2FA desligado; recuperados, a conexão volta a valer. Sem plano nem limite
+de conexões. Auditoria com `actor_type = platform`.
+
+`tests/db/mcp-platform.test.ts` percorre toda a API com esse principal e lê o SQL que cada rota da lista emite. Rota nova na
+lista só com spec.
 
 ## Protocolo
 

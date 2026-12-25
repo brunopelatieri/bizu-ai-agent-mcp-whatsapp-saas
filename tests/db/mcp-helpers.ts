@@ -4,7 +4,7 @@ import type postgres from "postgres";
 import { expect } from "vitest";
 import { api } from "@/api/app";
 import { setClientTransportForTests } from "@/lib/mcp/auth";
-import { MCP_TERMS_VERSION } from "@/lib/mcp/terms";
+import { MCP_PLATFORM_TERMS_VERSION, MCP_TERMS_VERSION } from "@/lib/mcp/terms";
 import { phoneValues } from "@/lib/phone/columns";
 import { uniquePhone } from "./phone-helpers";
 import { APP_ORIGIN, addMember, call, createTenant, createUser, type TestUser } from "./tenant-helpers";
@@ -181,11 +181,15 @@ export const answer = (
     body: {
       request: signed,
       accept: true,
-      scope: "tenant",
-      writeEnabled: false,
-      deleteEnabled: false,
-      sets: [],
-      termsVersion: MCP_TERMS_VERSION,
+      ...(choices.scope === "platform"
+        ? { termsVersion: MCP_PLATFORM_TERMS_VERSION }
+        : {
+            scope: "tenant",
+            writeEnabled: false,
+            deleteEnabled: false,
+            sets: [],
+            termsVersion: MCP_TERMS_VERSION,
+          }),
       ...choices,
     },
   });
@@ -372,7 +376,8 @@ export type ConnectionRow = {
   id: string;
   status: string;
   revoked_reason: string | null;
-  tenant_id: string;
+  scope: string;
+  tenant_id: string | null;
   user_id: string;
   client_id: string;
   app_name: string;

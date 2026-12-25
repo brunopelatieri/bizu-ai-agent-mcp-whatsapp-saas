@@ -76,6 +76,9 @@ OAuth 2.1, em módulo opcional e desligado.
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
 - **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
   consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b. Destrava M3, M4, AC3, AG2 e KB2.
+- **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
+  com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
+- **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
 - **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
   pessoais) e de `organizacao` (quatro).
 - **Próxima:** M4 (consultas do atendimento).

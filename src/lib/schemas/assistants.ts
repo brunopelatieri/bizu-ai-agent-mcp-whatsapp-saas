@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { type McpTenantToolSet, mcpTenantToolSets } from "@/db/schema/mcp";
+import {
+  type MCP_PLATFORM_TOOL_SET,
+  type McpTenantToolSet,
+  mcpTenantToolSets,
+} from "@/db/schema/mcp";
 import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
 
 /** Contratos das telas de assistentes, compartilhados com o servidor (`docs/context/tech/31-mcp.md`). */
@@ -23,17 +27,25 @@ const toolSets = z
  */
 export const assistantAuthorizationSchema = z.discriminatedUnion("accept", [
   z.object({ accept: z.literal(false), request: z.string().min(1).max(8000) }),
-  z.object({
-    accept: z.literal(true),
-    request: z.string().min(1).max(8000),
-    /** `platform` entra com a conexão da plataforma. */
-    scope: z.literal("tenant"),
-    tenantId: z.uuid(),
-    writeEnabled: z.boolean(),
-    deleteEnabled: z.boolean(),
-    sets: toolSets,
-    termsVersion: z.string().min(1).max(40),
-  }),
+  z.discriminatedUnion("scope", [
+    z.object({
+      accept: z.literal(true),
+      request: z.string().min(1).max(8000),
+      scope: z.literal("tenant"),
+      tenantId: z.uuid(),
+      writeEnabled: z.boolean(),
+      deleteEnabled: z.boolean(),
+      sets: toolSets,
+      termsVersion: z.string().min(1).max(40),
+    }),
+    // Estrito: a conexão da plataforma só consulta, e organização, escrita ou área é recusada.
+    z.strictObject({
+      accept: z.literal(true),
+      request: z.string().min(1).max(8000),
+      scope: z.literal("platform"),
+      termsVersion: z.string().min(1).max(40),
+    }),
+  ]),
 ]);
 
 export type AssistantAuthorization = z.infer<typeof assistantAuthorizationSchema>;
@@ -52,6 +64,17 @@ export const assistantSettingsSchema = z.strictObject({
 });
 
 export type AssistantSettingsInput = z.infer<typeof assistantSettingsSchema>;
+
+/** `PUT /api/admin/assistants/platform`: o interruptor da conexão da plataforma. */
+export const platformAssistantsSchema = z.strictObject({
+  enabled: z.boolean(),
+  /** A versão do termo da plataforma que o proprietário leu e aceita agora. */
+  termsVersion: z.string().min(1).max(40).optional(),
+  /** Senha (e código do 2FA) para ligar. */
+  identity: confirmIdentitySchema.optional(),
+});
+
+export type PlatformAssistantsInput = z.infer<typeof platformAssistantsSchema>;
 
 const page = z.coerce.number().int().min(1).max(10_000).default(1);
 
@@ -88,6 +111,8 @@ export type AssistantRequestView = {
   }[];
   sets: AssistantSetOption[];
   terms: AssistantTerms;
+  /** "Plataforma (administração)". Nulo para quem não cumpre as travas, sem dizer qual falta. */
+  platform: { terms: AssistantTerms } | null;
 };
 
 /** Uma conexão ativa, com o que vale agora (a interseção dela com o teto da organização). */
@@ -97,7 +122,7 @@ export type AssistantConnection = {
   appHost: string;
   canWrite: boolean;
   canRequestDelete: boolean;
-  sets: ("basico" | McpTenantToolSet)[];
+  sets: ("basico" | McpTenantToolSet | typeof MCP_PLATFORM_TOOL_SET)[];
   lastUsedAt: string | null;
   createdAt: string;
 };
@@ -129,11 +154,26 @@ export type AssistantPage<T> = { items: T[]; total: number; page: number; pageSi
 
 export type TeamAssistantConnection = AssistantConnection & { personName: string };
 
+/** A conexão da plataforma, como o proprietário a vê. */
+export type PlatformAssistantsView = {
+  enabled: boolean;
+  termsVersion: string | null;
+  termsAcceptedAt: string | null;
+  terms: AssistantTerms;
+  address: string;
+  /** Sem 2FA a pessoa liga o recurso, mas não conecta. */
+  twoFactorEnabled: boolean;
+  /** As de todos os proprietários. */
+  items: TeamAssistantConnection[];
+};
+
 export type AdminAssistantsView = AssistantPage<
   TeamAssistantConnection & { tenantId: string; tenantName: string }
 > & {
   installation: { allowedClients: string[]; dcrOrigins: string[] };
   apps: { name: string; host: string; disabled: boolean }[];
+  /** Nulo para o suporte. */
+  platform: PlatformAssistantsView | null;
 };
 
 export const ACTIVITY_PAGE_SIZE = 25;

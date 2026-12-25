@@ -61,7 +61,19 @@ const EXPECTED: Record<ToolSet, Record<"read" | ToolLock, string[]>> = {
     configure: [],
     delete: [],
   },
-  plataforma: { read: [], write: [], configure: [], delete: [] },
+  plataforma: {
+    read: [
+      "ler_resumo_da_plataforma",
+      "listar_organizacoes",
+      "ler_organizacao_da_plataforma",
+      "listar_planos",
+      "listar_usuarios_da_plataforma",
+      "ler_usuario_da_plataforma",
+    ],
+    write: [],
+    configure: [],
+    delete: [],
+  },
   portal: { read: [], write: [], configure: [], delete: [] },
 };
 
@@ -80,6 +92,7 @@ describe("catálogo", () => {
 
   it("a lista que o aplicativo recebe não muda sem alguém ver", () => {
     expect(listed(selectTools(TOOLS, everything))).toMatchSnapshot();
+    expect(listed(selectTools(TOOLS, everything, "platform"))).toMatchSnapshot("plataforma");
   });
 
   it("cabe no peso", () => {

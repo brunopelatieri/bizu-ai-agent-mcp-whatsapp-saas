@@ -59,12 +59,14 @@ import {
 } from "@/lib/schemas/crm";
 import { listPlatformAudit } from "@/lib/audit-log";
 import { revokeConnections } from "@/lib/auth/mcp-connections";
+import { ASSISTANT_NOT_ALLOWED, currentPrincipal } from "@/lib/auth/principal";
 import { getAuth } from "@/lib/auth/server";
 import {
   adminCancelSubscription,
   loadSubscriptionForSync,
 } from "@/lib/billing/checkout";
 import { listPaymentEvents, reprocessEvent } from "@/lib/billing/inbox";
+import { limitsForPlatform } from "@/lib/billing/limits";
 import { markManualUnpaid, recordManualPayment } from "@/lib/billing/manual";
 import { syncSubscription } from "@/lib/billing/reconcile";
 import { loadSettings } from "@/lib/billing/settings";
@@ -166,9 +168,16 @@ function auditAdmin(
   });
 }
 
+/**
+ * Só as rotas de `PLATFORM_READABLE` chegam a perguntar isto: as outras já recusaram o principal. O
+ * assistente da plataforma não lê os clientes dos owners, nem contados. Os demais campos que ele não vê
+ * (etiquetas, telefone, sessões) quem corta é a projeção da ferramenta (`catalog/plataforma.ts`).
+ */
+const byAssistant = () => currentPrincipal() !== undefined;
+
 adminRoutes.get("/api/admin/overview", async (c) => {
   const [overview, deadJobs, jobConsumers] = await Promise.all([
-    getOverview(),
+    getOverview({ customers: !byAssistant() }),
     countDeadJobs(),
     getJobConsumers(),
   ]);
@@ -185,6 +194,8 @@ adminRoutes.get(
 adminRoutes.get("/api/admin/tenants/:id", validId, async (c) => {
   const { id } = c.req.valid("param");
   const detail = await getTenantDetail(id);
+  if (byAssistant()) return c.json({ ...detail, ...(await limitsForPlatform(id)) });
+
   const { allowed, policy, grant } = await impersonationAccess(id);
   // Anotação da plataforma sobre a organização: só `/api/admin/*` a devolve.
   const { tags, customFields } = await getOrganizationAnnotation(id);
@@ -396,6 +407,8 @@ adminRoutes.get(
   zValidator("query", usersQuerySchema, validationError),
   async (c) => {
     const { scope, ...query } = c.req.valid("query");
+    // Os usuários do portal são os clientes dos owners.
+    if (scope === "portal" && byAssistant()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
 
     return c.json(
       await (scope === "portal" ? listPortalUsers(query) : listUsers(query)),
@@ -730,7 +743,7 @@ adminRoutes.post(
 );
 
 adminRoutes.get("/api/admin/users/:id", validId, async (c) =>
-  c.json(await getUserDetail(c.req.valid("param").id)),
+  c.json(await getUserDetail(c.req.valid("param").id, { customerRecords: !byAssistant() })),
 );
 
 adminRoutes.patch(

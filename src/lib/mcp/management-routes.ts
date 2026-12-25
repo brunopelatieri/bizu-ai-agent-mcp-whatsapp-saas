@@ -25,11 +25,13 @@ import {
   revokeTeamConnection,
   updateSettings,
 } from "@/lib/mcp/management";
+import { readPlatformView, updatePlatformSetting } from "@/lib/mcp/platform";
 import { noStore, refusePrincipal, whenEnabled } from "@/lib/mcp/route-guards";
 import {
   adminAssistantsQuerySchema,
   assistantConnectionsQuerySchema,
   assistantSettingsSchema,
+  platformAssistantsSchema,
 } from "@/lib/schemas/assistants";
 
 /**
@@ -141,7 +143,28 @@ managementRoutes.get(
   zValidator("query", adminAssistantsQuerySchema, validationError),
   async (c) => {
     const { page, q } = c.req.valid("query");
-    return c.json(await readAdminView(page, q));
+    const user = c.get("user");
+    const platform = user.platformRole === "platform_owner" ? await readPlatformView(user) : null;
+    return c.json({ ...(await readAdminView(page, q)), platform });
+  },
+);
+
+/** Liga (com a senha e o termo) ou desliga a conexão da plataforma. Desligar revoga todas. */
+managementRoutes.put(
+  "/api/admin/assistants/platform",
+  guard,
+  requireAuth,
+  requirePlatform(["platform_owner"]),
+  blockWhileImpersonating,
+  settingsLimit,
+  jsonBodyLimit,
+  zValidator("json", platformAssistantsSchema, validationError),
+  async (c) => {
+    const user = c.get("user");
+    await updatePlatformSetting(c.req.valid("json"), actorOf(c), (identity) =>
+      confirmIdentity(user, identity),
+    );
+    return c.json(await readPlatformView(user));
   },
 );
 

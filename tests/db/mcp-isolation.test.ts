@@ -99,11 +99,13 @@ const listed = async (token: string) =>
 
 /**
  * As ferramentas com campo de id (36 caracteres), inclusive em lista. A busca na base de conhecimento
- * fica fora: o `base_id` de outra organização é coberto em `knowledge-isolation.test.ts`.
+ * fica fora: o `base_id` de outra organização é coberto em `knowledge-isolation.test.ts`. As da plataforma
+ * também: leem todas as organizações, e o que cada conexão alcança é de `mcp-platform.test.ts`.
  */
 const takesId = () =>
   TOOLS.filter(
-    ({ set, jsonSchema }) =>
+    ({ scope, set, jsonSchema }) =>
+      scope === "tenant" &&
       set !== "conhecimento" && JSON.stringify(jsonSchema).includes('"minLength":36'),
   ).map(({ name }) => name);
 

@@ -21,6 +21,7 @@ import {
   teamPhonePendingAllowed,
 } from "@/api/phone-gate";
 import { type AuthUser, type PlatformRole, toAuthUser } from "@/lib/auth/types";
+import { isPlatformRead } from "@/lib/tools/routes";
 
 export type AuthSession = { id: string; expiresAt: Date };
 
@@ -128,6 +129,9 @@ export const defaultPhoneGate: PhoneGate = async (user, activeOrganizationId) =>
  *
  * Com um principal (`runAs`, só em processo), quem responde é ele, e o cookie nem é olhado: as demais
  * recusas são as mesmas. `Authorization: Bearer` nunca abre rota nenhuma daqui.
+ *
+ * O da plataforma para já aqui, fora das leituras de `PLATFORM_READABLE`: assim nenhuma rota abre para
+ * ele por não ter `requireTenant` nem `requirePlatform`.
  */
 export function createRequireAuth(
   resolve: ResolveSession,
@@ -139,6 +143,10 @@ export function createRequireAuth(
     const { headers } = c.req.raw;
 
     const principal = currentPrincipal();
+
+    if (principal?.scope === "platform" && !isPlatformRead(c.req.method, c.req.path)) {
+      return c.json(ASSISTANT_NOT_ALLOWED, 403);
+    }
 
     // Sem cookie não há o que consultar: o Auth e o banco nem são chamados.
     if (!principal && !getSessionCookie(headers, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
@@ -207,14 +215,33 @@ export function missingPlatform2fa(user: AuthUser) {
 }
 
 /**
+ * O principal que alcança `/api/admin/*`: o da conexão MCP da plataforma, em um `GET` da lista, agindo
+ * pelo proprietário com o 2FA ligado. O 2FA vale com qualquer `NODE_ENV`, ao contrário da tela. O chat e
+ * os agentes seguem fora até terem a trava deles.
+ */
+const platformPrincipalPasses = (
+  { scope, via }: ToolPrincipal,
+  { platformRole, twoFactorEnabled }: AuthUser,
+  { method, path }: { method: string; path: string },
+) =>
+  scope === "platform" &&
+  via === "mcp" &&
+  isPlatformRead(method, path) &&
+  platformRole === "platform_owner" &&
+  twoFactorEnabled;
+
+/**
  * Vem depois de `requireAuth`. Restrinja a `platform_owner` nas rotas que o suporte
  * não pode usar. As rotas `/api/auth/two-factor/*` ficam de fora, e por elas se ativa o 2FA.
  *
- * Nega todo principal: assistente nenhum alcança `/api/admin/*`, mesmo agindo pelo proprietário.
+ * Assistente só passa pela conexão da plataforma, e só para ler: ver `platformPrincipalPasses`.
  */
 export function requirePlatform(roles: PlatformRole[] = PLATFORM_STAFF) {
   return createMiddleware<AuthEnv>(async (c, next) => {
-    if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
+    const principal = currentPrincipal();
+    if (principal && !platformPrincipalPasses(principal, c.get("user"), c.req)) {
+      return c.json(ASSISTANT_NOT_ALLOWED, 403);
+    }
 
     if (!roles.includes(c.get("user").platformRole)) {
       return c.json(

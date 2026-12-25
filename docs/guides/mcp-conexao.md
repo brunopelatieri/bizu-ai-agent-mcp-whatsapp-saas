@@ -46,6 +46,19 @@ No deploy por stack (Portainer), as variáveis já estão em `x-app-environment`
 O recurso é a feature `mcp` do plano, e o limite `mcp_connections` diz quantas conexões a organização
 pode ter (sem o limite, não há teto). Edite em `/admin/planos`.
 
+### Conexão da plataforma
+
+O proprietário da plataforma pode consultar o `/admin` por um assistente: resumo, organizações, planos e
+contas, com nome e e-mail. Só consulta, e nunca os clientes das organizações. Vem desligada.
+
+1. Ative a verificação em duas etapas na sua conta.
+2. Em **/admin/assistentes**, leia e aceite o termo da plataforma e ligue (pede a senha e o código).
+3. No aplicativo, adicione o mesmo endereço e, na tela do Bizu, escolha **Plataforma (administração)**.
+
+Prefira um conector só para isso. Perder o papel ou desligar a verificação em duas etapas corta o acesso
+na chamada seguinte; se voltarem, a conexão volta a valer. **Desligar** em `/admin/assistentes` encerra
+de vez todas as conexões da plataforma. O suporte não conecta.
+
 ### Desligar tudo
 
 `MCP_ENABLED=false` e novo deploy: todas as rotas do módulo respondem 404 e nenhum token vale. As

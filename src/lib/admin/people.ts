@@ -108,7 +108,8 @@ const liveSessions = (table: typeof session | typeof portalSession, userId: stri
     .then(([row]) => row?.total ?? 0);
 
 /** `GET /api/admin/users/:id`: perfil, organizações com o estado de cobrança e exclusão. */
-export async function getUserDetail(userId: string) {
+/** `customerRecords: false`: sem ler o cadastro de clientes, que o assistente da plataforma não alcança. */
+export async function getUserDetail(userId: string, { customerRecords = true } = {}) {
   const [profile] = await getDb()
     .select({
       id: user.id,
@@ -157,7 +158,7 @@ export async function getUserDetail(userId: string) {
     })),
     deletion: await pendingDeletionOf({ type: "user", id: userId }),
     // D-11: as fichas de cliente ligadas a esta conta saem com ela (o diálogo de exclusão avisa).
-    customerRecords: await accountCustomerRecords(userId),
+    ...(customerRecords ? { customerRecords: await accountCustomerRecords(userId) } : {}),
   };
 }
 

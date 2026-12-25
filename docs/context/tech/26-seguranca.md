@@ -21,6 +21,7 @@
 | Banco ou backup vazado | Credenciais em AES-256-GCM, com a chave só no ambiente | `src/lib/crypto/secrets.test.ts`, `tests/db/credentials.test.ts` |
 | SSRF (o servidor buscar endereço vindo do usuário) | Nunca busca o endereço digitado: monta o seu com identificadores conferidos; lista exata de hosts por salto; IP público conferido e fixado (abaixo, "Busca de saída") | `src/lib/spreadsheet/google-sheets-*.test.ts`, `src/lib/net/public-ip.test.ts`, `tests/db/customer-import-google.test.ts` |
 | Assistente com acesso indevido (MCP) | OAuth 2.1 com PKCE, aplicativo por lista, clique da pessoa sempre, token só em `/api/mcp`, conexão relida a cada pedido | `tests/db/mcp-*.test.ts` |
+| Assistente alcançando o `/admin` | Conexão própria, desligada por padrão, só `platform_owner` com 2FA sempre, só `GET` de uma lista nominal, conferida em `requireAuth` e em `requirePlatform`; sem os clientes dos owners | `tests/db/mcp-platform.test.ts` |
 | Refresh de assistente roubado | Rotação; o reuso revoga a conexão (`replay`) e só ela | `tests/db/mcp-connections.test.ts` |
 | Rota nova da biblioteca de auth abrindo sozinha | Lista positiva das rotas do provedor, na borda e no gancho | `tests/db/auth.test.ts` |
 
@@ -264,7 +265,8 @@ página só renderiza no GET; quem consome é o botão.
   `generate-backup-codes`. `send-otp` e `verify-otp` ficam em `disabledPaths`, e um teste falha se o
   plugin trouxer rota nova.
 - Limite do plugin em `/two-factor/*`: 3 por 10 s. Lockout: 10 falhas seguidas, 15 minutos.
-- `requirePlatform` só exige 2FA com `NODE_ENV=production`, para o seed funcionar no desenvolvimento.
+- `requirePlatform` só exige 2FA com `NODE_ENV=production`, para o seed funcionar no desenvolvimento. A conexão da
+  plataforma por assistente o exige sempre (`tech/31-mcp.md`).
 - `require_2fa` só liga quem é owner e já tem 2FA, para ninguém se trancar para fora.
 - Quem não tem 2FA ainda lê `/api/me` e ativa por `/api/auth/two-factor/*`: nenhuma das duas passa
   por `requireTenant`.

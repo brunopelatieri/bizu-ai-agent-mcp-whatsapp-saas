@@ -10,7 +10,11 @@ import {
 } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api/client";
-import type { AssistantAuthorization, AssistantRequestView } from "@/lib/schemas/assistants";
+import type {
+  AssistantAuthorization,
+  AssistantRequestView,
+  AssistantTerms,
+} from "@/lib/schemas/assistants";
 import { useAuth } from "@/providers/auth-provider";
 
 const PATH = "/api/me/assistants/authorization";
@@ -120,25 +124,95 @@ type Choices = { write: boolean; remove: boolean; sets: Organization["ceiling"][
 
 const NOTHING: Choices = { write: false, remove: false, sets: [] };
 
-function AuthorizationForm({
-  view,
-  request,
-  pending,
-  answer,
-}: {
+type FormProps = {
   view: AssistantRequestView;
   request: string;
   pending: boolean;
   answer: (body: AssistantAuthorization) => void;
-}) {
-  const only = view.organizations.length === 1 ? view.organizations[0].id : "";
-  const [tenantId, setTenantId] = useState(only);
-  const [choices, setChoices] = useState<Choices>(NOTHING);
-  const [accepted, setAccepted] = useState(false);
-  const organization = view.organizations.find(({ id }) => id === tenantId);
-  const change = (patch: Partial<Choices>) => setChoices((value) => ({ ...value, ...patch }));
+};
 
-  const refuse = (
+/** A conexão da plataforma: nada a escolher, porque ela só consulta. */
+function PlatformForm({
+  terms,
+  request,
+  pending,
+  answer,
+}: Omit<FormProps, "view"> & { terms: AssistantTerms }) {
+  const [accepted, setAccepted] = useState(false);
+
+  return (
+    <>
+      <div className="space-y-1">
+        <p className="font-medium">O que o assistente poderá fazer</p>
+        <Choice checked disabled>
+          Consultar organizações, planos e contas da plataforma
+        </Choice>
+        <p className="text-muted-foreground">
+          Ele não altera nada e não vê os clientes das organizações. Você revoga em Administração →
+          Assistentes.
+        </p>
+      </div>
+      <TermsBlock terms={terms} open accepted={accepted} onAccept={setAccepted} />
+      <Button
+        className="w-full"
+        disabled={pending || !accepted}
+        onClick={() =>
+          answer({ accept: true, request, scope: "platform", termsVersion: terms.version })
+        }
+      >
+        Autorizar a plataforma
+      </Button>
+    </>
+  );
+}
+
+/** A opção "Plataforma" só existe para quem cumpre as travas, e nunca vem marcada. */
+function AuthorizationForm(props: FormProps) {
+  const { view, request, pending, answer } = props;
+  const [platform, setPlatform] = useState(false);
+
+  if (!view.platform) return <OrganizationForm {...props} />;
+
+  return (
+    <>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 font-medium">Conectar a</legend>
+        {(
+          [
+            [false, "Uma organização"],
+            [true, "Plataforma (administração)"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={label} className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="alvo"
+              checked={platform === value}
+              onChange={() => setPlatform(value)}
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {platform ? (
+        <>
+          <PlatformForm
+            terms={view.platform.terms}
+            request={request}
+            pending={pending}
+            answer={answer}
+          />
+          <Refuse request={request} pending={pending} answer={answer} />
+        </>
+      ) : (
+        <OrganizationForm {...props} />
+      )}
+    </>
+  );
+}
+
+function Refuse({ request, pending, answer }: Omit<FormProps, "view">) {
+  return (
     <Button
       variant="outline"
       className="w-full"
@@ -148,6 +222,17 @@ function AuthorizationForm({
       Recusar
     </Button>
   );
+}
+
+function OrganizationForm({ view, request, pending, answer }: FormProps) {
+  const only = view.organizations.length === 1 ? view.organizations[0].id : "";
+  const [tenantId, setTenantId] = useState(only);
+  const [choices, setChoices] = useState<Choices>(NOTHING);
+  const [accepted, setAccepted] = useState(false);
+  const organization = view.organizations.find(({ id }) => id === tenantId);
+  const change = (patch: Partial<Choices>) => setChoices((value) => ({ ...value, ...patch }));
+
+  const refuse = <Refuse request={request} pending={pending} answer={answer} />;
 
   if (view.organizations.length === 0) {
     return (
@@ -289,7 +374,7 @@ function Consent({ request }: { request: string }) {
       <Application app={view.data.app} />
       <AuthorizationForm
         // Termo novo: a caixa volta a ficar desmarcada.
-        key={view.data.terms.version}
+        key={`${view.data.terms.version} ${view.data.platform?.terms.version}`}
         view={view.data}
         request={request}
         pending={send.isPending}
@@ -304,7 +389,7 @@ function Consent({ request }: { request: string }) {
       <ul className="space-y-1 border-t border-white/10 pt-3 text-xs text-muted-foreground">
         <li>O que o assistente consultar vai para a empresa que oferece o aplicativo.</li>
         <li>Ele age em seu nome, com as suas permissões.</li>
-        <li>Você revoga quando quiser, em Configurações → Assistentes.</li>
+        <li>Você revoga quando quiser na tela Assistentes, em Configurações ou na Administração.</li>
         <li>Você está na conta {user?.email}.</li>
       </ul>
     </Screen>

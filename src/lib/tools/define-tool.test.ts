@@ -313,14 +313,23 @@ describe("defineTool", () => {
       ).toThrow();
     });
 
-    it("plataforma: a lista nominal ainda está vazia, e nada carrega (fase M7)", () => {
-      expect(() =>
+    it("plataforma: só consulta, só o conjunto dela, só rota nominal, sem permissão de equipe", () => {
+      const platform = (changes: Loose = {}) =>
         read({
           scope: "platform",
           set: "plataforma",
           routes: { a: route("GET", "/api/admin/overview") },
-        }),
-      ).toThrow(/PLATFORM_READABLE/);
+          ...changes,
+        });
+      expect(platform().scope).toBe("platform");
+      for (const path of ["/api/admin/portal-users", "/api/admin/audit", "/api/customers"] as const) {
+        expect(() => platform({ routes: { a: route("GET", path) } }), path).toThrow(/PLATFORM_READABLE/);
+      }
+      expect(() => platform({ set: "organizacao" })).toThrow();
+      expect(() => platform({ permission: "customer:read" })).toThrow();
+      expect(() =>
+        platform({ category: "write", routes: { a: route("POST", "/api/admin/plans") } }),
+      ).toThrow();
     });
 
     it("ferramenta de organização não usa conjunto de outro escopo", () => {

@@ -284,7 +284,7 @@ describe("o botão", () => {
     expect((await json(response)).code).toBe("TERMS_OUTDATED");
   });
 
-  it("a conexão da plataforma ainda não existe", async () => {
+  it("a plataforma não se conecta só pelo papel: faltam o 2FA e o interruptor", async () => {
     await owner`update "user" set role = 'platform_owner' where id = ${world.person.id}`;
     try {
       const signed = await signedRequest(authorizeRequest(CLAUDE), world.person.cookie);
@@ -292,7 +292,7 @@ describe("o botão", () => {
         scope: "platform",
         tenantId: undefined,
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(403);
     } finally {
       await owner`update "user" set role = 'user' where id = ${world.person.id}`;
     }
