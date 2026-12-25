@@ -53,6 +53,10 @@ metadados do provedor não chegam ao navegador nem ao banco.
 Turno vencido: `AI_TURN_TIMEOUT_S` + 30 s. `kind: "continue"` não gasta vaga e só vale com `pending_continue` gravado pelo
 servidor (até 5 seguidas); **nesta fase nada o grava**, então toda continuação é recusada.
 
+As instruções (`instructions.ts`) dizem, no turno sem ferramentas, que a proibição de inventar vale para dados da
+organização e das pessoas: sem isso, a regra fixa "use só dados das ferramentas" fazia o modelo recusar até escrever um texto.
+Tempo de resposta medido e roteiro manual: `docs/guides/assistente-ia.md`.
+
 ## Rotas
 
 | Rota | Permissão |

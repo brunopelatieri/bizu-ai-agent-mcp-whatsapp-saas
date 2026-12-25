@@ -25,6 +25,10 @@ const TAG = "instrucoes_da_organizacao";
 const insideTag = (text: string) =>
   text.replaceAll(new RegExp(`<\\s*/?\\s*${TAG}[^>]*>`, "gi"), "[marca removida]");
 
+/** Sem a segunda frase, "use só dados que vieram das ferramentas" faz o modelo recusar até escrever um texto. */
+const NO_TOOLS =
+  "- Áreas ligadas: nenhuma. Você não tem ferramentas nesta conversa: não consulta nem altera dados da organização. Se pedirem isso, diga que ainda não consegue. A proibição de inventar vale para dados da organização, dos clientes e das pessoas; escrever textos, dar ideias, fazer contas e explicar assuntos de conhecimento geral você pode, avisando quando não tiver certeza.";
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const today = (now: Date) =>
@@ -48,7 +52,7 @@ export function buildInstructions({
     `- Hoje é ${today(now)} (horário de Brasília).`,
     areas.length > 0
       ? `- Áreas ligadas: ${areas.join(", ")}.`
-      : "- Áreas ligadas: nenhuma. Você não tem ferramentas nesta conversa: não consulta nem altera dados da organização. Se pedirem isso, diga que ainda não consegue.",
+      : NO_TOOLS,
   ].join("\n");
   const own = insideTag(tenantInstructions).trim();
 

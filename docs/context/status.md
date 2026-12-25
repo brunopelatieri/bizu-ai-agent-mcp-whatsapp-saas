@@ -85,9 +85,11 @@ OAuth 2.1, em módulo opcional e desligado.
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);
   - QC4, a equipe lê as conversas do portal? (recomendado: não na primeira versão).
-- **Em aberto:** a meta de 3 segundos do PRD, que não vale quando o modelo raciocina (fecha na AC2);
-  o turno real na xAI direta, adiado pelo proprietário.
-- **Fases:** falta AC2 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
+- **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
+  passa de 3 s quando o modelo raciocina.
+- **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
+  pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
+- **Fases:** falta AC3 a AC9 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (sem código de produto)
 
