@@ -14,8 +14,9 @@
 | `subscription` | tenant, RLS forçado | uma por tenant. Estados e colunas do provedor em `tech/24-billing-cobranca.md` |
 | `subscription_event` | tenant, RLS forçado | toda transição grava uma linha (`system`, `admin`, `job`, `owner`, `webhook`) |
 
-`plan.limits`: `{ members, customers, storage_mb, custom_roles, organizations, channels_whatsapp_cloud, channels_whatsapp_qr, ai_messages_month }`. Chave ausente ou
-`null` = ilimitado; `0` não deixa criar nada. Exceções: `organizations` (vazio vale 1) e `ai_messages_month` (vazio vale **0**).
+`plan.limits`: `{ members, customers, storage_mb, custom_roles, organizations, channels_whatsapp_cloud, channels_whatsapp_qr, ai_messages_month, knowledge_bases, knowledge_documents }`. Chave ausente ou
+`null` = ilimitado; `0` não deixa criar nada. Exceções: `organizations` (vazio vale 1) e `ai_messages_month` (vazio vale **0**);
+idem `knowledge_bases` e `knowledge_documents`, que valem com a feature `knowledge` (`tech/34-conhecimento.md`).
 
 ## Configurações da plataforma
 
