@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { logError } from "@/api/log";
 import { isUniqueViolation } from "@/db/errors";
 import { type Tx, withTenant } from "@/db/rls";
@@ -59,6 +59,46 @@ export function listBases(tenantId: string) {
 
     return bases.map((base) => ({ ...base, flagged: byBase.get(base.id) ?? 0 }));
   });
+}
+
+/**
+ * As bases que uma busca pode ler. `"all"`: todas da organização; lista vazia: nenhuma. Em busca
+ * externa, só as que respondem a clientes. O RLS tira o id de outra organização.
+ */
+export function searchableBases(
+  tenantId: string,
+  ids: "all" | readonly string[],
+  audience: KnowledgeAudience,
+) {
+  if (ids !== "all" && ids.length === 0) return Promise.resolve([]);
+
+  return withTenant(tenantId, (tx) =>
+    tx
+      .select({
+        id: knowledgeBase.id,
+        name: knowledgeBase.name,
+        embeddingModelRef: knowledgeBase.embeddingModelRef,
+        chunks: knowledgeBase.chunks,
+        updatedAt: knowledgeBase.updatedAt,
+      })
+      .from(knowledgeBase)
+      .where(
+        and(
+          ids === "all" ? undefined : inArray(knowledgeBase.id, [...ids]),
+          audience === "external" ? eq(knowledgeBase.audience, "external") : undefined,
+        ),
+      ),
+  );
+}
+
+/** Dentro da transação da consulta: quais destas bases ainda respondem a clientes. */
+export async function stillExternal(tx: Tx, ids: string[]) {
+  const rows = await tx
+    .select({ id: knowledgeBase.id })
+    .from(knowledgeBase)
+    .where(and(inArray(knowledgeBase.id, ids), eq(knowledgeBase.audience, "external")));
+
+  return new Set(rows.map((row) => row.id));
 }
 
 export function getBase(tenantId: string, id: string) {

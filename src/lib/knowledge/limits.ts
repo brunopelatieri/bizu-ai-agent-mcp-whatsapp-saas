@@ -9,6 +9,19 @@ import { TenantRuleError } from "@/lib/tenant/errors";
 /** Documentos preparados por organização por dia (UTC): freia o gasto com vetores (A48). */
 export const DAILY_DOCUMENT_LIMIT = 200;
 
+/**
+ * Trechos somados que uma busca alcança (KB0: cerca de 1 s). Passando disso, ficam as bases
+ * atualizadas por último que cabem, e a resposta diz quais saíram. **Proposta da spec, a confirmar
+ * pelo proprietário**: o número e a regra de corte.
+ */
+export const SEARCH_MAX_CHUNKS = 100_000;
+
+/** Distância de cosseno acima da qual o trecho é descartado. **A calibrar e confirmar.** */
+export const SEARCH_MAX_DISTANCE = 0.75;
+
+/** Texto somado de uma resposta: seis trechos inteiros de 1.600 caracteres e sobra. */
+export const SEARCH_MAX_CHARS = 10_000;
+
 export const extractLimits = (): ExtractLimits => ({
   maxChars: getEnv().KNOWLEDGE_MAX_DOC_CHARS,
   timeoutMs: 30_000,

@@ -40,12 +40,14 @@ import {
   openOriginal,
   retryDocument,
 } from "@/lib/knowledge/document-store";
-import { knowledgeLimits } from "@/lib/knowledge/limits";
+import { knowledgeLimits, requireKnowledgeLimits } from "@/lib/knowledge/limits";
+import { searchKnowledge } from "@/lib/knowledge/search";
 import { confirmIdentity } from "@/lib/lgpd/identity";
 import {
   createBaseSchema,
   findSchema,
   pageQuerySchema,
+  searchQuerySchema,
   textDocumentSchema,
   titleSchema,
   updateBaseSchema,
@@ -72,6 +74,26 @@ knowledgeRoutes.use("/api/knowledge/*", moduleEnabled, sameOrigin, authRateLimit
 const read = [requireAuth, requireTenant, requirePermission("knowledge", "read")] as const;
 const manage = [requireAuth, requireTenant, requirePermission("knowledge", "manage")] as const;
 const write = [...manage, blockWhileImpersonating] as const;
+
+/** Ler segue aberto em somente leitura; **chamar um modelo**, não (a busca gera o vetor da pergunta). */
+const blockWhenReadOnly = createMiddleware<TenantEnv>(async (c, next) => {
+  if (c.get("tenant").accessMode === "read_only") {
+    return c.json(
+      { error: "Esta organização está em modo somente leitura.", code: "TENANT_READ_ONLY" },
+      403,
+    );
+  }
+  await next();
+});
+
+/** A falha também conta: a chamada ao provedor já pode ter sido cobrada. */
+const searchLimit = rateLimit({
+  name: "knowledge-search",
+  limit: 60,
+  windowMs: MINUTE,
+  key: (c) => c.get("user").id,
+  refundOnError: false,
+});
 
 const passwordLimit = rateLimit({
   name: "knowledge-identity",
@@ -109,6 +131,37 @@ async function confirmExternal(
 
 knowledgeRoutes.get("/api/knowledge/options", ...manage, async (c) =>
   c.json({ embeddingModels: await embeddingOptions() }),
+);
+
+/**
+ * A busca por sentido. Quem tem `knowledge:read` lê todas as bases da organização. A pergunta vai na
+ * URL (a spec a quer em `GET`, para a ferramenta de leitura): o log grava só o caminho.
+ */
+knowledgeRoutes.get(
+  "/api/knowledge/search",
+  ...read,
+  blockWhileImpersonating,
+  blockWhenReadOnly,
+  searchLimit,
+  zValidator("query", searchQuerySchema, validationError),
+  async (c) => {
+    const tenantId = c.get("tenant").id;
+    const { q, baseIds, limit } = c.req.valid("query");
+    // Os vetores são pagos pela plataforma (ou pela chave da organização): pede a feature do plano.
+    await requireKnowledgeLimits(tenantId);
+
+    return c.json(
+      await searchKnowledge({
+        tenantId,
+        userId: c.get("user").id,
+        query: q,
+        allowedBaseIds: "all",
+        baseIds,
+        audience: "internal",
+        limit,
+      }),
+    );
+  },
 );
 
 knowledgeRoutes.get("/api/knowledge/bases", ...read, async (c) => {

@@ -1,10 +1,22 @@
-import { and, asc, count, eq, ilike, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  cosineDistance,
+  count,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { knowledgeChunk, knowledgeDocument } from "@/db/schema";
+import type { KnowledgeAudience, KnowledgeChunkMeta } from "@/db/schema/knowledge";
 import { requireBase } from "@/lib/knowledge/base-store";
 import type { Chunk } from "@/lib/knowledge/chunk";
 
-/** Leitor e escritor dos trechos. A busca por vetor chega na KB2, aqui. */
+/** Leitor e escritor dos trechos. A única consulta por vetor do projeto mora aqui. */
 
 /** Linhas por `insert`: o protocolo do Postgres tem teto de parâmetros. */
 const INSERT_BATCH = 500;
@@ -35,6 +47,73 @@ export async function replaceChunks(
       })),
     );
   }
+}
+
+export type NearestChunk = {
+  baseId: string;
+  documentId: string;
+  content: string;
+  meta: KnowledgeChunkMeta;
+  distance: number;
+};
+
+/**
+ * Os trechos mais próximos de um vetor, por busca **exata** (sem índice aproximado: com RLS ele
+ * devolveria menos do que devia). O filtro por base vem antes da comparação, o do modelo impede
+ * comparar vetores de modelos diferentes, e só documento pronto entra. Em busca externa, documento
+ * com sinal de dado pessoal só entra depois de confirmado.
+ */
+export function nearestChunks(
+  tx: Tx,
+  {
+    baseIds,
+    modelRef,
+    vector,
+    audience,
+    limit,
+  }: {
+    baseIds: string[];
+    modelRef: string;
+    vector: number[];
+    audience: KnowledgeAudience;
+    limit: number;
+  },
+): Promise<NearestChunk[]> {
+  const distance = cosineDistance(knowledgeChunk.embedding, vector);
+  const visible = tx
+    .select({ id: knowledgeDocument.id })
+    .from(knowledgeDocument)
+    .where(
+      and(
+        inArray(knowledgeDocument.baseId, baseIds),
+        eq(knowledgeDocument.status, "ready"),
+        audience === "external"
+          ? or(
+              sql`cardinality(${knowledgeDocument.piiFlags}) = 0`,
+              isNotNull(knowledgeDocument.piiConfirmedAt),
+            )
+          : undefined,
+      ),
+    );
+
+  return tx
+    .select({
+      baseId: knowledgeChunk.baseId,
+      documentId: knowledgeChunk.documentId,
+      content: knowledgeChunk.content,
+      meta: knowledgeChunk.meta,
+      distance: sql<number>`${distance}`.mapWith(Number),
+    })
+    .from(knowledgeChunk)
+    .where(
+      and(
+        inArray(knowledgeChunk.baseId, baseIds),
+        eq(knowledgeChunk.modelRef, modelRef),
+        inArray(knowledgeChunk.documentId, visible),
+      ),
+    )
+    .orderBy(distance)
+    .limit(limit);
 }
 
 /** Os trechos de um documento, em ordem, sem os vetores. */

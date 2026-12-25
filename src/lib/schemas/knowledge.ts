@@ -54,6 +54,40 @@ export const findSchema = z.strictObject({
   text: z.string().trim().min(3, "Procure por pelo menos 3 caracteres.").max(200),
 });
 
+export const SEARCH_QUERY_MAX = 500;
+export const SEARCH_DEFAULT_RESULTS = 6;
+export const SEARCH_MAX_RESULTS = 12;
+
+/** `GET /api/knowledge/search`. `baseIds` repete na URL; um valor só chega como texto. */
+export const searchQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1, "Escreva o que procurar.")
+    .max(SEARCH_QUERY_MAX, "A pergunta é grande demais."),
+  baseIds: z.preprocess(
+    (value) => (value === undefined ? undefined : [value].flat()),
+    z.array(z.uuid("Base inválida.")).max(100, "Bases demais.").optional(),
+  ),
+  limit: z.coerce.number().int().min(1).max(SEARCH_MAX_RESULTS).default(SEARCH_DEFAULT_RESULTS),
+});
+
+export type KnowledgeSearchMatch = {
+  content: string;
+  /** Semelhança de cosseno: 1 é o mesmo sentido. */
+  relevance: number;
+  /** Página, em PDF. */
+  page?: number;
+  base: { id: string; name: string };
+  document: { id: string; title: string };
+};
+
+export type KnowledgeSearchResult = {
+  matches: KnowledgeSearchMatch[];
+  /** Bases que passaram do teto de trechos por consulta: não foram lidas. */
+  skippedBases: { id: string; name: string }[];
+};
+
 export const pageQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
