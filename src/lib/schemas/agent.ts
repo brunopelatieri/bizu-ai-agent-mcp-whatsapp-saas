@@ -1,11 +1,16 @@
 import { z } from "zod";
 import {
   AGENT_LIMITS,
+  type AgentAudience,
   agentAudiences,
   agentReasoningLevels,
+  type AgentStatus,
   agentSubjects,
+  type AgentSurface,
   agentSurfaces,
 } from "@/lib/agents/limits";
+import type { ToolCategory } from "@/lib/agents/tool-catalog";
+import type { AgentIssue } from "@/lib/agents/validate";
 import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
 
 /**
@@ -154,8 +159,8 @@ export const saveAgentDraftSchema = z.strictObject({
 });
 
 export const publishAgentSchema = z.strictObject({
-  /** O retrato que a pessoa avaliou na prévia: se o rascunho mudou, responde 409. */
-  evaluatedHash: z.string().regex(/^[0-9a-f]{64}$/),
+  /** O retrato que a pessoa viu na prévia: se o rascunho mudou, responde 409. */
+  definitionHash: z.string().regex(/^[0-9a-f]{64}$/),
   changeNote: z.string().trim().max(AGENT_LIMITS.changeNote).optional(),
 });
 
@@ -185,3 +190,121 @@ export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
 export type SaveAgentDraftInput = z.infer<typeof saveAgentDraftSchema>;
 export type PublishAgentInput = z.infer<typeof publishAgentSchema>;
 export type UpdateAgentSettingsInput = z.infer<typeof updateAgentSettingsSchema>;
+
+/** O teto da organização, como a tela o lê. */
+export type AgentSettings = {
+  enabled: boolean;
+  toolSets: string[];
+  writeEnabled: boolean;
+  deleteEnabled: boolean;
+  personalDataEnabled: boolean;
+  automationEnabled: boolean;
+  autoReplyEnabled: boolean;
+  /** Teto mensal de custo na chave da plataforma; `null` = sem teto próprio. */
+  monthlyBudgetMicroUsd: number | null;
+  /** Quem aceitou o termo só aparece para o proprietário. */
+  terms: { version: string; acceptedAt: string; acceptedBy: string | null } | null;
+};
+
+/* Respostas das rotas do cadastro (`src/api/agents.ts`). Datas em ISO 8601. */
+
+export type AgentListItem = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  status: AgentStatus;
+  /** Número da versão ativa; `null` se nunca publicou. */
+  activeVersion: number | null;
+  /** Da versão ativa; sem versão, vazio e `null`. */
+  surfaces: AgentSurface[];
+  audience: AgentAudience | null;
+  updatedAt: string;
+};
+
+export type AgentReachTool = {
+  name: string;
+  title: string;
+  set: string;
+  category: ToolCategory;
+};
+
+export type AgentVersionSummary = {
+  id: string;
+  number: number;
+  active: boolean;
+  changeNote: string | null;
+  changedFields: string[];
+  publishedAt: string;
+  publishedBy: string | null;
+};
+
+export type AgentVersionDetail = AgentVersionSummary & {
+  definition: AgentDefinition;
+  definitionHash: string;
+  reach: string[];
+};
+
+export type AgentDetail = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  status: AgentStatus;
+  updatedAt: string;
+  activeVersion: AgentVersionDetail | null;
+  /** Só para quem tem `agent:manage`. */
+  draft: {
+    definition: AgentDefinition;
+    updatedAt: string;
+    updatedBy: string | null;
+    baseVersion: number | null;
+    hasChanges: boolean;
+    issues: AgentIssue[];
+  } | null;
+};
+
+export type AgentPublishPreview = {
+  definitionHash: string;
+  activeVersion: number | null;
+  hasChanges: boolean;
+  changedFields: string[];
+  reach: AgentReachTool[];
+  issues: AgentIssue[];
+};
+
+export type AgentOptions = {
+  toolSets: Array<{
+    id: string;
+    label: string;
+    personalData: boolean;
+    /** O teto da organização deixa usar. */
+    allowed: boolean;
+    tools: Array<{ name: string; title: string; category: ToolCategory }>;
+  }>;
+  models: Array<{ ref: string; label: string; isDefault: boolean; reasoning: boolean }>;
+  subagents: Array<{ id: string; name: string }>;
+  ceilings: {
+    maxSteps: number;
+    maxDepth: number;
+    budgetMicroUsd: number;
+    timeoutS: number;
+    maxOutputTokens: number;
+  };
+};
+
+export type AgentUsage = {
+  /** `AAAA-MM`, em UTC. */
+  period: string;
+  agents: { used: number; limit: number };
+  runs: { used: number; limit: number };
+};
+
+export type AgentSettingsView = {
+  settings: AgentSettings;
+  /** O termo vigente (um modelo): ligar os agentes pede o aceite desta versão. */
+  terms: { version: string; title: string; paragraphs: string[] };
+  toolSets: Array<{ id: string; label: string; personalData: boolean }>;
+  features: { agents: boolean; automation: boolean; autoReply: boolean };
+};
+

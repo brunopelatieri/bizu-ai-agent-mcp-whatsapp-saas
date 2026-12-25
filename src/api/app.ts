@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { zValidator } from "@hono/zod-validator";
 import { adminRoutes } from "@/api/admin";
+import { agentRoutes } from "@/api/agents";
 import { adminAiRoutes } from "@/api/admin-ai";
 import { adminChannelEventRoutes } from "@/api/admin-channel-events";
 import { adminChannelRoutes } from "@/api/admin-channels";
@@ -106,6 +107,7 @@ api.route("/", rolesRoutes);
 api.route("/", invitationRoutes);
 api.route("/", billingRoutes);
 api.route("/", auditRoutes);
+api.route("/", agentRoutes);
 // Antes de `adminRoutes`: a saída da personificação vem de quem não tem papel de plataforma.
 api.route("/", impersonationRoutes);
 api.route("/", adminChannelEventRoutes);

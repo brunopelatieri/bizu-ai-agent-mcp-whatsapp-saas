@@ -30,6 +30,22 @@ const MUTATIONS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  */
 const OPEN_WHEN_READ_ONLY = ["/api/billing/", "/api/tenant/support-grant"];
 
+const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/**
+ * Organização inadimplente não usa agente, mas **desliga** o que é dela. Aqui é por método e caminho
+ * exatos: nada de prefixo.
+ */
+const OPEN_EXACT: ReadonlyArray<readonly [method: string, path: RegExp]> = [
+  ["POST", /^\/api\/agents\/settings\/disable$/],
+  ["POST", new RegExp(`^/api/agents/${ID}/archive$`, "i")],
+  ["DELETE", new RegExp(`^/api/agents/${ID}$`, "i")],
+];
+
+const isOpenWhenReadOnly = (method: string, path: string) =>
+  OPEN_WHEN_READ_ONLY.some((prefix) => path.startsWith(prefix)) ||
+  OPEN_EXACT.some(([allowed, pattern]) => allowed === method && pattern.test(path));
+
 /**
  * Excluir a organização é direito do titular dos dados e não pode depender de o plano estar
  * em dia: vale em `read_only` e `locked` por cobrança. Suspensa pela plataforma, não.
@@ -59,7 +75,7 @@ export function refusal(
   if (
     tenant.accessMode === "read_only" &&
     MUTATIONS.has(c.req.method) &&
-    !OPEN_WHEN_READ_ONLY.some((prefix) => c.req.path.startsWith(prefix))
+    !isOpenWhenReadOnly(c.req.method, c.req.path)
   ) {
     return c.json(
       {

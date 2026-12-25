@@ -118,6 +118,7 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     limits: billing?.limits ?? {},
     usage: tenant && { ai_messages_month: await monthlyMessagesUsed(tenant.id) },
     ...(getEnv().AI_CHAT_ENABLED && { ai: { admin: user.platformRole !== "user" } }),
+    ...(getEnv().AGENTS_ENABLED && { agents: true as const }),
     security: {
       tenantRequires2fa: Boolean(tenant?.require2fa && !user.twoFactorEnabled),
       platformRequires2fa: missingPlatform2fa(user),
