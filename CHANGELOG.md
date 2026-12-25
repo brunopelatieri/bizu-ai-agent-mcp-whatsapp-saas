@@ -10,6 +10,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Alterado
 
+- **Correção: CNPJ alfanumérico aceito nos dados de faturamento** (formato da Receita Federal em vigor desde julho de 2026).
+  - `isValidCnpj` (`src/lib/schemas/billing.ts`) aceita letras `A-Z` nas 12 primeiras posições, com valor ASCII menos 48 no módulo 11;
+    os 2 dígitos verificadores seguem numéricos e os CNPJs numéricos continuam valendo. O documento é gravado sem máscara e em maiúsculas.
+  - CPF e CNPJ com letra ou palavra sobrando (`CNPJ 11.222…`) passam a ser recusados: antes as letras eram descartadas em silêncio.
+  - No `/app/assinatura`, o campo do documento abre o teclado de texto quando o tipo é CNPJ.
+  - O boleto do Checkout do Stripe pode não aceitar o formato novo (não confirmado na documentação deles): ver o README do módulo.
+  - **Migração:** nenhuma (a coluna `billing_profile.document` é `text` sem restrição).
 - **Trava contra corrida nos limites de clientes e membros (bloco Q de `docs/specs/pre-producao/spec.md`, Q1)**.
   - A conferência do limite e a gravação de `customers` e `members` correm na mesma transação, sob `pg_advisory_xact_lock` por
     organização e métrica (`withinLimit`, `src/lib/billing/limits.ts`): com uma vaga só e pedidos simultâneos, passa um e os outros

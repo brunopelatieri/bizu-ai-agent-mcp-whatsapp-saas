@@ -3,14 +3,24 @@ import { paymentMethods } from "@/lib/billing/constants";
 
 /** Contratos de `/api/billing/*` e dos formulários de `/app/assinatura`. */
 
-const onlyDigits = (value: string) => value.replace(/\D/g, "");
+/**
+ * Tira a máscara (pontuação e espaço) e põe as letras do CNPJ em maiúsculas. Letra e número
+ * nunca são descartados: o que não couber no formato é recusado.
+ */
+const normalizeDocument = (value: string) =>
+  value
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .replace(/[a-z]/g, (letter) => letter.toUpperCase());
 
-const repeated = (digits: string) => /^(\d)\1+$/.test(digits);
+const repeated = (document: string) => /^(.)\1+$/.test(document);
 
-/** Dígito verificador de CPF e CNPJ, a partir dos pesos de cada um. */
-function checkDigit(digits: string, weights: number[]) {
+/**
+ * Dígito verificador de CPF e CNPJ, a partir dos pesos de cada um. O valor de cada caractere é
+ * o código ASCII menos 48: o próprio número, e de `A` = 17 a `Z` = 42 no CNPJ alfanumérico.
+ */
+function checkDigit(document: string, weights: number[]) {
   const sum = weights.reduce(
-    (total, weight, index) => total + weight * Number(digits[index]),
+    (total, weight, index) => total + weight * (document.charCodeAt(index) - 48),
     0,
   );
   const rest = sum % 11;
@@ -19,8 +29,8 @@ function checkDigit(digits: string, weights: number[]) {
 }
 
 export function isValidCpf(value: string) {
-  const digits = onlyDigits(value);
-  if (digits.length !== 11 || repeated(digits)) return false;
+  const digits = normalizeDocument(value);
+  if (!/^\d{11}$/.test(digits) || repeated(digits)) return false;
 
   const first = checkDigit(digits, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
   const second = checkDigit(digits, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
@@ -28,14 +38,15 @@ export function isValidCpf(value: string) {
   return digits.endsWith(`${first}${second}`);
 }
 
+/** CNPJ numérico ou alfanumérico: 12 caracteres de `0-9A-Z` e 2 dígitos verificadores. */
 export function isValidCnpj(value: string) {
-  const digits = onlyDigits(value);
-  if (digits.length !== 14 || repeated(digits)) return false;
+  const cnpj = normalizeDocument(value);
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(cnpj) || repeated(cnpj)) return false;
 
-  const first = checkDigit(digits, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  const second = checkDigit(digits, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const first = checkDigit(cnpj, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const second = checkDigit(cnpj, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
 
-  return digits.endsWith(`${first}${second}`);
+  return cnpj.endsWith(`${first}${second}`);
 }
 
 const text = (max: number) => z.string().trim().max(max).optional();
@@ -61,7 +72,7 @@ export const billingProfileSchema = z
       .string("Informe o documento.")
       .trim()
       .max(20, "Documento inválido.")
-      .transform(onlyDigits),
+      .transform(normalizeDocument),
     documentType: z.enum(["cpf", "cnpj"], "Escolha CPF ou CNPJ."),
     email: z.email("Informe um e-mail válido.").max(200),
     address: billingAddressSchema.default({}),

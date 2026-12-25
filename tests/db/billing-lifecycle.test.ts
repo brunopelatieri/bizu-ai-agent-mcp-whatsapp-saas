@@ -1114,6 +1114,19 @@ describe("leitura e permissões do owner", () => {
     expect((await bodyOf(response)).code).toBe("PERMISSION_DENIED");
   });
 
+  it("CNPJ alfanumérico é gravado sem máscara e em maiúsculas", async () => {
+    const response = await call("PUT", "/api/billing/profile", {
+      cookie: user.cookie,
+      body: { ...PROFILE, document: "12.abc.345/01de-35" },
+    });
+
+    expect(response.status).toBe(200);
+    const [stored] = await asPlatform(owner, (tx) =>
+      tx<{ document: string }[]>`select document from billing_profile where tenant_id = ${tenantId}`,
+    );
+    expect(stored?.document).toBe("12ABC34501DE35");
+  });
+
   it("documento inválido é recusado", async () => {
     const response = await call("PUT", "/api/billing/profile", {
       cookie: user.cookie,
