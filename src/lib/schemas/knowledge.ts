@@ -111,7 +111,7 @@ export const KNOWLEDGE_STATUS_LABELS: Record<KnowledgeDocumentStatus, string> = 
 export const KNOWLEDGE_ERROR_LABELS: Record<KnowledgeErrorCode, string> = {
   NO_TEXT: "Não há texto para ler (PDF digitalizado não serve: não há leitura de imagem).",
   TOO_LONG: "O documento é grande demais.",
-  UNSUPPORTED: "Este arquivo não pode ser lido (está protegido por senha?).",
+  UNSUPPORTED: "Este arquivo não pode ser lido. Texto, CSV e JSON precisam estar em UTF-8; PDF não pode ter senha.",
   BASE_FULL: "A base atingiu o limite de trechos.",
   DUPLICATE: "Este conteúdo já está nesta base.",
   EMBEDDING_FAILED: "Não foi possível preparar o texto com o modelo de vetores.",

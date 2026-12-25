@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ApiError } from "@/lib/api/client";
 import { KNOWLEDGE_TITLE_MAX } from "@/lib/schemas/knowledge";
 import { cn } from "@/lib/utils";
 
@@ -20,14 +21,25 @@ export function AddDocument({ baseId }: { baseId: string }) {
   const path = `/bases/${baseId}/documents`;
 
   async function send(files: FileList | null) {
-    for (const file of Array.from(files ?? [])) {
+    const list = Array.from(files ?? []);
+
+    for (const [index, file] of list.entries()) {
       const form = new FormData();
       form.set("file", file);
-      // Um que falha não impede os outros: o erro já aparece no aviso.
-      await add
-        .mutateAsync({ path, method: "POST", form })
-        .then(() => toast.success(`${file.name} entrou na fila.`))
-        .catch(() => undefined);
+      try {
+        await add.mutateAsync({ path, method: "POST", form });
+        toast.success(`${file.name} entrou na fila.`);
+      } catch (error) {
+        // Um arquivo recusado não impede os outros (o erro já aparece no aviso). O limite por
+        // minuto impede todos os que faltam: parar e dizer quais são.
+        if (error instanceof ApiError && error.status === 429) {
+          const left = list.slice(index).map((item) => item.name);
+          toast.warning(`Não enviados (${left.length}): ${left.join(", ")}. Envie-os daqui a um minuto.`, {
+            duration: 30_000,
+          });
+          return;
+        }
+      }
     }
   }
 
