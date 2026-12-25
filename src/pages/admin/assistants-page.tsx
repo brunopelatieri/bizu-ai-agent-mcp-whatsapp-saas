@@ -4,6 +4,7 @@ import { Pager } from "@/components/admin/pager";
 import { PageTitle, QueryState } from "@/components/admin/query-state";
 import { stayInRange, useRevokeConnection } from "@/components/assistants/assistants-api";
 import { ConnectionList } from "@/components/assistants/connection-list";
+import { PlatformAssistants } from "@/components/assistants/platform-assistants";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,8 @@ function AssistantsPanel() {
 
   return (
     <>
+      {data?.platform ? <PlatformAssistants view={data.platform} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Conexões das organizações</CardTitle>

@@ -72,6 +72,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "knowledge.document_retried": "Preparação de documento repetida",
   "knowledge.pii_confirmed": "Documento com dado pessoal liberado para respostas a clientes",
   "mcp.setting_updated": "Configuração dos assistentes alterada",
+  "mcp.platform_setting_updated": "Conexão da plataforma ligada ou desligada",
   "mcp.terms_accepted": "Termo de conexão de assistentes aceito",
   "mcp.connection_authorized": "Assistente conectado",
   "mcp.connection_revoked": "Conexão de assistente revogada",

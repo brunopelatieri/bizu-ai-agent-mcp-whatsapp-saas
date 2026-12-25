@@ -338,7 +338,8 @@ async function failUpdate(tenantId: string, conflictCode: string): Promise<never
   );
 }
 
-export async function getOverview(now = new Date()) {
+/** `customers: false`: sem a contagem de clientes, que o assistente da plataforma não alcança. */
+export async function getOverview({ now = new Date(), customers: withCustomers = true } = {}) {
   const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
   return withPlatformScope("admin: visão geral", async (tx) => {
@@ -367,7 +368,7 @@ export async function getOverview(now = new Date()) {
         ),
       );
 
-    const [customers] = await tx.select({ total: count() }).from(customer);
+    const [customers] = withCustomers ? await tx.select({ total: count() }).from(customer) : [];
 
     const [plans] = await tx
       .select({ total: count() })
@@ -394,7 +395,7 @@ export async function getOverview(now = new Date()) {
       tenants,
       tenantsTotal: Object.values(tenants).reduce((sum, value) => sum + value, 0),
       users: { total: users?.total ?? 0, banned: users?.banned ?? 0 },
-      customers: customers?.total ?? 0,
+      ...(withCustomers ? { customers: customers?.total ?? 0 } : {}),
       trialsExpiringSoon: expiring?.total ?? 0,
       activePlans: plans?.total ?? 0,
       failedWebhooks: failed?.total ?? 0,

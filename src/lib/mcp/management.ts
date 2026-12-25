@@ -321,7 +321,10 @@ async function knownApps(): Promise<AdminAssistantsView["apps"]> {
   });
 }
 
-export async function readAdminView(page: number, q?: string): Promise<AdminAssistantsView> {
+export async function readAdminView(
+  page: number,
+  q?: string,
+): Promise<Omit<AdminAssistantsView, "platform">> {
   const where: SQL | undefined = and(
     eq(mcpConnection.status, "active"),
     q ? ilike(organization.name, `%${escapeLike(q)}%`) : undefined,

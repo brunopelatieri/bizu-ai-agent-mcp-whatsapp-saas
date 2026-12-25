@@ -155,6 +155,7 @@ OTHER_MODULES.mcp = {
     "tests/db/mcp-activity.test.ts",
     "tests/db/mcp-disabled.test.ts",
     "tests/db/mcp-limits.test.ts",
+    "tests/db/mcp-platform.test.ts",
     "tests/db/mcp-principal.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/mcp.md",

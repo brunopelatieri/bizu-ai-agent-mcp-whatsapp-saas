@@ -190,6 +190,26 @@ export const databaseLimitSource: LimitSource = {
   },
 };
 
+/** Os usos que se contam sem ler os clientes do tenant nem os contadores do mês. */
+const COUNTED_WITHOUT_CUSTOMERS = [
+  "members",
+  "storage_mb",
+  "custom_roles",
+  "channels_whatsapp_cloud",
+  "channels_whatsapp_qr",
+  "mcp_connections",
+] as const satisfies readonly LimitMetric[];
+
+/** O que a plataforma vê de uma organização por um assistente: os limites do plano e estes usos. */
+export async function limitsForPlatform(tenantId: string) {
+  const usage: Partial<Record<LimitMetric, number>> = {};
+  // Um de cada vez: cada leitura abre a própria transação, e o pool é pequeno.
+  for (const metric of COUNTED_WITHOUT_CUSTOMERS) {
+    usage[metric] = await databaseLimitSource.used(tenantId, metric, {});
+  }
+  return { limits: await databaseLimitSource.limits(tenantId), usage };
+}
+
 /**
  * Compara o uso do tenant com o limite do plano da assinatura corrente (`trialing` usa
  * o plano do trial). Tenant sem assinatura não tem limite.

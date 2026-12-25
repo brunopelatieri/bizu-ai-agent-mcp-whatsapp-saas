@@ -86,6 +86,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - **Migração:** `npm run db:migrate` (migration `mcp_audit_via`). Deploy por stack: as variáveis `MCP_*` entraram em
     `x-app-environment`; atualize o arquivo da stack.
 
+- **Conexão da plataforma por assistentes (fase M7 de `docs/specs/mcp/`)**, desligada por padrão.
+  - O proprietário da plataforma, com 2FA ligado, conecta um assistente à administração e consulta resumo, organizações, planos e
+    contas (seis ferramentas). Nada escreve, e os clientes das organizações nunca saem.
+  - Interruptor e termo em `/admin/assistentes` (`PUT /api/admin/assistants/platform`, com senha); desligar revoga todas. Em
+    `/autorizar-assistente`, "Plataforma (administração)" só aparece para quem cumpre as travas.
+  - `requireAuth` e `requirePlatform` aceitam esse principal só nos `GET` de `PLATFORM_READABLE` (`src/lib/tools/routes.ts`).
+  - **Migração:** nenhuma.
+
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
     no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.

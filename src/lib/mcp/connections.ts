@@ -3,7 +3,14 @@ import { APIError } from "better-auth/api";
 import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { logError } from "@/api/log";
-import { type Tx, withPlatformScope, withTenant } from "@/db/rls";
+import {
+  type Scope,
+  type Tx,
+  withPlatformData,
+  withPlatformScope,
+  withScope,
+  withTenant,
+} from "@/db/rls";
 import {
   mcpConnection,
   mcpTenantSetting,
@@ -12,13 +19,14 @@ import {
   organization,
   user,
 } from "@/db/schema";
-import type { McpTenantToolSet } from "@/db/schema/mcp";
+import { MCP_PLATFORM_TOOL_SET, type McpTenantToolSet } from "@/db/schema/mcp";
 import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { permissionsOf } from "@/lib/auth/permissions";
 import { MCP_FEATURE, MCP_PENDING_MINUTES } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 import { stillAllowed } from "@/lib/mcp/config";
+import { maySeePlatform, platformEnabled } from "@/lib/mcp/platform-access";
 import { effectiveAccess } from "@/lib/mcp/sets";
 import { teamPhoneGatePasses } from "@/lib/phone/gate";
 import { loadRoleCatalog } from "@/lib/tenant/roles";
@@ -39,12 +47,17 @@ export async function connectionClaims(referenceId: string | undefined) {
   if (referenceId && UUID.test(referenceId)) {
     const [row] = await withPlatformScope("mcp.claims", (tx) =>
       tx
-        .select({ tenantId: mcpConnection.tenantId, status: mcpConnection.status })
+        .select({
+          scope: mcpConnection.scope,
+          tenantId: mcpConnection.tenantId,
+          status: mcpConnection.status,
+        })
         .from(mcpConnection)
         .where(eq(mcpConnection.id, referenceId)),
     );
-    if (row?.tenantId && row.status !== "revoked") {
-      return { tenant: row.tenantId, conn: referenceId };
+    if (row && row.status !== "revoked") {
+      if (row.scope === "platform") return { scope_kind: "platform", conn: referenceId };
+      if (row.tenantId) return { tenant: row.tenantId, conn: referenceId };
     }
   }
 
@@ -56,16 +69,17 @@ export async function connectionClaims(referenceId: string | undefined) {
 
 /**
  * O aplicativo trocou o código: a conexão passa a valer e, na mesma transação, a anterior da mesma
- * pessoa, no mesmo aplicativo e organização, dá o lugar. `false`: venceu ou foi revogada nesse meio.
+ * pessoa, no mesmo aplicativo e organização (ou plataforma), dá o lugar. `false`: venceu ou foi revogada nesse meio.
  */
 export function activateConnection(id: string) {
   return withPlatformScope("mcp.activate", async (tx) => {
     const [row] = await tx.select().from(mcpConnection).where(eq(mcpConnection.id, id));
-    if (!row?.tenantId) return false;
+    if (!row) return false;
 
     const { tenantId, userId, clientId } = row;
+    const place = tenantId ? { tenantId } : { scope: "platform" as const };
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`mcp.activate:${tenantId}:${userId}:${clientId}`}, 0))`,
+      sql`select pg_advisory_xact_lock(hashtextextended(${`mcp.activate:${tenantId ?? "platform"}:${userId}:${clientId}`}, 0))`,
     );
     const [pending] = await tx
       .select({ id: mcpConnection.id })
@@ -76,7 +90,7 @@ export function activateConnection(id: string) {
 
     await revokeConnectionsInTransaction(
       tx,
-      { tenantId, userId, clientId },
+      { ...place, userId, clientId },
       { reason: "replaced", by: userId },
       ["active"],
     );
@@ -120,9 +134,10 @@ export async function connectionOfSpentCode(code: string) {
   return row?.referenceId ?? null;
 }
 
-export type TokenClaims = {
+export type TokenTarget = { scope: "tenant"; tenant: string } | { scope: "platform" };
+
+export type TokenClaims = TokenTarget & {
   sub: string;
-  tenant: string;
   conn: string;
   azp: string;
   scopes: readonly string[];
@@ -131,8 +146,10 @@ export type TokenClaims = {
 
 export type LiveConnection = {
   id: string;
-  tenantId: string;
-  tenantName: string;
+  scope: "tenant" | "platform";
+  /** Nulos só na conexão da plataforma. */
+  tenantId: string | null;
+  tenantName: string | null;
   userId: string;
   role: string;
   /** As da pessoa agora, na organização da conexão. */
@@ -141,21 +158,79 @@ export type LiveConnection = {
   appName: string;
   canWrite: boolean;
   canRequestDelete: boolean;
-  sets: readonly ("basico" | McpTenantToolSet)[];
+  sets: readonly ("basico" | McpTenantToolSet | typeof MCP_PLATFORM_TOOL_SET)[];
 };
 
 /**
  * O portão de telefone de `requireAuth`, para a organização da **conexão**: a liberação do owner vale
  * só na dele, e a organização aberta na sessão pode ser outra.
  */
-export const phoneAllows = async (userId: string, tenantId: string) =>
+export const phoneAllows = async (userId: string, tenantId: string | null) =>
   !getEnv().PHONE_VERIFICATION_REQUIRED || (await teamPhoneGatePasses(userId, tenantId));
 
+const isBanned = ({ banned, banExpires }: typeof user.$inferSelect) =>
+  banned && (!banExpires || banExpires > new Date());
+
 /**
- * Relê a conexão do token na organização dele e confere tudo de novo. `null` para qualquer falha: quem
- * chama responde o mesmo 401. `read_only` segue consultando, como na tela.
+ * Relê a conexão do token e confere tudo de novo. `null` para qualquer falha: quem chama responde o
+ * mesmo 401.
  */
-export async function currentConnection(claims: TokenClaims): Promise<LiveConnection | null> {
+export function currentConnection(claims: TokenClaims): Promise<LiveConnection | null> {
+  return claims.scope === "platform" ? platformConnection(claims) : tenantConnection(claims);
+}
+
+/**
+ * A da plataforma, lida só entre as linhas sem organização: papel, 2FA e o interruptor valem na chamada
+ * seguinte. Não há plano, teto nem escrita.
+ */
+async function platformConnection(claims: TokenClaims): Promise<LiveConnection | null> {
+  if (![claims.sub, claims.conn].every((id) => UUID.test(id))) return null;
+
+  const found = await withPlatformData(async (tx) => {
+    const [row] = await tx
+      .select({ connection: mcpConnection, person: user })
+      .from(mcpConnection)
+      .innerJoin(user, eq(user.id, mcpConnection.userId))
+      .where(eq(mcpConnection.id, claims.conn));
+    return row && (await platformEnabled(tx)) ? row : null;
+  });
+  if (!found) return null;
+
+  const { connection, person } = found;
+  const valid =
+    connection.status === "active" &&
+    connection.scope === "platform" &&
+    connection.tenantId === null &&
+    connection.userId === claims.sub &&
+    connection.clientId === claims.azp &&
+    maySeePlatform({ platformRole: person.role, twoFactorEnabled: person.twoFactorEnabled }) &&
+    !isBanned(person) &&
+    (person.emailVerified || !getEnv().EMAIL_VERIFICATION_REQUIRED) &&
+    stillAllowed(connection);
+  if (!valid || !(await phoneAllows(person.id, null))) return null;
+
+  await touch(connection).catch((error) => logError("Falha ao gravar o uso do assistente", error));
+
+  return {
+    id: connection.id,
+    scope: "platform",
+    tenantId: null,
+    tenantName: null,
+    userId: person.id,
+    role: "platform_owner",
+    permissions: [],
+    clientId: connection.clientId,
+    appName: connection.appName,
+    canWrite: false,
+    canRequestDelete: false,
+    sets: [MCP_PLATFORM_TOOL_SET],
+  };
+}
+
+/** A de uma organização, lida dentro dela. `read_only` segue consultando, como na tela. */
+async function tenantConnection(
+  claims: TokenClaims & { scope: "tenant" },
+): Promise<LiveConnection | null> {
   if (![claims.sub, claims.tenant, claims.conn].every((id) => UUID.test(id))) return null;
 
   const [row] = await withTenant(claims.tenant, (tx) =>
@@ -180,7 +255,6 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
   if (!row) return null;
 
   const { connection, setting, tenant, person, role } = row;
-  const banned = person.banned && (!person.banExpires || person.banExpires > new Date());
   const { require_2fa: require2fa } = (tenant.settings ?? {}) as { require_2fa?: unknown };
   const needs2fa = String(require2fa) === "true" && !person.twoFactorEnabled;
   const valid =
@@ -192,7 +266,7 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
     setting.enabled &&
     tenant.status === "active" &&
     tenant.accessMode !== "locked" &&
-    !banned &&
+    !isBanned(person) &&
     !needs2fa &&
     (person.emailVerified || !getEnv().EMAIL_VERIFICATION_REQUIRED) &&
     stillAllowed(connection);
@@ -209,6 +283,7 @@ export async function currentConnection(claims: TokenClaims): Promise<LiveConnec
 
   return {
     id: connection.id,
+    scope: "tenant",
     tenantId: claims.tenant,
     tenantName: tenant.name,
     userId: person.id,
@@ -225,9 +300,10 @@ const TOUCH_EVERY_MS = 60_000;
 /** `last_used_at`, no máximo uma vez por minuto. */
 async function touch({ id, tenantId, lastUsedAt }: typeof mcpConnection.$inferSelect) {
   const limit = new Date(Date.now() - TOUCH_EVERY_MS);
-  if (!tenantId || (lastUsedAt && lastUsedAt > limit)) return;
+  if (lastUsedAt && lastUsedAt > limit) return;
 
-  await withTenant(tenantId, (tx) =>
+  const scope: Scope = tenantId ? { kind: "tenant", tenantId } : { kind: "platform" };
+  await withScope(scope, (tx) =>
     tx
       .update(mcpConnection)
       .set({ lastUsedAt: new Date() })

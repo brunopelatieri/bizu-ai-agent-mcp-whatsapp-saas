@@ -189,7 +189,8 @@ senha**, que é o que um cadastro nunca confirmado tem.
   `security: { tenantRequires2fa, platformRequires2fa }` para a interface levar à tela de ativar.
 - Sessão personificada só usa `/get-session` e `/sign-out` do Better Auth (`closedWhileImpersonating`).
 - **Principal:** dentro de `runAs` (`src/lib/auth/principal.ts`), `requireAuth` responde por ele e não olha o
-  cookie; `requirePlatform` e `blockWhileImpersonating` o negam. Só existe em processo: token OAuth
+  cookie; `blockWhileImpersonating` o nega, e `requirePlatform` também, menos os `GET` de
+  `PLATFORM_READABLE` para a conexão da plataforma. Só existe em processo: token OAuth
   nunca vale como sessão (`tech/31-mcp.md`).
 - Trocar ou redefinir a senha também revoga as conexões de assistentes da pessoa (`revokeConnections`).
 - Em `/api/auth/admin/*`, ninguém escreve por HTTP, nem `platform_owner`: o plugin não compara

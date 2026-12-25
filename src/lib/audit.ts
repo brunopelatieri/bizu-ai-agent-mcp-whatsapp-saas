@@ -182,6 +182,7 @@ export type AuditAction =
   | "knowledge.pii_confirmed"
   // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
   | "mcp.setting_updated"
+  | "mcp.platform_setting_updated"
   | "mcp.terms_accepted"
   | "mcp.connection_authorized"
   | "mcp.connection_revoked"

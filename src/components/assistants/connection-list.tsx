@@ -14,10 +14,14 @@ const canDo = (connection: AssistantConnection) =>
     .filter(Boolean)
     .join(", ");
 
+const SET_LABELS: Record<AssistantConnection["sets"][number], string> = {
+  ...ASSISTANT_SET_LABELS,
+  basico: "Básico",
+  plataforma: "Administração da plataforma",
+};
+
 const areas = (connection: AssistantConnection) =>
-  connection.sets
-    .map((set) => (set === "basico" ? "Básico" : ASSISTANT_SET_LABELS[set]))
-    .join(", ");
+  connection.sets.map((set) => SET_LABELS[set]).join(", ");
 
 type Row = AssistantConnection & { personName?: string; tenantName?: string };
 

@@ -25,6 +25,31 @@ async function copy(text: string) {
   }
 }
 
+/** O endereço que a pessoa cola no aplicativo, com o guia. O mesmo para organização e plataforma. */
+export function ConnectorAddress({ address }: { address: string }) {
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-xs">
+          {address}
+        </code>
+        <Button variant="outline" size="sm" onClick={() => void copy(address)}>
+          <Copy className="size-3.5" aria-hidden="true" />
+          Copiar
+        </Button>
+      </div>
+      <a
+        href={GUIDE_URL}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="text-primary hover:underline"
+      >
+        Guia de conexão passo a passo
+      </a>
+    </>
+  );
+}
+
 export function MyConnections() {
   const view = useMyAssistants();
   const revoke = useRevokeConnection();
@@ -45,23 +70,7 @@ export function MyConnections() {
                     No aplicativo (Claude, ChatGPT, Grok), adicione um conector MCP com este
                     endereço e entre com a sua conta do Bizu.
                   </p>
-                  <div className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-xs">
-                      {data.address}
-                    </code>
-                    <Button variant="outline" size="sm" onClick={() => void copy(data.address)}>
-                      <Copy className="size-3.5" aria-hidden="true" />
-                      Copiar
-                    </Button>
-                  </div>
-                  <a
-                    href={GUIDE_URL}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="text-primary hover:underline"
-                  >
-                    Guia de conexão passo a passo
-                  </a>
+                  <ConnectorAddress address={data.address} />
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">{OFF_REASON[data.status]}</p>

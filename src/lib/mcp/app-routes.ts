@@ -11,7 +11,7 @@ import { PHONE_UNVERIFIED } from "@/api/phone-gate";
 import { clientKey } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { getDb } from "@/db";
-import { withTenant } from "@/db/rls";
+import { type Scope, withScope, withTenant } from "@/db/rls";
 import { mcpConnection, mcpTenantSetting, oauthClient } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { CLIENT_IP_HEADER } from "@/lib/auth/constants";
@@ -34,9 +34,14 @@ import {
 } from "@/lib/mcp/config";
 import { phoneAllows } from "@/lib/mcp/connections";
 import { setOptions, termsView } from "@/lib/mcp/management";
+import {
+  canConnectPlatform,
+  createPlatformPending,
+  platformTermsView,
+} from "@/lib/mcp/platform";
 import { noStore, refusePrincipal, whenEnabled } from "@/lib/mcp/route-guards";
 import { allowedSets, withinCeiling } from "@/lib/mcp/sets";
-import { MCP_TERMS_VERSION } from "@/lib/mcp/terms";
+import { MCP_PLATFORM_TERMS_VERSION, MCP_TERMS_VERSION } from "@/lib/mcp/terms";
 import {
   type AssistantAuthorization,
   assistantAuthorizationSchema,
@@ -56,6 +61,12 @@ const notAllowed = () =>
     403,
     "ASSISTANT_FORBIDDEN",
     "Você não pode conectar um assistente a esta organização.",
+  );
+const platformNotAllowed = () =>
+  new TenantRuleError(
+    403,
+    "ASSISTANT_FORBIDDEN",
+    "Você não pode conectar um assistente à administração da plataforma.",
   );
 const invalidRequest = () =>
   new TenantRuleError(
@@ -87,7 +98,11 @@ async function providerStep(c: Context, step: "continue" | "consent", body: unkn
   return response.ok && typeof url === "string" ? url : null;
 }
 
-type Accepted = Extract<AssistantAuthorization, { accept: true }>;
+type Accepted = Extract<AssistantAuthorization, { scope: "tenant" }>;
+type PlatformAccepted = Extract<AssistantAuthorization, { scope: "platform" }>;
+
+/** Tudo o que a conexão da plataforma pode ganhar, mesmo que o aplicativo peça mais. */
+const PLATFORM_SCOPES = ["mcp:read", "offline_access"];
 
 /** O aplicativo do pedido assinado, se ainda for aceito. */
 async function requestedApp(query: URLSearchParams) {
@@ -214,15 +229,88 @@ async function createPending(
 }
 
 /** O código sai daqui: `continue` devolve a consulta **nova**, e é ela que o `consent` aceita. */
-async function grant(c: Context, request: string) {
+async function grant(c: Context, request: string, scope?: string) {
   const next = await providerStep(c, "continue", { postLogin: true, oauth_query: request });
   if (!next?.replace(appOrigin(), "").startsWith(`${CONSENT_PAGE}?`)) return null;
 
   const url = await providerStep(c, "consent", {
     accept: true,
+    scope,
     oauth_query: next.slice(next.indexOf("?") + 1),
   });
   return url && URL.canParse(url) && new URL(url).searchParams.has("code") ? url : null;
+}
+
+/** Cria a conexão, pede o código e, sem código, apaga: a autorização não aconteceu nem ocupa vaga. */
+async function authorizeWith(c: Context, connectionId: string, scope: Scope, request: string) {
+  let url: string | null = null;
+  try {
+    url = await acceptance.run({ connectionId }, () =>
+      grant(c, request, scope.kind === "platform" ? platformScopes(request) : undefined),
+    );
+  } finally {
+    if (!url) {
+      await withScope(scope, (tx) =>
+        tx
+          .delete(mcpConnection)
+          .where(and(eq(mcpConnection.id, connectionId), eq(mcpConnection.status, "pending"))),
+      );
+    }
+  }
+  if (!url) throw invalidRequest();
+  return url;
+}
+
+/** O pedido do aplicativo, reduzido ao que a plataforma concede. */
+const platformScopes = (request: string) => {
+  const asked = (new URLSearchParams(request).get("scope") ?? "").split(" ");
+  return PLATFORM_SCOPES.filter((scope) => asked.includes(scope)).join(" ");
+};
+
+type App = NonNullable<Awaited<ReturnType<typeof requestedApp>>>;
+
+/** A organização escolhida: vínculo, permissão, teto, plano e limite. */
+async function acceptTenant(c: Context<AuthEnv>, choice: Accepted, app: App) {
+  const refused = await assertCanConnect(c, choice);
+  if (refused) return refused;
+
+  const { id: userId } = c.get("user");
+  const { tenantId } = choice;
+  const connectionId = await createPending(userId, choice, app);
+  const url = await authorizeWith(c, connectionId, { kind: "tenant", tenantId }, choice.request);
+
+  await audit("mcp.connection_authorized", {
+    actor: { type: "user", id: userId },
+    tenantId,
+    target: { type: "mcp_connection", id: connectionId },
+    metadata: {
+      write: choice.writeEnabled,
+      delete: choice.deleteEnabled,
+      sets: choice.sets.join(","),
+    },
+    ip: clientKey(c),
+  });
+  return c.json({ url });
+}
+
+/** A plataforma: papel, 2FA e interruptor, com a mesma recusa para qualquer um deles. */
+async function acceptPlatform(c: Context<AuthEnv>, { request }: PlatformAccepted, app: App) {
+  const user = c.get("user");
+  if (!(await canConnectPlatform(user))) throw platformNotAllowed();
+  // Sem consultar não há o que conceder: os outros escopos não existem aqui.
+  if (!platformScopes(request).includes("mcp:read")) throw invalidRequest();
+
+  const connectionId = await createPlatformPending(user.id, app);
+  if (!connectionId) throw platformNotAllowed();
+  const url = await authorizeWith(c, connectionId, { kind: "platform" }, request);
+
+  await audit("mcp.connection_authorized", {
+    actor: { type: "platform", id: user.id },
+    target: { type: "mcp_connection", id: connectionId },
+    metadata: { scope: "platform" },
+    ip: clientKey(c),
+  });
+  return c.json({ url });
 }
 
 // Só lê: o pedido assinado não é consumido aqui. Sem `requireTenant`, porque a pessoa ainda está
@@ -247,7 +335,7 @@ appRoutes.get(
 
     const { hostname, host } = new URL(redirect);
     const selfRegistered = !isDocumentClient(app.clientId);
-    const { id, twoFactorEnabled } = c.get("user");
+    const user = c.get("user");
     const view: AssistantRequestView = {
       app: {
         name: app.name,
@@ -256,9 +344,10 @@ appRoutes.get(
         loopback: LOOPBACK.has(hostname),
         selfRegistered,
       },
-      organizations: await connectableOrganizations(id, twoFactorEnabled),
+      organizations: await connectableOrganizations(user.id, user.twoFactorEnabled),
       sets: setOptions(),
       terms: termsView(),
+      platform: (await canConnectPlatform(user)) ? { terms: platformTermsView() } : null,
     };
     return c.json(view);
   },
@@ -287,46 +376,16 @@ appRoutes.post(
       return c.json({ url });
     }
 
-    if (choice.termsVersion !== MCP_TERMS_VERSION) {
+    const platform = choice.scope === "platform";
+    if (choice.termsVersion !== (platform ? MCP_PLATFORM_TERMS_VERSION : MCP_TERMS_VERSION)) {
       throw new TenantRuleError(409, "TERMS_OUTDATED", "O termo mudou. Leia e aceite de novo.");
     }
     const app = await requestedApp(new URLSearchParams(request));
     if (!app) throw invalidRequest();
 
-    const refused = await assertCanConnect(c, choice);
-    if (refused) return refused;
-
-    const { id: userId } = c.get("user");
-    const { tenantId } = choice;
-    const connectionId = await createPending(userId, choice, app);
-
-    let url: string | null = null;
-    try {
-      url = await acceptance.run({ connectionId }, () => grant(c, request));
-    } finally {
-      // Sem código, a autorização não aconteceu: não ocupa vaga do plano.
-      if (!url) {
-        await withTenant(tenantId, (tx) =>
-          tx
-            .delete(mcpConnection)
-            .where(and(eq(mcpConnection.id, connectionId), eq(mcpConnection.status, "pending"))),
-        );
-      }
-    }
-    if (!url) throw invalidRequest();
-
-    await audit("mcp.connection_authorized", {
-      actor: { type: "user", id: userId },
-      tenantId,
-      target: { type: "mcp_connection", id: connectionId },
-      metadata: {
-        write: choice.writeEnabled,
-        delete: choice.deleteEnabled,
-        sets: choice.sets.join(","),
-      },
-      ip: clientKey(c),
-    });
-    return c.json({ url });
+    return choice.scope === "platform"
+      ? acceptPlatform(c, choice, app)
+      : acceptTenant(c, choice, app);
   },
 );
 

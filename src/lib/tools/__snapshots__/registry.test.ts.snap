@@ -1,5 +1,163 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver > plataforma 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler resumo da plataforma",
+    },
+    "description": "Chame primeiro. Conta as organizações por situação, as contas, os testes que vencem em 7 dias, os planos ativos e as falhas de pagamento e de tarefas. Só consulta: nada aqui altera a plataforma.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "ler_resumo_da_plataforma",
+    "title": "Ler resumo da plataforma",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar organizações",
+    },
+    "description": "Lista as organizações da plataforma: id, nome, situação, plano, fim do teste, pessoas na equipe e criação. Busca por nome e filtra por situação. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "busca": {
+          "description": "Parte do nome (até 100 caracteres)",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "situacao": {
+          "description": "Só as que estão nesta situação",
+          "enum": [
+            "em_teste",
+            "ativa",
+            "pagamento_pendente",
+            "somente_leitura",
+            "bloqueada",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_organizacoes",
+    "title": "Listar organizações",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler organização",
+    },
+    "description": "Mostra uma organização: situação, plano, assinatura, limites do plano e uso de cada um. Limite sem uso é o que não se conta por aqui, como o de clientes. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id da organização, de listar_organizacoes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "ler_organizacao_da_plataforma",
+    "title": "Ler organização",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar planos",
+    },
+    "description": "Lista os planos da plataforma: id, nome, se está ativo, preços, limites, recursos e quantas organizações usam cada um. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "listar_planos",
+    "title": "Listar planos",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar contas",
+    },
+    "description": "Lista as contas de quem usa a plataforma (proprietários e equipes): id, nome, e-mail, papel na plataforma, situação e organizações. Busca por nome ou e-mail. Não traz clientes das organizações nem telefone, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "busca": {
+          "description": "Parte do nome ou do e-mail (até 100 caracteres)",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_usuarios_da_plataforma",
+    "title": "Listar contas",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler conta",
+    },
+    "description": "Mostra uma conta da plataforma: nome, e-mail, papel na plataforma, situação e o papel em cada organização, com a situação e o plano dela. Não traz telefone, sessões nem dados de segurança, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id da conta, de listar_usuarios_da_plataforma",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "ler_usuario_da_plataforma",
+    "title": "Ler conta",
+  },
+]
+`;
+
 exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1`] = `
 [
   {

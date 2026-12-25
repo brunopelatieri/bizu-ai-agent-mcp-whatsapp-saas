@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, lt, notInArray, or, sql } from "drizzle-orm";
 import { type Tx, withPlatformScope } from "@/db/rls";
 import {
   mcpConnection,
@@ -9,6 +9,7 @@ import {
   oauthConsent,
   oauthRefreshToken,
   organization,
+  platformSetting,
 } from "@/db/schema";
 import { revokeConnectionsInTransaction } from "@/lib/auth/mcp-connections";
 import { MCP_PENDING_MINUTES } from "@/lib/billing/constants";
@@ -58,6 +59,11 @@ export async function eraseUserConnections(tx: Tx, userId: string) {
     .update(mcpTenantSetting)
     .set({ updatedBy: null })
     .where(eq(mcpTenantSetting.updatedBy, userId));
+  // Quem ligou a conexão da plataforma e aceitou o termo dela. A data e a versão ficam.
+  await tx
+    .update(platformSetting)
+    .set({ updatedBy: null })
+    .where(and(like(platformSetting.key, "mcp\\_platform\\_%"), eq(platformSetting.updatedBy, userId)));
 }
 
 /** `reference_id` é texto: guarda o id da conexão. */

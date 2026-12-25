@@ -68,8 +68,27 @@ export const DELETE_OUTSIDE_DELETE: Readonly<Record<string, string>> = {
   "/api/customers/:id/tags/:tagId": "tira a etiqueta do cliente; a etiqueta e o cliente ficam",
 };
 
-/** Os `GET` da conexão da plataforma. Vazia até a fase M7: nenhuma ferramenta de plataforma carrega. */
-export const PLATFORM_READABLE: readonly string[] = [];
+/**
+ * Os `GET` da conexão da plataforma, e nada mais: `requireAuth` e `requirePlatform` recusam ao principal
+ * de plataforma o que não está aqui. Nenhuma lê os clientes dos owners (`tests/db/mcp-platform.test.ts`).
+ */
+export const PLATFORM_READABLE: readonly string[] = [
+  "/api/admin/overview",
+  "/api/admin/tenants",
+  "/api/admin/tenants/:id",
+  "/api/admin/plans",
+  "/api/admin/users",
+  "/api/admin/users/:id",
+];
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const PLATFORM_PATHS = PLATFORM_READABLE.map(
+  (path) => new RegExp(`^${path.replaceAll(":id", UUID)}$`, "i"),
+);
+
+/** O pedido, como chegou, é uma leitura da lista? Só `GET` (nem `HEAD`), pelo caminho inteiro. */
+export const isPlatformRead = (method: string, path: string) =>
+  method === "GET" && PLATFORM_PATHS.some((pattern) => pattern.test(path));
 
 /**
  * Os `GET` do assistente no portal. A rota passa por `requirePortalTenant`, não escreve e não recebe id:
