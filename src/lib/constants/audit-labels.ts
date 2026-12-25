@@ -58,6 +58,12 @@ const AUDIT_LABELS: Record<string, string> = {
   "admin.portal_user_deletion_executed": "Cliente do portal excluído pela plataforma",
   "admin.portal_user_deletion_canceled": "Exclusão de cliente do portal cancelada pela plataforma",
   "admin.portal_user_updated": "Cliente do portal alterado pela plataforma",
+  "agent.created": "Agente criado",
+  "agent.published": "Agente publicado",
+  "agent.archived": "Agente arquivado",
+  "agent.restored": "Agente restaurado",
+  "agent.deleted": "Agente excluído",
+  "agent.setting_updated": "Configuração dos agentes alterada",
 };
 
 export function auditActionLabel(action: string) {
@@ -75,4 +81,5 @@ export const AUDIT_ACTION_GROUPS = [
   { value: "support.", label: "Consentimento" },
   { value: "platform.", label: "Suporte" },
   { value: "admin.", label: "Administração" },
+  { value: "agent.", label: "Agentes" },
 ];

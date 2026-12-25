@@ -60,6 +60,11 @@ export const statements = {
    * número, por isso é só do owner: reservada, nunca entra em papel personalizado.
    */
   phone: ["confirm"],
+  /**
+   * Agentes (`docs/specs/agentes/spec-agente.md`): `read` vê o cadastro, `run` usa, `manage`
+   * escreve o que o agente faz, `arm` arma gatilhos. Nenhuma alarga o que o agente alcança.
+   */
+  agent: ["read", "run", "manage", "arm"],
 } as const;
 
 export type Resource = keyof typeof statements;
@@ -92,6 +97,7 @@ export const tenantRoles = {
     tag: ["manage"],
     custom_field: ["manage"],
     inbox: ["read", "reply", "assign", "supervise"],
+    agent: ["read", "run", "manage", "arm"],
   }),
   member: tenantAccessControl.newRole({
     customer: ["read", "create", "update", "invite"],
@@ -99,6 +105,7 @@ export const tenantRoles = {
     file: ["read", "upload"],
     channel: ["read"],
     inbox: ["read", "reply"],
+    agent: ["read", "run"],
   }),
 };
 

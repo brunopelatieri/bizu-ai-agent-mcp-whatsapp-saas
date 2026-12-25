@@ -16,6 +16,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   custom_field: "Campos adicionais",
   inbox: "Atendimento",
   phone: "Telefone",
+  agent: "Agentes",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -52,4 +53,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "inbox:assign": "Transferir conversas e devolver as de outros à fila",
   "inbox:supervise": "Ver as conversas de todos os atendentes",
   "phone:confirm": "Liberar à mão o telefone de membros e clientes",
+  "agent:read": "Ver os agentes e as instruções deles",
+  "agent:run": "Usar agentes",
+  "agent:manage": "Criar, editar e publicar agentes (escreve o que eles fazem)",
+  "agent:arm": "Armar e desarmar gatilhos de agentes",
 };

@@ -155,7 +155,15 @@ export type AuditAction =
   | "platform.impersonation_requested"
   | "platform.impersonation_started"
   | "platform.impersonation_stopped"
-  | "platform.impersonation_blocked_action";
+  | "platform.impersonation_blocked_action"
+  // Agentes (`docs/specs/agentes/spec-agente.md`): só ids e enums em `metadata`. Salvar rascunho
+  // não é auditado.
+  | "agent.created"
+  | "agent.published"
+  | "agent.archived"
+  | "agent.restored"
+  | "agent.deleted"
+  | "agent.setting_updated";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };

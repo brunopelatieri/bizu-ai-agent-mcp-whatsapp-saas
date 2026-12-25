@@ -3,18 +3,22 @@ import { getDb } from "@/db";
 import { nestedSection } from "@/db/nested-section";
 import { channel, customer, invitation, member, organizationRole } from "@/db/schema";
 import type { PlanLimits } from "@/db/schema/billing";
-import { LIMIT_LABELS, type LimitMetric as PlanLimitMetric } from "@/lib/billing/constants";
+import {
+  type AgentLimitMetric,
+  LIMIT_LABELS,
+  type LimitMetric as PlanLimitMetric,
+} from "@/lib/billing/constants";
 import { type Tx, withTenant } from "@/db/rls";
 import { TenantRuleError } from "@/lib/tenant/errors";
 import { storageUsedBytes } from "@/lib/files";
 import { loadTenantPlan } from "@/lib/billing/subscription";
 
 /**
- * As métricas que esta régua confere, em que ausente é ilimitado. `ai_messages_month` fica de fora
- * de propósito: nela ausente vale **zero** e a vaga é reivindicada no banco
- * (`src/lib/ai/usage-store.ts`). O tipo impede passá-la a `checkLimit` por engano.
+ * As métricas que esta régua confere, em que ausente é ilimitado. `ai_messages_month` e as dos
+ * agentes ficam de fora de propósito: nelas ausente vale **zero** (`src/lib/ai/usage-store.ts` e
+ * `src/lib/agents/usage-store.ts`). O tipo impede passá-las a `checkLimit` por engano.
  */
-export type LimitMetric = Exclude<PlanLimitMetric, "ai_messages_month">;
+export type LimitMetric = Exclude<PlanLimitMetric, "ai_messages_month" | AgentLimitMetric>;
 
 export type LimitCheck = {
   metric: LimitMetric;
