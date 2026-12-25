@@ -2,7 +2,7 @@
 
 - **Escopo:** Topologia, endpoints, credenciais, convenções e riscos do deploy.
 - **Specs relacionadas:** `docs/specs/saas-foundation/spec-testes-operacao.md`
-- **Paths do código:** `src/server.ts`, `src/lib/env.ts`, `docker-compose.yml`, `docker/compose.prod.yml`, `docker/.env.prod.example`, `docker/caddy/`, `docker/postgres/`, `docker/backup/`, `src/lib/logger.ts`, `src/lib/observability.ts`
+- **Paths do código:** `src/server.ts`, `src/lib/env.ts`, `Dockerfile`, `docker-entrypoint.sh`, `docker-compose.yml`, `docker/compose.prod.yml`, `docker/stack.portainer.yml`, `docker/.env.prod.example`, `docker/caddy/`, `docker/postgres/`, `docker/backup/`, `src/lib/logger.ts`, `src/lib/observability.ts`
 - **Detalhe completo:** `docs/context/tech/14-deploy.md`
 
 ## Topologia
@@ -15,6 +15,9 @@ Stack versionada em `docker/compose.prod.yml` (nome de projeto `bizu-saas-prod`)
 - **Postgres 16** em container, sem porta publicada, com os papéis criados do ambiente no primeiro start,
   ou gerenciado (rode `docker/postgres/init.sql` com o `psql`).
 - `migrate` (perfil `tools`) e `backup` (perfil `backup`) rodam sob demanda.
+
+Alternativa para Swarm, Portainer e Traefik: `docker/stack.portainer.yml`, com imagens de um registry,
+Postgres 16 com pgvector próprio e migrations na subida do app (`tech/14-deploy.md`).
 
 Não há demo pública deste repositório; o README diz "em breve".
 
@@ -43,16 +46,16 @@ Não há demo pública deste repositório; o README diz "em breve".
 
 ## Convenções
 
-- Imagem multi-stage em Node 24 Alpine; o runtime leva só deps de produção e `build/`.
-- Comando do container: `node build/server/index.js`.
+- Imagem multi-stage em Node 24 Alpine; o runtime leva só deps de produção, `build/` e os `.sql` de `drizzle/`.
+- Comando do container: `node build/server/index.js`, por `docker-entrypoint.sh`.
 - `DATABASE_URL` é usada em runtime (`bizu_app`, sem `BYPASSRLS`); `DIRECT_URL`, pelo
   Drizzle Kit e seed (`bizu_owner`). Os papéis vêm de `docker/postgres/init.sql`.
 - `docker-compose.yml` sobe Postgres e Mailpit de desenvolvimento; o perfil `backup` (`docker/backup/`)
   e o MinIO comentado são opcionais. Produção é só `docker/compose.prod.yml`.
 - `docker/postgres/init.sql` aceita as senhas por variáveis do `psql` (`bizu_owner_password`, `bizu_app_password`, `bizu_backup_password`); sem elas, usa as de desenvolvimento, que o app recusa em produção.
-- Só o `migrate` leva a `DIRECT_URL` do `bizu_owner`; `app` e `worker` recebem a do `bizu_app`. Senha de banco fraca ou começada por `change-me` é recusada em produção.
+- No compose, só o `migrate` leva a `DIRECT_URL` do `bizu_owner`; `app` e `worker` recebem a do `bizu_app`. Na stack do Portainer, a do dono entra como `MIGRATION_DATABASE_URL`, e o entrypoint a apaga antes de iniciar o app. Senha de banco fraca ou começada por `change-me` é recusada em produção.
 - O estágio `build` do `Dockerfile` é o alvo do `migrate` (tem `drizzle-kit`, `tsx` e `drizzle/`).
-- Migrations rodam fora do container da aplicação, como etapa separada. Em produção, `app` e `worker` recusam subir quando faltam migrations do build (`src/db/schema-status.ts`).
+- No compose, migrations são etapa separada. O contêiner do app só migra ao subir com `MIGRATION_DATABASE_URL`, usada na stack do Portainer. Em produção, `app` e `worker` recusam subir quando faltam migrations do build (`src/db/schema-status.ts`).
 - Atrás de reverse proxy, defina `TRUSTED_PROXY_HOPS=1` (um valor por proxy na frente).
 - O SSE do atendimento (`/api/inbox/events`) não pode passar por buffer nem compressão no proxy (o
   `Caddyfile` o tira do `encode`), e a conexão `LISTEN` (`REALTIME_DATABASE_URL`, padrão `DATABASE_URL`)
@@ -73,11 +76,11 @@ Somente listados; nenhum foi resolvido aqui.
   confirmado (`tech/08-auth.md`, "Primeiro proprietário").
 - **Dependências:** alertas moderados restantes; veja RISK-004 no mesmo arquivo.
 - **Autenticação:** Better Auth com sessão em cookie. Em produção, `APP_URL` com HTTPS, `BETTER_AUTH_SECRET` gerado e `TRUSTED_PROXY_HOPS=1`; sem isso, os limites por IP contam o proxy.
-- **Migrations:** o runtime não inclui `drizzle-kit` nem `drizzle/`; o serviço `migrate` do compose usa o
-  estágio `build`. Rode-o antes de cada versão nova; o app nunca migra sozinho.
+- **Migrations:** no compose, rode o serviço `migrate` (estágio `build`) antes de cada versão nova. Na
+  stack do Portainer o app migra sozinho, e a volta automática do Swarm não desfaz a migration.
 - **TLS real e Portainer:** o compose foi validado com Caddy em HTTP local (`/api/health`, `/api/ready`),
-  worker, backup e restore-test; emissão de certificado em domínio real e a stack no Portainer ficam para
-  o primeiro deploy de quem opera.
+  worker, backup e restore-test, mas não com certificado em domínio real. A stack do Portainer foi
+  validada em Swarm real com certificado pelo Traefik; ela **não tem backup**.
 - **Backup:** o perfil `backup` do compose cifra o dump e os arquivos com `age`, mas copiar o volume
   para fora da VPS e testar a restauração todo mês é de quem opera (`tech/14-deploy.md`). Backup
   antigo traz de volta quem foi excluído depois: reaplicar as exclusões ao restaurar.

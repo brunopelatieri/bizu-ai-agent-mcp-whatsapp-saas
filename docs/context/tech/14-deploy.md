@@ -2,7 +2,7 @@
 
 - **Escopo:** Modelo de deploy, container, stack de produção, variáveis de ambiente, backup e restauração.
 - **Specs relacionadas:** `docs/specs/saas-foundation/spec-testes-operacao.md` (seção "Deploy e operação")
-- **Paths do código:** `Dockerfile`, `.dockerignore`, `docker/compose.prod.yml`, `docker/.env.prod.example`, `docker/caddy/`, `docker/postgres/`, `docker/backup/`, `src/db/schema-status.ts`
+- **Paths do código:** `Dockerfile`, `docker-entrypoint.sh`, `.dockerignore`, `docker/stack.portainer.yml`, `src/db/migrate.ts`, `src/jobs/setup.ts`, `docker/compose.prod.yml`, `docker/.env.prod.example`, `docker/caddy/`, `docker/postgres/`, `docker/backup/`, `src/db/schema-status.ts`
 
 
 ## 14. Deploy em VPS Ubuntu + Docker + Caddy (ou Portainer)
@@ -14,7 +14,9 @@ Não há demo pública deste repositório. O README diz "em breve"; quando exist
 ### Modelo de deploy
 
 - VPS própria com Ubuntu e Docker Engine (Compose v2.20+); Portainer é opcional e usa o mesmo arquivo.
-- Um único arquivo de stack: `docker/compose.prod.yml`. Nome de projeto próprio (`bizu-saas-prod`): não
+- Dois caminhos: `docker/compose.prod.yml` (Compose, com Caddy, imagem construída na VPS) ou
+  `docker/stack.portainer.yml` (Swarm pelo Portainer, com Traefik, imagem de um registry; seção própria
+  abaixo). O resto deste arquivo descreve o primeiro. Nome de projeto próprio (`bizu-saas-prod`): não
   divide containers nem volumes com o `docker-compose.yml` de desenvolvimento.
 - Reverse proxy: **Caddy** (TLS automático por Let's Encrypt, HSTS, `reverse_proxy app:3000`), com o
   `docker/caddy/Caddyfile`. Traefik ou Nginx também servem, desde que `TRUSTED_PROXY_HOPS` bata.
@@ -35,13 +37,21 @@ Não há demo pública deste repositório. O README diz "em breve"; quando exist
 
 1. Estágio `build`: Node 24 Alpine, `npm ci`, `npm run build`. Tem devDeps (`drizzle-kit`, `tsx`),
    `drizzle/` e as fontes. É o alvo (`target: build`) do serviço `migrate`.
-2. Estágio `runtime`: Node 24 Alpine, `npm ci --omit=dev`, só `build/`. Expõe `3000`, healthcheck em
-   `/api/health`, `CMD ["node", "build/server/index.js"]`. Sem `drizzle-kit` nem `drizzle/`.
+2. Estágio `deps`: `npm ci --omit=dev --omit=optional`, sem mapas, tipos e `.md`. O `--omit=optional` é
+   o que tira vitest, typescript e `drizzle-kit`, marcados no lock como peer opcional.
+3. Estágio `runtime`: `node_modules` do `deps`, `build/` e os `.sql` de `drizzle/`. Expõe `3000`,
+   healthcheck em `/api/health`, `CMD ["node", "build/server/index.js"]`. De 891 MB para 482 MB.
+
+`docker-entrypoint.sh` é o `ENTRYPOINT`. Com `MIGRATION_DATABASE_URL` (a URL do `bizu_owner`), roda
+`node build/server/index.js --migrate` (`src/db/migrate.ts`: migrations e fila, sob trava no banco, sem
+`drizzle-kit`), apaga a variável do ambiente e só então inicia o app. Se a migration falha, o contêiner
+sai sem servir. Sem a variável, vai direto ao app: é o caso do `compose.prod.yml`.
 
 A versão do Node acompanha o `engines` do `package.json` (24.19+, piso do `react-router-hono-server` 4).
 
-O `.dockerignore` **não** exclui `drizzle/` (o estágio `build` precisa dele); exclui `docs`, `.env*` e
-`node_modules`.
+O `.dockerignore` **não** exclui `drizzle/` (os estágios `build` e `runtime` precisam dele), só os
+snapshots; exclui `docs` (e `docs/secret`), `.env*`, `node_modules`, testes, `scripts` e `docker`. Pasta
+nova na raiz que o build não use entra nele. Construa de uma pasta: por stdin (`docker build -`), ele não vale.
 
 ### Stack de produção (`docker/compose.prod.yml`)
 
@@ -71,7 +81,7 @@ bizu up -d app caddy
 ```
 
 Atualizar: `git pull`, `bizu build`, `bizu --profile tools run --rm migrate`, `bizu up -d app caddy`.
-Migrations nunca rodam no start do app.
+Neste compose, migrations nunca rodam no start do app: não defina `MIGRATION_DATABASE_URL` nele.
 
 **Esqueceu o `migrate`:** em produção, `app` e `worker` recusam subir (exit 1) quando o banco não tem as
 migrations do build, tanto no banco vazio quanto numa atualização, e o log traz o comando a rodar.
@@ -88,7 +98,7 @@ proprietário"), que dá o papel **e confirma o telefone** (o seed é recusado e
 telefone confirmado, com `PHONE_VERIFICATION_REQUIRED=true` (padrão), ele só veria "Confirme seu
 WhatsApp" e não haveria quem o liberasse. O 2FA dele é obrigatório, senão `/admin` responde 403.
 
-**Portainer:** Stacks > Add stack > **Repository** (o build precisa do repositório; o Web editor não
+**Portainer com este compose:** Stacks > Add stack > **Repository** (o build precisa do repositório; o Web editor não
 serve), "Compose path" `docker/compose.prod.yml`, variáveis em "Environment variables" (perfis por
 `COMPOSE_PROFILES`). O `migrate` roda no terminal do host, **antes** do primeiro deploy e de cada
 atualização; sem ele, o `up` da stack falha com o `app` em restart e a causa está nos logs do `app`
@@ -115,6 +125,31 @@ emite `__Secure-bizu.session_token` e `__Secure-bizu.session_data` com `HttpOnly
 mesmo com `APP_URL` em HTTP; `localhost` é contexto seguro e o navegador os aceita (curl também). Não
 testado, por inferência do comportamento dos navegadores: em IP ou domínio sem HTTPS o cookie `Secure` é
 descartado e a sessão nunca se forma. Fora de `localhost`, só HTTPS.
+
+### Portainer com Swarm e Traefik (`docker/stack.portainer.yml`)
+
+Para uma VPS que já tem Traefik e rede overlay externa. São dois serviços: `bizu_ai_postgres` (Postgres 16
+com pgvector, sem porta publicada, papéis e extensão criados no primeiro start do volume) e `bizu_ai_app`
+(uma réplica, `JOBS_MODE=inline`, arquivos em volume local). O Swarm não constrói imagem nem respeita
+`depends_on`: por isso as imagens vêm de um registry e o app migra ao subir.
+
+- **Imagens:** `docker build -t usuario/repositorio:latest .` a cada versão;
+  `docker build -t usuario/repositorio:pgvector docker/postgres` uma vez. Depois, `docker push`.
+- **Primeira subida:** Stacks > Add stack > **Web editor**, com as variáveis do cabeçalho do arquivo. O app pode
+  reiniciar até o banco ficar pronto. Depois, promova o primeiro proprietário (acima).
+- **Versão nova:** build e push da `:latest`; no Portainer, "Update the stack" com "Re-pull image". O
+  contêiner novo migra e sobe antes de o antigo sair (`start-first`); se falha, o Swarm volta à versão
+  anterior. A volta **não desfaz a migration**: ela tem de servir também à versão que estava no ar.
+- **Cuidado ao editar:** o interpretador do `docker stack` não é o do Compose. Hífen na mensagem de `:?` vira
+  valor padrão, e com duas variáveis no mesmo texto a segunda esconde a falta da primeira. Confira com
+  `docker stack config -c`, tirando uma obrigatória por vez.
+- **Senha dos papéis:** só vale na criação do volume; trocar depois exige `ALTER ROLE`.
+- **Stack preenchida** tem segredo: guarde em `docs/secret/` (ignorada pelo git), nunca no modelo versionado.
+- **Sem backup:** esta stack não tem o serviço `backup` do compose. Quem opera precisa providenciar.
+
+Validado em 2026-12-25. Local: primeira subida, atualização, duas migrations simultâneas, senha errada (não
+sobe) e subida sem a variável. Em Swarm real: subida, migrations, certificado pelo Traefik, cadastro e
+`/admin` com 2FA. Não exercitados: a volta automática no Swarm, o envio de e-mail e o backup.
 
 ### Compose de desenvolvimento
 
