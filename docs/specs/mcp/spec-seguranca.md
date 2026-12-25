@@ -108,7 +108,7 @@ custo de LLM do lado do Bizu, então só valem os limites acima.
 - Ações novas: `mcp.setting_updated`, `mcp.terms_accepted`, `mcp.connection_authorized`,
   `mcp.platform_setting_updated`,
   `mcp.connection_revoked` (com `reason`: `user`, `owner`, `platform`, `app`, `password`,
-  `member_removed`, `account_deleted`, `replaced`). `metadata` só com ids e enums, como hoje.
+  `member_removed`, `account_deleted`, `replaced`, `replay`). `metadata` só com ids e enums, como hoje.
 - `tool_call`: uma linha por chamada, **sem argumentos e sem resultado**. É o que alimenta
   "Atividade dos assistentes".
 - Conteúdo de chamada (argumentos, resposta, texto de mensagem, telefone, nome) nunca vai a log,
