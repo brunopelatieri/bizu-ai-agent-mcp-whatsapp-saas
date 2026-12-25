@@ -73,7 +73,7 @@ export function ThreadView({
     if (element && pinned.current) element.scrollTop = element.scrollHeight;
   });
 
-  const retry = canSend && !busy && question ? () => chat.send(question) : undefined;
+  const retry = canSend && chat.ready && question ? () => chat.send(question) : undefined;
   const savedError = !busy && last?.status === "error" ? (last.errorCode ?? "AI_ERROR") : null;
   const thinking = busy && (last?.role === "user" || !last?.text);
 

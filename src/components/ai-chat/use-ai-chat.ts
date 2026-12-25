@@ -175,9 +175,14 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   const messages = [...history, ...current];
   const busy = streaming || activeTurn;
 
+  const { sent } = useAiChatStore.getState();
+  // O turno anterior ainda está sendo conferido (`settle`): outro por cima sumiria com ele. E sem o
+  // histórico não dá para saber depois se a mensagem foi gravada. O rascunho fica na caixa.
+  const ready = !busy && !sent.has(id) && (threadId === null || unsaved || query.data !== undefined);
+
   function send(text: string) {
-    if (busy) return;
-    const { sent } = useAiChatStore.getState();
+    // Relê o mapa: dois envios no mesmo instante ainda não passaram por outra renderização.
+    if (!ready || sent.has(id)) return;
     sent.set(id, { text, before: query.data?.pages[0]?.messages.at(-1)?.seq ?? 0 });
     setFailure(id, undefined);
     setDraft(id, "");
@@ -204,6 +209,8 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
     threadId,
     messages,
     busy,
+    /** Dá para enviar agora: nada em curso, nada por conferir, histórico carregado. */
+    ready,
     remote: activeTurn && !streaming,
     failure,
     thread: query.data?.pages[0]?.thread,

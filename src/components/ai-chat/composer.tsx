@@ -11,6 +11,7 @@ const COUNTER_FROM = 0.8;
 export function Composer({
   id,
   busy,
+  ready,
   maxChars,
   closed,
   inputRef,
@@ -22,6 +23,7 @@ export function Composer({
   /** Conversa dona do rascunho. */
   id: string;
   busy: boolean;
+  ready: boolean;
   maxChars: number;
   /** Motivo de não dar para escrever. */
   closed: ReactNode;
@@ -35,7 +37,7 @@ export function Composer({
   const text = useAiChatStore((state) => state.drafts[id] ?? "");
   const fieldId = useId();
   const tooLong = text.length > maxChars;
-  const canSend = !busy && !closed && !tooLong && text.trim().length > 0;
+  const canSend = ready && !closed && !tooLong && text.trim().length > 0;
 
   // O painel monta a caixa depois de aberto (pacote e configuração ainda carregando).
   useEffect(() => inputRef.current?.focus(), [inputRef]);

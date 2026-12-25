@@ -107,6 +107,7 @@ export function Conversation({
       <Composer
         id={chat.id}
         busy={chat.busy}
+        ready={chat.ready}
         maxChars={config.maxInputChars}
         closed={closed}
         inputRef={inputRef}
