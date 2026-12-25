@@ -1,0 +1,130 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Contexto da conexão",
+    },
+    "description": "Chame primeiro. Diz a organização, o papel da pessoa, o aplicativo, o que esta conexão pode fazer e as áreas ligadas.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "contexto_da_conexao",
+    "title": "Contexto da conexão",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler plano e uso",
+    },
+    "description": "Mostra a situação da assinatura e os avisos de prazo. Com permissão de ver a assinatura, traz também o plano, os recursos, os limites (o que não aparece é ilimitado) e o uso do mês. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "ler_plano_e_uso",
+    "title": "Ler plano e uso",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar equipe",
+    },
+    "description": "Lista as pessoas da equipe da organização: nome e papel. Não traz e-mail, telefone nem convites, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_equipe",
+    "title": "Listar equipe",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar etiquetas",
+    },
+    "description": "Lista as etiquetas de clientes da organização: id, nome, cor e em quantos clientes cada uma está. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_etiquetas",
+    "title": "Listar etiquetas",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar campos adicionais",
+    },
+    "description": "Lista os campos adicionais do cadastro de clientes: id, rótulo, tipo e opções. Traz só as definições, nunca o que está preenchido. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_campos_adicionais",
+    "title": "Listar campos adicionais",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Listar números de WhatsApp",
+    },
+    "description": "Lista os números de WhatsApp da organização: id, nome, tipo, situação e qual é o padrão. Não traz credencial nem QR Code, e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pagina": {
+          "description": "Página, de 1 a 1000. Padrão 1.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_numeros_de_whatsapp",
+    "title": "Listar números de WhatsApp",
+  },
+]
+`;

@@ -181,7 +181,10 @@ export type AuditAction =
   | "knowledge.pii_confirmed"
   // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
   | "mcp.connection_authorized"
-  | "mcp.connection_revoked";
+  | "mcp.connection_revoked"
+  // Ferramenta de assistente que escreveu por uma rota que não audita (`src/lib/tools/registry.ts`):
+  // `metadata` só com o nome da ferramenta, a origem e a contagem.
+  | "tool.write_executed";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };
@@ -212,6 +215,15 @@ export function withImpersonator<T>(id: string, fn: () => Promise<T>) {
   return impersonator.run(id, fn);
 }
 
+const rowCount = new AsyncLocalStorage<{ rows: number }>();
+
+/** Quantas linhas de auditoria `fn` gravou, em qualquer rota que chamou. Não lança por ela. */
+export async function countAuditRows<T>(fn: () => Promise<T>) {
+  const count = { rows: 0 };
+  const [result] = await rowCount.run(count, () => Promise.allSettled([fn()]));
+  return { result, rows: count.rows };
+}
+
 function toRow(action: AuditAction, entry: AuditEntry) {
   const ip = entry.ip && entry.ip !== "unknown" ? entry.ip : null;
 
@@ -238,6 +250,8 @@ export async function auditInTransaction(
   entry: AuditEntry,
 ) {
   await tx.insert(auditLog).values(toRow(action, entry));
+  const count = rowCount.getStore();
+  if (count) count.rows += 1;
 }
 
 /**

@@ -1,0 +1,150 @@
+import type { z } from "zod";
+import type { Permission } from "@/lib/auth/permissions";
+import type { ToolPrincipal } from "@/lib/auth/principal";
+import type { ToolCategory, ToolLock, ToolScope, ToolSet } from "@/lib/tools/sets";
+
+export type { ToolPrincipal } from "@/lib/auth/principal";
+
+/** `token`: código de uso único. `human`: a pessoa aprova na tela, só em `delete`. */
+export type Confirmation = "none" | "token" | "human";
+
+export type DeclaredRoute = {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Rota da API, com `:param`. Não existe segmento de organização: o tenant é o do principal. */
+  path: `/api/${string}`;
+  params?: Record<string, "uuid" | "int">;
+};
+
+/** Como uma chamada termina. Quem transforma em resposta de protocolo é o adaptador. */
+export type Outcome =
+  | { kind: "ok"; data: unknown }
+  /** Um portão não deixou: permissão, limite, trava, confirmação, simulação. */
+  | { kind: "refused"; code: string; content: Record<string, unknown> }
+  /** Não deu certo: entrada, não encontrado, conflito, falha interna. */
+  | { kind: "error"; code: string; content: Record<string, unknown> };
+
+export type ApiResult =
+  | { ok: true; status: number; data: unknown }
+  /** `failure` já está pronta para o modelo: a ferramenta só a devolve. */
+  | { ok: false; status: number; failure: Outcome };
+
+export type CallRequest = {
+  params?: Record<string, string | number>;
+  query?: Record<string, string | number | boolean | undefined>;
+  body?: unknown;
+};
+
+/**
+ * O que a origem libera **agora**. Montado pelo adaptador a cada pedido, como a interseção do que a
+ * pessoa marcou, do teto da organização, do plano e das permissões dela. Só restringe: quem autoriza
+ * de verdade é a rota.
+ */
+export type ToolAccess = {
+  role: string;
+  /** Nulo na conexão da plataforma. */
+  tenantName: string | null;
+  /** As da pessoa agora, de `permissionsOf`. */
+  permissions: readonly string[];
+  locks: Record<ToolLock, boolean>;
+  sets: readonly ToolSet[];
+  /** Agentes: se presente, só passa a ferramenta cujo nome está na lista. */
+  only?: readonly string[];
+  /** Agentes: com `external`, só passa ferramenta `external`. */
+  audience?: "internal" | "external";
+  /** Agentes: `write` que roda sem clique em gatilho armado. Vale só com `via: "agent"`. */
+  autonomous?: readonly string[];
+};
+
+/** O resumo que a pessoa lê antes de decidir. Todo valor do produto entra por `quoted()`. */
+export type Summary = { title: string; lines: readonly string[] };
+
+export type ToolContext<Route extends string = string> = {
+  principal: ToolPrincipal;
+  access: ToolAccess;
+  /** Só alcança as rotas que a própria ferramenta declarou. Nunca lança por resposta da API. */
+  call(route: Route, request?: CallRequest): Promise<ApiResult>;
+  /** Fase M5. Até lá recusa: a escrita não sai. */
+  requireConfirmation(
+    args: Record<string, unknown>,
+    summary: Summary,
+    options?: { state?: unknown },
+  ): Promise<Outcome | null>;
+  /** Fase M6. Até lá recusa. */
+  requestApproval(
+    target: { type: string; id: string },
+    summary: Summary,
+    options?: { state?: unknown },
+  ): Promise<Outcome>;
+  /** Só em ferramenta com `conditionalConfirmation`. */
+  skipConfirmation(): void;
+};
+
+export type ToolInput = Record<string, z.ZodType>;
+export type ToolRoutes = Record<string, DeclaredRoute>;
+
+export type ToolSpec<F extends ToolInput, R extends ToolRoutes> = {
+  /** `verbo_recurso`, em pt-BR sem acento. */
+  name: string;
+  set: ToolSet;
+  category: ToolCategory;
+  /** Padrão: `tenant`. */
+  scope?: ToolScope;
+  /** O que a pessoa precisa ter para a ferramenta **aparecer**. `null`: só ser membro. */
+  permission: Permission | readonly Permission[] | null;
+  /** Padrão: `human` em `delete`, `none` no resto. */
+  confirmation?: Confirmation;
+  /** Só em `delete`: a rota que o clique da **pessoa** executa. O modelo não a alcança. */
+  approval?: {
+    route: DeclaredRoute;
+    body?: (target: { id: string; label: string }) => unknown;
+  };
+  conditionalConfirmation?: true;
+  /** Serve também quando quem conversa é um terceiro. Só em `read`. */
+  external?: true;
+  /** Escrita que só acrescenta. */
+  additive?: true;
+  /** Teto próprio por hora e por origem, de 1 a 1000. Nunca em `read`. */
+  hourlyLimit?: number;
+  title: string;
+  /** De 20 a 350 caracteres. */
+  description: string;
+  /** Todo campo com `.describe()` (`fields.ts` traz os prontos). */
+  input: F;
+  /** Tudo o que o modelo alcança por esta ferramenta. */
+  routes: R;
+  execute(
+    ctx: ToolContext<keyof R & string>,
+    args: z.infer<z.ZodObject<F>>,
+  ): Promise<Outcome>;
+};
+
+export type JsonSchema = Record<string, unknown>;
+
+export type ToolAnnotations = {
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  openWorldHint: false;
+  idempotentHint?: true;
+};
+
+/** O que os adaptadores leem. */
+export type DefinedTool = {
+  name: string;
+  title: string;
+  description: string;
+  set: ToolSet;
+  category: ToolCategory;
+  scope: ToolScope;
+  permissions: readonly Permission[];
+  confirmation: Confirmation;
+  conditionalConfirmation: boolean;
+  external: boolean;
+  hourlyLimit: number | null;
+  approval: ToolSpec<ToolInput, ToolRoutes>["approval"] | null;
+  routes: ToolRoutes;
+  inputSchema: z.ZodObject<ToolInput>;
+  /** O contrato portátil, calculado uma vez. */
+  jsonSchema: JsonSchema;
+  annotations: ToolAnnotations;
+  execute(ctx: ToolContext, args: Record<string, unknown>): Promise<Outcome>;
+};
