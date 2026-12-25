@@ -50,7 +50,7 @@ type Found = NearestChunk & { title: string };
 
 export type SearchDeps = {
   listBases: typeof searchableBases;
-  embed(input: EmbedModelInput): Promise<{ vectors: number[][] }>;
+  embedQuery(input: EmbedModelInput): Promise<{ vectors: number[][] }>;
   nearest(
     tenantId: string,
     input: { queries: ModelQuery[]; audience: KnowledgeAudience; limit: number },
@@ -158,7 +158,7 @@ async function queryVectors(
 
   const queries: ModelQuery[] = [];
   for (const [modelRef, baseIds] of byModel) {
-    const { vectors } = await deps.embed({
+    const { vectors } = await deps.embedQuery({
       purpose: "embedding",
       modelRef,
       values: [query],
@@ -223,6 +223,6 @@ export const createSearch =
 /** **Nunca chame dentro de uma transação**: o vetor vem do provedor. */
 export const searchKnowledge = createSearch({
   listBases: searchableBases,
-  embed: embedModel,
+  embedQuery: embedModel,
   nearest,
 });

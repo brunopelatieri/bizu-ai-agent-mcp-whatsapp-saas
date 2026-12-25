@@ -29,7 +29,7 @@ const match = (distance: number, content = "trecho", page?: number) => ({
 function scenario(overrides: Partial<SearchDeps> = {}) {
   const deps = {
     listBases: vi.fn<SearchDeps["listBases"]>(overrides.listBases ?? (async () => [base("a")])),
-    embed: vi.fn<SearchDeps["embed"]>(overrides.embed ?? (async () => ({ vectors: [VECTOR] }))),
+    embedQuery: vi.fn<SearchDeps["embedQuery"]>(overrides.embedQuery ?? (async () => ({ vectors: [VECTOR] }))),
     nearest: vi.fn<SearchDeps["nearest"]>(overrides.nearest ?? (async () => [match(0)])),
   };
 
@@ -59,7 +59,7 @@ describe("quem entra na consulta", () => {
     const { deps, search } = scenario({ listBases: async () => [] });
 
     expect(await search(input)).toEqual({ matches: [], skippedBases: [] });
-    expect(deps.embed).not.toHaveBeenCalled();
+    expect(deps.embedQuery).not.toHaveBeenCalled();
     expect(deps.nearest).not.toHaveBeenCalled();
   });
 
@@ -86,7 +86,7 @@ describe("quem entra na consulta", () => {
     const { deps, search } = scenario({ listBases: async () => [base("a", 0)] });
 
     expect(await search(input)).toEqual({ matches: [], skippedBases: [] });
-    expect(deps.embed).not.toHaveBeenCalled();
+    expect(deps.embedQuery).not.toHaveBeenCalled();
   });
 
   it("gera um vetor por modelo distinto, como pergunta e da organização de quem chama", async () => {
@@ -100,11 +100,11 @@ describe("quem entra na consulta", () => {
 
     await search({ ...input, runId: "run" });
 
-    expect(deps.embed.mock.calls.map(([call]) => call.modelRef).sort()).toEqual([
+    expect(deps.embedQuery.mock.calls.map(([call]) => call.modelRef).sort()).toEqual([
       "alfa:v1",
       "alfa:v2",
     ]);
-    expect(deps.embed.mock.calls[0]?.[0]).toMatchObject({
+    expect(deps.embedQuery.mock.calls[0]?.[0]).toMatchObject({
       purpose: "embedding",
       kind: "query",
       values: ["férias"],
@@ -130,7 +130,7 @@ describe("falha não é vazio", () => {
     ["AI_ERROR", 503],
   ] as const)("%s vira KNOWLEDGE_SEARCH_FAILED", async (code, status) => {
     const { deps, search } = scenario({
-      embed: async () => {
+      embedQuery: async () => {
         throw new AiError(code);
       },
     });
@@ -144,7 +144,7 @@ describe("falha não é vazio", () => {
 
   it("modelo desligado no catálogo tem código próprio", async () => {
     const { search } = scenario({
-      embed: async () => {
+      embedQuery: async () => {
         throw new AiError("AI_NO_MODEL");
       },
     });
@@ -158,7 +158,7 @@ describe("falha não é vazio", () => {
   it("um modelo que falha derruba a busca inteira, sem resultado pela metade", async () => {
     const { deps, search } = scenario({
       listBases: async () => [base("a"), base("c", 10, 1, "alfa:v2")],
-      embed: async ({ modelRef }) => {
+      embedQuery: async ({ modelRef }) => {
         if (modelRef === "alfa:v2") throw new AiError("AI_PROVIDER_UNAVAILABLE");
         return { vectors: [VECTOR] };
       },
@@ -169,7 +169,7 @@ describe("falha não é vazio", () => {
   });
 
   it("vetor de tamanho errado não chega ao banco", async () => {
-    const { deps, search } = scenario({ embed: async () => ({ vectors: [[1, 0]] }) });
+    const { deps, search } = scenario({ embedQuery: async () => ({ vectors: [[1, 0]] }) });
 
     expect(await failure(search(input))).toMatchObject({ code: "KNOWLEDGE_SEARCH_FAILED" });
     expect(deps.nearest).not.toHaveBeenCalled();
@@ -291,6 +291,6 @@ describe("teto de trechos por consulta", () => {
     const result = await search(input);
 
     expect(result).toEqual({ matches: [], skippedBases: [{ id: "enorme", name: "Base enorme" }] });
-    expect(deps.embed).not.toHaveBeenCalled();
+    expect(deps.embedQuery).not.toHaveBeenCalled();
   });
 });
