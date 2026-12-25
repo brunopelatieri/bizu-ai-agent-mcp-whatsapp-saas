@@ -86,6 +86,7 @@ export const appTitles: Record<string, string> = {
   "/app/configuracoes/campos": "Campos adicionais",
   "/app/configuracoes/canais": "Canais",
   "/app/configuracoes/agentes": "Agentes",
+  "/app/configuracoes/assistentes": "Assistentes", // módulo:mcp
   "/app/configuracoes/suporte": "Acesso do suporte",
   "/app/assistente": ASSISTANT_NAME,
   "/app/configuracoes/ia": "IA",

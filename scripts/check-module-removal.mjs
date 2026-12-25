@@ -11,7 +11,8 @@
 //   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
 //   npm run check:module-removal -- knowledge   (base de conhecimento: várias pastas e arquivos, mais
 //                                                as linhas marcadas com "// módulo:knowledge")
-//   npm run check:module-removal -- mcp   (assistentes por MCP: src/lib/mcp/, o schema da rota e os testes)
+//   npm run check:module-removal -- mcp   (assistentes por MCP: src/lib/mcp/, as telas, o schema das
+//                                          rotas, os testes e as linhas marcadas com "// módulo:mcp")
 
 import { spawnSync } from "node:child_process";
 import {
@@ -135,6 +136,13 @@ OTHER_MODULES.mcp = {
   paths: [
     "src/lib/mcp",
     "src/lib/schemas/assistants.ts",
+    "src/components/assistants",
+    "src/pages/authorize-assistant-page.tsx",
+    "src/pages/app/assistentes-page.tsx",
+    "src/pages/admin/assistants-page.tsx",
+    "src/routes/auth/authorize-assistant.tsx",
+    "src/routes/app.settings.assistants.tsx",
+    "src/routes/admin/assistants.tsx",
     "tests/db/mcp-helpers.ts",
     "tests/db/mcp-audit.test.ts",
     "tests/db/mcp-management.test.ts",
@@ -147,6 +155,14 @@ OTHER_MODULES.mcp = {
     ".claude/rules/mcp.md",
     ".cursor/rules/mcp.mdc",
   ],
+  lines: Object.fromEntries(
+    [
+      "src/components/app/settings-nav.tsx",
+      "src/lib/constants/admin-nav.ts",
+      "src/lib/constants/app-nav.ts",
+      "src/routes.ts",
+    ].map((file) => [file, /\/\/ módulo:mcp\s*$/]),
+  ),
   env: { MCP_ENABLED: "false" },
 };
 
