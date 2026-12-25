@@ -58,6 +58,13 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
+  - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
+    no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.
+  - O anexo é privado como a conversa: sai só por rota própria, e `/api/files*` passa a recusar `owner_type = ai_message`.
+    Sai junto na exclusão, na poda e na retenção. Projeto derivado que já usava esse `owner_type` precisa renomeá-lo.
+  - **Migração:** nenhuma. O arquivo conta no limite `storage_mb` do plano.
+
 - **Cadastro de agentes (fase AG1 de `docs/specs/agentes/`)**, módulo opcional e desligado (`AGENTS_ENABLED`).
   - Telas em `/app/agentes` (lista, editor com salvamento automático, versões) e `/app/configuracoes/agentes`
     (termo, teto da organização e uso). Nenhum agente roda ainda, e não há ferramentas até o núcleo do MCP.

@@ -567,7 +567,7 @@ pessoa e o limite do núcleo (5 pendentes e 20 por hora, **por pessoa e organiza
 - Anexo entra na estimativa de entrada por um custo próprio: a régua de bytes por token não mede
   PDF nem imagem. **(AC0)** São 5.000 tokens por imagem
   e 4.600 **por página** de PDF (um valor fixo por arquivo não cobre PDF longo), com teto próprio de
-  páginas, cujo valor fecha na AC9; e sem a capacidade `pdf` nos modelos da xAI direta, cujo pacote recusa PDF em bytes.
+  **20 páginas por mensagem, somando os PDFs anexados** (decisão do proprietário, 2026-12-25); e sem a capacidade `pdf` nos modelos da xAI direta, cujo pacote recusa PDF em bytes.
 - Texto dentro de imagem ou PDF é conteúdo de terceiros: vale tudo de "Injeção de prompt"
   (`spec-seguranca.md`).
 - Apagar a conversa apaga os arquivos dela. Anexo enviado e nunca usado em mensagem é apagado em
