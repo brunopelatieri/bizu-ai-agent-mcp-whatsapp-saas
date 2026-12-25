@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { aiChatModule } from "@/api/ai-chat";
 import type { AuthEnv } from "@/api/auth";
 import { missingPlatform2fa, requireAuth } from "@/api/auth";
+import { mcpModule } from "@/api/mcp";
 import { authRateLimit } from "@/api/guards";
 import { handleTenantError } from "@/api/tenant-errors";
 import { zValidator } from "@hono/zod-validator";
@@ -137,6 +138,7 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     ...(getEnv().AI_CHAT_ENABLED && { ai: await aiInfo(user, tenant, permissions) }),
     ...(getEnv().AGENTS_ENABLED && { agents: true as const }),
     ...(getEnv().KNOWLEDGE_ENABLED && { knowledge: true }),
+    modules: { mcp: mcpModule !== null && getEnv().MCP_ENABLED },
     security: {
       tenantRequires2fa: Boolean(tenant?.require2fa && !user.twoFactorEnabled),
       platformRequires2fa: missingPlatform2fa(user),

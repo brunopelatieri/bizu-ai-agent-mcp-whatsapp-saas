@@ -136,6 +136,8 @@ OTHER_MODULES.mcp = {
     "src/lib/mcp",
     "src/lib/schemas/assistants.ts",
     "tests/db/mcp-helpers.ts",
+    "tests/db/mcp-audit.test.ts",
+    "tests/db/mcp-management.test.ts",
     "tests/db/mcp-authorization.test.ts",
     "tests/db/mcp-connections.test.ts",
     "tests/db/mcp-disabled.test.ts",

@@ -74,6 +74,26 @@ describe("módulo desligado", () => {
     ).toBe(404);
   });
 
+  it.each<[string, string]>([
+    ["GET", "/api/me/assistants/authorization?request=x"],
+    ["GET", "/api/me/assistants/connections"],
+    ["DELETE", "/api/me/assistants/connections/00000000-0000-4000-8000-000000000000"],
+    ["GET", "/api/assistants/settings"],
+    ["PUT", "/api/assistants/settings"],
+    ["GET", "/api/assistants/connections"],
+    ["GET", "/api/admin/assistants"],
+    ["DELETE", "/api/admin/assistants/connections/00000000-0000-4000-8000-000000000000"],
+  ])("gestão, %s %s: 404", async (method, path) => {
+    expect((await call(method, path, { cookie })).status).toBe(404);
+  });
+
+  it("/api/me diz que o módulo está desligado", async () => {
+    const me = (await (await call("GET", "/api/me", { cookie })).json()) as {
+      modules: { mcp: boolean };
+    };
+    expect(me.modules).toEqual({ mcp: false });
+  });
+
   it("o token que já existe não vale, e a conexão continua registrada", async () => {
     expect((await mcp(connection.tokens.access_token)).status).toBe(404);
     expect((await renew(CLAUDE, connection.tokens.refresh_token)).status).toBe(404);
