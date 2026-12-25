@@ -19,6 +19,7 @@ import { appLink } from "@/lib/auth/links";
 import { isOwner } from "@/lib/auth/permissions";
 import { sendEmail } from "@/lib/email/send";
 import { conversationsForExport } from "@/lib/inbox/privacy";
+import { agentsForExport } from "@/lib/lgpd/agent-data";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
@@ -287,6 +288,10 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       name: `clientes-${owned.tenantSlug}.json`,
       data: json(customers),
     });
+
+    // Com o módulo de agentes desligado o dado continua no banco, e sai do mesmo jeito.
+    const agents = await withTenant(owned.tenantId, (tx) => agentsForExport(tx, owned.tenantId));
+    if (agents) entries.push({ name: `agentes-${owned.tenantSlug}.json`, data: json(agents) });
   }
 
   return entries;
@@ -367,6 +372,7 @@ export async function buildExportFiles(
     "- consentimentos.json: aceites e recusas dos textos legais, com a versão.",
     "- auditoria.json: ações registradas em seu nome.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
+    "- agentes-<organizacao>.json: agentes, versões e configuração das mesmas organizações.",
     "- foto-de-perfil.<png|jpg|webp> (equipe): a foto do seu perfil, se houver.",
     "- conversas-whatsapp.json (portal): conversas de WhatsApp das organizações com os seus",
     "  cadastros, com as mensagens trocadas (anexos por nome, tipo e tamanho). Com",

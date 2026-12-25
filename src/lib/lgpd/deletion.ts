@@ -37,6 +37,7 @@ import type {
   DeletionSubjectType,
 } from "@/db/schema/lgpd";
 import { type AuditAction, auditInTransaction } from "@/lib/audit";
+import { detachUserFromAgents, purgeTenantAgents } from "@/lib/lgpd/agent-data";
 import {
   deletePortalClaimsOf,
   deleteVerificationsOf,
@@ -790,6 +791,8 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   await releaseAssignments(tx, id);
   // Caixa de entrada: mensagens e anexos sem autor; contatos ligados a ela só perdem o vínculo.
   await detachUserFromInbox(tx, id);
+  // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela.
+  await detachUserFromAgents(tx, id);
   // Pedidos de verificação de telefone da conta e o que as organizações atestaram sobre o
   // número dela: o número saiu, e a linha de `user` fica (o `cascade` não dispara).
   await deleteVerificationsOf(tx, "user", [id]);
@@ -917,6 +920,8 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
   // Caixa de entrada: todos os contatos (com ou sem cliente), conversas e mensagens; e os avisos
   // de canal, cujo `raw` tem telefone e texto. A mídia das mensagens é `file` do tenant (abaixo).
   const inbox = await purgeTenantInbox(tx, id);
+  // Instruções de agente são texto livre e podem citar gente.
+  await purgeTenantAgents(tx, id);
   const inboundKeys = await purgeTenantChannelEvents(tx, id);
 
   await tx
