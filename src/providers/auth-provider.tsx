@@ -37,8 +37,10 @@ type AuthContextValue = {
   billing: BillingSummary | null;
   /** Features do plano do tenant ativo. */
   features: string[];
-  /** Limites do plano; chave ausente = ilimitado. */
+  /** Limites do plano; chave ausente = ilimitado (`ai_messages_month` vem sempre, e vazio é 0). */
   limits: Record<string, number>;
+  /** Módulo de IA ligado neste servidor; `null` = desligado, e os menus de IA somem. */
+  ai: MeResponse["ai"] | null;
   /** `GET /api/me` ainda não respondeu. */
   accountLoading: boolean;
   accountError: Error | null;
@@ -183,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       billing: me?.billing ?? null,
       features: me?.features ?? NO_FEATURES,
       limits: me?.limits ?? NO_LIMITS,
+      ai: me?.ai ?? null,
       security: me?.security ?? NO_REQUIREMENTS,
       consentRequired: me?.consentRequired ?? NO_CONSENT,
       phoneBlocked,
