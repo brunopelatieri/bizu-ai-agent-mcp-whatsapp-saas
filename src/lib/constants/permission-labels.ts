@@ -16,6 +16,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   custom_field: "Campos adicionais",
   inbox: "Atendimento",
   phone: "Telefone",
+  knowledge: "Base de conhecimento",
 };
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -52,4 +53,6 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "inbox:assign": "Transferir conversas e devolver as de outros à fila",
   "inbox:supervise": "Ver as conversas de todos os atendentes",
   "phone:confirm": "Liberar à mão o telefone de membros e clientes",
+  "knowledge:read": "Ver bases de conhecimento e documentos",
+  "knowledge:manage": "Criar, alterar e apagar bases e documentos",
 };

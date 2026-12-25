@@ -21,6 +21,7 @@ import { impersonationRoutes } from "@/api/impersonation";
 import { inboxRoutes } from "@/api/inbox";
 import { inboxMediaOutRoutes } from "@/api/inbox-media-out";
 import { invitationRoutes } from "@/api/invitations";
+import { knowledgeRoutes } from "@/api/knowledge"; // módulo:knowledge
 import { lgpdRoutes, portalLgpdRoutes } from "@/api/lgpd";
 import { logError } from "@/api/log";
 import { meRoutes } from "@/api/me";
@@ -94,6 +95,7 @@ api.route("/", portalLgpdRoutes);
 api.route("/", tenantRoutes);
 api.route("/", teamRoutes);
 api.route("/", fileRoutes);
+api.route("/", knowledgeRoutes); // módulo:knowledge
 // Antes de `customerRoutes`: o corpo da importação passa do limite de 16 KB daquele grupo.
 api.route("/", customerImportRoutes);
 api.route("/", customerRoutes);

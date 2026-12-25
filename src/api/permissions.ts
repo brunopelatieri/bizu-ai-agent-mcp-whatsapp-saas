@@ -42,12 +42,20 @@ function isTenantDeletion(c: Context, tenant: Pick<Membership, "status">) {
   );
 }
 
+/** Apagar um documento da base de conhecimento também é eliminar dado pessoal: idem. */
+const DOCUMENT_PATH = /^\/api\/knowledge\/documents\/[0-9a-f-]{36}$/i;
+
+function isDocumentDeletion(c: Context, tenant: Pick<Membership, "status">) {
+  return tenant.status === "active" && c.req.method === "DELETE" && DOCUMENT_PATH.test(c.req.path);
+}
+
 /** Recusa quem não pode usar agora o tenant ativo da sessão. */
 export function refusal(
   c: Context,
   tenant: Pick<Membership, "status" | "accessMode">,
 ) {
   if (isTenantDeletion(c, tenant)) return null;
+  if (tenant.accessMode !== "locked" && isDocumentDeletion(c, tenant)) return null;
 
   if (tenant.status !== "active" || tenant.accessMode === "locked") {
     return c.json(

@@ -15,6 +15,12 @@ import { TenantRuleError, notFound } from "@/lib/tenant/errors";
 
 const MB = 1024 * 1024;
 
+/**
+ * Donos cujo arquivo pertence a um módulo com permissão própria: as rotas genéricas de `/api/files`
+ * não o criam, não o leem e não o apagam.
+ */
+export const RESERVED_OWNER_TYPES: readonly string[] = ["knowledge_document"];
+
 export type FileRecord = typeof file.$inferSelect;
 
 /** Soma dos bytes do tenant: base do limite `storage_mb`. */
@@ -113,6 +119,16 @@ export async function uploadFile(input: UploadInput): Promise<FileRecord> {
   } catch (error) {
     await storage.delete(key).catch((cleanup) => logError("Falha ao limpar upload órfão", cleanup));
     throw error;
+  }
+}
+
+/** 404 para arquivo de dono reservado, como se não existisse. */
+export async function assertGenericFile(tenantId: string, id: string) {
+  const [record] = await withTenant(tenantId, (tx) =>
+    tx.select({ ownerType: file.ownerType }).from(file).where(eq(file.id, id)),
+  );
+  if (!record || RESERVED_OWNER_TYPES.includes(record.ownerType)) {
+    throw notFound("Arquivo não encontrado.");
   }
 }
 

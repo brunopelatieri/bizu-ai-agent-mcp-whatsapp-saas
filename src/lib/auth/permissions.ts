@@ -60,6 +60,8 @@ export const statements = {
    * número, por isso é só do owner: reservada, nunca entra em papel personalizado.
    */
   phone: ["confirm"],
+  /** Base de conhecimento: `read` lê todas as bases; `manage` cria, envia e apaga. */
+  knowledge: ["read", "manage"],
 } as const;
 
 export type Resource = keyof typeof statements;
@@ -92,6 +94,7 @@ export const tenantRoles = {
     tag: ["manage"],
     custom_field: ["manage"],
     inbox: ["read", "reply", "assign", "supervise"],
+    knowledge: ["read", "manage"],
   }),
   member: tenantAccessControl.newRole({
     customer: ["read", "create", "update", "invite"],
@@ -99,6 +102,7 @@ export const tenantRoles = {
     file: ["read", "upload"],
     channel: ["read"],
     inbox: ["read", "reply"],
+    knowledge: ["read"],
   }),
 };
 
