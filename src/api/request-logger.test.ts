@@ -49,6 +49,21 @@ function capture() {
 afterEach(() => setLoggerForTests(undefined));
 
 describe("requestLogger", () => {
+  it("autorização de assistente: nada do pedido OAuth vai ao log", async () => {
+    const lines = capture();
+    const app = new Hono();
+    app.use("*", requestLogger);
+    app.get("*", (c) => c.redirect(`/autorizar-assistente?${new URL(c.req.url).searchParams}`));
+
+    const secrets = "state=estado-secreto&code_challenge=desafio&sig=assinatura&code=codigo-secreto";
+    await app.request(`/api/auth/oauth2/authorize?client_id=https://claude.ai/x&${secrets}`);
+    await app.request(`/autorizar-assistente?${secrets}`);
+
+    expect(lines).toHaveLength(2);
+    expect(JSON.stringify(lines)).not.toMatch(/secreto|desafio|assinatura|claude\.ai/);
+    expect(lines[0]).toMatchObject({ req: { path: "/api/auth/oauth2/authorize" }, status: 302 });
+  });
+
   it("não grava o token nem a query no log da requisição", async () => {
     const lines = capture();
     const app = new Hono();

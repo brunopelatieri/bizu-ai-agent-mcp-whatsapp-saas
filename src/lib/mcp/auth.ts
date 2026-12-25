@@ -39,14 +39,17 @@ export function setClientTransportForTests(fake: Transport | undefined) {
  * Vem antes dos plugins do provedor: os ganchos deles reagem ao corpo do pedido.
  */
 function guard(provider: readonly BetterAuthPlugin[]): BetterAuthPlugin {
-  const closed = new Set([...pluginPaths(provider)].filter((path) => !OPEN_PROVIDER_ROUTES.has(path)));
+  const own = pluginPaths(provider);
+  // Pelo prefixo também: em rota com parâmetro (`/resources/:identifier`), o caminho não é o declarado.
+  const closed = (path: string) =>
+    !OPEN_PROVIDER_ROUTES.has(path) && (own.has(path) || /^\/(admin\/)?oauth2\//.test(path));
 
   return {
     id: "bizu-mcp-guard",
     hooks: {
       before: [
         {
-          matcher: ({ path }) => path !== undefined && closed.has(path),
+          matcher: ({ path }) => path !== undefined && closed(path),
           handler: createAuthMiddleware(async ({ path }) => {
             if (ACCEPTANCE_ROUTES.has(path) && acceptance.getStore()) return;
             if (path === REGISTER_ROUTE && dcrEnabled()) return;
