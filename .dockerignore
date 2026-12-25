@@ -3,13 +3,42 @@ build
 .react-router
 .git
 .gitignore
+.gitattributes
 *.log
 .env
 .env.*
-!.env.example
 Dockerfile
 .dockerignore
-README.md
-docs
 .claude
 .cursor
+.vscode
+
+# `drizzle` NÃO entra aqui: o estágio `build` é o alvo das migrations e precisa dos .sql, e
+# `src/db/schema-status.ts` importa o `meta/_journal.json`. Só os snapshots saem: servem ao
+# `drizzle-kit generate`, nunca ao `migrate`.
+drizzle/meta/*_snapshot.json
+
+# Pastas que nem o build, nem as migrations, nem o runtime leem. `docs` cobre `docs/secret` (segredo
+# local). REGRA: pasta nova na raiz que o build não use entra nesta lista.
+docs
+docker
+scripts
+tests
+.github
+coverage
+
+# Arquivos da raiz que ninguém lê na imagem: sem isto, mudar um deles refaz o build inteiro. `*.md` casa
+# só na raiz: `src/lib/legal/*.md` (termos e privacidade) fica, porque o build o importa.
+*.md
+LICENSE
+*.code-workspace
+docker-compose*.yml
+.nvmrc
+biome.json
+components.json
+vitest.config.ts
+vitest.db.config.ts
+
+# Testes ao lado do código: o build não importa nenhum.
+**/*.test.ts
+**/*.test.tsx
