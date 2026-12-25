@@ -78,7 +78,7 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
     "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
     (`scripts/rules-sync.mjs`).
-- **Busca na base de conhecimento (primeira parte da fase KB2)**: `GET /api/knowledge/search` e o cartão "Testar busca" na tela da base, que mostra os trechos, a origem e a relevância. Busca exata por vetor, com teto de 100.000 trechos, corte por distância (**limiar ainda não calibrado**) e falha distinta de resultado vazio. Os agentes e o assistente ainda não usam a base.
+- **Busca na base de conhecimento (primeira parte da fase KB2)**: `GET /api/knowledge/search` e o cartão "Testar busca" na tela da base, que mostra os trechos, a origem e a relevância. Busca exata por vetor, com teto de 100.000 trechos, corte por distância (0,69, proposta medida a confirmar) e falha distinta de resultado vazio. Os agentes e o assistente ainda não usam a base.
   - Cada busca gera um vetor da pergunta, medido em `ai_usage` e sujeito ao teto do dia; a pergunta vai ao provedor de vetores e não é gravada. Recusada em somente leitura e na personificação.
   - **Migração:** nenhuma.
 - **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão.

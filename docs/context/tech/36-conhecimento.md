@@ -68,7 +68,7 @@ abre as internas; externa aceita apenas lista (`"all"` lança).
    `ready` e, na externa, base que responde a clientes (conferida na própria instrução, porque o provedor
    demora) e documento sem `pii_flags` ou com `pii_confirmed_at`. Com mais de um modelo, a ordem entre bases
    de modelos diferentes é só aproximada.
-5. Corte por distância (`SEARCH_MAX_DISTANCE`, **não calibrado**), até 12 trechos (6 por padrão) e 10.000
+5. Corte por distância (`SEARCH_MAX_DISTANCE` = 0,69, proposta a confirmar; `kb0-inventario.md`, item 7), até 12 trechos (6 por padrão) e 10.000
    caracteres; relevância é `1 - distância`.
 
 **Falha não é vazio:** erro do modelo vira `KNOWLEDGE_MODEL_UNAVAILABLE` (503, modelo desligado) ou

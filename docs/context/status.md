@@ -115,7 +115,7 @@ OAuth 2.1, em módulo opcional e desligado.
   núcleo de ferramentas, que só existe na M2 do MCP.
 - **KB2 parcial** (2026-12-25): busca por vetor, `GET /api/knowledge/search` e a tela "testar
   busca", sem migration. **Falta:** as ferramentas `conhecimento`, a citação e o uso no chat e no
-  agente. **Limiar de corte não calibrado** (0,75, provisório).
+  agente. **Proprietário confirma:** limiar de corte 0,69 (medido, só corta o muito distante).
 - **Fases:** faltam AG2 a AG8, o resto da KB2, KB3 e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 

@@ -16,8 +16,12 @@ export const DAILY_DOCUMENT_LIMIT = 200;
  */
 export const SEARCH_MAX_CHUNKS = 100_000;
 
-/** Distância de cosseno acima da qual o trecho é descartado. **A calibrar e confirmar.** */
-export const SEARCH_MAX_DISTANCE = 0.75;
+/**
+ * Distância de cosseno acima da qual o trecho é descartado. **Proposta medida em 2026-12-25, aguarda
+ * a confirmação do proprietário** (`kb0-inventario.md`, item 7): é o menor valor que não perde resposta
+ * certa em nenhum dos três modelos medidos. Só corta o muito distante; nos modelos Gemini, nada.
+ */
+export const SEARCH_MAX_DISTANCE = 0.69;
 
 /** Texto somado de uma resposta: seis trechos inteiros de 1.600 caracteres e sobra. */
 export const SEARCH_MAX_CHARS = 10_000;
