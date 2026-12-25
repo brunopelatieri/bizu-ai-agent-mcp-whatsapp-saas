@@ -46,7 +46,7 @@ import { loadRoleCatalog } from "@/lib/tenant/roles";
 /** O botão da tela de autorização. A tela, a lista de conexões e a gestão são da fase M1b. */
 export const appRoutes = new Hono<AuthEnv>();
 
-const whenEnabled = createMiddleware(async (c, next) =>
+export const whenEnabled = createMiddleware(async (c, next) =>
   getEnv().MCP_ENABLED ? next() : c.json({ error: "Não encontrado." }, 404),
 );
 
