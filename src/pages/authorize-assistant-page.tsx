@@ -389,7 +389,7 @@ function Consent({ request }: { request: string }) {
       <ul className="space-y-1 border-t border-white/10 pt-3 text-xs text-muted-foreground">
         <li>O que o assistente consultar vai para a empresa que oferece o aplicativo.</li>
         <li>Ele age em seu nome, com as suas permissões.</li>
-        <li>Você revoga quando quiser, em Configurações → Assistentes.</li>
+        <li>Você revoga quando quiser na tela Assistentes, em Configurações ou na Administração.</li>
         <li>Você está na conta {user?.email}.</li>
       </ul>
     </Screen>

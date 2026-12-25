@@ -65,6 +65,8 @@ const accessOf = (changes: Partial<ToolAccess> = {}): ToolAccess => ({
   ...changes,
 });
 
+/** As da plataforma têm outro principal: `mcp-platform.test.ts`. */
+const TENANT_TOOLS = TOOLS.filter(({ scope }) => scope === "tenant");
 const toolNamed = (name: string) => TOOLS.find((tool) => tool.name === name) as DefinedTool;
 const run = (name: string, principal: ToolPrincipal, access = accessOf()) =>
   runTool(toolNamed(name), {}, { principal, access });
@@ -117,7 +119,7 @@ describe("RLS", () => {
 
 describe("runTool contra a API de verdade", () => {
   it("as seis do básico respondem, e cada uma deixa uma linha sem conteúdo", async () => {
-    for (const { name } of TOOLS) {
+    for (const { name } of TENANT_TOOLS) {
       const principal = principalOf(boss.id, tenantA);
       const outcome = await run(name, principal);
       expect(outcome, name).toMatchObject({ kind: "ok" });
@@ -155,7 +157,7 @@ describe("runTool contra a API de verdade", () => {
   it("quem não é da organização não recebe nada dela, em nenhuma ferramenta", async () => {
     const stranger = await createUser(owner);
     await createTenant(stranger, "Clínica C");
-    for (const { name } of TOOLS) {
+    for (const { name } of TENANT_TOOLS) {
       const outcome = await run(name, principalOf(stranger.id, tenantA));
       expect(outcome, name).toMatchObject({ kind: "refused" });
       expect(JSON.stringify(outcome)).not.toContain("Clínica");
@@ -166,7 +168,7 @@ describe("runTool contra a API de verdade", () => {
     const person = await createUser(owner);
     const { id } = await createTenant(person, "Clínica S");
     await asPlatform(owner, (tx) => tx`update organization set status = 'suspended' where id = ${id}`);
-    for (const { name } of TOOLS) {
+    for (const { name } of TENANT_TOOLS) {
       expect(await run(name, principalOf(person.id, id)), name).toMatchObject({
         kind: "refused",
         code: "organizacao_bloqueada",
