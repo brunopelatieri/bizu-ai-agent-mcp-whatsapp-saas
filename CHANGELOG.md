@@ -38,6 +38,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Orçamento de contexto para os agentes de código (`docs/specs/otimizacao-contexto/`, fases CT1 a CT6)**.
+  - Tetos em bytes, cada um com o motivo, em `docs/context/orcamento.json`; `npm run context:budget` mede e `npm run context:check`
+    reprova, também no CI. Registro das medições em `docs/context/contexto-medicoes.md`.
+  - A rule se edita só em `.claude/rules/`; o `.cursor/rules/` se gera com `npm run rules:sync` e `npm run rules:check` confere no CI.
+  - Menos contexto carregado: índice, `CLAUDE.md`, rules e skills menores, `status.md` só com o estado (relato em
+    `status-historico.md`) e "Mapa do arquivo" nos documentos grandes. Receita de "domínio novo" em `docs/context/receitas.md`.
+  - **Migração:** `.cursor/rules/*.mdc` passam a ser gerados. Dê `description:` e `paths:` a cada rule sua, rode `npm run rules:sync`
+    e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
+    "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
+    (`scripts/rules-sync.mjs`).
+
 - **Atendimento: continuar a conversa por outro número (bloco X de `docs/specs/pre-producao/spec.md`, fase X2)**.
   - Botão "Continuar por outro número" na faixa "Janela de 24 horas encerrada" e em "Também neste contato", em `/app/atendimento` e `/admin/atendimento`: o diálogo mostra o nome do número de
     saída, pede o texto e abre a conversa nova com o mesmo contato. O número que não serve aparece desabilitado com o motivo (desconectado, janela de 24 horas encerrada, contato já atendido por

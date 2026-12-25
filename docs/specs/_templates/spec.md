@@ -70,9 +70,11 @@ Etapas pequenas, cada uma verificável por conta própria.
 
 ## Atualização de contexto
 
-- [ ] Arquivo de domínio em `docs/context/`: <qual>
+- [ ] Arquivo de domínio em `docs/context/`: <qual> (domínio novo: `docs/context/receitas.md`)
 - [ ] `docs/context/INDEX.md`, se o escopo mudou
-- [ ] Rules em `.claude/rules/` e `.cursor/rules/`, se a decisão vale para agentes futuros
+- [ ] Rules só em `.claude/rules/`, se a decisão vale para agentes futuros; `npm run rules:sync`
+      gera o `.cursor/rules/`
+- [ ] `npm run context:check` e `npm run rules:check` passam
 
 ## Decisões
 

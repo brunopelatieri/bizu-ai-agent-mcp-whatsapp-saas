@@ -54,9 +54,13 @@ O Git agora conhece o ancestral comum, e só o que você e o template mudaram no
 | Arquivo | O que costuma acontecer | O que fazer |
 |---|---|---|
 | `README.md` | Você reescreveu para o seu produto | Fique com o seu e copie do template só o que mudou em instalação, deploy e scripts |
-| `CLAUDE.md`, `.claude/rules/`, `.cursor/rules/` | Você adaptou ao domínio do seu produto | Mantenha as suas regras e incorpore as novas regras inegociáveis do template; a rule se edita só em `.claude/rules/` e o `.cursor/rules/` se gera com `npm run rules:sync` |
+| `CLAUDE.md`, `.claude/rules/` | Você adaptou ao domínio do seu produto | Mantenha as suas regras e incorpore as novas regras inegociáveis do template; a rule se edita só em `.claude/rules/` |
+| `.cursor/rules/*.mdc` | São gerados, e cada lado gerou uma versão | Não resolva à mão: resolva primeiro `.claude/rules/` e o `package.json` (com conflito nele, o `npm` não roda), rode `npm run rules:sync` e faça `git add .cursor/rules`. Nas duas escritas à mão (`ai-context-governance.mdc` e `karpathy-guidelines.mdc`), resolva como nas outras regras, antes |
+| `docs/context/orcamento.json` | Você ajustou tetos | Fique com os seus números, leia os motivos novos e traga as chaves que faltarem: o medidor recusa chave a menos ou a mais |
+| `docs/context/contexto-medicoes.md` | O registro é de cada projeto, como o `CHANGELOG.md` | Mantenha o seu |
+| `docs/context/status-historico.md` | É o relato das fases do template | Se você guarda ali o histórico do seu projeto, mantenha o seu. Se apagou o arquivo, deixe apagado (`git rm`) e tire a citação dele no `INDEX.md` |
 | `docs/context/**` | Você documentou o seu produto | Mantenha o seu e leia o do template para saber o que mudou; atualize `INDEX.md` se surgiu arquivo |
-| `package.json`, `package-lock.json` | Dependências e `name`, `version`, `repository` próprios | Fique com o seu `name`, `version`, `repository`, `author`; some as dependências novas do template; regenere o lock com `npm install` |
+| `package.json`, `package-lock.json` | Dependências e `name`, `version`, `repository` próprios | Fique com o seu `name`, `version`, `repository`, `author`; some as dependências e os scripts novos do template; regenere o lock com `npm install` |
 | `CHANGELOG.md` | O seu e o do template são histórias diferentes | Mantenha o seu e use o do template só como leitura |
 | `src/lib/legal/*.md` | Você preencheu o controlador | Mantenha o seu texto e traga cláusulas novas à mão; ao mudar o texto, a versão em `versions.ts` sobe e os usuários reaceitam |
 | `src/db/schema/*`, `drizzle/` | Você criou tabelas e migrations | Veja a seção abaixo; não apague migration já aplicada |
@@ -83,6 +87,8 @@ O Git agora conhece o ancestral comum, e só o que você e o template mudaram no
 ```bash
 npm install
 npm run lint
+npm run rules:check     # o `.cursor/rules/` confere com o `.claude/rules/`
+npm run context:check   # o contexto dos agentes cabe nos tetos
 npm run typecheck
 npm test
 npm run db:migrate
