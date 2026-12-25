@@ -62,6 +62,7 @@ import {
 } from "@/lib/inbox/privacy";
 import { deleteAvatarsOf } from "@/lib/profile/avatar";
 import { eraseAiData } from "@/lib/lgpd/ai-data";
+import { eraseUserConnections, purgeTenantConnections } from "@/lib/lgpd/mcp-data";
 import { getStorage } from "@/lib/storage";
 import { TenantRuleError, notFound } from "@/lib/tenant/errors";
 import { soleOwnerTenants } from "@/lib/tenant/ownership";
@@ -799,6 +800,8 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela.
   await detachUserFromAgents(tx, id);
   await detachUserFromKnowledge(tx, id);
+  // Assistentes conectados: as conexões caem, em todas as organizações.
+  await eraseUserConnections(tx, id);
   // Pedidos de verificação de telefone da conta e o que as organizações atestaram sobre o
   // número dela: o número saiu, e a linha de `user` fica (o `cascade` não dispara).
   await deleteVerificationsOf(tx, "user", [id]);
@@ -934,6 +937,7 @@ async function anonymizeTenant(tx: Tx, id: string, now: Date): Promise<Anonymize
   const inboundKeys = await purgeTenantChannelEvents(tx, id);
   // Assistente de IA: conversas, aceites, configuração, uso e cotas.
   await eraseAiData(tx, { tenantId: id });
+  await purgeTenantConnections(tx, id);
 
   await tx
     .update(billingProfile)

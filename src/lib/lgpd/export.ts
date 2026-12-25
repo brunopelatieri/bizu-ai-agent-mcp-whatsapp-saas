@@ -22,6 +22,7 @@ import { conversationsForExport } from "@/lib/inbox/privacy";
 import { agentsForExport } from "@/lib/lgpd/agent-data";
 import { dataExportReadyTemplate } from "@/lib/email/templates/data-export-ready";
 import { exportAiData } from "@/lib/lgpd/ai-data";
+import { connectionsForExport } from "@/lib/lgpd/mcp-data";
 import { knowledgeForExport } from "@/lib/lgpd/knowledge-data";
 import { createZip, type ZipEntry } from "@/lib/lgpd/zip";
 import { EXPORT_LINK_TTL_MS, signExportLink } from "@/lib/lgpd/link";
@@ -258,6 +259,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
       consents: await consentsOf(tx, subject),
       audit: await auditOf(tx, userId),
       assistant: await exportAiData(tx, { userId }),
+      connections: await connectionsForExport(tx, userId),
     };
   });
 
@@ -267,6 +269,7 @@ async function userFiles(userId: string): Promise<ZipEntry[]> {
     { name: "consentimentos.json", data: json(base.consents) },
     { name: "auditoria.json", data: json(base.audit) },
     { name: "conversas-com-o-assistente.json", data: json(base.assistant) },
+    { name: "conexoes-de-assistentes.json", data: json(base.connections) },
   ];
 
   // A foto de perfil, como foi guardada (bloco F).
@@ -380,6 +383,8 @@ export async function buildExportFiles(
     "- auditoria.json: ações registradas em seu nome.",
     "- conversas-com-o-assistente.json: suas conversas com o assistente de IA, com o nome das",
     "  ferramentas usadas. Com `truncated` verdadeiro, só as 20.000 mensagens mais recentes vieram.",
+    "- conexoes-de-assistentes.json: os assistentes de terceiros que você conectou, o que cada um",
+    "  podia fazer e quando foi desligado, sem nenhuma chave de acesso.",
     "- clientes-<organizacao>.json: clientes das organizações de que você é proprietário.",
     "- agentes-<organizacao>.json: agentes, versões e configuração das mesmas organizações.",
     "- conhecimento-<organizacao>.json e a pasta de mesmo nome: bases e documentos das",
