@@ -78,7 +78,8 @@ a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
 
 **Para a AC2 e a AC3 lembrarem:** as partes do `stream` trazem `providerMetadata`, raciocínio e o erro cru de
 ferramenta (`tool-error`). Tire ou traduza antes de mandar ao navegador. O limite por minuto (`AI_RATE_PER_MIN`)
-ainda não é aplicado em rota nenhuma.
+ainda não é aplicado em rota nenhuma. `kind: "continue"` não gasta a cota do plano: quem o decide é o servidor, pela
+conversa gravada, nunca o corpo do pedido.
 
 ## `/api/admin/ai/*` e `/admin/ia`
 
