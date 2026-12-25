@@ -21,6 +21,7 @@ const FEATURE_LABELS: Record<string, string> = {
   agent_auto_reply: "Resposta automática a clientes",
   audit_export: "Exportação da auditoria",
   custom_roles: "Papéis personalizados",
+  mcp: "Assistentes de IA conectados",
 };
 
 /**
@@ -34,6 +35,7 @@ const OPTIONAL_METRICS = new Set<LimitMetric>([
   "ai_messages_month",
   "knowledge_bases",
   "knowledge_documents",
+  "mcp_connections",
 ]);
 
 function limitLines(plan: PublicPlan) {

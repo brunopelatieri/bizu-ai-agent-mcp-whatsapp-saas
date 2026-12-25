@@ -47,6 +47,7 @@ export const planLimitsSchema = z.strictObject({
   /** Os da base de conhecimento também: ausente = **zero**. */
   knowledge_bases: optionalLimit,
   knowledge_documents: optionalLimit,
+  mcp_connections: optionalLimit,
 });
 
 const featureSchema = z

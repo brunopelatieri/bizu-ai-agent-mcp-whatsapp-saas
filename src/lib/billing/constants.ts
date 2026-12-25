@@ -115,6 +115,10 @@ export const agentLimitMetrics = [
 ] as const;
 export type AgentLimitMetric = (typeof agentLimitMetrics)[number];
 export const KNOWLEDGE_FEATURE = "knowledge";
+export const MCP_FEATURE = "mcp";
+
+/** Quanto uma autorização espera o aplicativo trocar o código: é também a validade do código. */
+export const MCP_PENDING_MINUTES = 10;
 
 /** Limites que um plano pode fixar (`plan.limits`). */
 export const limitMetrics = [
@@ -133,6 +137,8 @@ export const limitMetrics = [
   // Base de conhecimento (`src/lib/knowledge/limits.ts`). **Ausente vale zero**, como o de cima.
   "knowledge_bases",
   "knowledge_documents",
+  // Conexões de assistentes pelo MCP. Ausente é ilimitado, e passa por `withinLimit`.
+  "mcp_connections",
 ] as const;
 export type LimitMetric = (typeof limitMetrics)[number];
 
@@ -151,6 +157,7 @@ export const LIMIT_LABELS: Record<LimitMetric, string> = {
   agent_replies_month: "respostas automáticas por mês",
   knowledge_bases: "bases de conhecimento",
   knowledge_documents: "documentos na base de conhecimento",
+  mcp_connections: "conexões de assistentes",
 };
 
 export function formatMoney(cents: number, currency = "BRL") {

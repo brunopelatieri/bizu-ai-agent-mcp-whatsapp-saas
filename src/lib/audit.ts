@@ -174,7 +174,10 @@ export type AuditAction =
   | "knowledge.document_added"
   | "knowledge.document_deleted"
   | "knowledge.document_retried"
-  | "knowledge.pii_confirmed";
+  | "knowledge.pii_confirmed"
+  // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
+  | "mcp.connection_authorized"
+  | "mcp.connection_revoked";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };

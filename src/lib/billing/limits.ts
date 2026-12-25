@@ -1,11 +1,19 @@
-import { and, count, eq, gt, ne, sql } from "drizzle-orm";
+import { and, count, eq, gt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { nestedSection } from "@/db/nested-section";
-import { channel, customer, invitation, member, organizationRole } from "@/db/schema";
+import {
+  channel,
+  customer,
+  invitation,
+  mcpConnection,
+  member,
+  organizationRole,
+} from "@/db/schema";
 import type { PlanLimits } from "@/db/schema/billing";
 import {
   type AgentLimitMetric,
   LIMIT_LABELS,
+  MCP_PENDING_MINUTES,
   type LimitMetric as PlanLimitMetric,
 } from "@/lib/billing/constants";
 import { type Tx, withTenant } from "@/db/rls";
@@ -56,6 +64,8 @@ export function evaluateLimit(
 export type UsageOptions = {
   ignoreInvitationId?: string;
   ignoreInvitationEmail?: string;
+  /** Conexão de assistente que será substituída: a própria pessoa autorizando de novo o mesmo aplicativo. */
+  ignoreMcpConnection?: { userId: string; clientId: string };
   /**
    * Transação de tenant (`withTenant`) em que contar. `members` e `customers` leem por ela: na
    * trava de `withinLimit` a contagem enxerga o que a transação já gravou e não ocupa outra
@@ -81,7 +91,8 @@ export const databaseLimitSource: LimitSource = {
     return (await loadTenantPlan(tenantId))?.plan.limits ?? {};
   },
 
-  async used(tenantId, metric, { ignoreInvitationId, ignoreInvitationEmail, tx: given }) {
+  async used(tenantId, metric, options) {
+    const { ignoreInvitationId, ignoreInvitationEmail, ignoreMcpConnection, tx: given } = options;
     const inTenant = <T>(read: (tx: Tx) => Promise<T>) =>
       given ? read(given) : withTenant(tenantId, read);
 
@@ -133,6 +144,40 @@ export const databaseLimitSource: LimitSource = {
             .select({ total: count() })
             .from(channel)
             .where(and(eq(channel.type, type), ne(channel.status, "disabled"))),
+        );
+
+        return row?.total ?? 0;
+      }
+      case "mcp_connections": {
+        // As ativas e as autorizadas que o aplicativo ainda pode concluir. Por pessoa e aplicativo:
+        // autorizar de novo substitui a conexão, então as duas linhas ocupam um lugar só.
+        const [row] = await inTenant((tx) =>
+          tx
+            .select({
+              total: sql<number>`count(distinct (${mcpConnection.userId}, ${mcpConnection.clientId}))::int`,
+            })
+            .from(mcpConnection)
+            .where(
+              and(
+                eq(mcpConnection.tenantId, tenantId),
+                or(
+                  eq(mcpConnection.status, "active"),
+                  and(
+                    eq(mcpConnection.status, "pending"),
+                    gt(
+                      mcpConnection.createdAt,
+                      sql`now() - make_interval(mins => ${MCP_PENDING_MINUTES})`,
+                    ),
+                  ),
+                ),
+                ignoreMcpConnection
+                  ? or(
+                      ne(mcpConnection.userId, ignoreMcpConnection.userId),
+                      ne(mcpConnection.clientId, ignoreMcpConnection.clientId),
+                    )
+                  : undefined,
+              ),
+            ),
         );
 
         return row?.total ?? 0;

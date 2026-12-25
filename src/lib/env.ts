@@ -67,6 +67,12 @@ const csvList = z.preprocess(
 const boundedInteger = (defaultValue: number, min: number, max: number) =>
   z.preprocess(emptyToUndefined, z.coerce.number().int().min(min).max(max).default(defaultValue));
 
+/** Origem exata (`https://host[:porta]`), sem caminho nem barra final. */
+const isExactOrigin = (value: string, protocols: RegExp) =>
+  URL.canParse(value) &&
+  protocols.test(new URL(value).protocol) &&
+  new URL(value).origin === value;
+
 const usdAmount = (defaultValue: number, min: number) =>
   z.preprocess(emptyToUndefined, z.coerce.number().min(min).max(100_000).default(defaultValue));
 
@@ -323,6 +329,22 @@ export const envSchema = z
     AGENT_RUN_TIMEOUT_S: boundedInteger(300, 10, 3600),
     AGENT_RUN_BUDGET_USD: usdAmount(1, 0.01),
 
+    // Assistentes de terceiros pelo MCP (`docs/context/tech/31-mcp.md`). Mesma regra: só o texto `true` liga.
+    MCP_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
+    ),
+    // Origens `https` dos aplicativos aceitos: a do documento que cada um publica (CIMD).
+    MCP_ALLOWED_CLIENTS: csvList,
+    // Origens `https` de retorno aceitas no registro dinâmico (DCR). Vazio, o padrão: DCR desligado.
+    MCP_DCR_ORIGINS: csvList,
+    // Por conexão e por minuto: chamadas de ferramenta, e as que escrevem.
+    MCP_RATE_PER_MIN: boundedInteger(120, 1, 10_000),
+    MCP_RATE_WRITE_PER_MIN: boundedInteger(20, 1, 10_000),
+
     STORAGE_PROVIDER: z.enum(["local", "s3"]).default("local"),
     STORAGE_LOCAL_DIR: z.string().default(".data/storage"),
     S3_BUCKET: optionalString,
@@ -383,19 +405,31 @@ export const envSchema = z
       ["EVOLUTION_API_URL", "EVOLUTION_GLOBAL_API_KEY"],
       "obrigatória com whatsapp_qr em CHANNEL_PROVIDERS",
     );
-    for (const origin of env.EVOLUTION_MEDIA_ORIGINS) {
-      const valid =
-        URL.canParse(origin) &&
-        /^https?:$/.test(new URL(origin).protocol) &&
-        new URL(origin).origin === origin;
-
-      if (!valid) {
+    if (!env.EVOLUTION_MEDIA_ORIGINS.every((origin) => isExactOrigin(origin, /^https?:$/))) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EVOLUTION_MEDIA_ORIGINS"],
+        message: "use origens exatas, como https://s3.exemplo.com (sem caminho nem barra final)",
+      });
+    }
+    for (const key of ["MCP_ALLOWED_CLIENTS", "MCP_DCR_ORIGINS"] as const) {
+      if (!env[key].every((origin) => isExactOrigin(origin, /^https:$/))) {
         ctx.addIssue({
           code: "custom",
-          path: ["EVOLUTION_MEDIA_ORIGINS"],
-          message: "use origens exatas, como https://s3.exemplo.com (sem caminho nem barra final)",
+          path: [key],
+          message: "use origens https exatas, como https://claude.ai (sem caminho nem barra final)",
         });
-        break;
+      }
+    }
+    // O emissor dos tokens e o recurso saem de APP_URL: em `http`, token e código andariam abertos.
+    if (env.MCP_ENABLED && URL.canParse(env.APP_URL)) {
+      const { protocol, hostname } = new URL(env.APP_URL);
+      if (protocol !== "https:" && !LOOPBACK_HOSTS.has(hostname)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["APP_URL"],
+          message: "use https com MCP_ENABLED=true (http só em localhost)",
+        });
       }
     }
     requireWhen(

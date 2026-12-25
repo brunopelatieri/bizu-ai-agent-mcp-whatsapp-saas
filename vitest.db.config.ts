@@ -39,6 +39,9 @@ export default defineConfig({
       AGENTS_ENABLED: "true",
       // Base de conhecimento ligada pelo mesmo motivo (exige o Postgres com pgvector).
       KNOWLEDGE_ENABLED: "true",
+      // MCP ligado pelo mesmo motivo. Os documentos dos aplicativos vêm de um transporte falso.
+      MCP_ENABLED: "true",
+      MCP_ALLOWED_CLIENTS: "https://claude.ai,https://chatgpt.com",
     },
     // Testes compartilham um banco: nada de paralelismo entre arquivos.
     fileParallelism: false,
