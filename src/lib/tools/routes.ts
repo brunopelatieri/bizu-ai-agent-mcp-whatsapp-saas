@@ -38,9 +38,10 @@ export const BLOCKED_ROUTES: readonly Rule[] = [
   { methods: "write", path: under("/api/me"), why: "a conta da pessoa" },
   {
     methods: "any",
-    path: /^\/api\/me\/(sessions|export|deletion|assistants)[^/]*(\/|$)/,
-    why: "sessões, exportação, exclusão e as próprias conexões",
+    path: /^\/api\/me\/(sessions|export|deletion|assistants|invitations|phone-verification)[^/]*(\/|$)/,
+    why: "sessões, exportação, exclusão, convites, telefone e as próprias conexões",
   },
+  { methods: "any", path: /^\/api\/(contact|csp-report)(\/|$)/, why: "envia e-mail ou é do navegador" },
   { methods: "any", path: under("/api/avatars"), why: "foto de pessoas" },
   { methods: "any", path: /^\/api\/phone-verifications?(\/|$)/, why: "liberação de telefone" },
   { methods: "any", path: under("/api/files"), why: "arquivos" },
