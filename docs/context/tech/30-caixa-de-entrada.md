@@ -33,6 +33,37 @@
   `src/lib/tenant/customers.ts` (`deleteCustomer`), `src/lib/channels/events.ts` (`purgeTenantChannelEvents`) e
   `src/api/roles.ts`
 
+## Mapa do arquivo
+
+| Seção | O que há nela |
+|---|---|
+| Estado | Que fases (C1 a C7) estão feitas. |
+| Modelo | `chat_contact`, `conversation`, `message`, o que mudou em `file`, `tenant_id` e RLS. |
+| Ingestão (`src/lib/inbox/ingest.ts`) | Como o aviso do canal vira contato, conversa, mensagem ou status (`applyChannelEvent`, `autoLinkContact`). |
+| Job `inbox.media` | Download da mídia recebida (`processInboxMedia`, `sniffMime`, tentativas e `failed`). |
+| API do atendimento (C2, `src/api/inbox.ts`) | Rotas `/api/inbox/*`, permissão e serviço de cada uma. |
+| ↳ Visibilidade (`visibility.ts`) | Quem vê qual conversa: `visibleConversation` e `readsCustomers`. |
+| ↳ Fila (`assignment.ts`) | Assumir, devolver, transferir, situação, `ALREADY_ASSIGNED` e `releaseAssignments`. |
+| ↳ Listas e cursor (`cursor.ts`, `views.ts`) | Paginação por cursor, ordem das conversas e mensagens e a busca `q`. |
+| ↳ Envio (`send.ts`) | Envio de texto: `queueMessage`, `sendChannelText`, reenvio e `inbox.sweep` (`UNKNOWN_RESULT`). |
+| ↳ Anexo de saída, modelo e citação (C5) | Anexo, template e `replyTo`: validação, limite de 16 MB, MIME e o token de `media-out`. |
+| ↳ Contato e início de conversa (`contact-actions.ts`) | Vincular, salvar como cliente (`PHONE_IN_USE`, `CONTACT_ALREADY_LINKED`) e iniciar conversa. |
+| ↳ Mídia servida (`media-access.ts`) | Quem baixa a mídia e o que abre no navegador (`INLINE_SAFE_MIME`). |
+| Tela do atendimento (C3) | `/app/atendimento`: `inbox-api.ts`, abas, composer, painel do contato e polling. |
+| Tempo real (C4) | `notifyInbox` (`pg_notify`), `LISTEN`, SSE `/api/inbox/events` e a reconexão do cliente. |
+| Atendimento da plataforma (C6) | `/admin/atendimento` e `/api/admin/inbox/*`: quem responde e o que fica de fora (fila, clientes). |
+| Segurança e privacidade | O que nunca vai a log, de onde vem o `tenant_id`, personificação e retenção. |
+| LGPD (C7, `src/lib/inbox/privacy.ts`) | O que se apaga ou exporta (`purgeCustomerContacts`, `detachUserFromInbox`, `purgeTenantInbox`). |
+| Continuar por outro número (X2) | `continueOnChannel`, números elegíveis, `openConversation` e idempotência. |
+| Testes | Que arquivo de teste cobre cada fase. |
+| Limites conhecidos (todas as fases) | Falhas aceitas por fase (C1 a R2): mídia `pending`, reenvio em dobro, exportação limitada. |
+| Desvios da SPEC (C7) | Exclusão de `user`, `channel_event`, canais que ficam e retenção. |
+| Desvios da SPEC (C6) | Rota sem `tab`, `unread`, junção com `customer` e vínculo manual na plataforma. |
+| Desvios da SPEC (C5) | Rota de modelos, `variables` em lista, `media-out` e limites de anexo. |
+| Desvios da SPEC (C4) | Carga do aviso, recusa da 4ª conexão, `useInboxEvents` no layout e Caddy. |
+| Desvios da SPEC (C3) | Polling, botão "Conversar", `phoneKind` e `INVALID_PHONE`. |
+| Desvios da SPEC (C2) | Códigos de erro, envio só de texto, `assign` e o dono ao iniciar conversa. |
+
 ## Estado
 
 | Fase | Entrega | Estado |

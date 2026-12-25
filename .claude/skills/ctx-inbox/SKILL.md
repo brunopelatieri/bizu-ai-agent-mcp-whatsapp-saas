@@ -5,8 +5,7 @@ description: Use ao planejar mudança na caixa de entrada (atendimento, conversa
 
 Leia nesta ordem, só o que a tarefa pede:
 
-1. `docs/context/tech/30-caixa-de-entrada.md`: só a seção da tarefa (se houver "Mapa do
-   arquivo", comece por ele).
+1. `docs/context/tech/30-caixa-de-entrada.md`: o "Mapa do arquivo" e só a seção da tarefa.
 2. `docs/specs/caixa-de-entrada/spec.md`: decisões e desenho da feature.
 3. `docs/context/tech/29-canais-whatsapp.md` (skill `ctx-canais`), se a tarefa mexer na
    configuração dos números.

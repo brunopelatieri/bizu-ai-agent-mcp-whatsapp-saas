@@ -14,6 +14,16 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | CT3, sobre `d847db7` | CT3: fonte única das rules | 17.811 | 11.925 | 19.852 | 11.755 | 48.258 | 8.100 (sem as skills) | não existe | Nenhum teto mudou |
 | 2026-12-24 | CT2, sobre `47b9274` | CT2: corte do fixo | 10.470 | 11.925 | 19.852 | 4.437 | 48.897 | 4.400 (sem as skills) | não existe | T1, T3, T4 e T9 passam a `falha` |
 | 2026-12-24 | CT4, sobre `67b17b8` | CT4: dieta das rules | 10.470 | 3.978 | 8.230 | 4.437 | 49.815 | não medido (o fixo não mudou) | não existe | T5, T6, T7 e T18 passam a `falha`. `inbox` e `auth` divididas: rules novas `telefone` e `inbox-tela` |
+| 2026-12-24 | CT5, sobre `a64ee4a` | CT5: o que é carregado sob demanda | 10.519 | 3.978 | 8.230 | 4.486 | 10.881 | 4.400 (sem as skills) | não existe | T10 e T11 passam a `falha` |
+
+## O que mudou da CT4 para a CT5
+
+- **`status.md`, −38.934 bytes (49.815 → 10.881):** ficou o estado; o relato foi para
+  `status-historico.md` (55.341 bytes), que ninguém carrega por padrão.
+- **Mapa do arquivo:** nos três arquivos acima de 30.000 bytes. `tech/28` cresceu 2.755 bytes
+  (71.610) e `tech/30`, 2.970 (84.982). Os dois seguem no aviso T16: dividir não é desta fase.
+- **`core.md`, −727 bytes (5.172 → 4.445):** deixou de repetir o `CLAUDE.md`.
+- **Fixo, +49 bytes (10.470 → 10.519):** a linha do `status.md` no `INDEX.md` cita o histórico.
 
 ## O que mudou da CT2 para a CT4
 
@@ -72,6 +82,7 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | 2.1.355 | `claude-sonnet-5-6` | os dois | 16.852 | 8.100 | **2,08** |
 | 2026-12-24 (CT3) | 2.1.355 | `claude-sonnet-5-6` | os dois | 16.894 | 8.100 | **2,09** |
 | 2026-12-24 (CT2) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.367 | 4.400 | **2,13** |
+| 2026-12-24 (CT5) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.416 | 4.400 | **2,14** |
 
 A razão ficou 41% abaixo da régua de 3,5: os tokens que o relatório estima são cerca de 60% dos
 reais. Pela `spec-orcamento.md`, afastamento maior que 20% faz a CT-F corrigir a constante

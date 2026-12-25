@@ -13,6 +13,29 @@
   `src/components/admin/tenant-annotation-card.tsx`, `src/routes/admin/crm-{tags,fields}.tsx`,
   `src/api/phone-gate.ts`, `src/components/phone/` (portão e tela da T3)
 
+## Mapa do arquivo
+
+| Seção | O que há nela |
+|---|---|
+| Estado por fase | Em que fase (A1 a A4) está cada parte do cadastro. |
+| Telefone (A1) | Como o telefone é normalizado e guardado (`phone_normalized`, `phone_key`, `normalizePhone`, `phoneSchema`) e a unicidade. |
+| E-mail opcional do cliente (A1) | Cliente sem e-mail: o que acontece com convite e acesso (`EMAIL_REQUIRED`). |
+| Etiquetas do tenant (A2) | `tag`, `customer_tag`, `src/lib/crm/tags.ts`, rotas `/api/tags`, `tag:manage` e telas. |
+| Campos adicionais do tenant (A3) | `custom_field`, `buildCustomFieldsSchema`, teto, rotas `/api/custom-fields` e `custom_field:manage`. |
+| Etiquetas e campos da plataforma (A4) | Anotação das organizações (`organization_tag`, `organization_profile`), `/api/admin/crm/*`; o tenant não vê. |
+| Telefone verificado e único (pré-produção, T1, T2a, T2b e T3) | `phone_verified_at` e `phone_verified_via`, quem grava, unicidade por grupo e `whatsappPhoneSchema`. |
+| Pedido de verificação e liberação (pré-produção, T2a) | `phone_verification`, `phone_tenant_vouch`, quem fecha cada pedido, confirmação pelo link e filas. |
+| Envio do link e página de confirmação (pré-produção, T2b) | Job `phone.verify`, cascata de canais (`delivery.ts`), limites, reenvio, modelo da Cloud e `/verificar-telefone`. |
+| Bloqueio de acesso com telefone pendente (pré-produção, T3) | `PHONE_UNVERIFIED`, `PHONE_VERIFICATION_REQUIRED`, `gate.ts`, rotas liberadas e a tela "Confirme seu WhatsApp". |
+| Ficha de quem é da equipe: o que a remoção apaga (pré-produção, bloco E, D-11) | O que se apaga quando a pessoa sai ou exclui a conta (`customer.user_id`) e `DELETE .../team-link`. |
+| Telas da liberação à mão (pré-produção, T4) | `PlatformPhoneReleaseCard`, `TenantPhoneReleaseCard`, aba "Telefones" do `/admin` e textos de erro. |
+| Troca de telefone pelo pedido (pré-produção) | Trocar o telefone mantendo o antigo até confirmar: `purpose = change`, rotas `phone-change`. |
+| ↳ Telas da troca (F2, 2026-11-14) | `PhoneChangeSection` e onde aparece: perfil, "Confirme seu WhatsApp", portal e ficha do cliente. |
+| Telefone que já existe: `claim` do portal (pré-produção, P3, D-1) | Autocadastro com número de outra ficha: o pedido `claim` e o que a confirmação apaga (`claim.ts`). |
+| Limite de clientes do plano (Q1) | Que entradas de cliente passam pela trava `withinLimit` e por que a confirmação do `claim` não. |
+| Importação de clientes (pré-produção, bloco I) | CSV e XLSX no navegador, colunas, tetos, `POST /api/customers/import`, Google Planilhas e a guarda de SSRF. |
+| O que a SPEC pede e ainda não existe | O que falta do `crm-cadastro` (nada; o filtro por campo adicional segue fora). |
+
 ## Estado por fase
 
 | Fase | Entrega | Estado |
