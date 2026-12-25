@@ -108,17 +108,18 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Fases:** AG1 a AG8, KB1 a KB3 e EV1 a EV3; dependem da AC1 e do núcleo de ferramentas (M2 em
   diante).
 
-### Item 4: otimização de contexto, CT0 a CT5 feitas
+### Item 4: otimização de contexto, CT0 a CT6 feitas
 
 `docs/specs/otimizacao-contexto/`, PRD e SPEC aprovados em 2026-12-24: tetos em bytes
 (`orcamento.json`), um dono por informação, rules do Cursor geradas e medidor no CI. PX1 a PX8
 fechadas.
 
-- **Feito:** CT1 (medidor), CT3 (fonte única das rules), CT2 (corte do fixo), CT4 (dieta das rules)
-  e CT5 (sob demanda: este arquivo e `status-historico.md`, "Mapa do arquivo" nos grandes, T10 e
-  T11 em `falha`).
-- **Falta:** CT6 (antes do código dos itens 1 a 3); CT-M1 a CT-M3 (uma medição ao fim de cada
-  item); CT-F, que também corrige a régua (a calibração deu 2,14 bytes por token, contra 3,5).
+- **Feito:** CT1 (medidor), CT3 (fonte única das rules), CT2 (corte do fixo), CT4 (dieta das rules),
+  CT5 (sob demanda: este arquivo e `status-historico.md`, "Mapa do arquivo" nos grandes, T10 e
+  T11 em `falha`) e CT6 (modelo de spec, receita de domínio novo, guia do projeto derivado e rule
+  de conduta do Cursor).
+- **Falta:** CT-M1 a CT-M3 (uma medição ao fim de cada item); CT-F, que também corrige a régua (a
+  calibração deu 2,14 bytes por token, contra 3,5).
 
 ## O que já está no código
 

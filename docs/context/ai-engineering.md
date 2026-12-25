@@ -82,12 +82,33 @@ Para as tarefas de código, siga `docs/context/receitas.md`.
 
 1. Confirme o encaixe: o template é para SaaS multi-tenant com cobrança. Um projeto
    de cliente único pode usá-lo removendo módulos, mas carrega camadas a mais.
-2. Reescreva "Domínio" e "Regras inegociáveis" no `CLAUDE.md`.
+2. Reescreva "Domínio" e "Regras inegociáveis" no `CLAUDE.md`, e o mesmo em
+   `.cursor/rules/ai-context-governance.mdc`: ela descreve o Bizu, é escrita à mão e o
+   `rules:sync` não a toca.
 3. Atualize `docs/context/core.md` e `docs/context/status.md`.
-4. Crie um arquivo em `docs/context/` para cada domínio de negócio novo.
-5. Para cada domínio, crie rule com `paths:` e, se for grande, skill `ctx-<domínio>`.
-6. Registre os arquivos novos no INDEX e remova o que não se aplica.
-7. Escolha onde o Postgres roda. Só muda a `DATABASE_URL`.
-8. Remova os módulos que não usa: apague a pasta do provedor e tire o id da variável
+4. Para cada domínio de negócio novo, siga "Domínio novo" em `receitas.md`: arquivo, rule,
+   skill (se for o caso) e linha do índice.
+5. Remova o que não se aplica. Apagado o código, o `context:check` aponta a entrada de `paths:`
+   que ficou sem arquivo: apague a entrada. Se a rule ficou vazia, apague a rule, a skill e a
+   linha do índice, e rode `npm run rules:sync`.
+6. Escolha onde o Postgres roda. Só muda a `DATABASE_URL`.
+7. Remova os módulos que não usa: apague a pasta do provedor e tire o id da variável
    de ambiente que o registra.
+8. Confira com `npm run rules:sync` e `npm run context:check`.
 9. Comece a primeira feature por `/prd`.
+
+**Rules do Cursor à mão.** As duas (`ai-context-governance.mdc` e `karpathy-guidelines.mdc`)
+estão listadas em `HANDWRITTEN`, em `scripts/rules-sync.mjs`. Para apagar uma delas, ou criar
+outra, mude a lista junto: senão o `rules:check` reprova. Deixe ao menos um nome nela: com a
+lista vazia, um caso de `src/lib/contexto/rules-sync.test.ts` falha.
+
+**O orçamento passa a ser seu.** Os números de `orcamento.json` são ponto de partida: para mudar
+um teto, edite o número e o `motivo` e acrescente uma linha em `contexto-medicoes.md`. As linhas
+que já estão lá são as medições do template.
+
+**Para tirar a medição e o gerador:** apague `scripts/context-budget.*`, `scripts/rules-sync.*`,
+`src/lib/contexto/`, `docs/context/orcamento.json`, `docs/context/contexto-medicoes.md`, a skill
+`.claude/skills/context-budget/`, os scripts `context:*` e `rules:*` do `package.json` e as duas
+linhas deles em `.github/workflows/ci.yml`. Depois, tire da documentação as menções aos
+comandos, a começar pelo "Orçamento de contexto" acima. Sem o gerador, as rules do Cursor
+voltam a ser mantidas à mão: apague também o comentário "Gerado de" no topo de cada `.mdc`.

@@ -39,7 +39,7 @@
 | ↳ 2026-12-24: PRD e SPEC dos agentes aprovados | Os três módulos, PA1 a PA17 e a revisão de segurança. |
 | ↳ 2026-12-24: KB0 (pgvector e PDF) | Imagem do Postgres, busca exata, PDF e a PA15 revista. |
 | ↳ 2026-12-24: AG0 (sub-agente, parada e fila) | O que a AG0 provou, P1 a P10 e as fases seguintes. |
-| Programa de IA, item 4: otimização de contexto | Relato de CT0 a CT5, com os números de cada corte. |
+| Programa de IA, item 4: otimização de contexto | Relato de CT0 a CT6, com os números de cada corte. |
 | ↳ 2026-12-24: PRD e SPEC aprovados (CT0) | Linha de base, o que a spec muda e as PX1 a PX8. |
 | ↳ 2026-12-24: CT1, o medidor | `context-budget.mjs`, tetos, skill e a primeira calibração. |
 | ↳ 2026-12-24: CT3, fonte única das rules | `rules-sync.mjs` e as duas rules escritas à mão. |
@@ -426,6 +426,21 @@ a CT-M3 (uma medição ao fim de cada item) e CT-F (ajuste final), em
 O `status.md` ficou só com o estado, e o relato veio para este arquivo sem reescrita. `tech/28` e `tech/30`
 ganharam "Mapa do arquivo", o `core.md` deixou de repetir o `CLAUDE.md`, a linha do índice passou a citar o
 histórico e T10 e T11 passaram a `falha`.
+
+### 2026-12-24: CT6, modelos e projetos derivados
+
+O modelo de spec, a receita de "domínio novo" (`receitas.md`), o guia de adaptação
+(`ai-engineering.md`) e o `atualizar-template.md` passaram a dizer como um projeto derivado usa o
+orçamento e o gerador; `tech/04`, `tech/15`, `README.md`, `CONTRIBUTING.md` e o `CHANGELOG.md`
+ganharam os quatro comandos. A `karpathy-guidelines.mdc` caiu de 2.638 para 1.013 bytes, em
+português, e o T17 passou a ser cumprido (segue em `aviso`, que é o modo final dele). A origem
+dela é `github.com/multica-ai/andrej-karpathy-skills`: licença MIT declarada no README, sem
+arquivo `LICENSE` nem linha de copyright.
+
+O roteiro manual do derivado passou numa cópia descartável. O que ele pediu no texto: o caso de
+teste que quebra com a lista `HANDWRITTEN` vazia e o comentário "Gerado de" que sobra nos `.mdc`
+quando se tira o gerador. No passo 6, uma cópia dentro do scratchpad do Claude Code não carrega o
+`CLAUDE.md` do projeto: repita-o em outra pasta.
 
 ## Retrato do código em 2026-12-24
 

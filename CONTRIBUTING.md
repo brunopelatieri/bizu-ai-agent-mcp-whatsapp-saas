@@ -38,6 +38,8 @@ Todos os comandos abaixo devem passar:
 
 ```bash
 npm run lint
+npm run context:check   # tetos do contexto dos agentes
+npm run rules:check     # .cursor/rules/ em dia
 npm run typecheck
 npm test
 npm run test:db      # com o Postgres do Docker no ar

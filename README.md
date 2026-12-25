@@ -504,6 +504,10 @@ npm run jobs:install # tabelas e filas do pg-boss (rode após db:migrate)
 npm run db:seed      # dados de exemplo (SEED_PASSWORD); idempotente
 npm run email:preview # renderiza os e-mails em .tmp/emails/
 npm run check:module-removal -- <módulo>   # prova que o módulo sai sem quebrar
+npm run context:budget # mede o contexto que os agentes de código carregam
+npm run context:check  # o mesmo, e reprova se passar dos tetos (docs/context/orcamento.json)
+npm run rules:sync     # gera .cursor/rules/ a partir de .claude/rules/
+npm run rules:check    # confere se o .cursor/rules/ está em dia
 ```
 
 **Metodologia:** PRD e SPEC antes do código, contexto enxuto carregado sob demanda e mudanças

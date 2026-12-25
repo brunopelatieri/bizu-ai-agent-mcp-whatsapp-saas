@@ -15,6 +15,16 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 | CT2, sobre `47b9274` | CT2: corte do fixo | 10.470 | 11.925 | 19.852 | 4.437 | 48.897 | 4.400 (sem as skills) | não existe | T1, T3, T4 e T9 passam a `falha` |
 | 2026-12-24 | CT4, sobre `67b17b8` | CT4: dieta das rules | 10.470 | 3.978 | 8.230 | 4.437 | 49.815 | não medido (o fixo não mudou) | não existe | T5, T6, T7 e T18 passam a `falha`. `inbox` e `auth` divididas: rules novas `telefone` e `inbox-tela` |
 | 2026-12-24 | CT5, sobre `a64ee4a` | CT5: o que é carregado sob demanda | 10.519 | 3.978 | 8.230 | 4.486 | 10.881 | 4.400 (sem as skills) | não existe | T10 e T11 passam a `falha` |
+| 2026-12-24 | CT6, sobre `f1f7b60` | CT6: modelos e projetos derivados | 10.541 | 3.978 | 8.230 | 4.508 | 10.945 | 4.400 (sem as skills) | não existe | Nenhum teto mudou. T17 passa a ser cumprido e segue em `aviso`, o modo final dele |
+
+## O que mudou da CT5 para a CT6
+
+- **Só no Cursor, −1.625 bytes (4.449 → 2.824):** a `karpathy-guidelines.mdc` foi de 2.638 para
+  1.013, condensada em português (PX5).
+- **Fixo, +22 bytes (10.519 → 10.541):** a linha das receitas no `INDEX.md` cita o domínio de
+  contexto.
+- **`status.md`, +64 bytes:** o fecho da CT6.
+- **Sob demanda:** `status-historico.md` chegou a 56.344 bytes, perto do aviso T16 (60.000).
 
 ## O que mudou da CT4 para a CT5
 
@@ -83,6 +93,7 @@ sessão nova, dá os tokens reais. Os momentos de medição estão em `spec-orca
 | 2026-12-24 (CT3) | 2.1.355 | `claude-sonnet-5-6` | os dois | 16.894 | 8.100 | **2,09** |
 | 2026-12-24 (CT2) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.367 | 4.400 | **2,13** |
 | 2026-12-24 (CT5) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.416 | 4.400 | **2,14** |
+| 2026-12-24 (CT6) | 2.1.355 | `claude-sonnet-5-6` | os dois | 9.438 | 4.400 | **2,15** |
 
 A razão ficou 41% abaixo da régua de 3,5: os tokens que o relatório estima são cerca de 60% dos
 reais. Pela `spec-orcamento.md`, afastamento maior que 20% faz a CT-F corrigir a constante

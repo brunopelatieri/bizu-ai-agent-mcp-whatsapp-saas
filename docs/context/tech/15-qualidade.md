@@ -26,11 +26,17 @@ Comandos recomendados antes de cada entrega:
 
 ```bash
 npm run lint
+npm run context:check   # tetos do contexto dos agentes
+npm run rules:check     # .cursor/rules/ gerado de .claude/rules/
 npm run typecheck
 npm test
 npm run test:db   # exige o Postgres do Docker com migrations aplicadas
 npm run build
 ```
+
+`context:check` e `rules:check` não precisam de banco nem de build. Quando reprovam,
+`npm run context:budget` mostra o relatório inteiro e `npm run rules:sync` regenera o Cursor. Os
+testes dos dois scripts ficam em `src/lib/contexto/`.
 
 O CI em `.github/workflows/ci.yml` roda os mesmos comandos em push para `main` e em
 pull requests, no Node declarado em `.nvmrc` (`setup-node` com `node-version-file`), com um servico `postgres:16` onde `docker/postgres/init.sql` e aplicado
