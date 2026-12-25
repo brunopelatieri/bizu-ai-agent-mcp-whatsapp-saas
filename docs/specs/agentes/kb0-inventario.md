@@ -320,6 +320,8 @@ mas não igual. No corte do produto (1.600/200, 22 trechos), distância de cosse
 - **Uma constante não serve igual aos três.** A KB2 usa **0,69** (proposta, a confirmar): não perde certo
   em nenhum; no `text-embedding-3-small` barra 3 das 8 sem resposta, e nos Gemini não barra nenhuma. Um
   limiar por modelo pede coluna em `ai_model`: decisão à parte.
+- Na tela (roteiro 12, `3-small`), um texto de horário de atendimento voltou numa pergunta sobre reembolso
+  de viagem, com distância 0,66: abaixo do corte e sem relação com a pergunta.
 - Trechos menores separam um pouco melhor (400/50: 2 de 8 sem resposta passam no `3-small`, com 0,555). O
   tamanho do trecho não mudou.
 - Pior caso de 1.600 caracteres (item 8): `gemini-embedding-001` **corta em silêncio** em escrita rara
