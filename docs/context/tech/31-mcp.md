@@ -4,11 +4,11 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
 - **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fases M1a, M1b e M2)
+## Estado atual (fases M1a, M1b, M2 e M3)
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
 descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
-seis consultas do conjunto `basico` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
+consultas dos conjuntos `basico`, `clientes` e `organizacao` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
 "via assistente" e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos

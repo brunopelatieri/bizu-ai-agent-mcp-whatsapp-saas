@@ -58,6 +58,11 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Consultas de clientes e da organização pelo assistente (fase M3 de `docs/specs/mcp/`)**.
+  - `buscar_clientes` e `ler_cliente`, só com o interruptor de dados de clientes ligado pelo proprietário: sem telefone
+    nem e-mail, documento mascarado e texto do cadastro marcado como de terceiros.
+  - `ler_organizacao`, `ler_assinatura`, `listar_faturas` e `listar_auditoria`, com a permissão que a tela já exige.
+  - **Migração:** nenhuma. Conexão que já tinha marcado essas áreas passa a ver as ferramentas sem novo consentimento.
 - **Núcleo de ferramentas dos assistentes (fase M2 de `docs/specs/mcp/`)**, em `src/lib/tools/`, fora do módulo MCP.
   - `/api/mcp` passa a listar e chamar seis consultas (contexto da conexão, plano e uso, equipe, etiquetas, campos
     adicionais e números de WhatsApp), pela mesma cadeia de permissões da tela. Nenhuma escreve.

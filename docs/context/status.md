@@ -76,7 +76,9 @@ OAuth 2.1, em módulo opcional e desligado.
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
 - **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
   consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b. Destrava M3, M4, AC3, AG2 e KB2.
-- **Próxima:** M3 e M4 (consultas).
+- **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
+  pessoais) e de `organizacao` (quatro).
+- **Próxima:** M4 (consultas do atendimento).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
