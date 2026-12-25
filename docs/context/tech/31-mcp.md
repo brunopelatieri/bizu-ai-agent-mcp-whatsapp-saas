@@ -1,0 +1,104 @@
+# MCP: autorização dos assistentes
+
+- **Escopo:** Como Claude, ChatGPT e Grok ganham (e perdem) acesso a uma organização: provedor OAuth, conexão, token, principal e `/api/mcp`. As ferramentas são da M2 em diante
+- **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
+- **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`
+
+## Estado atual (fase M1a)
+
+Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto
+no servidor: descoberta, autorização, troca e renovação do token, revogação, principal nas guardas e
+`/api/mcp` com **uma** ferramenta, `contexto_da_conexao`. **Ainda não há tela**: sem a M1b ninguém liga
+a organização nem aprova uma conexão pelo navegador. Quem testar antes grava `mcp_tenant_setting` à mão.
+
+**Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
+pela spec e testados só com clientes simulados. Se um falhar, a autenticação não é afrouxada sem decisão
+do proprietário.
+
+| Peça | Arquivo | Papel |
+|---|---|---|
+| Descoberta do módulo | `src/lib/auth/mcp-module.ts`, `src/api/mcp.ts` | `import.meta.glob`: apagar a pasta basta. São duas entradas (`auth.ts` e `index.ts`) para o Better Auth não importar as guardas que o importam |
+| Plugins | `src/lib/mcp/auth.ts` | `jwt`, provedor e `cimd`, só na instância `auth`; `bizu-mcp-guard` fecha o que não está em `OPEN_PROVIDER_ROUTES` |
+| Rotas públicas | `public-routes.ts`, `token-routes.ts` | antes do `csrfGuard`, sem cookie; o `authorize` só é conferido aqui e segue para `authRoutes` |
+| Aceite | `app-routes.ts` | `POST /api/me/assistants/authorization` |
+| Conexão | `connections.ts` | claims, ativação e releitura a cada pedido (`currentConnection`) |
+| Token | `token.ts` | assinatura EdDSA, emissor, audiência, validade; chaves em cache de 60 s |
+| Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido) |
+| Principal | `src/lib/auth/principal.ts` | `runAs`, lido por `requireAuth` |
+| Revogação | `src/lib/auth/mcp-connections.ts` | núcleo: vale com o módulo desligado ou apagado |
+
+## Do pedido ao token
+
+1. O aplicativo lê os metadados e abre `GET /api/auth/oauth2/authorize`. O Bizu confere formato, recurso
+   e aplicativo; erro é 400, nunca redirecionamento. Sem sessão vai ao login; com sessão, à tela
+   `/autorizar-assistente` com a consulta assinada. Sempre: quem já autorizou vê a tela de novo.
+2. O botão chama `POST /api/me/assistants/authorization`: sessão, `csrfGuard`, `blockWhileImpersonating` e,
+   na organização **escolhida**, vínculo, `assistant:connect`, plano, 2FA, teto, versão do termo e vaga.
+   Grava a conexão `pending` e só então chama `continue` e `consent` da biblioteca, em processo
+   (`AsyncLocalStorage`); por fora as duas são 404. Resposta: `{ url }`.
+3. `POST /api/auth/oauth2/token` troca o código. A conexão vira `active` e toma o lugar da anterior da
+   mesma pessoa, aplicativo e organização. `pending` com mais de 10 minutos não ativa.
+
+O access token (JWT, 1 h) leva `sub`, `tenant`, `conn`, `azp` e escopos, e só vale em `/api/mcp`. O
+refresh dura 30 dias e troca a cada uso, com 30 s de tolerância para a repetição de rede.
+
+**Recusas do aceite:** `ASSISTANT_FORBIDDEN` (403) é a mesma para não membro, sem permissão, desligado e
+sem a feature, para não revelar qual; `ASSISTANT_ABOVE_CEILING` (403), `TENANT_2FA_REQUIRED` (403),
+`PLAN_LIMIT_REACHED` (403), `TERMS_OUTDATED` (409), `ASSISTANT_REQUEST_INVALID` (400).
+
+## Reuso do refresh
+
+`tokenRoute` toma uma trava por refresh e olha antes da biblioteca. Refresh trocado fora da tolerância
+revoga **só** a conexão dele (motivo `replay`) e responde `invalid_grant`. A biblioteca, sozinha, apagaria
+tudo da pessoa no aplicativo, inclusive em outra organização.
+
+## Conexão
+
+`mcp_connection` tem RLS. Estados `pending`, `active` e `revoked`. Um índice único parcial garante uma
+`active` por pessoa, aplicativo e organização. Revogar marca a linha e apaga refresh e consentimento na
+mesma transação; o access token cai no pedido seguinte, porque a conexão é relida.
+
+Quem revoga: a pessoa ou o aplicativo (`/oauth2/revoke`), troca de senha, remoção da equipe, banimento e
+exclusão da conta ou da organização. `currentConnection` também recusa, sem revogar: pessoa banida ou sem
+o 2FA que a organização exige, módulo desligado, plano sem `mcp`, organização suspensa ou bloqueada,
+aplicativo fora da lista. `read_only` segue consultando, como na tela.
+
+## Principal
+
+`requireAuth` responde pelo principal quando há um, sem olhar o cookie, e as demais guardas seguem iguais.
+`requirePlatform` e `blockWhileImpersonating` o negam (`ASSISTANT_NOT_ALLOWED`), e `clientKey` conta por
+`budgetKey`. O principal nasce só em `runAs`, em processo: nenhum cabeçalho o cria. O chat (AC3) usa o mesmo.
+
+## Aplicativos
+
+- **Documento (`MCP_ALLOWED_CLIENTS`):** o `client_id` é um endereço `https` cuja origem está na lista. A
+  busca recusa IP não público e redirecionamento. Claude e ChatGPT.
+- **Registro dinâmico (`MCP_DCR_ORIGINS`, vazio = 404):** o corpo é remontado e só entra retorno da lista. É
+  a hipótese para o Grok.
+- Tirar a origem da lista derruba as conexões dela no pedido seguinte.
+
+## Limites
+
+| Limite | Valor |
+|---|---|
+| Conexões por organização | `mcp_connections` do plano; conta `active` e `pending` de até 10 min, um por pessoa e aplicativo |
+| Ferramentas por conexão | `MCP_RATE_PER_MIN` (120); pedidos HTTP, o triplo |
+| `authorize` | 30/min por pessoa ou IP; aplicativo inédito, 5/min por IP e 10/min por origem |
+| Metadados e registro | 60/min e 5/min por IP |
+
+`MCP_RATE_WRITE_PER_MIN` já existe e só passa a valer na M5.
+
+## Atualizar o Better Auth
+
+Os pacotes `@better-auth/{mcp,oauth-provider,cimd,core,drizzle-adapter}` andam na versão exata do
+`better-auth`. Ao subir:
+
+1. Rode `tests/db/auth.test.ts`: rota nova do provedor reprova até ser classificada.
+2. Compare o schema. `npx auth@<versão> generate` não enxerga `import.meta.glob`: passe por um arquivo de
+   configuração temporário que some `authPlugins()` de `src/lib/mcp/auth.ts` aos plugins. Diferenças da
+   casa: `timestamptz`, nomes de índice e `oauth_client_assertion.id` em texto (guarda o `jti`).
+3. Rode `tests/db/mcp-*.test.ts`: cobrem o hash do refresh, a tolerância e os campos que `token-routes.ts` lê.
+
+## Remover o módulo
+
+`npm run check:module-removal -- mcp`. Tabelas, principal, revogação e LGPD são do núcleo e ficam.

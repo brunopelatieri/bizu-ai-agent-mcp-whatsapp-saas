@@ -20,6 +20,9 @@
 | Rate limit dividido entre réplicas | `RATE_LIMIT_STORE=postgres`, obrigatório em produção | `tests/db/rate-limit-store.test.ts` |
 | Banco ou backup vazado | Credenciais em AES-256-GCM, com a chave só no ambiente | `src/lib/crypto/secrets.test.ts`, `tests/db/credentials.test.ts` |
 | SSRF (o servidor buscar endereço vindo do usuário) | Nunca busca o endereço digitado: monta o seu com identificadores conferidos; lista exata de hosts por salto; IP público conferido e fixado (abaixo, "Busca de saída") | `src/lib/spreadsheet/google-sheets-*.test.ts`, `src/lib/net/public-ip.test.ts`, `tests/db/customer-import-google.test.ts` |
+| Assistente com acesso indevido (MCP) | OAuth 2.1 com PKCE, aplicativo por lista, clique da pessoa sempre, token só em `/api/mcp`, conexão relida a cada pedido | `tests/db/mcp-*.test.ts` |
+| Refresh de assistente roubado | Rotação; o reuso revoga a conexão (`replay`) e só ela | `tests/db/mcp-connections.test.ts` |
+| Rota nova da biblioteca de auth abrindo sozinha | Lista positiva das rotas do provedor, na borda e no gancho | `tests/db/auth.test.ts` |
 
 ## CSP
 
@@ -105,7 +108,7 @@ fechada). Buckets com mais de 24 h saem no `maintenance.prune`: uma janela maior
 aumentar `RATE_LIMIT_RETENTION_MS`. `failureLimit`, dos webhooks, segue em memória: com N instâncias, o
 teto real é N vezes o limite. O rate limit do Better Auth é outro, na tabela `rate_limit`. O
 bloqueio de login por tentativas é um terceiro mecanismo, por e-mail e sempre no banco
-(`login_throttle`, `tech/08-auth.md`).
+(`login_throttle`, `tech/08-auth.md`). Em `/api/mcp` a conta é por conexão, não por IP (`tech/31-mcp.md`).
 
 ## Provedores de IA
 

@@ -58,6 +58,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Autorização de assistentes por MCP (fase M1a de `docs/specs/mcp/`)**, módulo opcional e desligado (`MCP_ENABLED`).
+  - Provedor OAuth 2.1 na instância da equipe, conexão por pessoa, organização e aplicativo, e `/api/mcp` com uma
+    ferramenta, `contexto_da_conexao`. Ainda não há telas: elas vêm na M1b. ChatGPT e Grok reais seguem sem prova.
+  - `requireAuth` reconhece o principal de ferramenta (`src/lib/auth/principal.ts`), que só existe em processo. Permissões
+    `assistant:connect` e `assistant:manage`, feature `mcp` e limite `mcp_connections`.
+  - Trocar a senha, sair da equipe, ser banido ou excluir a conta revoga as conexões. LGPD e retenção de 90 dias incluídas.
+  - Better Auth e pacotes `@better-auth/*` na `1.7.32`, versão exata.
+  - **Migração:** `npm install`, `npm run db:migrate` (migration `mcp_autorizacao`) e `npm run db:seed` para os planos de exemplo
+    ganharem a feature `mcp`. Projeto com planos próprios inclui a feature e o limite `mcp_connections` pelo `/admin`. Projeto que
+    usa plugin próprio do Better Auth confere o schema dele contra a `1.7.32`. Detalhe em `docs/context/tech/31-mcp.md`.
+
 - **Cadastro de agentes (fase AG1 de `docs/specs/agentes/`)**, módulo opcional e desligado (`AGENTS_ENABLED`).
   - Telas em `/app/agentes` (lista, editor com salvamento automático, versões) e `/app/configuracoes/agentes`
     (termo, teto da organização e uso). Nenhum agente roda ainda, e não há ferramentas até o núcleo do MCP.

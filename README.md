@@ -66,6 +66,8 @@ autenticação, tenants, planos, e-mail, LGPD e deploy toda vez.
   carência, retenção), módulo de arquivos, logs JSON e Sentry opcional.
 - Base de conhecimento (módulo `knowledge`, desligado): documentos do tenant preparados para os agentes de IA,
   com pgvector ([`tech/36-conhecimento.md`](docs/context/tech/36-conhecimento.md)).
+- Assistentes por MCP (módulo `mcp`, desligado; ainda sem telas): Claude, ChatGPT e Grok ligados a uma organização por
+  OAuth 2.1 ([`tech/31-mcp.md`](docs/context/tech/31-mcp.md)).
 - Docker de desenvolvimento, **stack de produção com Caddy e TLS**, backup cifrado, CI e este tutorial.
 
 **Demo:** em breve. Enquanto isso, o seed deste tutorial entrega um ambiente completo em minutos.
@@ -341,6 +343,7 @@ npm run check:module-removal -- sentry   # monitoramento: src/lib/monitoring/sen
 npm run check:module-removal -- s3       # arquivos: src/lib/storage/providers/s3/
 npm run check:module-removal -- ai_openrouter   # IA: src/lib/ai/providers/openrouter/ (ou anthropic, openai, xai, google)
 npm run check:module-removal -- knowledge   # base de conhecimento: várias pastas e as linhas "// módulo:knowledge"
+npm run check:module-removal -- mcp   # assistentes por MCP: src/lib/mcp/, o schema da rota e os testes
 ```
 
 ---
