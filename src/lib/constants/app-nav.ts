@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BookOpen,
   CreditCard,
   LayoutDashboard,
   MessagesSquare,
@@ -19,6 +20,8 @@ export type AppNavItem = {
   permission?: Permission;
   /** Ponto de não lidas ao lado do rótulo (hoje só o atendimento). */
   badge?: "inbox";
+  /** Só com o módulo ligado no servidor (`GET /api/me`). */
+  module?: "knowledge";
 };
 
 /** Navegação da área do tenant (`/app/**`). */
@@ -37,6 +40,7 @@ export const appMainNav: AppNavItem[] = [
     icon: Users,
     permission: "customer:read",
   },
+  { href: "/app/conhecimento", label: "Conhecimento", icon: BookOpen, permission: "knowledge:read", module: "knowledge" }, // módulo:knowledge
   { href: "/app/equipe", label: "Equipe", icon: UserCog },
   {
     href: "/app/assinatura",
@@ -61,6 +65,7 @@ export const appTitles: Record<string, string> = {
   "/app/atendimento": "Atendimento",
   "/app/clientes": "Clientes",
   "/app/equipe": "Equipe",
+  "/app/conhecimento": "Conhecimento", // módulo:knowledge
   "/app/assinatura": "Assinatura",
   "/app/assinatura/faturas": "Faturas",
   "/app/assinatura/retorno": "Pagamento",
@@ -78,6 +83,7 @@ export const appTitles: Record<string, string> = {
 export function appTitleFromPath(pathname: string): string {
   if (pathname.startsWith("/app/clientes/")) return "Cliente";
   if (pathname.startsWith("/app/atendimento/")) return "Atendimento";
+  if (pathname.startsWith("/app/conhecimento/")) return "Conhecimento"; // módulo:knowledge
 
   return appTitles[pathname] ?? "Visão geral";
 }
