@@ -49,6 +49,8 @@ export default [
       // Caixa de entrada (C3): o id da conversa é opcional na mesma rota.
       route("atendimento/:conversationId?", "routes/app.inbox.tsx"),
       route("equipe", "routes/app.team.tsx"),
+      route("agentes", "routes/app.agents.tsx"),
+      route("agentes/:id", "routes/app.agents.$id.tsx"),
       // Perfil da própria conta (bloco F): o mesmo componente de `/admin/perfil`.
       route("perfil", "routes/app.profile.tsx"),
       route("assinatura", "routes/app.subscription.tsx"),
@@ -61,6 +63,7 @@ export default [
       route("configuracoes/etiquetas", "routes/app.settings.tags.tsx"),
       route("configuracoes/campos", "routes/app.settings.fields.tsx"),
       route("configuracoes/canais", "routes/app.settings.channels.tsx"),
+      route("configuracoes/agentes", "routes/app.settings.agents.tsx"),
       route("configuracoes/privacidade", "routes/app.settings.privacy.tsx"),
       route("configuracoes/suporte", "routes/app.settings.support.tsx"),
     ]),

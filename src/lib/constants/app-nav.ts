@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Bot,
   CreditCard,
   LayoutDashboard,
   MessagesSquare,
@@ -17,6 +18,8 @@ export type AppNavItem = {
   end?: boolean;
   /** Sem permissão, o item some do menu. A rota da API recusa por conta própria. */
   permission?: Permission;
+  /** Só com o módulo ligado no servidor (`/api/me`). */
+  module?: "agents";
   /** Ponto de não lidas ao lado do rótulo (hoje só o atendimento). */
   badge?: "inbox";
 };
@@ -37,6 +40,7 @@ export const appMainNav: AppNavItem[] = [
     icon: Users,
     permission: "customer:read",
   },
+  { href: "/app/agentes", label: "Agentes", icon: Bot, permission: "agent:read", module: "agents" },
   { href: "/app/equipe", label: "Equipe", icon: UserCog },
   {
     href: "/app/assinatura",
@@ -60,6 +64,7 @@ export const appTitles: Record<string, string> = {
   "/app": "Visão geral",
   "/app/atendimento": "Atendimento",
   "/app/clientes": "Clientes",
+  "/app/agentes": "Agentes",
   "/app/equipe": "Equipe",
   "/app/assinatura": "Assinatura",
   "/app/assinatura/faturas": "Faturas",
@@ -72,12 +77,14 @@ export const appTitles: Record<string, string> = {
   "/app/configuracoes/etiquetas": "Etiquetas",
   "/app/configuracoes/campos": "Campos adicionais",
   "/app/configuracoes/canais": "Canais",
+  "/app/configuracoes/agentes": "Agentes",
   "/app/configuracoes/suporte": "Acesso do suporte",
 };
 
 export function appTitleFromPath(pathname: string): string {
   if (pathname.startsWith("/app/clientes/")) return "Cliente";
   if (pathname.startsWith("/app/atendimento/")) return "Atendimento";
+  if (pathname.startsWith("/app/agentes/")) return "Agente";
 
   return appTitles[pathname] ?? "Visão geral";
 }
