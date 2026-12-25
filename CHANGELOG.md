@@ -78,7 +78,10 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     e depois `npm run context:check`; o que passar de um teto se move, se divide ou muda o teto (`docs/context/ai-engineering.md`,
     "Adaptar para um novo projeto"). `.mdc` seu, sem par em `.claude/rules/`, ganha a rule lá ou entra em `HANDWRITTEN`
     (`scripts/rules-sync.mjs`).
-- **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão. Ainda não há busca: nada lê a base.
+- **Busca na base de conhecimento (primeira parte da fase KB2)**: `GET /api/knowledge/search` e o cartão "Testar busca" na tela da base, que mostra os trechos, a origem e a relevância. Busca exata por vetor, com teto de 100.000 trechos, corte por distância (**limiar ainda não calibrado**) e falha distinta de resultado vazio. Os agentes e o assistente ainda não usam a base.
+  - Cada busca gera um vetor da pergunta, medido em `ai_usage` e sujeito ao teto do dia; a pergunta vai ao provedor de vetores e não é gravada. Recusada em somente leitura e na personificação.
+  - **Migração:** nenhuma.
+- **Base de conhecimento, bases e ingestão (fase KB1 de `docs/specs/agentes/`)**, módulo `knowledge` opcional e desligado por padrão.
   - `/app/conhecimento` e `/api/knowledge/*`: bases, envio de TXT, Markdown, CSV, JSON, PDF ou texto digitado, preparo em job (trechos de texto, aviso de dado pessoal, vetores), conferência dos trechos, busca literal e exclusão.
   - Permissões `knowledge:read` e `knowledge:manage`; feature de plano `knowledge` e limites `knowledge_bases` e `knowledge_documents`, em que **vazio vale zero**; exportação e exclusão LGPD.
   - Vetores na camada de modelo (`embedModel`, `ai_model.kind = embedding`) em `openrouter`, `openai` e `google`.
