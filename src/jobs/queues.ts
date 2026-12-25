@@ -321,5 +321,5 @@ export const scheduleDefinitions: ScheduleDefinition[] = [
   { queue: QUEUE.channelHealth, cron: "*/15 * * * *" },
   { queue: QUEUE.inboxSweep, cron: "*/5 * * * *" },
   { queue: QUEUE.inboxRetention, cron: "45 4 * * *", singletonKey: INBOX_RETENTION_SINGLETON },
-  { queue: QUEUE.knowledgeSweep, cron: "20 * * * *" },
+  { queue: QUEUE.knowledgeSweep, cron: "20 * * * *" }, // módulo:knowledge
 ];

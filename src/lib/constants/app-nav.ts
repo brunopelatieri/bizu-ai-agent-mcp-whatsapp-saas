@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BookOpen,
+  BookOpen, // módulo:knowledge
   CreditCard,
   LayoutDashboard,
   MessagesSquare,
