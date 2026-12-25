@@ -95,15 +95,11 @@ OAuth 2.1, em módulo opcional e desligado.
 
 - **Feito:** revisão de segurança do desenho; KB0 (PA15 revista: imagem própria `postgres:16-alpine`
   com o pgvector compilado); AG0 (P1 a P10 aceitas).
-- **Depende do proprietário:** os sete pontos em que a KB0 contraria ou completa a spec
-  (`kb0-inventario.md`):
-  1. extensão também no `template1`, com ajuste no `restore-test.sh` e no guia;
-  2. vigia de memória na extração de PDF (`resourceLimits` não limita a descompressão);
-  3. `STORAGE PLAIN` na coluna de vetores;
-  4. teto de trechos por consulta, ou aceitar cerca de 1 s com 100 mil;
-  5. `dimensions` da OpenAI pelo OpenRouter só com `extraBody`;
-  6. `shm_size: 256mb`;
-  7. recusar vetor zero (a distância vira `NaN`).
+- **Sete pontos da KB0 aceitos** (2026-12-25, em `spec-conhecimento.md`, marcados **(KB0)**):
+  extensão também no `template1`, vigia de memória no PDF, `STORAGE PLAIN`, teto de trechos por
+  consulta, `extraBody` no OpenRouter, `shm_size` e recusa de vetor zero.
+- **Depende do proprietário:** confirmar o teto de 100.000 trechos por consulta e a regra de
+  corte.
 - **Em aberto:** qualidade em português e vetores pelos provedores (sem chave; roteiro no branch
   local `proto/kb0`); xAI direta, adiada pelo proprietário.
 - **Fases:** AG1 a AG8, KB1 a KB3 e EV1 a EV3; dependem da AC1 e do núcleo de ferramentas (M2 em
