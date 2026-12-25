@@ -7,7 +7,7 @@ Como ligar o assistente em uma instalação e o roteiro manual refeito antes de 
 
 1. No ambiente: `AI_CHAT_ENABLED=true`, `AI_PROVIDERS=openrouter` e `AI_OPENROUTER_API_KEY`. Reinicie.
 2. Em `/admin/ia`, cadastre um modelo **com preço** e marque-o como padrão. Sem preço, ele não roda com a chave da plataforma.
-3. Em `/admin/planos`, confira o recurso "Assistente de IA" e o limite de mensagens por mês. Limite vazio é zero.
+3. Em `/admin/planos`, o plano precisa de `ai_chat` nos recursos e de `ai_messages_month` nos limites. Limite vazio é zero.
 4. O owner liga em `/app/configuracoes/ia`: lê o termo, aceita e informa a senha.
 5. Cada pessoa aceita o aviso na primeira abertura (`Ctrl+J` ou o botão na barra superior).
 
