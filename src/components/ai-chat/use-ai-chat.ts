@@ -3,6 +3,7 @@ import { type QueryClient, useInfiniteQuery, useQueryClient, type InfiniteData }
 import { DefaultChatTransport } from "ai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { toDraftFile, toFilePart } from "@/components/ai-chat/attachments";
 import { errorLabels } from "@/components/ai-chat/labels";
 import { aiKeys, threadQuery } from "@/components/ai-chat/queries";
 import {
@@ -11,19 +12,21 @@ import {
   rotateFreshId,
   setDraft,
   setFailure,
+  setFiles,
   setRecovering,
   setUnsaved,
   useAiChatStore,
 } from "@/components/ai-chat/store";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type { AiMessageStatus } from "@/lib/ai/constants";
-import type { AiThreadDetail } from "@/lib/schemas/ai-chat";
+import { type AiFilePart, type AiThreadDetail, isFilePart } from "@/lib/schemas/ai-chat";
 import { useAuth } from "@/providers/auth-provider";
 
 export type ViewMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  files: AiFilePart[];
   status?: AiMessageStatus;
   errorCode?: string | null;
   modelLabel?: string | null;
@@ -39,6 +42,14 @@ export const textOf = (parts: unknown[]) =>
       return type === "text" ? (text ?? "") : "";
     })
     .join("");
+
+/** Os anexos de uma mensagem: do histórico (`file`) ou do envio em curso (`data-attachment`). */
+const filesIn = (parts: unknown[]): AiFilePart[] =>
+  parts.flatMap((part) => {
+    const { type, data } = part as { type?: string; data?: unknown };
+    const file = type === "data-attachment" ? data : part;
+    return isFilePart(file) ? [file] : [];
+  });
 
 /** O erro do stream e o de antes dele trazem o mesmo JSON `{ error, code }`. */
 function parseFailure(error: Error): Failure {
@@ -71,6 +82,7 @@ function reconcile(id: string, data: InfiniteData<AiThreadDetail> | undefined) {
     if (failures[id]?.code === "NETWORK") setFailure(id, undefined);
   } else {
     setDraft(id, turn.text);
+    setFiles(id, (current) => [...turn.files, ...current]);
   }
   chat.messages = [];
 }
@@ -106,9 +118,17 @@ function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
       api: "/api/ai/chat",
       credentials: "same-origin",
       // Só a mensagem nova: o histórico é do servidor, e qualquer outra chave é 400 (C13).
-      prepareSendMessagesRequest: ({ messages }) => ({
-        body: { threadId: id, kind: "message", message: { text: textOf(messages.at(-1)?.parts ?? []) } },
-      }),
+      prepareSendMessagesRequest: ({ messages }) => {
+        const parts = messages.at(-1)?.parts ?? [];
+        const attachments = filesIn(parts).map(({ fileId }) => ({ fileId }));
+        return {
+          body: {
+            threadId: id,
+            kind: "message",
+            message: { text: textOf(parts), ...(attachments.length > 0 && { attachments }) },
+          },
+        };
+      },
     }),
     onError: (error) => setFailure(id, parseFailure(error)),
     onFinish: () => void settle(queryClient, tenantId, chat),
@@ -159,7 +179,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   const history: ViewMessage[] = [...(query.data?.pages ?? [])]
     .reverse()
     .flatMap((page) => page.messages)
-    .map(({ parts, ...message }) => ({ ...message, text: textOf(parts) }));
+    .map(({ parts, ...message }) => ({ ...message, text: textOf(parts), files: filesIn(parts) }));
   const known = new Set(history.map((message) => message.id));
   // Entre a gravação e a limpeza do chat, o turno estaria nas duas listas.
   const reflected = !streaming && live.some((message) => known.has(message.id));
@@ -169,6 +189,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
         id: message.id,
         role: message.role === "user" ? "user" : "assistant",
         text: textOf(message.parts),
+        files: filesIn(message.parts),
         modelLabel: message.metadata?.modelLabel,
         fallback: message.metadata?.fallback,
       }));
@@ -180,17 +201,28 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   // histórico não dá para saber depois se a mensagem foi gravada. O rascunho fica na caixa.
   const ready = !busy && !sent.has(id) && (threadId === null || unsaved || query.data !== undefined);
 
-  function send(text: string) {
+  /** `resend`: os anexos da pergunta repetida. Sem ele, vão os da caixa de texto. */
+  function send(text: string, resend?: AiFilePart[]) {
     // Relê o mapa: dois envios no mesmo instante ainda não passaram por outra renderização.
     if (!ready || sent.has(id)) return;
-    sent.set(id, { text, before: query.data?.pages[0]?.messages.at(-1)?.seq ?? 0 });
+    const drafts = resend?.map(toDraftFile) ?? useAiChatStore.getState().files[id] ?? [];
+    const files = resend ?? drafts.flatMap((draft) => (draft.attachment ? [toFilePart(draft.attachment)] : []));
+    // Arquivo subindo ou recusado: a mensagem não sai sem ele sem a pessoa perceber.
+    if (files.length !== drafts.length) return;
+    sent.set(id, { text, before: query.data?.pages[0]?.messages.at(-1)?.seq ?? 0, files: drafts });
     setFailure(id, undefined);
     setDraft(id, "");
+    if (!resend) setFiles(id, () => []);
     if (!threadId) {
       setUnsaved(id, true);
       onStart(id);
     }
-    void chat.sendMessage({ text });
+    void chat.sendMessage({
+      parts: [
+        ...files.map((data) => ({ type: "data-attachment" as const, data })),
+        { type: "text", text },
+      ],
+    });
   }
 
   async function stop() {

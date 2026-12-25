@@ -1,7 +1,7 @@
 import type { Chat } from "@ai-sdk/react";
 import type { UIMessage } from "ai";
 import { create } from "zustand";
-import type { AiMessageMetadata } from "@/lib/schemas/ai-chat";
+import type { AiAttachment, AiMessageMetadata } from "@/lib/schemas/ai-chat";
 
 /**
  * Estado do chat fora da árvore de rotas, para o stream sobreviver à navegação dentro do `/app`.
@@ -11,8 +11,17 @@ import type { AiMessageMetadata } from "@/lib/schemas/ai-chat";
 
 export type AiUIMessage = UIMessage<AiMessageMetadata>;
 export type Failure = { code?: string; message: string };
+/** Anexo da próxima mensagem. Sem `attachment` nem `error`: ainda está subindo. */
+export type DraftFile = {
+  key: string;
+  name: string;
+  mime: string;
+  preview?: string;
+  attachment?: AiAttachment;
+  error?: string;
+};
 /** O turno enviado e ainda não conferido com o servidor. */
-export type SentTurn = { text: string; before: number };
+export type SentTurn = { text: string; before: number; files: DraftFile[] };
 
 type State = {
   scope: string | null;
@@ -29,6 +38,7 @@ type State = {
   unsaved: Record<string, boolean>;
   failures: Record<string, Failure | undefined>;
   drafts: Record<string, string>;
+  files: Record<string, DraftFile[] | undefined>;
   /** Desde quando se consulta o servidor porque a conexão caiu. */
   recovering: Record<string, number | undefined>;
 };
@@ -44,6 +54,7 @@ const empty = (scope: string | null): State => ({
   unsaved: {},
   failures: {},
   drafts: {},
+  files: {},
   recovering: {},
 });
 
@@ -74,6 +85,8 @@ export const rotateFreshId = () => set({ freshId: crypto.randomUUID() });
 
 export const setDraft = (id: string, text: string) =>
   set((state) => ({ drafts: { ...state.drafts, [id]: text } }));
+export const setFiles = (id: string, change: (files: DraftFile[]) => DraftFile[]) =>
+  set((state) => ({ files: { ...state.files, [id]: change(state.files[id] ?? []) } }));
 export const setFailure = (id: string, failure: Failure | undefined) =>
   set((state) => ({ failures: { ...state.failures, [id]: failure } }));
 export const setUnsaved = (id: string, value: boolean) =>

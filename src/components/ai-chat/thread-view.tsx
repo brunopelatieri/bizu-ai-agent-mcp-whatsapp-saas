@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Message } from "@/components/ai/message";
+import { MessageFiles } from "@/components/ai-chat/attachments";
 import { ASSISTANT_NAME, errorLabels, labels, retryable } from "@/components/ai-chat/labels";
 import { StatusLine } from "@/components/ai-chat/status-line";
 import type { AiChatSession, ViewMessage } from "@/components/ai-chat/use-ai-chat";
@@ -60,7 +61,7 @@ export function ThreadView({
   const pinned = useRef(true);
   const last = messages.at(-1);
   const questions = messages.filter((message) => message.role === "user");
-  const question = questions.at(-1)?.text;
+  const question = questions.at(-1);
   // Mensagem própria sempre leva ao fim.
   const questionCount = questions.length;
 
@@ -73,7 +74,10 @@ export function ThreadView({
     if (element && pinned.current) element.scrollTop = element.scrollHeight;
   });
 
-  const retry = canSend && chat.ready && question ? () => chat.send(question) : undefined;
+  const retry =
+    canSend && chat.ready && question?.text
+      ? () => chat.send(question.text, question.files)
+      : undefined;
   const savedError = !busy && last?.status === "error" ? (last.errorCode ?? "AI_ERROR") : null;
   const thinking = busy && (last?.role === "user" || !last?.text);
 
@@ -112,6 +116,11 @@ export function ThreadView({
             role={message.role}
             text={message.text}
             author={message.role === "user" ? labels.you : ASSISTANT_NAME}
+            attachments={
+              message.files.length > 0 ? (
+                <MessageFiles threadId={chat.id} files={message.files} />
+              ) : null
+            }
             footer={footerOf(
               message,
               message.status === "error" && message !== last
