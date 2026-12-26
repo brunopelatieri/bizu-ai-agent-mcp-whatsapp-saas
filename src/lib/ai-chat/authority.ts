@@ -3,14 +3,14 @@ import { logError } from "@/api/log";
 import { getDb } from "@/db";
 import { session } from "@/db/schema";
 import { type AiSettingRow, isOn, readSettings } from "@/lib/ai-chat/settings-store";
-import type { ThreadOwner } from "@/lib/ai-chat/thread-store";
+import type { TeamOwner } from "@/lib/ai-chat/thread-store";
 import { permissionsOf } from "@/lib/auth/permissions";
 import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { findMembership } from "@/lib/tenant/membership";
 import { loadRoleCatalog } from "@/lib/tenant/roles";
 
-export type TurnAuthority = ThreadOwner & { sessionId: string };
+export type TurnAuthority = TeamOwner & { sessionId: string };
 
 /** O que vale agora: de onde sai o alcance das ferramentas. */
 export type LiveAuthority = {

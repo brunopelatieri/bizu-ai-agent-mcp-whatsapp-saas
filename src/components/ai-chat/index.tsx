@@ -1,21 +1,23 @@
 import { lazy, Suspense } from "react";
+import { useChatInfo } from "@/components/ai-chat/area";
 import { labels } from "@/components/ai-chat/labels";
 import { useScopeReady } from "@/components/ai-chat/root";
-import { useAuth } from "@/providers/auth-provider";
 
 /** As únicas exportações que o resto do app usa. O SDK e o markdown só chegam pelos `lazy`. */
+export { AdminChatArea } from "@/components/ai-chat/area";
 export { ASSISTANT_NAME } from "@/components/ai-chat/labels";
 export { AiChatLauncher } from "@/components/ai-chat/launcher";
 export { AiChatRoot } from "@/components/ai-chat/root";
 
 const Page = lazy(() => import("@/components/ai-chat/page"));
 const Settings = lazy(() => import("@/components/ai-chat/settings/settings-panel"));
+const AdminSettings = lazy(() => import("@/components/ai-chat/settings/admin-panel"));
 
 const loading = <p className="p-4 text-sm text-muted-foreground">{labels.loading}</p>;
 const notFound = <p className="p-4 text-sm text-muted-foreground">{labels.notFound}</p>;
 
 export function AiAssistantPage() {
-  const enabled = useAuth().ai?.chat?.enabled;
+  const enabled = useChatInfo()?.enabled;
   const ready = useScopeReady();
   if (!enabled) return notFound;
 
@@ -23,7 +25,7 @@ export function AiAssistantPage() {
 }
 
 export function AiSettingsPanel() {
-  const manage = useAuth().ai?.chat?.manage;
+  const manage = useChatInfo()?.manage;
   if (!manage) return notFound;
 
   return (
@@ -32,3 +34,10 @@ export function AiSettingsPanel() {
     </Suspense>
   );
 }
+
+/** O cartão de `/admin/ia`. Quem monta confere `ai.adminChat.manage`. */
+export const AiAdminSettingsPanel = () => (
+  <Suspense fallback={loading}>
+    <AdminSettings />
+  </Suspense>
+);

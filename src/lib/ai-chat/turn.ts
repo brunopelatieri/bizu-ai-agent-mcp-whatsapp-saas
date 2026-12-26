@@ -18,6 +18,8 @@ import {
   recentMessages,
   reopenAnswer,
   saveAnswerProgress,
+  isTeam,
+  type TeamOwner,
   type ThreadOwner,
   type TurnRef,
 } from "@/lib/ai-chat/thread-store";
@@ -36,18 +38,29 @@ import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 
 /**
  * O motor do turno: do pedido já autorizado ao stream e à gravação. A rota confere antes a sessão, o
- * plano, a permissão, o aviso e as mensagens por minuto.
+ * plano, a permissão, o aviso e as mensagens por minuto. É um só para a equipe (`runTurn`) e para o
+ * `/admin` (`platform/turn.ts`): cada um traz o próprio plano, e o resto é igual.
  *
  * O turno não depende do navegador: quem fecha a aba no meio encontra a resposta inteira ao voltar
  * (C16). Parar é outro pedido (`requestStop`).
  */
 
 export type TurnInput = {
-  owner: ThreadOwner;
+  owner: TeamOwner;
   sessionId: string;
   tenant: { name: string; role: string };
   setting: AiSettingRow;
   request: ChatRequest;
+};
+
+/** O plano com a conferência de quem o autorizou: sem ela, o turno não roda. */
+type RunnablePlan = TurnPlan & Required<Pick<TurnPlan, "stillAllowed">>;
+
+export type EngineInput = {
+  owner: ThreadOwner;
+  request: ChatRequest;
+  /** Só leitura: roda antes de o turno ser tomado. */
+  plan: (thread: AiThreadRow | null) => Promise<RunnablePlan>;
 };
 
 const STREAM_HEADERS = {
@@ -100,12 +113,29 @@ async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<T
   };
 }
 
-export async function runTurn(input: TurnInput): Promise<Response> {
+/** O turno da equipe. */
+export const runTurn = (input: TurnInput): Promise<Response> => {
+  const { owner, sessionId, request } = input;
+
+  return startTurn({
+    owner,
+    request,
+    plan: async (thread) => {
+      const plan = await planTurn(input, thread);
+      return {
+        ...plan,
+        stillAllowed: plan.stillAllowed ?? (() => stillAllowed({ ...owner, sessionId })),
+      };
+    },
+  });
+};
+
+export async function startTurn(input: EngineInput): Promise<Response> {
   const { owner, request } = input;
   const thread = await findThread(owner, request.threadId);
   if (!thread && request.kind === "continue") throw notFound(THREAD_NOT_FOUND);
 
-  const plan = await planTurn(input, thread);
+  const plan = await input.plan(thread);
   const platformPays = plan.resolved.key.origin === "platform";
   if (platformPays) await assertDailyBudget(owner.tenantId);
 
@@ -127,8 +157,9 @@ export async function runTurn(input: TurnInput): Promise<Response> {
     agentId: request.agentId,
   });
 
-  // A continuação não gasta cota, e quem decide que é uma é `acquireTurn`, não o corpo do pedido.
-  const spends = platformPays && request.kind === "message";
+  // A continuação não gasta cota, e quem decide que é uma é `acquireTurn`, não o corpo do pedido. A do
+  // `/admin` não gasta a de ninguém: ali só valem os tetos em dinheiro.
+  const spends = platformPays && request.kind === "message" && isTeam(owner);
   const model = modelRef(plan.resolved.model);
   let claim: MessageClaim | null = null;
   let answer: { id: string; parts: unknown[] };
@@ -176,8 +207,8 @@ class RunningTurn {
   private settled = false;
 
   constructor(
-    private readonly input: TurnInput,
-    private readonly plan: TurnPlan,
+    private readonly input: EngineInput,
+    private readonly plan: RunnablePlan,
     private readonly turn: TurnRef,
     private readonly answer: { id: string; parts: unknown[] },
     private readonly claim: MessageClaim | null,
@@ -193,7 +224,7 @@ class RunningTurn {
     const { plan, turn, input, answer } = this;
 
     try {
-      if (!(await this.allowed())) throw new AiError("AI_DISABLED");
+      if (!(await plan.stillAllowed())) throw new AiError("AI_DISABLED");
 
       const { contextTokens, capabilities } = plan.resolved.model;
       const rows = await recentMessages(input.owner, turn.threadId);
@@ -229,11 +260,6 @@ class RunningTurn {
       if (releasesMessage(failure)) await giveBack(this.claim);
       throw failure;
     }
-  }
-
-  private allowed(): Promise<boolean> {
-    const { owner, sessionId } = this.input;
-    return this.plan.stillAllowed?.() ?? stillAllowed({ ...owner, sessionId });
   }
 
   private respond(running: ModelStream, answer: { id: string; parts: unknown[] }) {
@@ -308,6 +334,6 @@ class RunningTurn {
       logError("Falha ao conferir a parada do turno", error);
       return true;
     });
-    if (stop || !(await this.allowed())) this.controller.abort();
+    if (stop || !(await this.plan.stillAllowed())) this.controller.abort();
   }
 }

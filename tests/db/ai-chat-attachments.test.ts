@@ -171,7 +171,7 @@ const storedObjects = async () =>
 
 const usedThisMonth = async (user: TestUser) =>
   ((await (await call("GET", "/api/ai/config", { cookie: user.cookie })).json()) as AiChatConfig)
-    .usage.used;
+    .usage?.used;
 
 async function colleague(tenant: ChatTenant) {
   const user = await createUser(owner);

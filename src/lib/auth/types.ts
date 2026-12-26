@@ -17,11 +17,11 @@ export type TenantSummary = {
   status: string;
 };
 
-/** O assistente de chat para esta pessoa, na organização ativa. */
+/** O assistente de chat para esta pessoa: na organização ativa, ou no `/admin`. */
 export type AiChatInfo = {
   /** Pode conversar agora: permissão, plano, chat ligado e termo vigente aceito. */
   enabled: boolean;
-  /** Vê `/app/configuracoes/ia`, também com o chat desligado. */
+  /** Vê a configuração (`/app/configuracoes/ia`, `/admin/ia`), também com o chat desligado. */
   manage: boolean;
 };
 
@@ -42,9 +42,10 @@ export type MeResponse = {
   usage: { ai_messages_month: number } | null;
   /**
    * Só com o módulo de IA ligado (`AI_CHAT_ENABLED`). `admin`: vê `/admin/ia`. `chat`: o assistente na
-   * organização ativa; ausente sem organização ou sem a pasta do módulo.
+   * organização ativa; ausente sem organização ou sem a pasta do módulo. `adminChat`: o assistente do
+   * `/admin`; ausente para quem não tem papel de plataforma. `enabled` ali pede o 2FA e o interruptor.
    */
-  ai?: { admin: boolean; chat?: AiChatInfo };
+  ai?: { admin: boolean; chat?: AiChatInfo; adminChat?: AiChatInfo };
   /** Só com o módulo de agentes ligado (`AGENTS_ENABLED`): o menu mostra "Agentes". */
   agents?: true;
   /** Só com a base de conhecimento ligada no servidor. O plano diz se a organização a tem. */

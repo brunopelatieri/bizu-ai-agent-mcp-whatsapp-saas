@@ -1,8 +1,11 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import type { ChatArea } from "@/components/ai-chat/area";
 import { apiFetch } from "@/lib/api/client";
 import type { AiChatConfig, AiThreadDetail, AiThreadList } from "@/lib/schemas/ai-chat";
 
-/** Toda chave leva a organização: cache de uma nunca serve a outra. */
+/** Toda chave leva a organização, ou `platform`: cache de uma nunca serve a outra. */
+type Area = Pick<ChatArea, "key" | "api">;
+
 export const aiKeys = {
   config: (tenantId: string) => ["ai", tenantId, "config"] as const,
   threads: (tenantId: string) => ["ai", tenantId, "threads"] as const,
@@ -13,32 +16,32 @@ export const aiKeys = {
   keys: (tenantId: string) => ["ai", tenantId, "keys"] as const,
 };
 
-export const configQuery = (tenantId: string) =>
+export const configQuery = ({ key, api }: Area) =>
   queryOptions({
-    queryKey: aiKeys.config(tenantId),
-    queryFn: () => apiFetch<AiChatConfig>("/api/ai/config"),
+    queryKey: aiKeys.config(key),
+    queryFn: () => apiFetch<AiChatConfig>(`${api}/config`),
     retry: false,
   });
 
 /** A primeira página é a mais nova; as seguintes, as anteriores. */
-export const threadQuery = (tenantId: string, id: string) =>
+export const threadQuery = ({ key, api }: Area, id: string) =>
   infiniteQueryOptions({
-    queryKey: aiKeys.thread(tenantId, id),
+    queryKey: aiKeys.thread(key, id),
     queryFn: ({ pageParam }) =>
-      apiFetch<AiThreadDetail>(`/api/ai/threads/${id}${pageParam ? `?before=${pageParam}` : ""}`),
+      apiFetch<AiThreadDetail>(`${api}/threads/${id}${pageParam ? `?before=${pageParam}` : ""}`),
     initialPageParam: null as number | null,
     getNextPageParam: (last) => last.nextBefore,
     retry: false,
   });
 
-export const threadsQuery = (tenantId: string, status: "active" | "archived", q: string) =>
+export const threadsQuery = ({ key, api }: Area, status: "active" | "archived", q: string) =>
   infiniteQueryOptions({
-    queryKey: [...aiKeys.threads(tenantId), status, q],
+    queryKey: [...aiKeys.threads(key), status, q],
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ status });
       if (q) params.set("q", q);
       if (pageParam) params.set("cursor", pageParam);
-      return apiFetch<AiThreadList>(`/api/ai/threads?${params}`);
+      return apiFetch<AiThreadList>(`${api}/threads?${params}`);
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,

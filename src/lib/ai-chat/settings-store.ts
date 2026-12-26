@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { aiNoticeAcceptance, aiTenantSetting } from "@/db/schema";
 import type { AiTenantSettingRow } from "@/db/schema/ai";
-import { NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
+import { NOTICE_VERSION, PLATFORM_NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
+import { scopeOf, type ThreadOwner, withOwner } from "@/lib/ai-chat/thread-store";
 import { listCatalog } from "@/lib/ai/catalog";
 import { AiError } from "@/lib/ai/errors";
 import { listTenantKeys, platformKey } from "@/lib/ai/keys";
@@ -79,10 +80,14 @@ export async function modelPreferences(tenantId: string): Promise<TenantModelPre
 /**
  * Os modelos de conversa do catálogo que rodam na equipe desta organização: ligados, de provedor
  * registrado e com chave. São as condições de `resolveModel`: com a chave própria, o preço não é
- * exigido; recusada, o modelo sai, porque ela não cai para a da plataforma.
+ * exigido; recusada, o modelo sai, porque ela não cai para a da plataforma. `null`: o `/admin`, que só
+ * roda com a chave da plataforma.
  */
-export async function selectableModels(tenantId: string) {
-  const [catalog, keys] = await Promise.all([listCatalog(), listTenantKeys(tenantId)]);
+export async function selectableModels(tenantId: string | null) {
+  const [catalog, keys] = await Promise.all([
+    listCatalog(),
+    tenantId === null ? [] : listTenantKeys(tenantId),
+  ]);
   const own = new Map(keys.map(({ provider, status }) => [provider, status]));
 
   return catalog.flatMap((model) => {
@@ -95,7 +100,7 @@ export async function selectableModels(tenantId: string) {
   });
 }
 
-export async function assertSelectable(tenantId: string, modelId: string) {
+export async function assertSelectable(tenantId: string | null, modelId: string) {
   if (!(await selectableModels(tenantId)).some(({ id }) => id === modelId)) {
     throw new TenantRuleError(400, "AI_MODEL_UNAVAILABLE", "Este modelo não está disponível.");
   }
@@ -197,38 +202,45 @@ export async function disableChat(tenantId: string, { actor, ip }: Actor) {
   });
 }
 
-type Person = { tenantId: string; userId: string };
+/** O aviso vigente é um na equipe e outro no `/admin`. */
+export const noticeVersionOf = ({ tenantId }: ThreadOwner) =>
+  tenantId === null ? PLATFORM_NOTICE_VERSION : NOTICE_VERSION;
 
-const currentNotice = ({ tenantId, userId }: Person) =>
+const currentNotice = (owner: ThreadOwner) =>
   and(
-    eq(aiNoticeAcceptance.scope, "tenant"),
-    eq(aiNoticeAcceptance.tenantId, tenantId),
-    eq(aiNoticeAcceptance.userId, userId),
-    eq(aiNoticeAcceptance.version, NOTICE_VERSION),
+    eq(aiNoticeAcceptance.scope, scopeOf(owner).kind),
+    owner.tenantId === null
+      ? isNull(aiNoticeAcceptance.tenantId)
+      : eq(aiNoticeAcceptance.tenantId, owner.tenantId),
+    eq(aiNoticeAcceptance.userId, owner.userId),
+    eq(aiNoticeAcceptance.version, noticeVersionOf(owner)),
   );
 
-export async function noticeAccepted({ tenantId, userId }: Person): Promise<boolean> {
-  const rows = await withTenant(tenantId, (tx) =>
+export async function noticeAccepted(owner: ThreadOwner): Promise<boolean> {
+  const rows = await withOwner(owner, (tx) =>
     tx
       .select({ id: aiNoticeAcceptance.id })
       .from(aiNoticeAcceptance)
-      .where(currentNotice({ tenantId, userId }))
+      .where(currentNotice(owner))
       .limit(1),
   );
 
   return rows.length > 0;
 }
 
-/** Aceite por pessoa **e** organização (C33): o de uma não vale na outra. Aceitar de novo não muda nada. */
-export async function acceptNotice({ tenantId, userId }: Person, ip: string | undefined) {
-  await withTenant(tenantId, (tx) =>
+/**
+ * Aceite por pessoa, escopo **e** organização (C33): o de uma não vale na outra, nem no `/admin`. Aceitar
+ * de novo não muda nada.
+ */
+export async function acceptNotice(owner: ThreadOwner, ip: string | undefined) {
+  await withOwner(owner, (tx) =>
     tx
       .insert(aiNoticeAcceptance)
       .values({
-        scope: "tenant",
-        tenantId,
-        userId,
-        version: NOTICE_VERSION,
+        scope: scopeOf(owner).kind,
+        tenantId: owner.tenantId,
+        userId: owner.userId,
+        version: noticeVersionOf(owner),
         ipHash: ip && ip !== "unknown" ? hashIp(ip) : null,
       })
       .onConflictDoNothing(),

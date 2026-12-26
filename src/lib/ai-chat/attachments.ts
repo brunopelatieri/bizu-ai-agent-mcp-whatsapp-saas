@@ -8,7 +8,7 @@ import {
 import { attachmentTokens, omittedAttachment } from "@/lib/ai-chat/history";
 import { ATTACHMENT_PDF_PAGES_MAX } from "@/lib/ai-chat/limits";
 import { countPdfPages } from "@/lib/ai-chat/pdf";
-import { attachmentOwners, type ThreadOwner } from "@/lib/ai-chat/thread-store";
+import { attachmentOwners, isTeam, type TeamOwner, type ThreadOwner } from "@/lib/ai-chat/thread-store";
 import type { AiCapability } from "@/lib/ai/constants";
 import type { HistoryMessage } from "@/lib/ai/ui-stream";
 import { getEnv } from "@/lib/env";
@@ -26,9 +26,11 @@ import { notFound, TenantRuleError } from "@/lib/tenant/errors";
 /**
  * Anexos da conversa (AC9): o envio, o que a mensagem referencia e o que vai ao modelo. Os bytes saem
  * do `StorageProvider` e vão dentro do pedido; o provedor nunca recebe um endereço do Bizu.
+ *
+ * Só na equipe: o arquivo é guardado na organização e conta no armazenamento dela. O `/admin` não anexa.
  */
 
-async function readBytes({ tenantId }: ThreadOwner, fileId: string) {
+async function readBytes({ tenantId }: TeamOwner, fileId: string) {
   const { stream } = await openFile(tenantId, fileId);
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(chunk as Buffer);
@@ -38,7 +40,7 @@ async function readBytes({ tenantId }: ThreadOwner, fileId: string) {
 
 /** Recebe o arquivo de uma conversa que é da pessoa, ou que ainda não nasceu. */
 export async function storeAttachment(
-  owner: ThreadOwner,
+  owner: TeamOwner,
   threadId: string,
   upload: File,
   ip: string | null,
@@ -84,7 +86,7 @@ export async function storeAttachment(
 
 /** O arquivo que a pessoa enviou nesta conversa, ou 404. */
 export async function ownAttachment(
-  owner: ThreadOwner,
+  owner: TeamOwner,
   threadId: string,
   fileId: string,
 ): Promise<FileRecord> {
@@ -106,6 +108,7 @@ export async function resolveAttachments(
   capabilities: readonly string[],
 ): Promise<AiFilePart[]> {
   if (ids.length === 0) return [];
+  if (!isTeam(owner)) throw attachmentUnsupported();
   const records = await findAttachments(owner, ids, await attachmentOwners(owner, threadId));
   if (records.length !== ids.length) throw notFound(ATTACHMENT_NOT_FOUND);
   if (records.some(({ mime }) => !capabilities.includes(attachmentCapability(mime)))) {
@@ -148,11 +151,13 @@ export async function loadAttachments(
   if (refs.length === 0) return { messages: history };
 
   const ids = [...new Set(refs.map(({ fileId }) => fileId))];
-  const found = await findAttachments(owner, ids, await attachmentOwners(owner, threadId));
   const urls = new Map<string, string>();
-  for (const { id, mime } of found) {
-    const bytes = await readBytes(owner, id).catch(() => null);
-    if (bytes) urls.set(id, `data:${mime};base64,${bytes.toString("base64")}`);
+  if (isTeam(owner)) {
+    const found = await findAttachments(owner, ids, await attachmentOwners(owner, threadId));
+    for (const { id, mime } of found) {
+      const bytes = await readBytes(owner, id).catch(() => null);
+      if (bytes) urls.set(id, `data:${mime};base64,${bytes.toString("base64")}`);
+    }
   }
 
   let tokens = 0;

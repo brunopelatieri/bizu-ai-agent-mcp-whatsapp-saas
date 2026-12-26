@@ -10,6 +10,15 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Assistente da administração (fase AC6 de `docs/specs/assistant-chat/`)**.
+  - O proprietário da plataforma, com 2FA, conversa em `/admin/assistente` ou no painel (`Ctrl+J`) e consulta o resumo, as
+    organizações, os planos e as contas da equipe. Só consulta; não vê os clientes das organizações.
+  - Nasce desligado: liga-se em `/admin/ia`, aba "Assistente", com termo próprio, senha e código. Rotas em
+    `/api/admin/ai/{settings,config,notice,threads,chat}`; `/api/me` ganha `ai.adminChat`.
+  - Usa a chave da plataforma e os tetos do dia e do turno; não gasta a cota de nenhuma organização.
+  - **Migração:** nenhuma no banco. `AiChatModule` (`src/api/ai-chat.ts`) ganha `adminInfo`, `AiChatConfig.usage` pode ser
+    `null` e `adminNav` recebe um objeto: ajuste se o projeto derivado os usa.
+
 - **Troca do modelo de vetores de uma base de conhecimento (fase KB3 de `docs/specs/agentes/`)**.
   - Cartão "Modelo de vetores" na tela da base: opções com a estimativa de tokens e custo, andamento e cancelamento.
     `GET/POST /api/knowledge/bases/:id/reindex` e `POST .../reindex/cancel`, com `knowledge:manage`.

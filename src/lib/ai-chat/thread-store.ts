@@ -1,5 +1,5 @@
-import { and, desc, eq, exists, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
-import { type Tx, withTenant } from "@/db/rls";
+import { and, desc, eq, exists, ilike, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { type Scope, type Tx, withScope } from "@/db/rls";
 import { aiMessage, aiThread } from "@/db/schema";
 import { claimAttachments } from "@/lib/ai-chat/attachment-store";
 import type { AiMessageRow, AiThreadRow } from "@/db/schema/ai";
@@ -34,12 +34,25 @@ import { notFound } from "@/lib/tenant/errors";
  * de outra pessoa responde como inexistente, para quem quer que seja.
  */
 
-export type ThreadOwner = { tenantId: string; userId: string };
+/** A pessoa na equipe de uma organização. */
+export type TeamOwner = { tenantId: string; userId: string };
+
+/** `tenantId` nulo: a mesma pessoa no assistente da administração (`/admin`). Uma nunca lê a outra. */
+export type ThreadOwner = { tenantId: string | null; userId: string };
+
+export const isTeam = (owner: ThreadOwner): owner is TeamOwner => owner.tenantId !== null;
+
+export const scopeOf = ({ tenantId }: ThreadOwner): Scope =>
+  tenantId === null ? { kind: "platform" } : { kind: "tenant", tenantId };
+
+/** As linhas do escopo do dono. O banco também separa os dois: o da plataforma não enxerga organização. */
+export const withOwner = <T>(owner: ThreadOwner, fn: (tx: Tx) => Promise<T>) =>
+  withScope(scopeOf(owner), fn);
 
 export function ownedBy({ tenantId, userId }: ThreadOwner, threadId?: string): SQL {
   return and(
-    eq(aiThread.scope, "tenant"),
-    eq(aiThread.tenantId, tenantId),
+    eq(aiThread.scope, tenantId === null ? "platform" : "tenant"),
+    tenantId === null ? isNull(aiThread.tenantId) : eq(aiThread.tenantId, tenantId),
     eq(aiThread.userId, userId),
     threadId ? eq(aiThread.id, threadId) : undefined,
   ) as SQL;
@@ -77,7 +90,7 @@ export async function listThreads(owner: ThreadOwner, query: AiThreadsQuery) {
     filters.push(afterCursor(decodeCursor(query.cursor), aiThread.lastMessageAt, aiThread.id));
   }
 
-  return withTenant(owner.tenantId, async (tx) => {
+  return withOwner(owner, async (tx) => {
     if (query.q) {
       const term = `%${escapeLike(query.q)}%`;
       const inText = tx
@@ -107,7 +120,7 @@ export async function listThreads(owner: ThreadOwner, query: AiThreadsQuery) {
 }
 
 export async function findThread(owner: ThreadOwner, id: string): Promise<AiThreadRow | null> {
-  const [row] = await withTenant(owner.tenantId, (tx) =>
+  const [row] = await withOwner(owner, (tx) =>
     tx.select().from(aiThread).where(ownedBy(owner, id)),
   );
 
@@ -116,7 +129,7 @@ export async function findThread(owner: ThreadOwner, id: string): Promise<AiThre
 
 /** A conversa e uma página de mensagens, das mais novas para trás. */
 export async function readThread(owner: ThreadOwner, id: string, before?: number) {
-  return withTenant(owner.tenantId, async (tx) => {
+  return withOwner(owner, async (tx) => {
     const [thread] = await tx
       .select({ ...itemColumns(), agentId: aiThread.agentId })
       .from(aiThread)
@@ -143,7 +156,7 @@ export async function readThread(owner: ThreadOwner, id: string, before?: number
 }
 
 export async function updateThread(owner: ThreadOwner, id: string, changes: UpdateAiThread) {
-  const [row] = await withTenant(owner.tenantId, (tx) =>
+  const [row] = await withOwner(owner, (tx) =>
     tx.update(aiThread).set(changes).where(ownedBy(owner, id)).returning(itemColumns()),
   );
   if (!row) throw notFound(THREAD_NOT_FOUND);
@@ -163,13 +176,13 @@ const threadAndMessages = async (tx: Tx, threadId: string) => [
  * dela. Conversa de outra pessoa é 404; a que ainda não nasceu tem só ela mesma.
  */
 export async function attachmentOwners(owner: ThreadOwner, threadId: string): Promise<string[]> {
-  return withTenant(owner.tenantId, async (tx) => {
+  return withOwner(owner, async (tx) => {
     const [found] = await tx
       .select({ scope: aiThread.scope, userId: aiThread.userId })
       .from(aiThread)
       .where(eq(aiThread.id, threadId));
     if (!found) return [threadId];
-    if (found.scope !== "tenant" || found.userId !== owner.userId) {
+    if (found.scope !== scopeOf(owner).kind || found.userId !== owner.userId) {
       throw notFound(THREAD_NOT_FOUND);
     }
 
@@ -182,7 +195,7 @@ export async function attachmentOwners(owner: ThreadOwner, threadId: string): Pr
  * para parar.
  */
 export async function deleteThread(owner: ThreadOwner, id: string) {
-  const { activeTurnId, storageKeys } = await withTenant(owner.tenantId, async (tx) => {
+  const { activeTurnId, storageKeys } = await withOwner(owner, async (tx) => {
     const [held] = await tx
       .select({ activeTurnId: aiThread.activeTurnId })
       .from(aiThread)
@@ -203,7 +216,7 @@ export async function deleteThread(owner: ThreadOwner, id: string) {
 
 /** As últimas mensagens, na ordem da conversa, para `buildHistory`. */
 export async function recentMessages(owner: ThreadOwner, id: string): Promise<AiMessageRow[]> {
-  const rows = await withTenant(owner.tenantId, (tx) =>
+  const rows = await withOwner(owner, (tx) =>
     tx
       .select()
       .from(aiMessage)
@@ -236,7 +249,7 @@ export async function addQuestion(
   model: string,
   files: AiFilePart[] = [],
 ): Promise<string> {
-  return withTenant(turn.tenantId, async (tx) => {
+  return withOwner(turn, async (tx) => {
     const [thread] = await tx
       .update(aiThread)
       .set({ messageCount: sql`${aiThread.messageCount} + 2`, lastMessageAt: sql`now()` })
@@ -259,7 +272,7 @@ export async function addQuestion(
       .returning({ id: aiMessage.id });
     if (!question || !answer) throw new Error("ai_message não foi criada");
 
-    if (files.length > 0) {
+    if (files.length > 0 && isTeam(turn)) {
       await claimAttachments(tx, turn, {
         ids: files.map(({ fileId }) => fileId),
         owners: await threadAndMessages(tx, turn.threadId),
@@ -274,7 +287,7 @@ export async function addQuestion(
 
 /** Na continuação não nasce mensagem: a resposta segue na última do assistente, com o mesmo id. */
 export async function reopenAnswer(turn: TurnRef, model: string) {
-  return withTenant(turn.tenantId, async (tx) => {
+  return withOwner(turn, async (tx) => {
     const [held] = await tx.select({ id: aiThread.id }).from(aiThread).where(heldBy(turn));
     const [last] = held
       ? await tx
@@ -297,7 +310,7 @@ export async function reopenAnswer(turn: TurnRef, model: string) {
 
 /** Depois de um passo. `false`: a conversa já não é deste turno, e nada foi gravado. */
 export async function saveAnswerProgress(turn: TurnRef, messageId: string, parts: unknown[]) {
-  const rows = await withTenant(turn.tenantId, (tx) =>
+  const rows = await withOwner(turn, (tx) =>
     tx
       .update(aiMessage)
       .set({ parts, text: textOf(parts) })
@@ -326,7 +339,7 @@ export type FinalAnswer = {
  * vencido que acorda tarde não solta nem sobrescreve o que veio depois.
  */
 export async function finishAnswer(turn: TurnRef, messageId: string, answer: FinalAnswer) {
-  await withTenant(turn.tenantId, async (tx) => {
+  await withOwner(turn, async (tx) => {
     const [held] = await tx
       .update(aiThread)
       .set({ ...FREE, lastMessageAt: sql`now()` })
@@ -353,7 +366,7 @@ export const interruptAnswers = (tx: Tx, threadId: string) =>
 
 /** O turno não chegou a começar: solta a conversa e apaga a que nasceu só para ele. */
 export async function abandonTurn(turn: TurnRef) {
-  await withTenant(turn.tenantId, async (tx) => {
+  await withOwner(turn, async (tx) => {
     const removed = await tx
       .delete(aiThread)
       .where(and(heldBy(turn), eq(aiThread.messageCount, 0)))

@@ -18,14 +18,14 @@ export const toOption = ({
 
 /**
  * O modelo que responderia agora uma conversa sem escolha. `null`: falta modelo ou chave, ou, com
- * `keyRefused`, o provedor recusou a chave da organização.
+ * `keyRefused`, o provedor recusou a chave da organização. Sem organização é o `/admin`.
  */
 export async function currentDefault(
-  tenantId: string,
+  tenantId: string | null,
 ): Promise<{ defaultModel: AiModelOption | null; keyRefused: boolean }> {
   try {
     const { model, key } = await resolveModel(
-      { tenantId, surface: "app" },
+      { tenantId, surface: tenantId === null ? "admin" : "app" },
       { preferences: modelPreferences },
     );
     return {

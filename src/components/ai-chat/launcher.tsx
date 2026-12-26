@@ -1,14 +1,14 @@
 import { Sparkles } from "lucide-react";
+import { useChatInfo } from "@/components/ai-chat/area";
 import { labels, SHORTCUT_KEY } from "@/components/ai-chat/labels";
 import { togglePanel, useAiChatStore } from "@/components/ai-chat/store";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/providers/auth-provider";
 
 export const LAUNCHER_ID = "ai-chat-launcher";
 
 /** O botão da barra superior. Só existe para quem pode conversar. */
 export function AiChatLauncher() {
-  const enabled = useAuth().ai?.chat?.enabled;
+  const enabled = useChatInfo()?.enabled;
   const open = useAiChatStore((state) => state.open);
   if (!enabled) return null;
 

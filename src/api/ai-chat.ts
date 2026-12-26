@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { AiChatInfo } from "@/lib/auth/types";
+import type { AiChatInfo, AuthUser } from "@/lib/auth/types";
 
 /**
  * Descoberta do módulo do assistente (`src/lib/ai-chat/`), com o mesmo `import.meta.glob` dos outros
@@ -17,6 +17,8 @@ export type AiChatModule = {
   appRoutes: Hono;
   /** O que `/api/me` publica para a tela decidir se mostra o botão. */
   meInfo(context: MeContext): Promise<AiChatInfo>;
+  /** O mesmo, para o assistente da administração. */
+  adminInfo(user: AuthUser): Promise<AiChatInfo>;
 };
 
 type ModuleFile = { default: AiChatModule };

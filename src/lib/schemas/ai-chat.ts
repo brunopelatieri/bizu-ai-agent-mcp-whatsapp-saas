@@ -56,20 +56,23 @@ export type AiScreenKind = (typeof AI_SCREEN_KINDS)[number];
 export const aiScreenSchema = z.strictObject({ kind: z.enum(AI_SCREEN_KINDS), id: z.uuid() });
 export type AiScreen = z.infer<typeof aiScreenSchema>;
 
+// O teto real é `AI_MAX_INPUT_CHARS`, conferido na rota.
+const messageText = z
+  .string()
+  // O Postgres não guarda o caractere nulo.
+  .transform((text) => text.replaceAll("\u0000", ""))
+  .pipe(z.string().trim().min(1, "Escreva uma mensagem.").max(8_000, "Mensagem longa demais."));
+
+const oneKind = ({ kind, message }: { kind: "message" | "continue"; message?: unknown }) =>
+  (kind === "message") === (message !== undefined);
+
 export const chatRequestSchema = z
   .strictObject({
     threadId: z.uuid(),
     kind: z.enum(["message", "continue"]),
     message: z
       .strictObject({
-        // O teto real é `AI_MAX_INPUT_CHARS`, conferido na rota.
-        text: z
-          .string()
-          // O Postgres não guarda o caractere nulo.
-          .transform((text) => text.replaceAll("\u0000", ""))
-          .pipe(
-            z.string().trim().min(1, "Escreva uma mensagem.").max(8_000, "Mensagem longa demais."),
-          ),
+        text: messageText,
         /** Só o id: o servidor confere de quem é o arquivo e lê os bytes. */
         attachments: z
           .array(z.strictObject({ fileId: z.uuid() }))
@@ -84,9 +87,16 @@ export const chatRequestSchema = z
     agentId: z.uuid().optional(),
     screen: aiScreenSchema.optional(),
   })
-  .refine(({ kind, message }) => (kind === "message") === (message !== undefined), {
-    message: "Pedido inválido.",
-  });
+  .refine(oneKind, { message: "Pedido inválido." });
+
+/** `POST /api/admin/ai/chat`: sem anexo, agente nem contexto de tela. */
+export const adminChatRequestSchema = z
+  .strictObject({
+    threadId: z.uuid(),
+    kind: z.enum(["message", "continue"]),
+    message: z.strictObject({ text: messageText }).optional(),
+  })
+  .refine(oneKind, { message: "Pedido inválido." });
 
 export const attachmentParamSchema = z.object({ id: z.uuid(), fileId: z.uuid() });
 
@@ -150,7 +160,16 @@ export const updateAiSettingsSchema = aiSettingsFieldsSchema
   .refine(({ identity: _identity, acceptTerms: _terms, ...fields }) =>
     Object.values(fields).some((item) => item !== undefined), { message: "Nada para alterar." });
 
+/** `PUT /api/admin/ai/settings`. Ligar pede o termo que está na tela e a senha; desligar, nada. */
+export const updateAdminChatSchema = z.strictObject({
+  enabled: z.boolean(),
+  acceptTerms: z.string().min(1).max(32).optional(),
+  identity: confirmIdentitySchema.optional(),
+});
+
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
+export type AdminChatRequest = z.infer<typeof adminChatRequestSchema>;
+export type UpdateAdminChat = z.infer<typeof updateAdminChatSchema>;
 export type AiThreadsQuery = z.infer<typeof aiThreadsQuerySchema>;
 export type UpdateAiThread = z.infer<typeof updateAiThreadSchema>;
 export type AiSettingsFields = z.infer<typeof aiSettingsFieldsSchema>;
@@ -195,7 +214,7 @@ export type AiModelOption = {
 /** Texto versionado (termo do owner ou aviso da pessoa), em parágrafos de texto puro. */
 export type AiLegalText = { version: string; title: string; paragraphs: string[] };
 
-/** `GET /api/ai/config`. */
+/** `GET /api/ai/config` e `GET /api/admin/ai/config`. */
 export type AiChatConfig = {
   notice: AiLegalText & { accepted: boolean };
   models: AiModelOption[];
@@ -206,7 +225,8 @@ export type AiChatConfig = {
   modelChoiceEnabled: boolean;
   /** As áreas que o assistente consulta para esta pessoa, com um modelo que use ferramentas. */
   areas: AiToolSet[];
-  usage: { used: number; limit: number };
+  /** `null`: sem cota de mensagens (o `/admin`, que só tem os tetos em dinheiro). */
+  usage: { used: number; limit: number } | null;
   maxInputChars: number;
   /** Organização em somente leitura: o histórico abre, mensagem nova não. */
   readOnly: boolean;
@@ -267,6 +287,16 @@ export type AiSettings = AiSettingsFields & {
   configured: boolean;
   /** O provedor recusou a chave da organização, e o modelo padrão depende dela. */
   keyRefused: boolean;
+};
+
+/** `GET /api/admin/ai/settings`: o interruptor do assistente da administração. */
+export type AdminChatSettings = {
+  enabled: boolean;
+  /** Sem ele, não dá para ligar nem conversar. */
+  twoFactorEnabled: boolean;
+  /** Existe modelo com chave da plataforma para responder agora? */
+  configured: boolean;
+  terms: AiLegalText & { acceptedVersion: string | null; acceptedAt: string | null };
 };
 
 /** `GET /api/ai/usage`: contagem, sem conteúdo. */

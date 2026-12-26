@@ -21,7 +21,7 @@
 | Banco ou backup vazado | Credenciais em AES-256-GCM, com a chave só no ambiente | `src/lib/crypto/secrets.test.ts`, `tests/db/credentials.test.ts` |
 | SSRF (o servidor buscar endereço vindo do usuário) | Nunca busca o endereço digitado: monta o seu com identificadores conferidos; lista exata de hosts por salto; IP público conferido e fixado (abaixo, "Busca de saída") | `src/lib/spreadsheet/google-sheets-*.test.ts`, `src/lib/net/public-ip.test.ts`, `tests/db/customer-import-google.test.ts` |
 | Assistente com acesso indevido (MCP) | OAuth 2.1 com PKCE, aplicativo por lista, clique da pessoa sempre, token só em `/api/mcp`, conexão relida a cada pedido | `tests/db/mcp-*.test.ts` |
-| Assistente alcançando o `/admin` | Conexão própria, desligada por padrão, só `platform_owner` com 2FA sempre, só `GET` de uma lista nominal, conferida em `requireAuth` e em `requirePlatform`; sem os clientes dos owners | `tests/db/mcp-platform.test.ts` |
+| Assistente alcançando o `/admin` (MCP e chat) | Conexão ou interruptor próprios, desligados por padrão, só `platform_owner` com 2FA sempre, só `GET` de uma lista nominal, conferida em `requireAuth` e em `requirePlatform`; sem os clientes dos owners | `tests/db/mcp-platform.test.ts`, `ai-chat-admin.test.ts` |
 | Refresh de assistente roubado | Rotação; o reuso revoga a conexão (`replay`) e só ela | `tests/db/mcp-connections.test.ts` |
 | Rota nova da biblioteca de auth abrindo sozinha | Lista positiva das rotas do provedor, na borda e no gancho | `tests/db/auth.test.ts` |
 

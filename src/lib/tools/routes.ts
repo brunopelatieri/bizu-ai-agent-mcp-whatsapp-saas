@@ -69,7 +69,7 @@ export const DELETE_OUTSIDE_DELETE: Readonly<Record<string, string>> = {
 };
 
 /**
- * Os `GET` da conexão da plataforma, e nada mais: `requireAuth` e `requirePlatform` recusam ao principal
+ * Os `GET` da plataforma (conexão MCP e chat do `/admin`), e nada mais: `requireAuth` e `requirePlatform` recusam ao principal
  * de plataforma o que não está aqui. Nenhuma lê os clientes dos owners (`tests/db/mcp-platform.test.ts`).
  */
 export const PLATFORM_READABLE: readonly string[] = [

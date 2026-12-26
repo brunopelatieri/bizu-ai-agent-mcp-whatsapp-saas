@@ -1,29 +1,31 @@
 import { lazy, Suspense, useEffect } from "react";
+import { useChatArea, useChatInfo } from "@/components/ai-chat/area";
 import { SHORTCUT_KEY } from "@/components/ai-chat/labels";
 import { enterScope, leaveScope, togglePanel, useAiChatStore } from "@/components/ai-chat/store";
 import { useAuth } from "@/providers/auth-provider";
 
 const AiPanel = lazy(() => import("@/components/ai-chat/panel"));
 
-/** A pessoa e a organização donas do que está no store. */
+/** A pessoa e a organização (ou a administração) donas do que está no store. */
 function useScope() {
-  const { user, tenant } = useAuth();
-  return user && tenant ? `${user.id}:${tenant.id}` : null;
+  const { user } = useAuth();
+  const { key } = useChatArea();
+  return user && key ? `${user.id}:${key}` : null;
 }
 
-/** Enquanto o store não é desta pessoa nesta organização, nada dele aparece. */
+/** Enquanto o store não é desta pessoa nesta área, nada dele aparece. */
 export function useScopeReady() {
   const scope = useScope();
   return useAiChatStore((state) => scope !== null && state.scope === scope);
 }
 
 /**
- * Montado uma vez no layout do `/app`. Sair do layout (logout, troca de organização, área pública)
+ * Montado uma vez no layout do `/app` e no do `/admin`. Sair do layout (logout, troca de organização, área pública)
  * zera o store; o turno em curso segue no servidor.
  */
 export function AiChatRoot() {
   const scope = useScope();
-  const enabled = Boolean(useAuth().ai?.chat?.enabled);
+  const enabled = Boolean(useChatInfo()?.enabled);
   const ready = useScopeReady();
   const opened = useAiChatStore((state) => state.opened);
 

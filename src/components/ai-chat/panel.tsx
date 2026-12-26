@@ -1,6 +1,7 @@
 import { List, Maximize2, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
+import { useChatArea } from "@/components/ai-chat/area";
 import { Conversation } from "@/components/ai-chat/conversation";
 import { ASSISTANT_NAME, labels } from "@/components/ai-chat/labels";
 import { LAUNCHER_ID } from "@/components/ai-chat/launcher";
@@ -13,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 const ICON = "size-11 md:size-8";
 
 export default function AiPanel() {
+  const { page } = useChatArea();
   const open = useAiChatStore((state) => state.open);
   const threadId = useAiChatStore((state) => state.threadId);
   const chat = useAiChat(threadId, showThread);
@@ -59,7 +61,7 @@ export default function AiPanel() {
               className={ICON}
               aria-label={labels.openPage}
               nativeButton={false}
-              render={<Link to={threadId ? `/app/assistente/${threadId}` : "/app/assistente"} />}
+              render={<Link to={threadId ? `${page}/${threadId}` : page} />}
               onClick={() => setPanelOpen(false)}
             >
               <Maximize2 aria-hidden />

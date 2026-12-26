@@ -144,6 +144,38 @@ afterAll(async () => {
 });
 
 describe("exclusão", () => {
+  it("quem ligou o assistente do /admin sai do aceite; a versão, a data e o estado ficam", async () => {
+    const [before] = await owner`select value, updated_by from platform_setting where key = 'ai_chat'`;
+    const [mine, theirs] = [await person(), await person()];
+    const write = (id: string) => {
+      const value = { adminEnabled: true, termsVersion: "v1", acceptedBy: id, acceptedAt: "2026-12-26" };
+      return owner`
+        insert into platform_setting (key, value, updated_by) values ('ai_chat', ${owner.json(value)}, ${id})
+        on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by
+      `;
+    };
+    const read = async () =>
+      (await owner`select value, updated_by from platform_setting where key = 'ai_chat'`)[0];
+    try {
+      await write(theirs.id);
+      await withPlatformScope("teste", (tx) => eraseAiData(tx, { userId: mine.id }));
+      expect(await read()).toMatchObject({ value: { acceptedBy: theirs.id }, updated_by: theirs.id });
+
+      await write(mine.id);
+      await withPlatformScope("teste", (tx) => eraseAiData(tx, { userId: mine.id }));
+      expect(await read()).toEqual({
+        value: { adminEnabled: true, termsVersion: "v1", acceptedBy: null, acceptedAt: "2026-12-26" },
+        updated_by: null,
+      });
+    } finally {
+      await owner`delete from platform_setting where key = 'ai_chat'`;
+      if (before) {
+        await owner`insert into platform_setting (key, value, updated_by)
+          values ('ai_chat', ${owner.json(before.value)}, ${before.updated_by})`;
+      }
+    }
+  });
+
   it("remover da equipe apaga as conversas da pessoa naquela organização, e só nela", async () => {
     const boss = await person();
     await addMember(owner, tenantA, boss, "owner");

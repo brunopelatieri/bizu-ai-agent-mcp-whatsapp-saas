@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import type { AiChatModule } from "@/api/ai-chat";
+import { adminChatIsOn, mayUseAdminChat, readAdminChat } from "@/lib/ai-chat/platform/setting-store";
+import { adminChatRoutes } from "@/lib/ai-chat/routes/admin";
 import { chatRoutes } from "@/lib/ai-chat/routes/app";
 import { keysRoutes } from "@/lib/ai-chat/routes/keys";
 import { settingsRoutes } from "@/lib/ai-chat/routes/settings";
@@ -13,6 +15,7 @@ const appRoutes = new Hono();
 appRoutes.route("/", settingsRoutes);
 appRoutes.route("/", chatRoutes);
 appRoutes.route("/", keysRoutes);
+appRoutes.route("/", adminChatRoutes);
 
 const module: AiChatModule = {
   appRoutes,
@@ -20,6 +23,13 @@ const module: AiChatModule = {
     return {
       enabled: !impersonating && permissions.includes("ai_chat:use") && (await chatIsOn(tenantId)),
       manage: permissions.includes("ai_chat:manage"),
+    };
+  },
+  async adminInfo(person) {
+    const manage = person.platformRole === "platform_owner" && person.impersonatedBy === null;
+    return {
+      enabled: mayUseAdminChat(person) && adminChatIsOn(await readAdminChat()),
+      manage,
     };
   },
 };

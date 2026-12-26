@@ -3,6 +3,7 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { QueryState } from "@/components/admin/query-state";
+import { useChatArea } from "@/components/ai-chat/area";
 import { labels } from "@/components/ai-chat/labels";
 import { aiKeys, configQuery, threadsQuery } from "@/components/ai-chat/queries";
 import { forgetThread } from "@/components/ai-chat/store";
@@ -19,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api/client";
 import { AI_THREAD_TITLE_MAX, type AiThreadItem, type UpdateAiThread } from "@/lib/schemas/ai-chat";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/providers/auth-provider";
 
 const titleOf = (thread: AiThreadItem) => thread.title || labels.untitled;
 
@@ -79,8 +79,8 @@ export function ThreadList({
   onDeleted: (id: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const tenantId = useAuth().tenant?.id ?? "";
-  const readOnly = useQuery(configQuery(tenantId)).data?.readOnly ?? false;
+  const area = useChatArea();
+  const readOnly = useQuery(configQuery(area)).data?.readOnly ?? false;
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -92,27 +92,27 @@ export function ThreadList({
     return () => clearTimeout(timer);
   }, [search]);
 
-  const query = useInfiniteQuery(threadsQuery(tenantId, status, q));
+  const query = useInfiniteQuery(threadsQuery(area, status, q));
   const threads = query.data?.pages.flatMap((page) => page.threads) ?? [];
 
   const update = useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: UpdateAiThread }) =>
-      apiFetch(`/api/ai/threads/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
+      apiFetch(`${area.api}/threads/${id}`, { method: "PATCH", body: JSON.stringify(changes) }),
     onSuccess: (_data, { id }) => {
       setRenaming(null);
-      void queryClient.invalidateQueries({ queryKey: aiKeys.threads(tenantId) });
-      void queryClient.invalidateQueries({ queryKey: aiKeys.thread(tenantId, id) });
+      void queryClient.invalidateQueries({ queryKey: aiKeys.threads(area.key) });
+      void queryClient.invalidateQueries({ queryKey: aiKeys.thread(area.key, id) });
     },
     onError: (error) => toast.error(error.message),
   });
   const remove = useMutation({
-    mutationFn: (id: string) => apiFetch(`/api/ai/threads/${id}`, { method: "DELETE" }),
+    mutationFn: (id: string) => apiFetch(`${area.api}/threads/${id}`, { method: "DELETE" }),
     onSuccess: (_data, id) => {
       setDeleting(null);
       forgetThread(id);
       onDeleted(id);
-      queryClient.removeQueries({ queryKey: aiKeys.thread(tenantId, id) });
-      void queryClient.invalidateQueries({ queryKey: aiKeys.threads(tenantId) });
+      queryClient.removeQueries({ queryKey: aiKeys.thread(area.key, id) });
+      void queryClient.invalidateQueries({ queryKey: aiKeys.threads(area.key) });
     },
     onError: (error) => toast.error(error.message),
   });

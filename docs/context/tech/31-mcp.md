@@ -120,7 +120,7 @@ suporte não conecta), 2FA ligado com qualquer `NODE_ENV`, `MCP_ENABLED` e o int
 | Aceite | corpo estrito: `sets`, `tenantId` ou trava de escrita junto é 400. O escopo é estreitado a `mcp:read offline_access` |
 | Token | leva `scope_kind: "platform"` e nunca `tenant`; os dois, ou nenhum, é 401 |
 | `requireAuth` | principal da plataforma fora de `isPlatformRead` (só `GET`, caminho inteiro de `PLATFORM_READABLE`) é 403, em qualquer rota |
-| `requirePlatform` | confere de novo a rota, o papel e o 2FA, e só aceita `via = "mcp"`: chat e agentes ficam fora |
+| `requirePlatform` | confere de novo a rota, o papel e o 2FA, e só aceita `via` `mcp` ou `assistant` (o chat do `/admin`, `34-assistente-chat.md`): agente fica fora |
 | Rotas da lista | com o principal, não leem os clientes dos owners: `overview` e `users/:id` vêm sem eles, `?scope=portal` é 403 |
 
 **Interruptor:** `PUT /api/admin/assistants/platform`. Ligar pede senha (e 2FA) e o termo (`MCP_PLATFORM_TERMS_VERSION`);

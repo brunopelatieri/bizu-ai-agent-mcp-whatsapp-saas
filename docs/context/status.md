@@ -100,7 +100,8 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
   PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
-  a "Atividade" e as "Fontes", sem migration.
+  a "Atividade" e as "Fontes", sem migration; fase AC6, o assistente do `/admin` (só consulta), sem migration.
+- **Depende do proprietário (AC6):** revisão jurídica do termo `plataforma-2026-12`; anexos no `/admin` (fora).
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
@@ -110,7 +111,7 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
+- **Fases:** faltam AC4, AC5 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, KB1 e KB3 feitas, KB2 sem chat nem agente)
 
