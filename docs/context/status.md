@@ -80,13 +80,12 @@ OAuth 2.1, em módulo opcional e desligado.
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
 - **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
-  atendimento, atrás do interruptor de dados pessoais. O proprietário aceitou a M4 como está (2026-12-26).
+  atendimento, atrás do interruptor de dados pessoais. A M4 foi aceita como está (2026-12-26).
 - **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
   `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
-- **Depende do proprietário (M5):** rodar o roteiro manual do guia no Claude, no ChatGPT e no Grok; o termo da conexão não fala de edição
+- **Depende do proprietário (M5):** rodar o roteiro manual do guia nos três aplicativos; o termo da conexão não fala de edição
   (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
-- **Próxima:** M6 (exclusão com aprovação na tela).
-- **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
+- **Próxima:** M6 (exclusão com aprovação na tela). Fases em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
 
