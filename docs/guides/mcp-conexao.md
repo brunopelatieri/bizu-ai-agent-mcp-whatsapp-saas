@@ -6,8 +6,9 @@ permissões de quem autorizou. O módulo vem **desligado**.
 Primeira versão, conferida na documentação oficial dos aplicativos em 2026-12-24. **Situação da
 prova:** só o Claude foi testado com o aplicativo real, e com o protótipo, não com este código; ChatGPT
 e Grok só com clientes simulados. Nesta versão só há consultas: o básico da
-conexão, clientes (com o interruptor de dados de clientes) e a organização. Atendimento e edição chegam
-nas próximas fases.
+conexão, clientes e atendimento (os dois com o interruptor de dados de clientes) e a organização. No
+atendimento, cada pessoa lê só as conversas que vê na tela, sem telefone nem arquivos. A edição chega nas
+próximas fases.
 
 ## 1. Para quem publica
 

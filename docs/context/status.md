@@ -81,7 +81,11 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
 - **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
   pessoais) e de `organizacao` (quatro).
-- **Próxima:** M4 (consultas do atendimento).
+- **M4 feita** (`tech/37-ferramentas.md`, sem migration): quatro consultas de `atendimento`, atrás do interruptor de dados
+  pessoais, com a visibilidade por pessoa das rotas da caixa de entrada.
+- **Depende do proprietário (M4):** contato sem nome sai sem identificação (telefone fora); quem já tinha marcado
+  "Atendimento" ganha as ferramentas sem novo consentimento; `privacidade.md` deve citar mensagens e conversas?
+- **Próxima:** M5 (edição com confirmação).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)

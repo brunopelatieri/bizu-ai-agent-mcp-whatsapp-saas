@@ -58,6 +58,11 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Consultas do atendimento pelo assistente (fase M4 de `docs/specs/mcp/`)**.
+  - `listar_conversas`, `ler_conversa`, `ler_mensagens` e `listar_conversas_do_contato`, só com o interruptor de dados
+    de clientes ligado: cada pessoa lê o que já vê na tela; sem telefone nem arquivos; texto marcado como de terceiros.
+  - Ler pelo assistente não marca a conversa como lida.
+  - **Migração:** nenhuma. Conexão que já tinha marcado "Atendimento" passa a ver as ferramentas sem novo consentimento.
 - **Consultas de clientes e da organização pelo assistente (fase M3 de `docs/specs/mcp/`)**.
   - `buscar_clientes` e `ler_cliente`, só com o interruptor de dados de clientes ligado pelo proprietário: sem telefone
     nem e-mail, documento mascarado e texto do cadastro marcado como de terceiros.
