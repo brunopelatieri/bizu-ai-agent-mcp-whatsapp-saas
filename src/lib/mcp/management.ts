@@ -9,7 +9,7 @@ import { MCP_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 import { declaredName, isDocumentClient, MCP_SCOPES, resource } from "@/lib/mcp/config";
-import { availableSets, effectiveAccess, PERSONAL_DATA_SETS } from "@/lib/mcp/sets";
+import { availableSets, effectiveAccess } from "@/lib/mcp/sets";
 import { MCP_TERMS_VERSION, mcpTerms } from "@/lib/mcp/terms";
 import {
   type AdminAssistantsView,
@@ -25,6 +25,7 @@ import {
   type TeamAssistantConnection,
 } from "@/lib/schemas/assistants";
 import { notFound, TenantRuleError } from "@/lib/tenant/errors";
+import { PERSONAL_DATA_SETS } from "@/lib/tools/sets";
 
 /**
  * Quem vê, muda e revoga: a pessoa (as próprias, na organização aberta), o owner (as da organização e o

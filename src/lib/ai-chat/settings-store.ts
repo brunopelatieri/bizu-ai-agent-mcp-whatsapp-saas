@@ -104,30 +104,37 @@ export async function assertSelectable(tenantId: string, modelId: string) {
 export const termsRequired = () =>
   new TenantRuleError(409, "AI_TERMS_REQUIRED", "Leia e aceite o termo para ligar.");
 
+export const identityRequired = () =>
+  new TenantRuleError(400, "IDENTITY_REQUIRED", "Informe sua senha para ligar ou liberar.");
+
 type Actor = { actor: { id: string }; ip?: string };
 
 export type SettingsChanges = Omit<UpdateAiSettings, "identity" | "acceptTerms">;
 
 /**
- * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade. Sem
- * isso, `enabled: true` só passa se o chat **ainda** está ligado, conferido com a linha travada: outra
- * sessão pode tê-lo desligado depois da leitura da rota.
+ * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade;
+ * `identified`: só a identidade. Sem eles, `enabled` e `personalDataEnabled` só passam se **ainda**
+ * estão ligados, conferidos com a linha travada: outra sessão pode tê-los desligado depois da leitura
+ * da rota.
  */
 export async function saveSettings(
   tenantId: string,
   changes: SettingsChanges,
   { actor, ip }: Actor,
-  { termsAccepted }: { termsAccepted: boolean },
+  { termsAccepted, identified }: { termsAccepted: boolean; identified: boolean },
 ): Promise<AiSettingRow> {
   return withTenant(tenantId, async (tx) => {
     await tx.insert(aiTenantSetting).values({ tenantId }).onConflictDoNothing();
-    if (changes.enabled && !termsAccepted) {
+    const enabling = changes.enabled && !termsAccepted;
+    const releasing = changes.personalDataEnabled && !identified;
+    if (enabling || releasing) {
       const [current] = await tx
         .select()
         .from(aiTenantSetting)
         .where(eq(aiTenantSetting.tenantId, tenantId))
         .for("update");
-      if (!current || !isOn(current)) throw termsRequired();
+      if (enabling && !(current && isOn(current))) throw termsRequired();
+      if (releasing && !current?.personalDataEnabled) throw identityRequired();
     }
     await tx
       .update(aiTenantSetting)
@@ -166,6 +173,8 @@ const summary = (changes: SettingsChanges, after: AiSettingRow): AuditEntry["met
   enabled: after.enabled,
   modelChoiceEnabled: after.modelChoiceEnabled,
   defaultModelId: after.defaultModelId,
+  sets: after.sets.join(","),
+  personalData: after.personalDataEnabled,
 });
 
 /** Desligar não pede senha nem plano em dia. Desligar o desligado não muda nada nem audita. */

@@ -1,16 +1,23 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { Markdown } from "@/components/ai/markdown";
 import { Message } from "@/components/ai/message";
+import { ToolCard } from "@/components/ai/tool-card";
 import { MessageFiles } from "@/components/ai-chat/attachments";
 import { ASSISTANT_NAME, errorLabels, labels, retryable } from "@/components/ai-chat/labels";
 import { StatusLine } from "@/components/ai-chat/status-line";
 import type { AiChatSession, ViewMessage } from "@/components/ai-chat/use-ai-chat";
 import { Button } from "@/components/ui/button";
 
+/** Parou nas consultas, sem texto depois delas: sem este aviso, a resposta pareceria incompleta. */
+const endedOnTool = ({ role, status, blocks }: ViewMessage) =>
+  role === "assistant" && status === "complete" && blocks.at(-1)?.type === "tool";
+
 function footerOf(message: ViewMessage, errorText: string | null) {
   return (
     <p className="text-xs text-muted-foreground empty:hidden">
       {[
         message.status === "stopped" ? labels.stopped : null,
+        endedOnTool(message) ? labels.noAnswer : null,
         errorText,
         message.fallback && message.modelLabel ? labels.fallback(message.modelLabel) : message.modelLabel,
       ]
@@ -79,7 +86,10 @@ export function ThreadView({
       ? () => chat.send(question.text, question.files)
       : undefined;
   const savedError = !busy && last?.status === "error" ? (last.errorCode ?? "AI_ERROR") : null;
-  const thinking = busy && (last?.role === "user" || !last?.text);
+  const lastBlock = last?.role === "assistant" ? last.blocks.at(-1) : undefined;
+  // Depois de uma consulta concluída, o modelo volta a pensar.
+  const thinking =
+    busy && (!lastBlock || (lastBlock.type === "tool" && lastBlock.card.state !== "running"));
 
   return (
     <div
@@ -114,7 +124,6 @@ export function ThreadView({
           <Message
             key={message.id}
             role={message.role}
-            text={message.text}
             author={message.role === "user" ? labels.you : ASSISTANT_NAME}
             attachments={
               message.files.length > 0 ? (
@@ -127,7 +136,17 @@ export function ThreadView({
                 ? (errorLabels[message.errorCode ?? "AI_ERROR"] ?? errorLabels.AI_ERROR ?? null)
                 : null,
             )}
-          />
+          >
+            {message.role === "user"
+              ? message.text
+              : message.blocks.map((block) =>
+                  block.type === "text" ? (
+                    <Markdown key={block.key} text={block.text} />
+                  ) : (
+                    <ToolCard key={block.key} {...block.card} />
+                  ),
+                )}
+          </Message>
         ))}
       </div>
 

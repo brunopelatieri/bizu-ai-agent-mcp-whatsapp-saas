@@ -1,13 +1,6 @@
 import { type McpTenantToolSet, mcpTenantToolSets } from "@/db/schema/mcp";
 import { getEnv } from "@/lib/env";
-
-/** Áreas com dado pessoal de terceiros: pedem o interruptor próprio do owner. */
-export const PERSONAL_DATA_SETS: readonly McpTenantToolSet[] = [
-  "clientes",
-  "atendimento",
-  // O que a organização enviou é texto livre e pode citar gente.
-  "conhecimento",
-];
+import { PERSONAL_DATA_SETS } from "@/lib/tools/sets";
 
 type Access = { writeEnabled: boolean; deleteEnabled: boolean; sets: string[] };
 type Ceiling = Access & { personalDataEnabled: boolean };

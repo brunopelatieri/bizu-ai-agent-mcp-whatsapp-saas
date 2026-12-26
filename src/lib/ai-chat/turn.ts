@@ -8,6 +8,7 @@ import { agentLocked, agentUnavailable, THREAD_NOT_FOUND } from "@/lib/ai-chat/e
 import { buildHistory } from "@/lib/ai-chat/history";
 import { buildInstructions } from "@/lib/ai-chat/instructions";
 import { TURN_POLL_MS } from "@/lib/ai-chat/limits";
+import { withScreen } from "@/lib/ai-chat/screen-context";
 import { type AiSettingRow, modelPreferences } from "@/lib/ai-chat/settings-store";
 import {
   abandonTurn,
@@ -20,6 +21,7 @@ import {
   type ThreadOwner,
   type TurnRef,
 } from "@/lib/ai-chat/thread-store";
+import { turnTools } from "@/lib/ai-chat/tools";
 import { acquireTurn, registerTurn, turnMustStop, unregisterTurn } from "@/lib/ai-chat/turn-lock";
 import { assertDailyBudget } from "@/lib/ai/budget";
 import { listCatalog } from "@/lib/ai/catalog";
@@ -62,7 +64,7 @@ const errorText = (error: unknown) => {
 
 /** O que vai rodar. Só leitura: nada foi gravado, contado nem enviado. */
 async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<TurnPlan> {
-  const { owner, tenant, setting, request } = input;
+  const { owner, sessionId, tenant, setting, request } = input;
   if (thread && request.agentId) throw agentLocked();
 
   const agentId = thread ? thread.agentId : request.agentId;
@@ -79,13 +81,21 @@ async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<T
     { preferences: modelPreferences },
   );
 
+  // Modelo que não chama ferramentas só conversa, e as instruções dizem isso a ele.
+  const reach = resolved.model.capabilities.includes("tools")
+    ? await turnTools({ ...owner, sessionId }, request.threadId)
+    : { areaLabels: [] };
+  if (!reach) throw new AiError("AI_DISABLED");
+  const { areaLabels, ...tools } = reach;
+
   return {
     resolved,
+    ...tools,
     instructions: buildInstructions({
       tenantName: tenant.name,
       roleLabel: roleLabel(tenant.role),
       tenantInstructions: setting.instructions,
-      areas: [],
+      areas: areaLabels,
     }),
   };
 }
@@ -183,7 +193,7 @@ class RunningTurn {
     const { plan, turn, input, answer } = this;
 
     try {
-      if (!(await stillAllowed(this.authority))) throw new AiError("AI_DISABLED");
+      if (!(await this.allowed())) throw new AiError("AI_DISABLED");
 
       const { contextTokens, capabilities } = plan.resolved.model;
       const rows = await recentMessages(input.owner, turn.threadId);
@@ -199,7 +209,9 @@ class RunningTurn {
         threadId: turn.threadId,
         resolved: plan.resolved,
         instructions: plan.instructions,
-        messages: await toModelMessages(history.messages),
+        messages: await toModelMessages(
+          withScreen(history.messages, input.request.screen, plan.areas),
+        ),
         attachments: history.attachments,
         tools: plan.tools,
         stopWhen: plan.stopWhen,
@@ -219,8 +231,9 @@ class RunningTurn {
     }
   }
 
-  private get authority() {
-    return { ...this.input.owner, sessionId: this.input.sessionId };
+  private allowed(): Promise<boolean> {
+    const { owner, sessionId } = this.input;
+    return this.plan.stillAllowed?.() ?? stillAllowed({ ...owner, sessionId });
   }
 
   private respond(running: ModelStream, answer: { id: string; parts: unknown[] }) {
@@ -295,6 +308,6 @@ class RunningTurn {
       logError("Falha ao conferir a parada do turno", error);
       return true;
     });
-    if (stop || !(await stillAllowed(this.authority))) this.controller.abort();
+    if (stop || !(await this.allowed())) this.controller.abort();
   }
 }

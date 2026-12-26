@@ -15,6 +15,14 @@ export const TOOL_SETS = [
 ] as const;
 export type ToolSet = (typeof TOOL_SETS)[number];
 
+/** Áreas com dado pessoal de terceiros: em toda origem, pedem o interruptor próprio do owner. */
+export const PERSONAL_DATA_SETS: readonly ToolSet[] = [
+  "clientes",
+  "atendimento",
+  // O que a organização enviou é texto livre e pode citar gente.
+  "conhecimento",
+];
+
 export const TOOL_CATEGORIES = ["read", "write", "configure", "delete"] as const;
 export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
 

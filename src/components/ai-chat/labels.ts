@@ -1,3 +1,5 @@
+import type { AiToolSet } from "@/lib/schemas/ai-chat";
+
 /** Todos os textos do assistente. É o arquivo a editar para mudar o tom ou traduzir. */
 
 /** O nome na interface (pergunta QC1 em aberto): trocar aqui troca em todo lugar. */
@@ -35,6 +37,24 @@ export const labels = {
     "Monte um roteiro curto para retomar contato com um cliente parado.",
     "Explique, em linguagem simples, como organizar o atendimento da equipe.",
   ],
+  /** Entram no lugar das primeiras quando a área está ligada para a pessoa. */
+  areaSuggestions: {
+    clientes: "Quantos clientes nós temos?",
+    atendimento: "Quais conversas estão sem resposta?",
+    organizacao: "Quais são as últimas faturas da nossa assinatura?",
+    conhecimento: "O que a nossa base de conhecimento diz sobre trocas e devoluções?",
+  } satisfies Record<AiToolSet, string>,
+  onlyChats: "Este modelo só conversa: não consulta os dados da organização.",
+  toolRunning: (title: string) => `Consultando… (${title})`,
+  toolDone: (title: string) => `Consulta: ${title}`,
+  toolFailed: (title: string) => `Consulta sem resultado: ${title}`,
+  toolUnknown: "ferramenta desconhecida",
+  toolDetails: "Ver o que foi pedido",
+  toolError: "Não foi possível concluir esta consulta.",
+  toolInterrupted: "A consulta foi interrompida.",
+  noAnswer: "O assistente parou no limite de consultas desta mensagem. Peça para ele continuar.",
+  yes: "sim",
+  no: "não",
   thinking: "Pensando…",
   responding: `${ASSISTANT_NAME} respondendo`,
   stopped: "Resposta interrompida",
@@ -79,6 +99,28 @@ export const labels = {
   askOwner: "Avise o responsável.",
   or: "ou",
   useOwnKey: "usar a chave da organização",
+};
+
+/** Os argumentos das ferramentas, como a pessoa os lê. O que não está aqui aparece com o próprio nome. */
+export const toolArgumentLabels: Record<string, string> = {
+  busca: "Busca",
+  pagina: "Página",
+  situacao: "Situação",
+  etiquetas: "Etiquetas",
+  id: "Registro",
+  base_id: "Base",
+};
+
+/** Por que uma ferramenta não respondeu, pelo código do desfecho. */
+export const toolErrorLabels: Record<string, string> = {
+  sem_permissao: "Você não tem acesso a isto. Quem administra a organização pode liberar.",
+  conta_pendente: "A sua conta tem uma pendência. Resolva-a na tela do sistema.",
+  organizacao_bloqueada: "A organização não permite isto agora.",
+  limite_do_plano: "O plano da organização não inclui isto.",
+  limite_de_chamadas: "O limite de consultas foi atingido.",
+  nao_encontrado: "O registro não foi encontrado.",
+  resposta_grande_demais: "O resultado é grande demais para a conversa. Abra a tela.",
+  tempo_esgotado: "O sistema demorou demais para responder.",
 };
 
 /** Texto por código de erro. Vale para o erro do turno e para o gravado na mensagem. */

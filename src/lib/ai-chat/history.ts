@@ -75,7 +75,7 @@ const withoutFiles = (parts: unknown[]) =>
  */
 export function buildHistory(
   rows: readonly StoredMessage[],
-  { contextTokens, capabilities = [] }: { contextTokens: number; capabilities?: readonly string[] },
+  { contextTokens, capabilities = ["tools"] }: { contextTokens: number; capabilities?: readonly string[] },
 ): HistoryMessage[] {
   const usable = rows.filter(({ status, text }) => !(status === "error" && !text.trim()));
   const questions = usable.flatMap(({ role }, index) => (role === "user" ? [index] : []));
@@ -83,7 +83,10 @@ export function buildHistory(
   // Só os resultados do turno atual e do anterior vão inteiros.
   const previousQuestion = questions.at(-2) ?? 0;
   const messages = usable.map(({ role, parts }, index): HistoryMessage => {
-    const kept = (storableParts(parts) as Part[]).map(settled);
+    // Modelo sem ferramentas: há provedor que recusa a conversa com chamadas e sem a lista delas.
+    const kept = (storableParts(parts) as Part[])
+      .filter((part) => !isTool(part) || capabilities.includes("tools"))
+      .map(settled);
     const files = (role === "user" ? parts.filter(isFilePart) : []).map((part) =>
       index >= previousQuestion && capabilities.includes(attachmentCapability(part.mediaType))
         ? part
@@ -116,5 +119,7 @@ export function buildHistory(
   // Conversa que começa pelo assistente é recusada por parte dos provedores.
   const firstQuestion = window.findIndex(({ role }) => role === "user");
 
-  return window.slice(Math.max(0, firstQuestion)).filter(({ parts }) => parts.length > 0);
+  return window
+    .slice(Math.max(0, firstQuestion))
+    .filter(({ parts }) => (parts as Part[]).some(({ type }) => type !== "step-start"));
 }

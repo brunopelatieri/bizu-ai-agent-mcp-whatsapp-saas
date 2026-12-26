@@ -61,6 +61,22 @@ const isStoredType = (type: unknown): type is string =>
   typeof type === "string" &&
   (type === "text" || type === "step-start" || type === "dynamic-tool" || type.startsWith("tool-"));
 
+/** O desfecho de uma ferramenta na conversa gravada. No próprio turno o modelo recebeu o inteiro. */
+export const STORED_OUTPUT_MAX_BYTES = 8 * 1024;
+const OUTPUT_CUT = " … [resultado cortado: chame a ferramenta de novo se precisar do resto]";
+
+function withShortOutput<T extends object>(part: T): T {
+  if (!("output" in part) || part.output === undefined) return part;
+  const text = typeof part.output === "string" ? part.output : JSON.stringify(part.output);
+  const bytes = Buffer.from(text);
+  if (bytes.length <= STORED_OUTPUT_MAX_BYTES) return part;
+
+  const room = STORED_OUTPUT_MAX_BYTES - Buffer.byteLength(OUTPUT_CUT);
+  // O corte por bytes pode partir o último caractere.
+  const kept = bytes.subarray(0, room).toString("utf8").replace(/\uFFFD+$/, "");
+  return { ...part, output: kept + OUTPUT_CUT };
+}
+
 /** As partes que podem ir ao banco: segunda barreira, para quem monta a mensagem por outro caminho. */
 export function storableParts(parts: readonly unknown[]): unknown[] {
   return parts
@@ -73,7 +89,7 @@ export function storableParts(parts: readonly unknown[]): unknown[] {
       part.type === "text"
         ? // O Postgres não guarda o caractere nulo.
           { type: "text", text: String((part as { text?: unknown }).text ?? "").replaceAll("\u0000", "") }
-        : withoutProviderKeys(part),
+        : withShortOutput(withoutProviderKeys(part)),
     );
 }
 

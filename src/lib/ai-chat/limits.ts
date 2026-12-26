@@ -10,6 +10,9 @@ export const THREAD_MAX_MESSAGES = 500;
 /** Continuações que uma mensagem da pessoa rende. Sem o teto, uma vaga do plano renderia turnos sem fim. */
 export const MAX_CONTINUES = 5;
 
+/** Chamadas de ferramenta por mensagem da pessoa. Os passos têm teto próprio (`AI_MAX_STEPS`). */
+export const MAX_TOOL_CALLS = 16;
+
 export const HISTORY_MAX_MESSAGES = 40;
 export const HISTORY_MAX_TOKENS = 48_000;
 /** Parte da janela do modelo que o histórico pode ocupar. */

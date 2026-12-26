@@ -5,12 +5,15 @@ import { blockWhileImpersonating } from "@/api/impersonation";
 import { requirePermission, type TenantEnv } from "@/api/permissions";
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
+import { listActivity } from "@/lib/ai-chat/activity";
 import { currentDefault, toOption } from "@/lib/ai-chat/models";
 import { teamGuards } from "@/lib/ai-chat/routes/guards";
+import { availableSets, isPersonal } from "@/lib/ai-chat/sets";
 import {
   type AiSettingRow,
   assertSelectable,
   disableChat,
+  identityRequired,
   isOn,
   readSettings,
   saveSettings,
@@ -29,6 +32,9 @@ import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
 import { hasFeature } from "@/lib/billing/features";
 import { confirmIdentity } from "@/lib/lgpd/identity";
 import {
+  AI_TOOL_SETS,
+  type AiActivityPage,
+  aiActivityQuerySchema,
   type AiSettings,
   type AiTenantUsage,
   updateAiSettingsSchema,
@@ -44,6 +50,7 @@ const mayManage = requirePermission("ai_chat", "manage");
 
 settingsRoutes.use("/api/ai/settings/*", ...teamGuards, jsonBodyLimit, mayManage);
 settingsRoutes.use("/api/ai/usage", ...teamGuards, mayManage);
+settingsRoutes.use("/api/ai/activity", ...teamGuards, mayManage);
 
 async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings> {
   const [featureInPlan, monthlyLimit, models, { defaultModel, keyRefused }] = await Promise.all([
@@ -58,6 +65,9 @@ async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings
     modelChoiceEnabled: setting.modelChoiceEnabled,
     defaultModelId: setting.defaultModelId,
     instructions: setting.instructions,
+    sets: AI_TOOL_SETS.filter((set) => setting.sets.includes(set)),
+    personalDataEnabled: setting.personalDataEnabled,
+    areas: availableSets().map((id) => ({ id, personalData: isPersonal(id) })),
     featureInPlan,
     monthlyLimit,
     terms: {
@@ -99,15 +109,31 @@ settingsRoutes.put(
 
     if (!(await hasFeature(id, AI_CHAT_FEATURE))) throw new AiError("AI_DISABLED");
     if (turningOn && acceptTerms !== TERMS_VERSION) throw termsRequired();
-    if (turningOn) {
-      if (!identity) {
-        throw new TenantRuleError(400, "IDENTITY_REQUIRED", "Informe sua senha para ligar.");
-      }
+
+    const personalData = changes.personalDataEnabled ?? current.personalDataEnabled;
+    if (!personalData && changes.sets?.some(isPersonal)) {
+      throw new TenantRuleError(
+        400,
+        "AI_SETS_NEED_PERSONAL_DATA",
+        "Libere os dados de clientes para marcar essas áreas.",
+      );
+    }
+    // Religar o interruptor não traz de volta, sem ninguém ver, as áreas que ele tinha fechado.
+    if (changes.personalDataEnabled === false && !changes.sets) {
+      changes.sets = AI_TOOL_SETS.filter((set) => current.sets.includes(set) && !isPersonal(set));
+    }
+
+    const identified = turningOn || (personalData && !current.personalDataEnabled);
+    if (identified) {
+      if (!identity) throw identityRequired();
       await confirmIdentity(c.get("user"), identity);
     }
     if (changes.defaultModelId) await assertSelectable(id, changes.defaultModelId);
 
-    const saved = await saveSettings(id, changes, actorOf(c), { termsAccepted: turningOn });
+    const saved = await saveSettings(id, changes, actorOf(c), {
+      termsAccepted: turningOn,
+      identified,
+    });
     return c.json<AiSettings>(await view(id, saved));
   },
 );
@@ -132,3 +158,9 @@ settingsRoutes.get("/api/ai/usage", async (c) => {
 
   return c.json<AiTenantUsage>({ period: periodOf(), used, limit, byPerson });
 });
+
+settingsRoutes.get(
+  "/api/ai/activity",
+  zValidator("query", aiActivityQuerySchema, validationError),
+  async (c) => c.json<AiActivityPage>(await listActivity(c.get("tenant").id, c.req.valid("query"))),
+);

@@ -1,9 +1,9 @@
 import { memo, type ReactNode } from "react";
-import { Markdown } from "@/components/ai/markdown";
 
 type MessageProps = {
   role: "user" | "assistant";
-  text: string;
+  /** O texto da pessoa, ou os blocos da resposta (texto e ferramentas). */
+  children: ReactNode;
   /** Nome de quem falou, só para o leitor de tela. */
   author: string;
   /** Os arquivos que a pessoa mandou junto, acima do texto dela. */
@@ -12,10 +12,10 @@ type MessageProps = {
   footer?: ReactNode;
 };
 
-/** O texto da pessoa é texto puro; só o do assistente passa pelo markdown. */
+/** O texto da pessoa é texto puro; só o do assistente passa pelo markdown, e quem o passa é quem chama. */
 export const Message = memo(function Message({
   role,
-  text,
+  children,
   author,
   attachments,
   footer,
@@ -28,11 +28,11 @@ export const Message = memo(function Message({
       {mine ? (
         <div className="flex max-w-[85%] flex-col items-end gap-1">
           {attachments}
-          <p className="max-w-full whitespace-pre-wrap break-words rounded-2xl bg-muted px-4 py-2">{text}</p>
+          <p className="max-w-full whitespace-pre-wrap break-words rounded-2xl bg-muted px-4 py-2">{children}</p>
         </div>
       ) : (
         <div className="min-w-0 space-y-1">
-          {text ? <Markdown text={text} /> : null}
+          {children}
           {footer}
         </div>
       )}

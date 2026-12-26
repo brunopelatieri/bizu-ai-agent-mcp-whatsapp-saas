@@ -27,6 +27,7 @@ import {
   readThread,
   updateThread,
 } from "@/lib/ai-chat/thread-store";
+import { areasOf } from "@/lib/ai-chat/tools";
 import { runTurn } from "@/lib/ai-chat/turn";
 import { abortTurn, releaseStaleTurn, requestStop } from "@/lib/ai-chat/turn-lock";
 import { listCatalog } from "@/lib/ai/catalog";
@@ -94,7 +95,8 @@ chatRoutes.get("/api/ai/config", async (c) => {
     monthlyMessagesUsed(tenantId),
     monthlyMessageLimit(tenantId),
   ]);
-  const { modelChoiceEnabled } = c.get("aiSetting");
+  const setting = c.get("aiSetting");
+  const { modelChoiceEnabled } = setting;
 
   return c.json<AiChatConfig>({
     notice: { ...personNotice(), accepted },
@@ -102,6 +104,7 @@ chatRoutes.get("/api/ai/config", async (c) => {
     defaultModel,
     keyRefused,
     modelChoiceEnabled,
+    areas: areasOf(setting, c.get("permissions")),
     usage: { used, limit },
     maxInputChars: getEnv().AI_MAX_INPUT_CHARS,
     readOnly: c.get("tenant").accessMode === "read_only",
