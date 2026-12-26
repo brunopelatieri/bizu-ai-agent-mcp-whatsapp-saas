@@ -27,10 +27,10 @@ export const ownerTerms = (): AiLegalText => ({
   version: TERMS_VERSION,
   title: "Termo de uso do assistente de IA",
   paragraphs: [
-    `O que a equipe escrever no assistente é enviado a um provedor de inteligência artificial (${PROVIDERS}), que processa os dados fora do Brasil.`,
+    `O que a equipe escrever no assistente e as imagens e os PDFs que ela anexar são enviados a um provedor de inteligência artificial (${PROVIDERS}), que processa os dados fora do Brasil.`,
     "Para responder, o assistente consulta dados da organização, e o que ele lê vai junto ao mesmo provedor. Ele alcança só o que a pessoa que pergunta já pode ver, nas áreas que você ligar, além dos dados básicos, que incluem os nomes da equipe. As áreas com dados pessoais de clientes ficam fechadas até você liberá-las nesta tela.",
-    "A organização é a controladora dos dados pessoais que a equipe colocar na conversa e dos que o assistente consultar, e decide usar o assistente. Oriente a equipe a não escrever dado pessoal de clientes sem necessidade.",
-    `As conversas são privadas de cada pessoa: nem quem administra a organização as lê. Elas ficam guardadas, com os dados consultados, ${retention()}. Quando alguém sai da equipe, as conversas dessa pessoa nesta organização são apagadas.`,
+    "A organização é a controladora dos dados pessoais que a equipe colocar na conversa, inclusive nos anexos, e dos que o assistente consultar, e decide usar o assistente. Oriente a equipe a não escrever nem anexar dado pessoal de clientes sem necessidade.",
+    `As conversas são privadas de cada pessoa: nem quem administra a organização as lê. Elas ficam guardadas, com os anexos e os dados consultados, ${retention()}. Quando alguém sai da equipe, as conversas dessa pessoa nesta organização são apagadas.`,
     "As respostas são geradas por IA e podem conter erros. Elas não substituem a conferência de uma pessoa.",
     "As instruções que a organização escrever vão junto de cada mensagem, e o assistente pode repeti-las a quem conversar com ele. Não coloque nelas senha, chave nem informação sigilosa.",
     "Você pode desligar o assistente a qualquer momento nesta tela.",
@@ -43,9 +43,9 @@ export const personNotice = (): AiLegalText => ({
   version: NOTICE_VERSION,
   title: "Antes de conversar com o assistente",
   paragraphs: [
-    `O que você escrever é enviado a um provedor de inteligência artificial (${PROVIDERS}), fora do Brasil, para gerar a resposta. Evite dados pessoais que não sejam necessários.`,
+    `O que você escrever e as imagens e os PDFs que anexar são enviados a um provedor de inteligência artificial (${PROVIDERS}), fora do Brasil, para gerar a resposta. Evite dados pessoais que não sejam necessários.`,
     "Quando a organização permite, o assistente consulta por você dados do sistema, só os que você já pode ver, e o que ele lê vai ao mesmo provedor. Quem administra vê quais consultas foram feitas, nunca a conversa.",
-    `A conversa fica guardada, com os dados consultados, ${retention()}. Só você a lê, e pode apagá-la quando quiser.`,
+    `A conversa fica guardada, com os anexos e os dados consultados, ${retention()}. Só você a lê, e pode apagá-la quando quiser.`,
     "A resposta é gerada por IA e pode conter erros. Confira antes de usar.",
   ],
 });

@@ -97,8 +97,8 @@ OAuth 2.1, em módulo opcional e desligado.
   PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
   a "Atividade" e as "Fontes", sem migration.
 - **Depende do proprietário:**
-  - o aviso, o termo e a política de privacidade falam do texto da conversa e da consulta de dados, não dos anexos: incluir? Antes
-    de publicar, cabe no mesmo aceite (`2026-12.2` e `2027-02`);
+  - com a M4, o chat passa a consultar as conversas de atendimento: citar em `privacidade.md` antes de publicar cabe no mesmo
+    aceite (`2027-02`);
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);

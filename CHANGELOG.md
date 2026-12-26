@@ -112,7 +112,7 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Em `/app/configuracoes/ia`, o owner escolhe as áreas (todas nascem desligadas) e libera os dados pessoais, com a senha. "Atividade" mostra o
     que foi consultado, por quem e quando, sem o conteúdo (`GET /api/ai/activity`).
   - Modelo sem a capacidade "Ferramentas" em `/admin/ia` segue só conversando.
-  - **Migração:** nenhuma no banco. O termo e o aviso do assistente passam a falar da consulta (`2026-12.2`): o chat **para de
+  - **Migração:** nenhuma no banco. O termo e o aviso do assistente passam a falar da consulta e dos anexos (`2026-12.2`): o chat **para de
     responder** em cada organização até o owner aceitar o termo de novo, com a senha, e cada pessoa aceita o aviso no próximo uso.
     A política de privacidade também: `LEGAL_VERSIONS` `2027-02` pede **novo aceite de todos**.
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
