@@ -104,7 +104,7 @@ OAuth 2.1, em módulo opcional e desligado.
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
-- **QC4 respondida (2026-12-26):** a equipe não lê as conversas do portal na primeira versão. A AC8 está liberada.
+- **QC4 (2026-12-26):** a equipe não lê as conversas do portal na primeira versão. AC8 liberada.
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
@@ -139,8 +139,8 @@ OAuth 2.1, em módulo opcional e desligado.
   O chat o usa desde a AC3, com a seção "Fontes". **Falta** o agente (AG2 e AG8). **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
-  sem migration. **Decidido pelo proprietário (2026-12-26):** fica como está. Cancelar ou falhar gasta a troca das
-  24 h, em somente leitura não dá para cancelar, e com o modelo antigo desligado o documento novo espera a troca.
+  sem migration. Aceita como está (2026-12-26): cancelar ou falhar gasta a troca das 24 h, em somente leitura não
+  dá para cancelar, e com o modelo antigo desligado o documento novo espera.
 - **Fases:** faltam AG2 a AG8, o resto da KB2 (agente) e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 
