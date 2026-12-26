@@ -439,7 +439,8 @@ describe("o que cada conexão enxerga", () => {
 
     // Quem conectou é o dono da organização: vê todas as dela, e só elas.
     const offered: readonly string[] = ["basico", ...sets];
-    const ofTenant = TOOLS.filter(({ set }) => offered.includes(set)).map(({ name }) => name);
+    // Os pedidos de exclusão ficam de fora: a trava deles está fechada (`approval.test.ts`).
+    const ofTenant = TOOLS.filter(({ set, category }) => offered.includes(set) && category !== "delete").map(({ name }) => name);
     expect(ofTenant).toEqual(expect.arrayContaining(["ler_cliente", "ler_organizacao"]));
     expect(await toolNames(tenant)).toEqual(ofTenant);
     expect(await toolNames(platform)).toEqual(PLATFORM_TOOLS);

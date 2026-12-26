@@ -40,6 +40,7 @@ import {
   listFieldTypes,
 } from "@/lib/crm/constants";
 import { slugifyKey } from "@/lib/crm/values";
+import { customFieldDeletionImpact } from "@/lib/format/deletion-impact";
 import { customFieldSchema } from "@/lib/schemas/crm";
 
 type DraftOption = { value?: string; label: string };
@@ -543,12 +544,7 @@ export function CustomFieldManager({
         description={
           deleting ? (
             <span className="grid gap-3">
-              <span>
-                {deleting.usage > 0
-                  ? `O valor será apagado de ${deleting.usage} ${deleting.usage === 1 ? api.subject.one : api.subject.many}.`
-                  : `Nenhum ${api.subject.one} tem valor neste campo.`}{" "}
-                Isso não pode ser desfeito. Para apenas esconder o campo, arquive.
-              </span>
+              <span>{customFieldDeletionImpact(deleting.usage, api.subject)}</span>
               <span className="grid gap-1.5">
                 <Label htmlFor="confirm-key">
                   Digite <code>{deleting.key}</code> para confirmar

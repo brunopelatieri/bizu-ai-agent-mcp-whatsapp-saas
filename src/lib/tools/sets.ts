@@ -50,6 +50,10 @@ export const TOOL_CONFIRMATION_STATUSES = [
 ] as const;
 export type ToolConfirmationStatus = (typeof TOOL_CONFIRMATION_STATUSES)[number];
 
+/** O caminho de um pedido de exclusão. `expired` é o que foi substituído ou cujo registro mudou. */
+export const TOOL_APPROVAL_STATUSES = TOOL_CONFIRMATION_STATUSES;
+export type ToolApprovalStatus = (typeof TOOL_APPROVAL_STATUSES)[number];
+
 export type ToolLock = "write" | "configure" | "delete";
 
 /** A trava que cada categoria exige aberta. Consultar não tem trava. */

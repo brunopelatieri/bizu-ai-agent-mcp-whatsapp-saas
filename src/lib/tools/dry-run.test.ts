@@ -37,7 +37,11 @@ const remove = make("excluir_coisa", {
   category: "delete",
   permission: "customer:delete",
   input: { id: idField("Id") },
-  approval: { route: { method: "DELETE", path: "/api/tags/:id", params: { id: "uuid" } } },
+  approval: {
+    action: "Excluir a coisa",
+    route: { method: "DELETE", path: "/api/tags/:id", params: { id: "uuid" } },
+    target: { type: "tag", route: "coisa", read: () => null },
+  },
   execute: async () => {
     execute();
     return ok({});

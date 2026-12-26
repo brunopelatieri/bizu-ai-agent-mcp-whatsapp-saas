@@ -72,14 +72,30 @@ export type ToolContext<Route extends string = string> = {
     summary: Summary,
     options?: { state?: unknown },
   ): Promise<Outcome | null>;
-  /** Fase M6. Até lá recusa. */
-  requestApproval(
-    target: { type: string; id: string },
-    summary: Summary,
-    options?: { state?: unknown },
-  ): Promise<Outcome>;
+  /**
+   * Só em `delete`: lê o alvo por `approval.target`, abre (ou reencontra) o pedido e devolve
+   * `aprovacao_pendente`. Nunca executa.
+   */
+  requestApproval(id: string): Promise<Outcome>;
   /** Só em ferramenta com `conditionalConfirmation`. */
   skipConfirmation(): void;
+};
+
+/** O registro a excluir, como está agora. */
+export type ApprovalTarget = {
+  /** O nome dele, como veio da rota: quem mostra é que o põe entre aspas. */
+  label: string;
+  /** O que sai junto, com as palavras do diálogo de exclusão da tela. */
+  impact: readonly string[];
+  /**
+   * Só para a tela, **nunca para o assistente**: o que identifica o registro e nenhuma ferramenta muda. Sem
+   * isto, ele renomeia um registro, pede a exclusão, e a pessoa só lê o nome que ele escolheu.
+   */
+  details?: readonly string[];
+  /** O que a pessoa viu ao decidir. Se mudar depois do pedido, ele não vale. */
+  state: unknown;
+  /** O corpo do `DELETE`, se a rota exige um. */
+  body?: unknown;
 };
 
 export type ToolInput = Record<string, z.ZodType>;
@@ -96,10 +112,21 @@ export type ToolSpec<F extends ToolInput, R extends ToolRoutes> = {
   permission: Permission | readonly Permission[] | null;
   /** Padrão: `human` em `delete`, `none` no resto. */
   confirmation?: Confirmation;
-  /** Só em `delete`: a rota que o clique da **pessoa** executa. O modelo não a alcança. */
+  /** Só em `delete`. */
   approval?: {
+    /** O que a pessoa lê no pedido, com o verbo: "Excluir o cliente". */
+    action: string;
+    /** A rota que o clique da **pessoa** executa. O modelo não a alcança. */
     route: DeclaredRoute;
-    body?: (target: { id: string; label: string }) => unknown;
+    /** Como ler o alvo. A mesma leitura serve ao pedido, à tela e ao clique. */
+    target: {
+      type: string;
+      /** Um `GET` de `routes`. Com `:id` no caminho, ele recebe o do alvo. */
+      route: string;
+      query?: CallRequest["query"];
+      /** `null`: não está na resposta. */
+      read(data: unknown, id: string): ApprovalTarget | null;
+    };
   };
   conditionalConfirmation?: true;
   /** Serve também quando quem conversa é um terceiro. Só em `read`. */

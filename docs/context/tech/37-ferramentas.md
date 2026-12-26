@@ -4,14 +4,14 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
 - **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
 
-## Estado atual (fases M2 a M5 e M7)
+## Estado atual (fases M2 a M7)
 
 Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de sete conjuntos:
 `basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2), `plataforma` (seis) e `portal` (duas, AC8);
-mais a escrita, com confirmação por código: `clientes` (quatro) e `atendimento` (sete). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+mais a escrita, com confirmação por código: `clientes` (quatro) e `atendimento` (sete); e o pedido de exclusão, em `clientes` (três). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), cada lado com as do próprio escopo: `tenant`, `platform` (`/admin`) ou `portal`.
 
-Ainda fechado de propósito: a confirmação por clique (AC4 do chat) e o pedido de exclusão (M6). No chat e nos agentes **nenhuma** escrita
+Ainda fechado de propósito: a confirmação por clique (AC4) e o pedido de exclusão (AC5) no chat. No chat e nos agentes **nenhuma** escrita
 sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, termina em `erro_interno` sem gravar.
 
 | Arquivo | Papel |
@@ -26,6 +26,8 @@ sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, term
 | `outcome.ts`, `errors.ts` | O que o modelo lê |
 | `call-store.ts` | O único que insere em `tool_call` |
 | `confirmation.ts`, `confirmation-store.ts` | O portão da confirmação por código e o único escritor de `tool_confirmation` |
+| `approval.ts`, `approval-store.ts` | O pedido de exclusão, a decisão da pessoa e o único escritor de `tool_approval` |
+| `as-person.ts` | Repete a sessão da pessoa que clicou numa chamada em processo. Nunca o `Authorization` |
 | `testing.ts` | `runForTest`: roda uma ferramenta com a API respondida à mão |
 | `catalog/` | As ferramentas, um arquivo por conjunto |
 
@@ -72,6 +74,51 @@ escrita. Quem só acrescenta (`additive`, ou criar) não pede.
 
 `tool_confirmation` é apagada ao revogar a conexão, na exclusão da pessoa ou da organização e na poda, um dia depois de vencer.
 
+## Pedido de exclusão
+
+Excluir (`category: "delete"`, `confirmation: "human"`) é pedir. O modelo só alcança o `GET` do alvo; o `DELETE` fica em `approval.route`, que
+`ctx.call` não conhece, e só roda no clique da pessoa.
+
+```ts
+approval: {
+  action: "Excluir o cliente",
+  route: { method: "DELETE", path: "/api/customers/:id", params: { id: "uuid" } },
+  target: { type: "customer", route: "cliente", read: (data, id) => ({ label, details, impact, state, body }) },
+},
+execute: (ctx, args) => ctx.requestApproval(args.cliente_id),
+```
+
+`target.read` é a única leitura do alvo: serve ao resumo do assistente, à lista da tela e à conferência no clique. `null` é "não existe".
+
+`details` vai **só à tela**, nunca ao assistente: no cliente, telefone e data de cadastro. O nome não basta, porque o próprio assistente pode
+trocá-lo (`atualizar_cliente`) e pedir a exclusão em seguida. Alvo que alguma ferramenta renomeia precisa de `details` que nenhuma muda.
+
+1. **Pedir** (`requestApproval`): lê o alvo e abre a linha `pending`, com o hash do estado. Volta `aprovacao_pendente` com o resumo e onde
+   aprovar, **sem** o id do pedido. Repetir reencontra o mesmo pedido; se o registro mudou, o novo toma o lugar.
+2. **Decidir** (`decideApproval`): lê de novo **com a sessão de quem clicou**, compara o hash, consome a linha em uma sentença só, audita
+   `tool.approval_decided` e chama o `DELETE`, com a mesma sessão. A rota confere permissão, plano e `read_only` como na tela.
+3. **Contar ao assistente:** ele chama de novo. Excluído é `ok`; recusado ou vencido, `aprovacao_recusada`.
+
+- Lança se houver principal no contexto (`onlyThePerson`): nenhuma ferramenta decide, nem por dentro.
+- Só a pessoa da conexão, na organização dela. Nem o owner decide pelo outro.
+- Dura `TOOL_APPROVAL_TTL_MIN` (15). Até 5 esperando por conexão (`pedidos_demais`) e 20 por hora em cada ferramenta.
+- Depois de recusado, vencido ou falho, o mesmo alvo só volta em 10 minutos. Mudança no registro não conta: dá para pedir na hora.
+- 5xx ou queda no `DELETE` deixa a linha em `executing` (`exclusao_sem_desfecho`): ninguém repete até a pessoa conferir.
+- A linha guarda ids, hash e horários: nem nome, nem impacto. A auditoria das duas ações leva `via` e `via_id` (`withAuditOrigin`).
+- **O que não garante:** que a pessoa leu antes de clicar (RISK-016). A leitura e o `DELETE` não são uma transação: uma mudança nesse instante passa.
+- **AC5:** `requestApproval` recusa tudo que não é `mcp`. Abrir ao chat é tirar essa trava em `registry.ts` e criar a rota dele, que chama
+  `decideApproval` com `via: "assistant"`. O intervalo de 10 minutos é por `via_id`: em outra conversa ele não vale.
+
+Sai como `tool_confirmation`: revogar, excluir a pessoa ou a organização, e a poda.
+
+| Ferramenta | Permissões | Rota aprovada |
+|---|---|---|
+| `excluir_cliente` | `customer:delete`, `customer:read` | `DELETE /api/customers/:id` |
+| `excluir_etiqueta` | `tag:manage`, `customer:read` | `DELETE /api/tags/:id` |
+| `excluir_campo_adicional` | `custom_field:manage`, `customer:read` | `DELETE /api/custom-fields/:id`, com a chave em `confirm` |
+
+O texto do impacto é o da tela (`src/lib/format/deletion-impact.ts`), nos dois lugares.
+
 ## Desfechos
 
 `ok(dados)`, `refused(codigo)` (um portão não deixou) e `fail(codigo)` (não deu certo). Resposta da API que não é 2xx já
@@ -79,8 +126,8 @@ chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error`
 
 | Código | Quando |
 |---|---|
-| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas`, `confirmacao_pendente`, `confirmacao_invalida` | recusa |
-| `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
+| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas`, `confirmacao_pendente`, `confirmacao_invalida`, `aprovacao_pendente`, `aprovacao_recusada`, `pedidos_demais` | recusa |
+| `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `exclusao_falhou`, `exclusao_sem_desfecho`, `erro_interno` | erro |
 
 `ALREADY_ASSIGNED` leva um motivo fixo: o texto da rota traz o nome do atendente. Código da API terminado em `_NOT_IN_PLAN` vira `limite_do_plano`, seja de que módulo for.
 

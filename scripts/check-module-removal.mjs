@@ -179,12 +179,14 @@ OTHER_MODULES.mcp = {
     "tests/db/mcp-platform.test.ts",
     "tests/db/mcp-principal.test.ts",
     "tests/db/tool-confirmation.test.ts",
+    "tests/db/approval.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/mcp.md",
     ".cursor/rules/mcp.mdc",
   ],
   lines: Object.fromEntries(
     [
+      "src/components/app/app-nav.tsx",
       "src/components/app/settings-nav.tsx",
       "src/lib/constants/admin-nav.ts",
       "src/lib/constants/app-nav.ts",
