@@ -27,6 +27,8 @@ import {
   readThread,
   updateThread,
 } from "@/lib/ai-chat/thread-store";
+import { visibleParts } from "@/lib/ai-chat/visible-parts";
+import { areasOf } from "@/lib/ai-chat/tools";
 import { runTurn } from "@/lib/ai-chat/turn";
 import { abortTurn, releaseStaleTurn, requestStop } from "@/lib/ai-chat/turn-lock";
 import { listCatalog } from "@/lib/ai/catalog";
@@ -94,7 +96,8 @@ chatRoutes.get("/api/ai/config", async (c) => {
     monthlyMessagesUsed(tenantId),
     monthlyMessageLimit(tenantId),
   ]);
-  const { modelChoiceEnabled } = c.get("aiSetting");
+  const setting = c.get("aiSetting");
+  const { modelChoiceEnabled } = setting;
 
   return c.json<AiChatConfig>({
     notice: { ...personNotice(), accepted },
@@ -102,6 +105,7 @@ chatRoutes.get("/api/ai/config", async (c) => {
     defaultModel,
     keyRefused,
     modelChoiceEnabled,
+    areas: areasOf(setting, c.get("permissions")),
     usage: { used, limit },
     maxInputChars: getEnv().AI_MAX_INPUT_CHARS,
     readOnly: c.get("tenant").accessMode === "read_only",
@@ -132,11 +136,15 @@ chatRoutes.get(
   async (c) => c.json<AiThreadList>(await listThreads(ownerOf(c), c.req.valid("query"))),
 );
 
-const toMessage = (row: AiMessageRow, labels: Map<string, string>): AiMessageItem => ({
+const toMessage = (
+  row: AiMessageRow,
+  labels: Map<string, string>,
+  sources: boolean,
+): AiMessageItem => ({
   id: row.id,
   seq: row.seq,
   role: row.role,
-  parts: row.parts,
+  parts: visibleParts(row.parts, { sources }),
   status: row.status,
   errorCode: row.errorCode,
   modelLabel: row.model ? (labels.get(row.model) ?? null) : null,
@@ -157,6 +165,7 @@ chatRoutes.get(
       listCatalog(),
     ]);
     const labels = labelsByRef(catalog);
+    const sources = areasOf(c.get("aiSetting"), c.get("permissions")).includes("conhecimento");
 
     return c.json<AiThreadDetail>({
       thread: {
@@ -166,7 +175,7 @@ chatRoutes.get(
           !found.full &&
           (found.agentId === null || turnComposer() !== null),
       },
-      messages: found.messages.map((row) => toMessage(row, labels)),
+      messages: found.messages.map((row) => toMessage(row, labels, sources)),
       nextBefore: found.nextBefore,
       activeTurn: found.thread.activeTurn,
     });

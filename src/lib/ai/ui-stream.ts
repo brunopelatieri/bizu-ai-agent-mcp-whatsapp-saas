@@ -61,6 +61,52 @@ const isStoredType = (type: unknown): type is string =>
   typeof type === "string" &&
   (type === "text" || type === "step-start" || type === "dynamic-tool" || type.startsWith("tool-"));
 
+/** O desfecho de uma ferramenta na conversa gravada. No próprio turno o modelo recebeu o inteiro. */
+export const STORED_OUTPUT_MAX_BYTES = 8 * 1024;
+const OUTPUT_CUT = " … [resultado cortado: chame a ferramenta de novo se precisar do resto]";
+
+const STRING_CUT = "… [cortado]";
+
+/**
+ * Encurta os textos longos e mantém o formato: a lista de fontes de uma busca, que a tela lê, sobrevive
+ * inteira. `null`: não é JSON, ou nem assim coube.
+ */
+function shorterJson(text: string, max: number): string | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+
+  for (const limit of [1_000, 400, 100]) {
+    const short = JSON.stringify(value, (_key, item) =>
+      typeof item === "string" && item.length > limit
+        ? // O corte pode partir um emoji: a metade solta não é texto que o Postgres aceite.
+          item.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "") + STRING_CUT
+        : item,
+    );
+    if (Buffer.byteLength(short) <= max) return short;
+  }
+  return null;
+}
+
+function withShortOutput<T extends object>(part: T): T {
+  if (!("output" in part) || part.output === undefined) return part;
+  const text = typeof part.output === "string" ? part.output : JSON.stringify(part.output);
+  const bytes = Buffer.from(text);
+  if (bytes.length <= STORED_OUTPUT_MAX_BYTES) return part;
+
+  const short = shorterJson(text, STORED_OUTPUT_MAX_BYTES);
+  if (short) return { ...part, output: short };
+
+  const room = STORED_OUTPUT_MAX_BYTES - Buffer.byteLength(OUTPUT_CUT);
+  // O corte por bytes pode partir o último caractere.
+  const kept = bytes.subarray(0, room).toString("utf8").replace(/\uFFFD+$/, "");
+  return { ...part, output: kept + OUTPUT_CUT };
+}
+
 /** As partes que podem ir ao banco: segunda barreira, para quem monta a mensagem por outro caminho. */
 export function storableParts(parts: readonly unknown[]): unknown[] {
   return parts
@@ -73,7 +119,7 @@ export function storableParts(parts: readonly unknown[]): unknown[] {
       part.type === "text"
         ? // O Postgres não guarda o caractere nulo.
           { type: "text", text: String((part as { text?: unknown }).text ?? "").replaceAll("\u0000", "") }
-        : withoutProviderKeys(part),
+        : withShortOutput(withoutProviderKeys(part)),
     );
 }
 

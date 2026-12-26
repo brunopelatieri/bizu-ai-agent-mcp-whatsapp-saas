@@ -24,6 +24,14 @@ paths:
 - Nada do provedor sai: a lista de `ui-stream.ts` é do que **passa**. Raciocínio nunca é gravado nem exibido.
 - Conteúdo de conversa nunca vai para log, auditoria ou erro; as instruções do owner também não.
 
+**Ferramentas**
+- O chat não chama rota nem banco para responder ao modelo: `tools.ts` monta principal e acesso, `selectTools` escolhe e o despachante executa. `tool-adapter.ts` não conhece nome de ferramenta nem de conjunto. Só escopo `tenant`.
+- Escrita e exclusão ficam com a trava fechada em `accessOf` até a AC4 e a AC5.
+- A autoridade é relida antes de cada passo e de cada ferramenta; perder uma ferramenta que o turno tinha o encerra.
+- Dado pessoal: a área pede o interruptor, e ligar o interruptor pede a senha.
+- Resultado guardado só volta ao modelo se a ferramenta ainda está no turno (`buildHistory`, `tools`), e só sai na API por `visibleParts`.
+- O resultado nunca aparece na tela (só "Fontes", montada de ids conferidos). O contexto de tela é `{ kind, id }`: sem texto e sem gravar.
+
 **Anexos**
 - `file` com `owner_type = ai_message` é reservado: `/api/files*` recusa, e só a rota do assistente o entrega, ao dono. Quem apaga conversa leva os arquivos (`lgpd/ai-data.ts`).
 

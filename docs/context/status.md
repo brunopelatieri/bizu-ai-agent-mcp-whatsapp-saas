@@ -84,7 +84,7 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Próxima:** M4 (consultas do atendimento).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
-### Item 2: assistente de chat nativo (conversa em `/app` pronta, sem ferramentas)
+### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
 
 `docs/specs/assistant-chat/`, PRD e SPEC aprovados em 2026-12-24: chat em `/app`, `/admin` e
 `/portal` sobre o AI SDK 7, com camada de modelo em `src/lib/ai/`, em módulo opcional e desligado.
@@ -94,7 +94,8 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
-  PDF, até 20 páginas por mensagem), sem migration.
+  PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
+  a "Atividade" e as "Fontes", sem migration.
 - **Depende do proprietário:**
   - o aviso, o termo e a política de privacidade falam no texto da conversa, não nos anexos: atualizar e subir a versão?
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
@@ -105,7 +106,9 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** falta AC3 a AC6 e AC8 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
+  - o termo, o aviso e a política de privacidade não falam da consulta de dados (AC3): adotar a redação proposta (`lgpd.md`)
+    e subir as versões? Subir o termo desliga o chat de cada organização até o owner aceitar de novo;
+- **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 sem chat nem agente)
 
@@ -131,10 +134,10 @@ OAuth 2.1, em módulo opcional e desligado.
   passa a exigir pgvector (`atualizar-template.md`). Falta pôr `/api/knowledge/*` na lista negra do
   núcleo de ferramentas, que só existe na M2 do MCP.
 - **KB2** (2026-12-25): busca por vetor, `GET /api/knowledge/search`, a tela "testar busca" e o conjunto
-  `conhecimento` (listar bases e buscar, com a citação numerada), sem migration; hoje só o `/api/mcp` o usa.
-  **Falta:** o uso no chat com a seção "Fontes" (AC3) e no agente (AG2 e AG8). **Proprietário confirma:** limiar
+  `conhecimento` (listar bases e buscar, com a citação numerada), sem migration.
+  O chat o usa desde a AC3, com a seção "Fontes". **Falta** o agente (AG2 e AG8). **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
-- **Fases:** faltam AG2 a AG8, o resto da KB2 (chat e agente), KB3 e EV1 a EV3; dependem do núcleo de ferramentas
+- **Fases:** faltam AG2 a AG8, o resto da KB2 (agente), KB3 e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas

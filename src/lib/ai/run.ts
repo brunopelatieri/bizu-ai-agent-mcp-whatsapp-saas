@@ -290,7 +290,9 @@ class Turn {
       logError("Falha ao ler o modelo reserva", error);
       return null;
     });
-    const needs = this.input.attachments?.requires ?? [];
+    const needs: AiCapability[] = [...(this.input.attachments?.requires ?? [])];
+    // As instruções dizem o que dá para consultar, e o histórico traz chamadas: sem `tools`, ele inventaria.
+    if (this.offersTools(this.input.resolved)) needs.push("tools");
     if (!fallback || !needs.every((need) => fallback.model.capabilities.includes(need))) {
       return outcome;
     }
@@ -298,6 +300,10 @@ class Turn {
     this.current = fallback;
     this.usedFallback = true;
     return this.tryOpen();
+  }
+
+  private offersTools({ model }: ResolvedModel) {
+    return model.capabilities.includes("tools") && Object.keys(this.input.tools ?? {}).length > 0;
   }
 
   private async tryOpen(): Promise<Opening> {
@@ -342,8 +348,7 @@ class Turn {
   private call(messages: ModelMessage[], priorSteps: Step[]): Call {
     const { input, env } = this;
     const { model, provider, key } = this.current;
-    const hasTools =
-      model.capabilities.includes("tools") && Object.keys(input.tools ?? {}).length > 0;
+    const hasTools = this.offersTools(this.current);
     const mark = model.capabilities.includes("prompt_cache") ? provider.cacheMark : undefined;
     const stops = input.stopWhen ?? [isStepCount(env.AI_MAX_STEPS)];
     const own = new AbortController();

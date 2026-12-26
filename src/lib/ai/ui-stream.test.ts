@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StreamPart } from "@/lib/ai/run";
-import { storableParts, textOf, uiStreamResponse } from "@/lib/ai/ui-stream";
+import {
+  STORED_OUTPUT_MAX_BYTES,
+  storableParts,
+  textOf,
+  uiStreamResponse,
+} from "@/lib/ai/ui-stream";
 
 /** O que sai para o navegador e o que volta para o banco. */
 
@@ -85,6 +90,37 @@ describe("stream do chat", () => {
     }).text();
 
     expect(textOf(saved)).toBe("Antes.\n\nOlá");
+  });
+
+  it("desfecho de ferramenta é gravado até 8 KB, com a marca do corte", () => {
+    const part = (output: unknown) => ({ type: "tool-x", toolCallId: "c", state: "output-available", output });
+    const outputOf = (output: unknown) =>
+      (storableParts([part(output)])[0] as { output: unknown }).output;
+
+    expect(outputOf('{"total":3}')).toBe('{"total":3}');
+    const cut = outputOf("é".repeat(STORED_OUTPUT_MAX_BYTES)) as string;
+    expect(Buffer.byteLength(cut)).toBeLessThanOrEqual(STORED_OUTPUT_MAX_BYTES);
+    expect(cut).toContain("resultado cortado");
+    expect(cut).not.toContain("\uFFFD");
+    const many = Array.from({ length: 2_000 }, (_, index) => index);
+    expect(outputOf({ lista: many })).toContain("resultado cortado");
+  });
+
+  it("resultado longo em JSON encurta os textos e mantém o formato", () => {
+    const trechos = Array.from({ length: 8 }, (_, index) => ({
+      numero: index + 1,
+      texto: "😀".repeat(2_000),
+      fonte: { documento: `Manual ${index}` },
+    }));
+    const [part] = storableParts([
+      { type: "tool-x", state: "output-available", output: JSON.stringify({ trechos }) },
+    ]) as [{ output: string }];
+    const saved = JSON.parse(part.output) as { trechos: typeof trechos };
+
+    expect(Buffer.byteLength(part.output)).toBeLessThanOrEqual(STORED_OUTPUT_MAX_BYTES);
+    expect(saved.trechos.map(({ fonte }) => fonte)).toEqual(trechos.map(({ fonte }) => fonte));
+    expect(saved.trechos[0]?.texto).toContain("[cortado]");
+    expect(part.output).not.toMatch(/\\ud[89a-f]/i);
   });
 
   it("partes gravadas: lista branca, texto fechado e sem caractere nulo", () => {

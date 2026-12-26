@@ -113,8 +113,11 @@ costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`
 
 As partes do `stream` trazem `providerMetadata`, raciocínio e o erro cru do provedor: `uiStreamResponse` (`ui-stream.ts`) os
 tira antes do navegador e do banco. `AI_RATE_PER_MIN` é aplicado na rota do chat. `kind: "continue"` não gasta a cota do
-plano: quem o decide é o servidor, pela conversa gravada, nunca o corpo do pedido. **Para a AC3:** o erro cru de ferramenta
-(`tool-error`) precisa de texto próprio.
+plano: quem o decide é o servidor, pela conversa gravada, nunca o corpo do pedido. O erro cru de ferramenta
+(`tool-error`) também não sai: `tool-adapter.ts` nunca lança, e o do SDK (nome inventado, argumento quebrado) vira texto próprio.
+
+`tool-adapter.ts` leva as ferramentas do núcleo (`37-ferramentas.md`) ao AI SDK: `toAiSdkTools` e `toolStops`. Em turno com
+ferramentas, `run.ts` pula o reserva que não tem a capacidade `tools`.
 
 `usage-store.ts` também conta mensagens por pessoa (`monthlyMessagesByPerson`) e atende a LGPD (`forgetUsageActor`,
 `deleteTenantUsage`), na transação de `src/lib/lgpd/ai-data.ts`.

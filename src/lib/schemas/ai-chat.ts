@@ -6,6 +6,7 @@ import type {
   AiThreadStatus,
 } from "@/lib/ai/constants";
 import { confirmIdentitySchema } from "@/lib/schemas/lgpd";
+import type { ToolOutcome, ToolSet } from "@/lib/tools/sets";
 
 /**
  * Contratos de `/api/ai/*`, compartilhados com a tela. Corpo sempre estrito: `messages`, `system`,
@@ -33,6 +34,28 @@ export const isAttachmentType = (mime: string): mime is AiAttachmentType =>
 export const attachmentCapability = (mime: string): "image" | "pdf" =>
   mime === "application/pdf" ? "pdf" : "image";
 
+/** As áreas que o owner liga e desliga. A básica vale sempre, e a da plataforma nunca entra aqui. */
+export const AI_TOOL_SETS = [
+  "clientes",
+  "atendimento",
+  "organizacao",
+  "conhecimento",
+] as const satisfies readonly ToolSet[];
+export type AiToolSet = (typeof AI_TOOL_SETS)[number];
+
+export const AI_SET_LABELS: Record<AiToolSet, string> = {
+  clientes: "Clientes",
+  atendimento: "Atendimento",
+  organizacao: "Organização",
+  conhecimento: "Base de conhecimento",
+};
+
+/** O registro aberto na tela: só o tipo e o id. Nome ou texto do navegador é 400. */
+export const AI_SCREEN_KINDS = ["customer", "conversation", "knowledge_base"] as const;
+export type AiScreenKind = (typeof AI_SCREEN_KINDS)[number];
+export const aiScreenSchema = z.strictObject({ kind: z.enum(AI_SCREEN_KINDS), id: z.uuid() });
+export type AiScreen = z.infer<typeof aiScreenSchema>;
+
 export const chatRequestSchema = z
   .strictObject({
     threadId: z.uuid(),
@@ -59,6 +82,7 @@ export const chatRequestSchema = z
       .optional(),
     /** O agente da conversa. Só no pedido que a cria; depois, 400. */
     agentId: z.uuid().optional(),
+    screen: aiScreenSchema.optional(),
   })
   .refine(({ kind, message }) => (kind === "message") === (message !== undefined), {
     message: "Pedido inválido.",
@@ -96,8 +120,8 @@ export const updateAiThreadSchema = z
   });
 
 /**
- * O que o formulário de `/app/configuracoes/ia` edita nesta fase. Áreas, escrita, exclusão, dados de
- * clientes e portal entram com as fases AC3, AC4 e AC8: até lá, mandar um deles é 400.
+ * O que `/app/configuracoes/ia` edita nesta fase. Escrita, exclusão e portal entram com as fases AC4,
+ * AC5 e AC8: até lá, mandar um deles é 400.
  */
 export const aiSettingsFieldsSchema = z.strictObject({
   enabled: z.boolean(),
@@ -107,6 +131,12 @@ export const aiSettingsFieldsSchema = z.strictObject({
     .string()
     .trim()
     .max(AI_INSTRUCTIONS_MAX, `Use até ${AI_INSTRUCTIONS_MAX} caracteres.`),
+  /** Áreas ligadas, além da básica. */
+  sets: z.array(z.enum(AI_TOOL_SETS)).refine((sets) => new Set(sets).size === sets.length, {
+    message: "Área repetida.",
+  }),
+  /** Libera as áreas com dado pessoal de terceiros. Passar a ligado pede a senha. */
+  personalDataEnabled: z.boolean(),
 });
 
 export const updateAiSettingsSchema = aiSettingsFieldsSchema
@@ -125,6 +155,33 @@ export type AiThreadsQuery = z.infer<typeof aiThreadsQuerySchema>;
 export type UpdateAiThread = z.infer<typeof updateAiThreadSchema>;
 export type AiSettingsFields = z.infer<typeof aiSettingsFieldsSchema>;
 export type UpdateAiSettings = z.infer<typeof updateAiSettingsSchema>;
+
+export const aiActivityPeriods = ["7", "30", "90"] as const;
+export type AiActivityPeriod = (typeof aiActivityPeriods)[number];
+export const AI_ACTIVITY_PAGE = 25;
+
+/** `GET /api/ai/activity`: `period` em dias, contados para trás a partir de agora. */
+export const aiActivityQuerySchema = z.object({
+  period: z.enum(aiActivityPeriods).default("30"),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type AiActivityQuery = z.infer<typeof aiActivityQuerySchema>;
+
+/** Uma ferramenta usada pelo assistente. Não há argumento nem resultado: o banco não os guarda. */
+export type AiActivityItem = {
+  id: string;
+  title: string;
+  outcome: ToolOutcome;
+  createdAt: string;
+  /** `null`: a pessoa saiu. */
+  person: string | null;
+};
+export type AiActivityPage = {
+  items: AiActivityItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
 /** Um modelo que a pessoa pode escolher. */
 export type AiModelOption = {
@@ -147,6 +204,8 @@ export type AiChatConfig = {
   /** O provedor recusou a chave da organização, e o modelo padrão depende dela. */
   keyRefused: boolean;
   modelChoiceEnabled: boolean;
+  /** As áreas que o assistente consulta para esta pessoa, com um modelo que use ferramentas. */
+  areas: AiToolSet[];
   usage: { used: number; limit: number };
   maxInputChars: number;
   /** Organização em somente leitura: o histórico abre, mensagem nova não. */
@@ -201,6 +260,8 @@ export type AiSettings = AiSettingsFields & {
   featureInPlan: boolean;
   monthlyLimit: number;
   terms: AiLegalText & { acceptedVersion: string | null; acceptedAt: string | null };
+  /** O que este servidor oferece para ligar. */
+  areas: Array<{ id: AiToolSet; personalData: boolean }>;
   models: AiModelOption[];
   /** Existe modelo com chave para responder agora? */
   configured: boolean;

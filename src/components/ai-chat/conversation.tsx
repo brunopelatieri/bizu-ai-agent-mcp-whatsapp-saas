@@ -14,6 +14,17 @@ import type { AiChatSession } from "@/components/ai-chat/use-ai-chat";
 import type { AiChatConfig } from "@/lib/schemas/ai-chat";
 import { useAuth } from "@/providers/auth-provider";
 
+/** O mesmo modelo que o servidor escolheria: o da conversa, se ainda é oferecido, ou o padrão. */
+export const modelInUse = (config: AiChatConfig, modelId: string | null | undefined) =>
+  config.models.find(({ id }) => id === modelId) ?? config.defaultModel;
+
+/** Três, das áreas ligadas para a pessoa; o que faltar vem das que não pedem dado nenhum. */
+const suggestionsFor = (config: AiChatConfig, consults: boolean) =>
+  [
+    ...(consults ? config.areas.map((area) => labels.areaSuggestions[area]) : []),
+    ...labels.suggestions,
+  ].slice(0, 3);
+
 /** Por que não dá para escrever agora, ou `null`. */
 function closedReason(config: AiChatConfig, chat: AiChatSession) {
   if (config.readOnly) return labels.readOnly;
@@ -25,9 +36,7 @@ function closedReason(config: AiChatConfig, chat: AiChatSession) {
       {text}
     </Link>
   );
-  // O mesmo modelo que o servidor escolheria: o da conversa, se ainda é oferecido, ou o padrão.
-  const model =
-    config.models.find(({ id }) => id === chat.thread?.modelId) ?? config.defaultModel;
+  const model = modelInUse(config, chat.thread?.modelId);
   if (!model && config.keyRefused) {
     return (
       <p>
@@ -95,6 +104,8 @@ export function Conversation({
   }
 
   const closed = closedReason(config, chat);
+  const model = modelInUse(config, chat.thread?.modelId);
+  const consults = model?.capabilities.includes("tools") ?? false;
 
   return (
     <>
@@ -106,7 +117,7 @@ export function Conversation({
             <p className="text-base font-medium text-foreground">{labels.emptyTitle}</p>
             {closed
               ? null
-              : labels.suggestions.map((suggestion) => (
+              : suggestionsFor(config, consults).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
@@ -134,11 +145,14 @@ export function Conversation({
         onStop={chat.stop}
         onEscape={onEscape}
         modelSlot={
-          <ModelPicker
-            config={config}
-            thread={chat.threadId ? chat.thread : undefined}
-            disabled={chat.busy || config.readOnly}
-          />
+          <>
+            <ModelPicker
+              config={config}
+              thread={chat.threadId ? chat.thread : undefined}
+              disabled={chat.busy || config.readOnly}
+            />
+            {model && !consults ? <span>{labels.onlyChats}</span> : null}
+          </>
         }
       />
     </>
