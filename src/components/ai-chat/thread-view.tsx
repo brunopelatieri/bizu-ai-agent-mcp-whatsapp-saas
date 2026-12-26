@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { Link } from "react-router";
 import { Markdown } from "@/components/ai/markdown";
 import { Message } from "@/components/ai/message";
 import { ToolCard } from "@/components/ai/tool-card";
@@ -11,6 +12,28 @@ import { Button } from "@/components/ui/button";
 /** Parou nas consultas, sem texto depois delas: sem este aviso, a resposta pareceria incompleta. */
 const endedOnTool = ({ role, status, blocks }: ViewMessage) =>
   role === "assistant" && status === "complete" && blocks.at(-1)?.type === "tool";
+
+/** Os documentos lidos na resposta. O nome é texto puro; o endereço é interno e montado aqui. */
+export function Sources({ sources }: Pick<ViewMessage, "sources">) {
+  if (sources.length === 0) return null;
+
+  return (
+    <section aria-label={labels.sources} className="text-xs text-muted-foreground">
+      <h3 className="font-medium">{labels.sources}</h3>
+      <ul>
+        {sources.map(({ href, title, numbers, pages }) => (
+          <li key={href} className="break-words">
+            {numbers.map((number) => `[${number}] `).join("")}
+            <Link to={href} className="inline-block py-1 text-primary underline underline-offset-2">
+              {title}
+            </Link>
+            {pages.length > 0 ? `, ${labels.sourcePages(pages)}` : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function footerOf(message: ViewMessage, errorText: string | null) {
   return (
@@ -146,6 +169,10 @@ export function ThreadView({
                     <ToolCard key={block.key} {...block.card} />
                   ),
                 )}
+            {/* Só com a resposta pronta: antes, a lista cresceria no meio do texto. */}
+            {message.role === "assistant" && !(busy && message === last) ? (
+              <Sources sources={message.sources} />
+            ) : null}
           </Message>
         ))}
       </div>

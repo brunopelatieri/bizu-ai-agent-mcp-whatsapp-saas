@@ -8,7 +8,7 @@
 
 Fase KB1 feita: criar bases, enviar documentos, preparar (job), conferir trechos, procurar um texto na base,
 exportar e excluir. **KB2**: a busca por vetor, a rota, a tela "testar busca" e as ferramentas do conjunto
-`conhecimento`, que hoje só o `/api/mcp` usa. **Falta** o uso no chat (AC3) e no agente (AG2 e AG8). Módulo
+`conhecimento`, que o `/api/mcp` e o chat (AC3) usam. **Falta** o uso no agente (AG2 e AG8). Módulo
 desligado por padrão (`KNOWLEDGE_ENABLED`): rotas em 404, o menu "Conhecimento" some (`/api/me` devolve
 `knowledge: true` só quando ligado) e o conjunto não é oferecido.
 
@@ -96,7 +96,7 @@ da rota: chamar `searchKnowledge` direto pula os cinco.
   principal. `blockWhileImpersonating` segue recusando os dois em toda escrita.
 - **Saída:** a lista devolve id, nome e descrição como dado do produto (é texto da equipe, como o nome das
   etiquetas). Na busca, tudo vai em `thirdParty()`. Para a equipe, trecho com `numero`, texto, relevância e `fonte` (documento,
-  base e página), `bases_nao_lidas` e `como_citar`: é o formato que a seção "Fontes" do chat (AC3) vai ler. A
+  base e página), `bases_nao_lidas` e `como_citar`: é o formato que a seção "Fontes" do chat lê (`sourcesOf`). A
   numeração recomeça a cada chamada. Em execução externa, só `numero` e texto, e o corte vira
   `busca_parcial: true`, sem nome, título nem id.
 - Falha de busca chega como erro (`erro_interno`), nunca lista vazia.
@@ -155,6 +155,6 @@ chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada
 - Excluir documento ou base apaga as linhas de `file` na mesma transação; os objetos saem depois do commit.
 - Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
 
-Falta: o uso no chat com a seção "Fontes" (AC3) e no agente, com a resposta automática (AG2 e AG8). As rotas
+Falta: o uso no agente, com a resposta automática (AG2 e AG8). As rotas
 `/api/knowledge/*` estão na lista negra do núcleo de ferramentas (`37-ferramentas.md`), menos os `GET` de listar
 bases e de buscar, que são as duas rotas de leitura das ferramentas.

@@ -102,7 +102,25 @@ describe("stream do chat", () => {
     expect(Buffer.byteLength(cut)).toBeLessThanOrEqual(STORED_OUTPUT_MAX_BYTES);
     expect(cut).toContain("resultado cortado");
     expect(cut).not.toContain("\uFFFD");
-    expect(outputOf({ lista: "x".repeat(STORED_OUTPUT_MAX_BYTES) })).toContain("resultado cortado");
+    const many = Array.from({ length: 2_000 }, (_, index) => index);
+    expect(outputOf({ lista: many })).toContain("resultado cortado");
+  });
+
+  it("resultado longo em JSON encurta os textos e mantém o formato", () => {
+    const trechos = Array.from({ length: 8 }, (_, index) => ({
+      numero: index + 1,
+      texto: "😀".repeat(2_000),
+      fonte: { documento: `Manual ${index}` },
+    }));
+    const [part] = storableParts([
+      { type: "tool-x", state: "output-available", output: JSON.stringify({ trechos }) },
+    ]) as [{ output: string }];
+    const saved = JSON.parse(part.output) as { trechos: typeof trechos };
+
+    expect(Buffer.byteLength(part.output)).toBeLessThanOrEqual(STORED_OUTPUT_MAX_BYTES);
+    expect(saved.trechos.map(({ fonte }) => fonte)).toEqual(trechos.map(({ fonte }) => fonte));
+    expect(saved.trechos[0]?.texto).toContain("[cortado]");
+    expect(part.output).not.toMatch(/\\ud[89a-f]/i);
   });
 
   it("partes gravadas: lista branca, texto fechado e sem caractere nulo", () => {

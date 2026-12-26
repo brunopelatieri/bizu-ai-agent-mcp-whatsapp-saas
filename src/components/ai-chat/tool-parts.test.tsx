@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { screenOf } from "@/components/ai-chat/screen-context";
-import { blocksOf } from "@/components/ai-chat/tool-parts";
+import { Sources } from "@/components/ai-chat/thread-view";
+import { blocksOf, sourcesOf } from "@/components/ai-chat/tool-parts";
 import { ToolCard } from "@/components/ai/tool-card";
 
 const part = (values: object = {}) => ({
@@ -75,6 +77,44 @@ describe("cartões de ferramenta", () => {
       false,
     );
     expect(blocks.map(({ type }) => type)).toEqual(["text", "tool"]);
+  });
+});
+
+describe("fontes", () => {
+  const base = "11111111-1111-4111-8111-111111111111";
+  const doc = "22222222-2222-4222-8222-222222222222";
+  const excerpt = (numero: number, fonte: object = {}) => ({
+    numero,
+    texto: "trecho",
+    fonte: { documento_id: doc, documento: "Manual", base_id: base, base: "Casa", ...fonte },
+  });
+  const search = (...trechos: object[]) =>
+    part({ output: JSON.stringify({ third_party_content: { trechos } }) });
+
+  it("um documento só aparece uma vez, com os números e as páginas", () => {
+    expect(sourcesOf([search(excerpt(1, { pagina: 3 }), excerpt(2, { pagina: 3 }))])).toEqual([
+      { href: `/app/conhecimento/${base}/${doc}`, title: "Manual", numbers: [1, 2], pages: [3] },
+    ]);
+  });
+
+  it("com duas buscas, o número não diz de qual delas é", () => {
+    expect(sourcesOf([search(excerpt(1)), search(excerpt(1))])[0]?.numbers).toEqual([]);
+  });
+
+  it("id que não é id, texto do modelo, recusa e resultado cortado não viram fonte", () => {
+    const cut = part({ output: '{"third_party_content":{"trechos":[ … [resultado cortado]' });
+    const spoken = { type: "text", text: JSON.stringify({ third_party_content: { trechos: [excerpt(1)] } }) };
+    expect(sourcesOf([search(excerpt(1, { base_id: "../../admin" })), cut, spoken, part()])).toEqual([]);
+  });
+
+  it("o nome do documento é texto puro, e o link é interno", () => {
+    const markup = renderToStaticMarkup(
+      <MemoryRouter>
+        <Sources sources={sourcesOf([search(excerpt(1, { documento: "<img src=x>" }))])} />
+      </MemoryRouter>,
+    );
+    expect(markup).toContain(`href="/app/conhecimento/${base}/${doc}"`);
+    expect(markup).not.toContain("<img");
   });
 });
 

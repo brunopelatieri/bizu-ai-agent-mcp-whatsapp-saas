@@ -106,6 +106,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - `requireAuth` e `requirePlatform` aceitam esse principal só nos `GET` de `PLATFORM_READABLE` (`src/lib/tools/routes.ts`).
   - **Migração:** nenhuma.
 
+- **Ferramentas de consulta no assistente de chat (fase AC3 de `docs/specs/assistant-chat/`).**
+  - O assistente consulta os dados da organização em nome da pessoa, com as permissões dela: equipe, etiquetas, clientes, assinatura,
+    auditoria e base de conhecimento. Nada é alterado. Cada consulta aparece na conversa, e a busca na base mostra as "Fontes".
+  - Em `/app/configuracoes/ia`, o owner escolhe as áreas (todas nascem desligadas) e libera os dados pessoais, com a senha. "Atividade" mostra o
+    que foi consultado, por quem e quando, sem o conteúdo (`GET /api/ai/activity`).
+  - Modelo sem a capacidade "Ferramentas" em `/admin/ia` segue só conversando.
+  - **Migração:** nenhuma no banco. O termo e o aviso mudaram de versão (`2026-12.2`): o chat **para de responder** até o owner aceitar o
+    termo de novo, com a senha, e cada pessoa aceita o aviso no próximo uso.
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
     no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.

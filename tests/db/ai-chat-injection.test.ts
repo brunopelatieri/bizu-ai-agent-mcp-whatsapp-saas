@@ -83,7 +83,7 @@ describe("texto de terceiros", () => {
     const carriers = prompt.filter(({ content }) => JSON.stringify(content).includes(ORDER));
     expect(carriers.map(({ role }) => role)).toEqual(["tool"]);
 
-    const [result] = carriers[0]?.content as Array<{ output: { type: string; value: string } }>;
+    const [result] = (carriers[0]?.content ?? []) as Array<{ output: { type: string; value: string } }>;
     const data = JSON.parse(result?.output.value ?? "{}") as Record<string, unknown>;
     expect(result?.output.type).toBe("text");
     const { third_party_content: third, ...rest } = (data.cliente ?? data) as Record<string, unknown>;

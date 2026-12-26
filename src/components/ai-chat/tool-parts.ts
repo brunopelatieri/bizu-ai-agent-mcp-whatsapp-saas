@@ -40,6 +40,60 @@ const detailsOf = (input: unknown): ToolCardProps["details"] =>
       })
     : [];
 
+export type ViewSource = {
+  href: string;
+  title: string;
+  /** Os números que a resposta cita (`[1]`). Vazio com mais de uma busca: cada uma conta do 1. */
+  numbers: number[];
+  pages: number[];
+};
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+type Excerpt = {
+  numero?: unknown;
+  fonte?: { documento_id?: unknown; documento?: unknown; base_id?: unknown; pagina?: unknown };
+};
+
+function excerptsOf({ state, output }: Part): Excerpt[] {
+  if (state !== "output-available" || typeof output !== "string") return [];
+  try {
+    const found = (JSON.parse(output) as { third_party_content?: { trechos?: unknown } } | null)
+      ?.third_party_content?.trechos;
+    return Array.isArray(found) ? (found as Excerpt[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * De onde saíram os trechos lidos nesta resposta. Vem do resultado das ferramentas, nunca do texto do
+ * modelo, e o endereço é montado aqui: o nome do documento é texto de terceiros.
+ */
+export function sourcesOf(parts: unknown[]): ViewSource[] {
+  const searches = (parts as Part[])
+    .filter(isTool)
+    .map(excerptsOf)
+    .filter((found) => found.length > 0);
+  const sources = new Map<string, ViewSource>();
+
+  for (const { numero, fonte } of searches.flat()) {
+    const { documento_id: id, base_id: base, documento, pagina } = fonte ?? {};
+    if (typeof id !== "string" || typeof base !== "string" || !UUID.test(id) || !UUID.test(base)) continue;
+
+    const source = sources.get(id) ?? {
+      href: `/app/conhecimento/${base}/${id}`,
+      title: typeof documento === "string" && documento ? documento : labels.sourceUntitled,
+      numbers: [],
+      pages: [],
+    };
+    if (searches.length === 1 && typeof numero === "number") source.numbers.push(numero);
+    if (typeof pagina === "number" && !source.pages.includes(pagina)) source.pages.push(pagina);
+    sources.set(id, source);
+  }
+  return [...sources.values()];
+}
+
 /** O código de um desfecho que não deu certo. O texto do servidor é para o modelo: aqui vale o do código. */
 function failureCode(output: unknown): string | null {
   if (typeof output !== "string") return null;

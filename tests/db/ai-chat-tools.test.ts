@@ -324,7 +324,7 @@ describe("o acesso cai no meio do turno", () => {
     }));
 
   it("o owner desliga o assistente", () =>
-    during(() => call("POST", "/api/ai/settings/disable", { cookie: team.owner.cookie })));
+    during(async () => call("POST", "/api/ai/settings/disable", { cookie: team.owner.cookie })));
 
   it("o papel perde a permissão", async () => {
     try {

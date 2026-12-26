@@ -18,7 +18,7 @@ import {
   setUnsaved,
   useAiChatStore,
 } from "@/components/ai-chat/store";
-import { blocksOf, type ViewBlock } from "@/components/ai-chat/tool-parts";
+import { blocksOf, sourcesOf, type ViewBlock, type ViewSource } from "@/components/ai-chat/tool-parts";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type { AiMessageStatus } from "@/lib/ai/constants";
 import {
@@ -35,6 +35,7 @@ export type ViewMessage = {
   text: string;
   /** Texto e ferramentas, na ordem. */
   blocks: ViewBlock[];
+  sources: ViewSource[];
   files: AiFilePart[];
   status?: AiMessageStatus;
   errorCode?: string | null;
@@ -198,6 +199,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
       ...message,
       text: textOf(parts),
       blocks: blocksOf(parts, message.status === "streaming"),
+      sources: sourcesOf(parts),
       files: filesIn(parts),
     }));
   const known = new Set(history.map((message) => message.id));
@@ -210,6 +212,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
         role: message.role === "user" ? "user" : "assistant",
         text: textOf(message.parts),
         blocks: blocksOf(message.parts, streaming),
+        sources: sourcesOf(message.parts),
         files: filesIn(message.parts),
         modelLabel: message.metadata?.modelLabel,
         fallback: message.metadata?.fallback,

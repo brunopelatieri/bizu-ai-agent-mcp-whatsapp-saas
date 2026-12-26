@@ -29,6 +29,10 @@ const insideTag = (text: string) =>
 const NO_TOOLS =
   "- Áreas ligadas: nenhuma. Você não tem ferramentas nesta conversa: não consulta nem altera dados da organização. Se pedirem isso, diga que ainda não consegue. A proibição de inventar vale para dados da organização, dos clientes e das pessoas; escrever textos, dar ideias, fazer contas e explicar assuntos de conhecimento geral você pode, avisando quando não tiver certeza.";
 
+/** Sem isto, uns modelos gastam um passo relendo o que já está acima e outros dizem "não sei" sem consultar. */
+const WITH_TOOLS =
+  "- Organização, papel, data e áreas já estão aqui: não gaste consulta com isso. Pergunta sobre os dados da organização se responde consultando; só diga que não sabe depois de tentar a ferramenta que pode trazer o dado, inclusive contando ou somando o que ela devolver. Para o que não depende desses dados (escrever, dar ideias, fazer contas, conhecimento geral), responda direto.";
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const today = (now: Date) =>
@@ -52,7 +56,7 @@ export function buildInstructions({
     `- Papel da pessoa: ${oneLine(roleLabel)}`,
     `- Hoje é ${today(now)} (horário de Brasília).`,
     areas.length > 0
-      ? `- Áreas ligadas: ${areas.join(", ")}.`
+      ? `- Áreas ligadas: ${areas.join(", ")}.\n${WITH_TOOLS}`
       : NO_TOOLS,
   ].join("\n");
   const own = insideTag(tenantInstructions).trim();

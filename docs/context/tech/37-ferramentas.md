@@ -8,7 +8,7 @@
 
 Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de cinco conjuntos:
 `basico` (seis), `clientes` (duas), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
-Quem o usa hoje é só o `/api/mcp`.
+Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), este só com as de escopo `tenant`.
 
 Ainda fechado de propósito: confirmação por código e por clique (M5) e pedido de exclusão (M6). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
 
@@ -111,7 +111,7 @@ Só consulta, sem o interruptor.
 ## Conjunto `conhecimento`
 
 Pede consentimento (entra em `PERSONAL_DATA_SETS`) e nasce desligado, em conexão nova ou antiga. Quem decide se o
-módulo existe é o adaptador (`availableSets`, `src/lib/mcp/sets.ts`): o núcleo não lê `KNOWLEDGE_ENABLED`. As
+módulo existe é cada adaptador (`availableSets`, em `src/lib/mcp/sets.ts` e `src/lib/ai-chat/sets.ts`): o núcleo não lê `KNOWLEDGE_ENABLED`. As
 duas ferramentas pedem `knowledge:read`; o alcance e os freios são da rota (`36-conhecimento.md`, "Pela
 ferramenta").
 
