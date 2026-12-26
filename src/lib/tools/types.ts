@@ -65,7 +65,7 @@ export type ToolContext<Route extends string = string> = {
   call(route: Route, request?: CallRequest): Promise<ApiResult>;
   /**
    * `null`: confirmado, siga. Senão, devolva o desfecho. `args` são os da chamada, inteiros; `state` é o que
-   * a ferramenta leu e mostrou: se mudar até a segunda chamada, o código não vale.
+   * a ferramenta leu e mostrou: se mudar até a segunda chamada (ou o clique, no chat), não vale.
    */
   requireConfirmation(
     args: Record<string, unknown>,
@@ -101,6 +101,16 @@ export type ApprovalTarget = {
 export type ToolInput = Record<string, z.ZodType>;
 export type ToolRoutes = Record<string, DeclaredRoute>;
 
+/**
+ * O resumo de uma escrita **sem** confirmação declarada, para o cartão do chat, onde toda escrita pede o
+ * clique. Só lê, e por rotas próprias: elas não mudam o que a ferramenta exige nem alcança. Um desfecho no
+ * lugar do resumo recusa o pedido antes de incomodar a pessoa.
+ */
+export type ToolPreview<Args> = {
+  routes: ToolRoutes;
+  describe(ctx: Pick<ToolContext, "call" | "access">, args: Args): Promise<Summary | Outcome>;
+};
+
 export type ToolSpec<F extends ToolInput, R extends ToolRoutes> = {
   /** `verbo_recurso`, em pt-BR sem acento. */
   name: string;
@@ -133,6 +143,8 @@ export type ToolSpec<F extends ToolInput, R extends ToolRoutes> = {
   external?: true;
   /** Escrita que só acrescenta. */
   additive?: true;
+  /** Só em escrita sem confirmação. Ausente: o cartão mostra o título e os argumentos. */
+  preview?: ToolPreview<z.infer<z.ZodObject<F>>>;
   /** Teto próprio por hora e por origem, de 1 a 1000. Nunca em `read`. */
   hourlyLimit?: number;
   title: string;
@@ -171,6 +183,7 @@ export type DefinedTool = {
   external: boolean;
   hourlyLimit: number | null;
   approval: ToolSpec<ToolInput, ToolRoutes>["approval"] | null;
+  preview: ToolPreview<Record<string, unknown>> | null;
   routes: ToolRoutes;
   inputSchema: z.ZodObject<ToolInput>;
   /** O contrato portátil, calculado uma vez. */

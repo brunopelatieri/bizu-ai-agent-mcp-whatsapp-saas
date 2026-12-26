@@ -20,6 +20,9 @@ export const MAX_TOOL_CALLS = 16;
  */
 export const MAX_TOOL_OUTPUT_BYTES = 128 * 1024;
 
+/** Cliques nos cartões de confirmação, por pessoa. */
+export const DECISIONS_PER_MINUTE = 30;
+
 export const HISTORY_MAX_MESSAGES = 40;
 export const HISTORY_MAX_TOKENS = 48_000;
 /** Parte da janela do modelo que o histórico pode ocupar. */

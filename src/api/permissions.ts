@@ -41,6 +41,8 @@ const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const EXACT_WHEN_READ_ONLY: ReadonlyArray<readonly [method: string, path: RegExp]> = [
   ["DELETE", /^\/api\/ai\/threads\/[^/]+$/],
   ["POST", /^\/api\/ai\/threads\/[^/]+\/stop$/],
+  // Recusar o que o assistente pediu: encerra o pedido e nada roda.
+  ["POST", new RegExp(`^/api/ai/threads/${ID}/confirmations/${ID}/refuse$`, "i")],
   ["POST", /^\/api\/ai\/settings\/disable$/],
   // O mesmo para o cliente, no assistente do portal.
   ["DELETE", new RegExp(`^/api/portal/ai/threads/${ID}$`, "i")],

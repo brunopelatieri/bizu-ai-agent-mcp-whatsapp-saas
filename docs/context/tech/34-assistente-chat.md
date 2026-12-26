@@ -6,9 +6,9 @@
 
 ## Estado
 
-Fases AC2, AC3 (ferramentas de consulta), AC6 (assistente do `/admin`), AC7 (chave própria), AC8 (portal do cliente) e AC9 (anexos) feitas. O
-assistente **consulta** os dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita
-(AC4) e exclusão (AC5). O que segue descreve o `/app`; o que muda está em "Assistente da administração" e "Assistente do portal".
+Fases AC2, AC3 (ferramentas de consulta), AC4 (escrita com confirmação), AC6 (assistente do `/admin`), AC7 (chave própria), AC8 (portal do cliente) e AC9 (anexos) feitas. O
+assistente **consulta** os dados da organização nas áreas que o owner liga e, com o interruptor "criar e editar", **propõe** alterações
+que só o clique da pessoa faz. No `/admin` e no portal ele só consulta. Falta a exclusão (AC5). O que segue descreve o `/app`; o que muda está em "Assistente da administração" e "Assistente do portal".
 **O do portal** nasce desligado em cada organização: o aviso ao cliente foi aprovado em 2026-12-26 (`APPROVED`, `terms.ts`).
 
 ## O que precisa estar ligado para conversar
@@ -32,7 +32,8 @@ Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono (`tenantId` nulo: o `/admin`) |
 | `authority.ts` | Relê sessão, vínculo, permissão, plano, interruptor e áreas enquanto o turno roda |
 | `sets.ts`, `tools.ts` | As áreas que existem e as ligadas; o principal e as ferramentas do turno |
-| `visible-parts.ts` | O que a tela recebe de uma conversa gravada: sem o resultado das ferramentas |
+| `decisions.ts`, `decision-parts.ts` | O clique no cartão: confirmar e cancelar; o pedido e o desfecho dentro da mensagem gravada |
+| `visible-parts.ts` | O que a tela recebe de uma conversa gravada: sem o resultado das ferramentas, com o cartão de quem alcança a ferramenta |
 | `screen-context.ts` | O registro aberto na tela, junto da pergunta |
 | `activity.ts` | A "Atividade" do owner, lida de `tool_call` |
 | `history.ts`, `instructions.ts` | O que vai ao modelo |
@@ -61,7 +62,7 @@ metadados do provedor não chegam ao navegador nem ao banco.
 | Processo caiu | `error` / `AI_INTERRUPTED`, na próxima leitura ou pergunta | gasta |
 
 Turno vencido: `AI_TURN_TIMEOUT_S` + 30 s. `kind: "continue"` não gasta vaga e só vale com `pending_continue` gravado pelo
-servidor (até 5 seguidas); **nesta fase nada o grava**, então toda continuação é recusada.
+servidor (até 5 seguidas), o que só o **Confirmar** faz. A resposta segue na mesma mensagem.
 
 As instruções (`instructions.ts`) dizem, no turno sem ferramentas, que a proibição de inventar vale para dados da
 organização e das pessoas: sem isso, a regra fixa "use só dados das ferramentas" fazia o modelo recusar até escrever um texto.
@@ -76,7 +77,8 @@ despachante (`37-ferramentas.md`).
 
 - **Teto do owner** (`ai_tenant_setting.sets` e `personal_data_enabled`, colunas desde a `0042`): `basico` sempre; o resto
   nasce desligado. Área com dado pessoal (`PERSONAL_DATA_SETS`) só com o interruptor, que pede senha para ligar; desligá-lo
-  tira as áreas. Só é oferecida a área de módulo ligado e com ferramenta. As travas de escrita e exclusão ficam fechadas no código.
+  tira as áreas. Só é oferecida a área de módulo ligado e com ferramenta. `write_enabled` abre a escrita e também pede senha para
+  ligar; configuração e exclusão ficam fechadas no código.
 - **Limites:** `AI_MAX_STEPS` passos e `MAX_TOOL_CALLS` (**16**) chamadas por turno, contadas também dentro do mesmo passo,
   `MAX_TOOL_OUTPUT_BYTES` (**128 KB**) de resultado somados (o que não cabe vira `resposta_grande_demais`), mais os freios do
   núcleo e o teto de gasto do turno, que só age entre passos. Nenhuma transação fica aberta enquanto o modelo responde.
@@ -88,8 +90,8 @@ despachante (`37-ferramentas.md`).
 - **Acesso perdido depois da consulta:** `buildHistory` só reenvia resultado de ferramenta que a pessoa alcança **neste** turno, e
   `GET threads/:id` não devolve resultado, só o código da recusa e as "Fontes" (estas, com a área e a permissão vigentes).
   **Limites conhecidos** (revisão da AC3, risco baixo, aceitos sem mudar o código):
-  - A conferência é por ferramenta, não por registro. Quem mantém `inbox:read` mas deixa de ver **uma** conversa do atendimento
-    ainda tem o resultado dela reenviado ao modelo na pergunta seguinte; depois disso ele já sai como omitido.
+  - A conferência é por ferramenta, não por registro. Por isso o resultado do conjunto `atendimento` só vale na pergunta em que foi lido
+    (`INBOX_TOOLS`, `mayChange`): a conversa pode ter passado para outro atendente. Nas outras áreas vale também na seguinte.
   - Os argumentos das chamadas (busca, id) e o texto que o assistente escreveu com o dado ficam na conversa e no histórico.
 - **Contexto de tela:** o corpo leva só `{ kind, id }` (cliente, conversa ou base). Vai junto da pergunta, só se a área estiver ligada,
   e não é gravado. Não dá acesso: a ferramenta confere o id como qualquer outro.
@@ -97,6 +99,30 @@ despachante (`37-ferramentas.md`).
 - **"Fontes":** saem do resultado da busca na base, nunca do texto do modelo (`sourcesOf`, `tool-parts.ts`), com link interno.
 
 Custo da lista e roteiro com provedor real: `docs/guides/assistente-ia.md`.
+
+## Escrita com confirmação
+
+O modelo chama a ferramenta; o núcleo grava o pedido e nada muda (`37-ferramentas.md`, "Confirmação por clique"). O turno para, e a tela
+desenha o cartão com o resumo, **Confirmar** e **Cancelar**.
+
+- **Confirmar** (`POST …/threads/:id/confirmations/:confirmationId/confirm`, corpo ignorado): relê a autoridade, trava a conversa pelo dono,
+  acha o pedido na **última** mensagem e toma a conversa como um turno (`active_turn_id`). Ferramenta e argumentos saem da parte gravada, e o
+  acesso é o de agora: teto que o owner baixou depois do pedido vale no clique. Depois grava o desfecho e `pending_continue`.
+- **Nenhuma transação fica aberta** enquanto a ferramenta roda. Se o processo cair no meio, a próxima leitura da conversa solta o
+  turno vencido e põe no cartão o que o registro diz (`repairRequest`): feito, falhou ou desconhecido, sem repetir.
+- **Cancelar** (`…/refuse`) encerra o pedido, não chama o modelo e não abre continuação. Fica aberta em `read_only`.
+- **Escrever outra coisa** cancela o pedido na mesma transação da pergunta (`addQuestion`). "Sim" digitado não confirma nada.
+- **Dois cliques:** com o primeiro em curso, `AI_THREAD_BUSY`; depois, a resposta é a decisão já tomada.
+- **Pedido de outra pessoa, conversa ou mensagem antiga** é 404. Assistente de qualquer origem é recusado (`personOnly`).
+- **Na mensagem:** a parte guarda em `output` o desfecho, que o modelo lê, e em `decision` o cartão, que só a tela lê. `buildHistory` nunca
+  convida a repetir o que já foi decidido, e a resposta que falhou depois de uma decisão continua no histórico.
+- **Tela** (`decision-card.tsx`): texto puro; botões só na última mensagem, dentro do prazo e sem turno em curso; "Feito" só com `executed`.
+  Se a resposta do clique traz `continues`, a tela pede a continuação e soma os blocos novos à mensagem até o servidor devolver a versão gravada. Resposta
+  com decisão não oferece "Tentar de novo".
+- **Sem acesso à ferramenta**, o cartão perde o resumo e o link (`cardTools`); resta que houve uma decisão, e qual. Os argumentos da
+  escrita também não saem, nem para a tela nem para o modelo.
+
+Prova: `tests/db/ai-chat-decisions.test.ts`.
 
 ## Anexos
 
@@ -125,11 +151,12 @@ servidor; o arquivo só é achado com `created_by` da própria pessoa.
 | Rota | Permissão |
 |---|---|
 | `GET /api/ai/config`, `POST notice`, `GET threads`, `GET`, `PATCH` e `DELETE threads/:id`, `POST threads/:id/stop`, `POST chat` | `ai_chat:use` |
+| `POST threads/:id/confirmations/:confirmationId/confirm` e `…/refuse` (30 por minuto por pessoa) | `ai_chat:use` |
 | `POST threads/:id/attachments`, `GET threads/:id/attachments/:fileId` | `ai_chat:use` |
 | `GET` e `PUT settings`, `POST settings/disable`, `GET usage`, `GET activity` | `ai_chat:manage` (reservada ao owner) |
 | `GET keys`, `PUT` e `DELETE keys/:provider` | `ai_chat:manage` |
 
-- Em `read_only`: ler, apagar conversa, parar e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
+- Em `read_only`: ler, apagar conversa, parar, cancelar um pedido e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
 - Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
 - `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
 - `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.

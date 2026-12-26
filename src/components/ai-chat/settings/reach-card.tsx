@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AI_SET_LABELS, type AiSettings, type UpdateAiSettings } from "@/lib/schemas/ai-chat";
 
-/** O teto da organização: as áreas que o assistente consulta e o interruptor dos dados pessoais. */
+/** O teto da organização: as áreas, o interruptor dos dados pessoais e o de criar e editar. */
 export function ReachCard({
   settings,
   readOnly,
@@ -25,15 +25,18 @@ export function ReachCard({
   const saved = settings.sets.filter((set) => offered.includes(set));
   const [sets, setSets] = useState(saved);
   const [personalData, setPersonalData] = useState(settings.personalDataEnabled);
+  const [writes, setWrites] = useState(settings.writeEnabled);
   const [confirming, setConfirming] = useState(false);
   const disabled = readOnly || !settings.featureInPlan;
   const releasing = personalData && !settings.personalDataEnabled;
+  const openingWrites = writes && !settings.writeEnabled;
   const dirty =
     personalData !== settings.personalDataEnabled ||
+    writes !== settings.writeEnabled ||
     sets.length !== saved.length ||
     sets.some((set) => !saved.includes(set));
 
-  const changes = { sets, personalDataEnabled: personalData };
+  const changes = { sets, personalDataEnabled: personalData, writeEnabled: writes };
 
   function release(next: boolean) {
     setPersonalData(next);
@@ -44,7 +47,7 @@ export function ReachCard({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (releasing) setConfirming(true);
+    if (releasing || openingWrites) setConfirming(true);
     else onSave(changes);
   }
 
@@ -101,6 +104,20 @@ export function ReachCard({
             ))}
           </ul>
 
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-primary"
+              disabled={disabled}
+              checked={writes}
+              onChange={(event) => setWrites(event.target.checked)}
+            />
+            <span>
+              {text.writes}
+              <span className="block text-xs text-muted-foreground">{text.writesHint}</span>
+            </span>
+          </label>
+
           <Button type="submit" disabled={disabled || !dirty || pending}>
             {text.save}
           </Button>
@@ -108,8 +125,10 @@ export function ReachCard({
 
         {confirming ? (
           <EnableDialog
-            title={text.releaseTitle}
-            hint={text.personalDataHint}
+            title={releasing ? text.releaseTitle : text.writesTitle}
+            hint={[releasing && text.personalDataHint, openingWrites && text.writesHint]
+              .filter(Boolean)
+              .join(" ")}
             confirmLabel={text.release}
             needsTotp={needsTotp}
             pending={pending}

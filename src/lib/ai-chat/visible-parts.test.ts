@@ -40,6 +40,47 @@ describe("o que a tela recebe de uma conversa gravada", () => {
     expect(outputOf(search, false)).toBeUndefined();
   });
 
+  describe("cartão de confirmação", () => {
+    const request = {
+      codigo: "confirmacao_pendente",
+      mensagem: "m",
+      dica: "PARA O MODELO",
+      confirmacao_id: "c",
+      resumo: { titulo: "Criar", linhas: ["NOME"] },
+      vence_em: "2026-12-26T12:00:00.000Z",
+    };
+    const see = (part: object, cards?: ReadonlySet<string>) =>
+      JSON.stringify(visibleParts([part], { sources: true, cards }));
+    const mine = new Set(["buscar"]);
+
+    it("o pedido sai inteiro para quem alcança a ferramenta, sem o que era do modelo", () => {
+      expect(see(tool(request), mine)).toContain("NOME");
+      expect(see(tool(request), mine)).not.toContain("PARA O MODELO");
+      for (const text of [see(tool(request)), see(tool(request), new Set(["outra"]))]) {
+        expect(text).not.toMatch(/NOME|confirmacao_id/);
+      }
+    });
+
+    it("decidido: sem a ferramenta, resta só que houve uma decisão", () => {
+      const decision = {
+        id: "c", title: "Criar", lines: ["NOME"], status: "executed", code: null, at: "x",
+        record: { kind: "customer", id: "r1" },
+      };
+      const part = { ...tool({ cliente: "SEGREDO" }), decision };
+      expect(see(part, mine)).toMatch(/NOME.*r1/);
+      expect(see(part, mine)).not.toContain("SEGREDO");
+      expect(see(part)).toContain('"status":"executed"');
+      expect(see(part)).not.toMatch(/NOME|r1|SEGREDO/);
+    });
+  });
+
+  it("os argumentos de uma escrita só saem para quem alcança a ferramenta", () => {
+    const part = { type: "tool-criar_cliente", state: "input-available", input: { documento: "123" } };
+    const see = (cards?: ReadonlySet<string>) => JSON.stringify(visibleParts([part], { sources: true, cards }));
+    expect(see(new Set(["criar_cliente"]))).toContain("123");
+    expect(see()).not.toContain("123");
+  });
+
   it("texto e anexo passam como estão", () => {
     const parts = [{ type: "text", text: "oi" }, { type: "file", filename: "a.pdf" }];
     expect(visibleParts(parts, { sources: false })).toEqual(parts);

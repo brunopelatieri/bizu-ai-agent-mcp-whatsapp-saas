@@ -1,24 +1,21 @@
+import { decisionOf, isToolPart, toolNameOf } from "@/lib/ai-chat/decision-parts";
+import { TOOLS } from "@/lib/tools/catalog";
+import { readOutcomeText } from "@/lib/tools/outcome";
+
 /**
  * As partes de uma mensagem gravada, como a tela as recebe. O resultado de uma ferramenta não sai: a tela
  * não o mostra, e a pessoa pode ter perdido o acesso depois da consulta. Passam só o código do que não deu
- * certo e, enquanto ela alcança a base de conhecimento, de onde saíram os trechos ("Fontes").
+ * certo, enquanto ela alcança a base de conhecimento, de onde saíram os trechos ("Fontes") e, enquanto ela
+ * alcança a ferramenta, o cartão de confirmação.
  */
 
-type Part = { type?: unknown; output?: unknown };
+const WRITES: ReadonlySet<string> = new Set(
+  TOOLS.filter(({ category }) => category !== "read").map(({ name }) => name),
+);
+
+export type Visible = { sources: boolean; cards?: ReadonlySet<string> };
+
 type Fields = Record<string, unknown>;
-
-const isTool = ({ type }: Part) =>
-  type === "dynamic-tool" || (typeof type === "string" && type.startsWith("tool-"));
-
-function parsed(output: unknown): Fields {
-  try {
-    const value: unknown = typeof output === "string" ? JSON.parse(output) : output;
-    return typeof value === "object" && value !== null ? (value as Fields) : {};
-  } catch {
-    // Resultado cortado na gravação.
-    return {};
-  }
-}
 
 function sourcesOnly(result: Fields): Fields | null {
   const { trechos } = (result.third_party_content ?? {}) as { trechos?: unknown };
@@ -34,15 +31,35 @@ function sourcesOnly(result: Fields): Fields | null {
   };
 }
 
-export const visibleParts = (parts: readonly unknown[], { sources }: { sources: boolean }): unknown[] =>
-  (parts as Part[]).map((part) => {
-    if (!isTool(part) || part.output === undefined) return part;
+export const visibleParts = (parts: readonly unknown[], { sources, cards }: Visible): unknown[] =>
+  parts.map((part) => {
+    if (!isToolPart(part)) return part;
 
-    const { output, ...rest } = part;
-    const result = parsed(output);
+    const card = cards?.has(toolNameOf(part)) ?? false;
+    const { output, decision: _decision, ...sent } = part;
+    // Os argumentos de uma escrita são o cadastro inteiro de alguém.
+    const call = WRITES.has(toolNameOf(part)) && !card ? { ...sent, input: {} } : sent;
+    if (output === undefined) return call;
+
+    const decision = decisionOf(part);
+    // Sem acesso, resta que houve uma decisão, e qual: nem o resumo nem o registro.
+    const rest = decision
+      ? { ...call, decision: card ? decision : { ...decision, title: "", lines: [], record: null } }
+      : call;
+    const result = readOutcomeText(output);
     const failed = typeof result.codigo === "string" && typeof result.mensagem === "string";
     const shown = failed
-      ? { codigo: result.codigo, mensagem: result.mensagem }
+      ? {
+          codigo: result.codigo,
+          mensagem: result.mensagem,
+          ...(card &&
+            !decision &&
+            result.confirmacao_id !== undefined && {
+              confirmacao_id: result.confirmacao_id,
+              resumo: result.resumo,
+              vence_em: result.vence_em,
+            }),
+        }
       : sources
         ? sourcesOnly(result)
         : null;

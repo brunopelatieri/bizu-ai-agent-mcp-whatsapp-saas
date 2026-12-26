@@ -4,14 +4,19 @@ import { audit, countAuditRows } from "@/lib/audit";
 import type { ToolPrincipal } from "@/lib/auth/principal";
 import { type ApprovalStore, requestApproval } from "@/lib/tools/approval";
 import { approvalStore } from "@/lib/tools/approval-store";
-import { type ConfirmationStore, createConfirmationGate } from "@/lib/tools/confirmation";
+import {
+  type Click,
+  type ConfirmationEnd,
+  type ConfirmationStore,
+  createConfirmationGate,
+} from "@/lib/tools/confirmation";
 import { confirmationStore } from "@/lib/tools/confirmation-store";
 import { recordToolCall, type ToolCallRecord } from "@/lib/tools/call-store";
 import { createDispatcher, type Fetch } from "@/lib/tools/dispatcher";
-import { toolError } from "@/lib/tools/errors";
-import { cleanOutcome, refused, visibleText } from "@/lib/tools/outcome";
+import { failureOf, toolError } from "@/lib/tools/errors";
+import { cleanOutcome, fullText, ok, refused, visibleText } from "@/lib/tools/outcome";
 import { LOCK_OF, type ToolScope } from "@/lib/tools/sets";
-import type { DefinedTool, Outcome, ToolAccess, ToolContext } from "@/lib/tools/types";
+import type { DefinedTool, Outcome, Summary, ToolAccess, ToolContext } from "@/lib/tools/types";
 
 /** Seleção e execução das ferramentas: os dois pontos que todo adaptador usa (MCP, chat, agentes). */
 
@@ -145,11 +150,43 @@ function needsGate(tool: DefinedTool, { principal, access }: ToolEnv) {
   );
 }
 
+/** O cartão de quem não traz `preview`: o nome da ação e o que foi pedido, campo a campo. */
+const plainSummary = ({ title }: DefinedTool, args: Record<string, unknown>): Summary => ({
+  title,
+  lines: Object.entries(args).flatMap(([name, value]) =>
+    fullText(name, typeof value === "object" ? JSON.stringify(value) : String(value)),
+  ),
+});
+
+/** O resumo da escrita que não declara confirmação. Lê pelas rotas do `preview`, nunca pelas da escrita. */
+async function previewOf(
+  tool: DefinedTool,
+  args: Record<string, unknown>,
+  { principal, access }: ToolEnv,
+  { fetch, origin, timeoutMs }: ToolDeps,
+): Promise<Summary | Outcome> {
+  const { preview } = tool;
+  if (!preview) return plainSummary(tool, args);
+  const call = createDispatcher({
+    tool: { ...tool, routes: preview.routes },
+    principal,
+    beforeWrite: () => {
+      throw new Error(`Ferramenta ${tool.name}: preview não escreve`);
+    },
+    onWritten: () => {},
+    fetch,
+    origin,
+    timeoutMs,
+  });
+  return preview.describe({ call, access }, args);
+}
+
 async function execute(
   tool: DefinedTool,
   args: Record<string, unknown>,
   env: ToolEnv,
   deps: ToolDeps,
+  click?: Click,
 ): Promise<Outcome> {
   const { principal, access } = env;
   let gateClosed = needsGate(tool, env);
@@ -160,7 +197,17 @@ async function execute(
     violation ??= new Error(`Ferramenta ${tool.name}: ${message}`);
     throw violation;
   };
-  const confirmation = createConfirmationGate(tool, args, principal, deps.confirmations);
+  const confirmation = createConfirmationGate(tool, args, principal, deps.confirmations, click);
+
+  // No chat, a escrita que o MCP faz direto também espera o clique. O estado é o próprio resumo, montado de
+  // novo no clique: etiqueta ou cliente que mudou de nome não é o que a pessoa leu.
+  if (principal.via === "assistant" && tool.category === "write" && tool.confirmation === "none") {
+    const summary = await previewOf(tool, args, env, deps);
+    if ("kind" in summary) return summary;
+    const pending = await confirmation.ask(summary, summary);
+    if (pending) return pending;
+    gateClosed = false;
+  }
 
   const ctx: ToolContext = {
     principal,
@@ -173,6 +220,7 @@ async function execute(
       },
       onWritten: () => {
         written += 1;
+        if (click) click.wrote = true;
       },
       fetch: deps.fetch,
       origin: deps.origin,
@@ -180,9 +228,9 @@ async function execute(
     }),
     requireConfirmation: async (given, summary, { state } = {}) => {
       if (tool.confirmation !== "token") violate("requireConfirmation sem confirmation token");
-      // O código é do MCP. No chat e nos agentes quem confirma é o clique da pessoa, que ainda não existe
-      // (fase AC4 do chat): até lá a falha é fechada e a escrita não sai.
-      if (principal.via !== "mcp") violate("a confirmação por clique ainda não existe");
+      // O código é do MCP e, no chat, quem confirma é o clique da pessoa. Nos agentes o clique ainda não
+      // existe (fase AG3): até lá a falha é fechada e a escrita não sai.
+      if (principal.via === "agent") violate("no agente a confirmação por clique ainda não existe");
       // O que se confirma é o pedido inteiro, nunca um recorte que a ferramenta escolheu.
       if (given !== args) violate("confirme com os argumentos da chamada");
       const pending = await confirmation.ask(summary, state);
@@ -229,6 +277,7 @@ async function decide(
   args: Record<string, unknown>,
   env: ToolEnv,
   deps: ToolDeps,
+  click?: Click,
 ): Promise<Outcome> {
   const exhausted = await overBudget(tool, env);
   if (exhausted) return exhausted;
@@ -241,18 +290,26 @@ async function decide(
       argumentos: args,
     });
   }
-  return execute(tool, args, env, deps);
+  return execute(tool, args, env, deps, click);
 }
 
 /**
  * O ponto único de execução. **Nunca lança**: toda falha vira um desfecho, já limpo para o modelo. O
  * adaptador só o escreve (`textForModel`).
  */
-export async function runTool(
+export const runTool = (
   tool: DefinedTool,
   rawArgs: unknown,
   env: ToolEnv,
   deps: ToolDeps = defaultDeps,
+): Promise<Outcome> => run(tool, rawArgs, env, deps);
+
+async function run(
+  tool: DefinedTool,
+  rawArgs: unknown,
+  env: ToolEnv,
+  deps: ToolDeps,
+  click?: Click,
 ): Promise<Outcome> {
   const parsed = parseArguments(tool, rawArgs);
   // Recusa do contrato: não gasta orçamento nem vira linha em `tool_call`.
@@ -261,7 +318,7 @@ export async function runTool(
   const startedAt = performance.now();
   let outcome: Outcome;
   try {
-    outcome = cleanOutcome(await decide(tool, parsed.args, env, deps));
+    outcome = cleanOutcome(await decide(tool, parsed.args, env, deps, click));
   } catch (error) {
     logError(`Falha na ferramenta ${tool.name}`, error);
     outcome = cleanOutcome(toolError("erro_interno"));
@@ -282,3 +339,75 @@ export async function runTool(
   }
   return outcome;
 }
+
+export type ClickResult = ConfirmationEnd & {
+  /** O que o modelo lê no lugar do pedido pendente. */
+  outcome: Outcome;
+  /** `false`: o pedido já não estava de pé, e a ferramenta nem rodou. */
+  ran: boolean;
+};
+
+const endedWith = ({ status, outcomeCode }: ConfirmationEnd): Outcome => {
+  if (status === "executed") return ok({ feito: true });
+  if (status === "failed") return failureOf(outcomeCode);
+  if (status === "refused") return toolError("cancelado_pela_pessoa");
+  return toolError(status === "expired" ? "pedido_vencido" : "desfecho_desconhecido");
+};
+
+/** O desfecho de um pedido que não rodou agora, pelo que o registro diz. */
+export const outcomeOfEnd = (end: ConfirmationEnd) => cleanOutcome(endedWith(end));
+
+/**
+ * O clique da pessoa no cartão: o único jeito de uma escrita sair no chat. Quem chama é a rota de clique,
+ * com a sessão de quem é dono da conversa; `env` é o acesso **de agora**, e `args` são os da chamada
+ * gravada, nunca os do pedido. O registro é consumido uma vez, antes de tudo: dois cliques, uma escrita.
+ */
+export async function confirmByClick(
+  {
+    confirmationId,
+    tool,
+    args,
+    env,
+  }: { confirmationId: string; tool: DefinedTool; args: unknown; env: ToolEnv },
+  deps: ToolDeps = defaultDeps,
+): Promise<ClickResult> {
+  const { via, viaId, userId, tenantId, scope } = env.principal;
+  if (via !== "assistant" || scope !== "tenant" || !userId || !tenantId || tool.category !== "write") {
+    throw new Error("Confirmação por clique fora do assistente da equipe");
+  }
+
+  const match = { id: confirmationId, tenantId, via, viaId, userId, tool: tool.name };
+  const claimed = await deps.confirmations.claim(match);
+  if (!claimed) {
+    const end = await deps.confirmations.close(match);
+    return { ...end, outcome: outcomeOfEnd(end), ran: false };
+  }
+
+  const click: Click = { id: confirmationId, ...claimed, opened: false, wrote: false };
+  let outcome = await run(tool, args, env, deps, click);
+  // Terminou bem sem passar pelo portão: não era o que a pessoa confirmou.
+  if (outcome.kind === "ok" && !click.opened) outcome = cleanOutcome(toolError("confirmacao_invalida"));
+  if (outcome.kind !== "ok" && click.wrote) {
+    // Escreveu, ou passou do prazo, e não terminou bem: ninguém sabe. O registro fica em `executing`.
+    return { ...endUnknown, outcome: outcomeOfEnd(endUnknown), ran: true };
+  }
+
+  const end: ConfirmationEnd =
+    outcome.kind === "ok"
+      ? { status: "executed", outcomeCode: null }
+      : { status: "failed", outcomeCode: outcome.code };
+  try {
+    await deps.confirmations.settle({
+      id: confirmationId,
+      tenantId,
+      status: end.status as "executed" | "failed",
+      outcomeCode: end.outcomeCode,
+    });
+  } catch (error) {
+    // A escrita já aconteceu (ou não): o registro não muda a resposta.
+    logError("Falha ao fechar a confirmação por clique", error);
+  }
+  return { ...end, outcome, ran: true };
+}
+
+const endUnknown: ConfirmationEnd = { status: "unknown", outcomeCode: null };

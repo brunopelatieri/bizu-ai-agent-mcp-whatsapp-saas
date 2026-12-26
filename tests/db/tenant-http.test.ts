@@ -194,6 +194,13 @@ describe("rotas de equipe sobre o servidor Node", () => {
       }
     });
 
+    it("assistente: confirmar e recusar sem corpo passam do limite de corpo e param no chat desligado", async () => {
+      for (const action of ["confirm", "refuse"]) {
+        const path = `/api/ai/threads/${anyId}/confirmations/${anyId}/${action}`;
+        expect([path, (await request("POST", path)).status]).toEqual([path, 403]);
+      }
+    });
+
     it("assistente do /admin: DELETE e POST sem corpo passam do limite de corpo e param no papel", async () => {
       for (const [method, path] of [
         ["DELETE", `/api/admin/ai/threads/${anyId}`],

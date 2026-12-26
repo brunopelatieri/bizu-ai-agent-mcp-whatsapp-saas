@@ -71,6 +71,7 @@ async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings
     instructions: setting.instructions,
     sets: AI_TOOL_SETS.filter((set) => setting.sets.includes(set)),
     personalDataEnabled: setting.personalDataEnabled,
+    writeEnabled: setting.writeEnabled,
     portalEnabled: setting.portalEnabled,
     portalInstructions: setting.portalInstructions,
     portalModelId: setting.portalModelId,
@@ -145,8 +146,12 @@ settingsRoutes.put(
       );
     }
 
+    const openingWrites = changes.writeEnabled === true && !current.writeEnabled;
     const identified =
-      turningOn || openingPortal || (personalData && !current.personalDataEnabled);
+      turningOn ||
+      openingPortal ||
+      openingWrites ||
+      (personalData && !current.personalDataEnabled);
     if (identified) {
       if (!identity) throw identityRequired();
       await confirmIdentity(c.get("user"), identity);

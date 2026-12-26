@@ -22,6 +22,7 @@ import {
   FREE,
   interruptAnswers,
   ownedBy,
+  repairRequest,
   staleTurn,
   isPortal,
   isTeam,
@@ -210,7 +211,9 @@ export async function releaseStaleTurn(owner: ThreadOwner, threadId: string) {
       .set(FREE)
       .where(and(ownedBy(owner, threadId), isNotNull(aiThread.activeTurnId), staleTurn()))
       .returning({ id: aiThread.id });
-    if (released.length > 0) await interruptAnswers(tx, threadId);
+    if (released.length === 0) return;
+    await interruptAnswers(tx, threadId);
+    if (isTeam(owner)) await repairRequest(tx, owner, threadId);
   });
 }
 

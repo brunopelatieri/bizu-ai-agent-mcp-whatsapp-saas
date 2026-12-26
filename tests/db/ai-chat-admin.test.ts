@@ -200,7 +200,7 @@ describe("o interruptor", () => {
     const acceptTerms = terms.version;
     for (const [body, code] of [
       [{ enabled: true, identity }, "AI_TERMS_REQUIRED"],
-      [{ enabled: true, identity, acceptTerms: "2026-12.2" }, "AI_TERMS_REQUIRED"],
+      [{ enabled: true, identity, acceptTerms: "2026-12.3" }, "AI_TERMS_REQUIRED"],
       [{ enabled: true, acceptTerms }, "IDENTITY_REQUIRED"],
       [{ enabled: true, acceptTerms, identity: { password: PASSWORD } }, "INVALID_CREDENTIALS"],
     ] as const) {
@@ -319,7 +319,7 @@ describe("a conversa", () => {
     const id = randomUUID();
     expect(await codeOf(await send(boss.cookie, id))).toBe("AI_NOTICE_REQUIRED");
     expect(await rowOf(id)).toBeUndefined();
-    const old = await call("POST", `${BASE}/notice`, { cookie: boss.cookie, body: { version: "2026-12.2" } });
+    const old = await call("POST", `${BASE}/notice`, { cookie: boss.cookie, body: { version: "2026-12.3" } });
     expect(await codeOf(old)).toBe("AI_STALE_NOTICE");
     await acceptNotice(boss.cookie);
     const config = (await (await call("GET", `${BASE}/config`, { cookie: boss.cookie })).json()) as AiChatConfig;

@@ -222,7 +222,7 @@ describe("ligar e desligar", () => {
     const put = (body: object) =>
       call("PUT", "/api/ai/settings", { cookie: team.owner.cookie, body });
     expect(await codeOf(await put({ defaultModelId: randomUUID() }))).toBe("AI_MODEL_UNAVAILABLE");
-    expect((await put({ writeEnabled: true })).status).toBe(400);
+    expect((await put({ deleteEnabled: true })).status).toBe(400);
     expect((await put({ termsVersion: "x" })).status).toBe(400);
   });
 });

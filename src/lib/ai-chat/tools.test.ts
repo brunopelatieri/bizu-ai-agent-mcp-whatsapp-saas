@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { withScreen } from "@/lib/ai-chat/screen-context";
 import { allowedSets, availableSets } from "@/lib/ai-chat/sets";
 import type { AiSettingRow } from "@/lib/ai-chat/settings-store";
-import { accessOf, areasOf } from "@/lib/ai-chat/tools";
+import { accessOf, areasOf, cardTools } from "@/lib/ai-chat/tools";
 import type { HistoryMessage } from "@/lib/ai/ui-stream";
 import { allPermissions } from "@/lib/auth/permissions";
 import { TOOLS } from "@/lib/tools/catalog";
@@ -42,24 +42,31 @@ describe("o que o assistente alcança", () => {
     expect(names({ sets: everySet, personalDataEnabled: true })).toContain("buscar_clientes");
   });
 
-  it("nunca ferramenta da plataforma nem de escrita, digam o que disserem a organização e o banco", () => {
-    const access = accessOf({
-      role: "owner",
-      tenantName: "",
-      permissions: allPermissions,
-      setting: setting({
-        sets: everySet,
-        personalDataEnabled: true,
-        writeEnabled: true,
-        deleteEnabled: true,
-      }),
-    });
+  it("nunca ferramenta da plataforma nem de exclusão; escrita, só com o interruptor", () => {
+    for (const writeEnabled of [false, true]) {
+      const access = accessOf({
+        role: "owner",
+        tenantName: "",
+        permissions: allPermissions,
+        setting: setting({ sets: everySet, personalDataEnabled: true, writeEnabled, deleteEnabled: true }),
+      });
+      const tools = selectTools(TOOLS, access);
 
-    expect(access.sets).not.toContain("plataforma");
-    expect(access.locks).toEqual({ write: false, configure: false, delete: false });
-    for (const tool of selectTools(TOOLS, access)) {
-      expect([tool.scope, tool.category], tool.name).toEqual(["tenant", "read"]);
+      expect(access.sets).not.toContain("plataforma");
+      expect(access.locks).toEqual({ write: writeEnabled, configure: false, delete: false });
+      expect(new Set(tools.map(({ scope }) => scope))).toEqual(new Set(["tenant"]));
+      expect(new Set(tools.map(({ category }) => category))).toEqual(
+        new Set(writeEnabled ? ["read", "write"] : ["read"]),
+      );
     }
+  });
+
+  it("o cartão de um pedido aparece com a escrita desligada, e não sem a área ou a permissão", () => {
+    const open = setting({ sets: everySet, personalDataEnabled: true });
+    expect(cardTools(open, allPermissions)).toContain("atualizar_cliente");
+    expect(cardTools(open, allPermissions)).not.toContain("buscar_clientes");
+    expect(cardTools(open, [])).not.toContain("atualizar_cliente");
+    expect(cardTools(setting({ sets: everySet }), allPermissions)).not.toContain("atualizar_cliente");
   });
 
   it("módulo desligado no servidor: a área não existe", () => {

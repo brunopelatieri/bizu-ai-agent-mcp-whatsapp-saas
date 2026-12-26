@@ -3,7 +3,7 @@ import { logError } from "@/api/log";
 import type { StreamModelInput } from "@/lib/ai/run";
 import { getEnv } from "@/lib/env";
 import { toolError } from "@/lib/tools/errors";
-import { textForModel } from "@/lib/tools/outcome";
+import { textForModel, waitsForPerson } from "@/lib/tools/outcome";
 import { runTool, type ToolEnv } from "@/lib/tools/registry";
 import type { DefinedTool, JsonSchema, Outcome } from "@/lib/tools/types";
 
@@ -50,6 +50,21 @@ export function toAiSdkTools(
   let calls = 0;
   let writes = 0;
   let bytes = 0;
+  /** Um pedido esperando a pessoa por mensagem: os outros do mesmo passo nem abrem. */
+  let waiting = false;
+  let lastWrite: Promise<unknown> = Promise.resolve();
+
+  /** As chamadas de um passo rodam juntas; as que não são consulta, uma depois da outra. */
+  function inTurn(run: () => Promise<Outcome>): Promise<Outcome> {
+    const next = lastWrite.then(async () => {
+      if (waiting) return toolError("aguardando_decisao");
+      const outcome = await run();
+      waiting = waitsForPerson(textForModel(outcome));
+      return outcome;
+    });
+    lastWrite = next.catch(() => {});
+    return next;
+  }
 
   async function answer(tool: DefinedTool, args: unknown, signal?: AbortSignal): Promise<Outcome> {
     calls += 1;
@@ -79,13 +94,15 @@ export function toAiSdkTools(
         // Nunca lança: o texto de um erro solto iria ao modelo.
         execute: async (args: unknown, { abortSignal }: { abortSignal?: AbortSignal }) => {
           const startedAt = performance.now();
-          let outcome = await answer(tool, args, abortSignal).catch((error: unknown) => {
+          const run = () => answer(tool, args, abortSignal);
+          let outcome = await (tool.category === "read" ? run() : inTurn(run)).catch((error: unknown) => {
             logError(`Falha ao preparar a ferramenta ${tool.name}`, error);
             return toolError("erro_interno");
           });
           let text = textForModel(outcome);
           const size = Buffer.byteLength(text);
-          if (bytes + size > maxOutputBytes) {
+          // O pedido já está gravado: trocá-lo por um erro o deixaria sem cartão. Ele tem teto próprio.
+          if (bytes + size > maxOutputBytes && !waitsForPerson(text)) {
             outcome = toolError("resposta_grande_demais", {
               motivo: "O resultado não cabe no que esta mensagem ainda pode ler.",
               dica: "Peça menos itens ou responda com o que já tem.",
@@ -108,11 +125,12 @@ export function toAiSdkTools(
   );
 }
 
-/** As paradas de um turno com ferramentas: passos e chamadas. */
+/** As paradas de um turno com ferramentas: passos, chamadas e um pedido esperando a pessoa. */
 export const toolStops = (
   maxCalls: number,
   maxSteps = getEnv().AI_MAX_STEPS,
 ): NonNullable<StreamModelInput["stopWhen"]> => [
   isStepCount(maxSteps),
   ({ steps }) => steps.reduce((total, step) => total + step.toolCalls.length, 0) >= maxCalls,
+  ({ steps }) => steps.at(-1)?.toolResults.some(({ output }) => waitsForPerson(output)) ?? false,
 ];

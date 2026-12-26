@@ -10,6 +10,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **O assistente cria e edita, com confirmação (fase AC4 de `docs/specs/assistant-chat/`)**.
+  - Na conversa do `/app`, cada alteração vira um cartão com o que vai mudar, **Confirmar** e **Cancelar**. Nada é gravado sem o clique da
+    dona da conversa; escrever outra coisa cancela o pedido. São as onze ferramentas de `clientes` e `atendimento` do MCP.
+  - Nasce desligado: interruptor "Deixar o assistente criar e editar" em `/app/configuracoes/ia`, com a senha. No `/admin` e no portal o
+    assistente continua só consultando.
+  - Rotas `POST /api/ai/threads/:id/confirmations/:confirmationId/{confirm,refuse}`. `AiSettings` ganha `writeEnabled`.
+  - O resultado de uma consulta ao atendimento só volta ao modelo na pergunta em que foi lido: a conversa pode ter mudado de atendente.
+  - **Migração:** nenhuma no banco. O termo e o aviso do assistente passam a falar da edição (`2026-12.3`): o chat **para de responder** em
+    cada organização até o owner aceitar o termo de novo, com a senha, e cada pessoa aceita o aviso no próximo uso. Ferramenta de
+    escrita própria com `confirmation: "none"` deve declarar `preview`, senão o cartão mostra os argumentos crus
+    (`docs/context/receitas.md`). No MCP, erro 5xx em uma escrita passa a dizer que ela pode ter sido gravada.
 - **Exclusão pedida pelo assistente e aprovada na tela (fase M6 de `docs/specs/mcp/`)**.
   - Pelo MCP, o assistente pede para excluir um cliente, uma etiqueta ou um campo adicional (`excluir_cliente`, `excluir_etiqueta`,
     `excluir_campo_adicional`). Ele nunca exclui: a pessoa da conexão decide em Configurações → Assistentes → "Aprovações", com o registro
