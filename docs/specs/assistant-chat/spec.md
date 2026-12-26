@@ -1,8 +1,8 @@
 # SPEC: Assistente de chat nativo (AI Agent Assistant Chat)
 
 - **Status:** aprovada em 2026-12-24 pelo proprietário, com as decisões PC1 a PC11 do PRD
-  aplicadas. A QC2 foi respondida (o padrão é o modelo mais barato); QC1, QC3 e QC4 do
-  PRD seguem em aberto. A aprovação vale para este
+  aplicadas. A QC2 foi respondida (o padrão é o modelo mais barato) e a QC4 também (a equipe não lê as
+  conversas do portal na primeira versão); QC1 e QC3 do PRD seguem em aberto. A aprovação vale para este
   desenho; o que a AC0 mudar nele volta ao proprietário. A AC0 foi feita em
   2026-12-24 (`ac0-inventario.md`), e o que ela mudou no desenho foi aceito pelo proprietário no
   mesmo dia e está marcado **(AC0)**. Nenhum código de produto foi escrito
