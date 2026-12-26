@@ -28,6 +28,7 @@ Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
 | `authority.ts` | Relê sessão, vínculo, permissão, plano, interruptor e áreas enquanto o turno roda |
 | `sets.ts`, `tools.ts` | As áreas que existem e as ligadas; o principal e as ferramentas do turno |
+| `visible-parts.ts` | O que a tela recebe de uma conversa gravada: sem o resultado das ferramentas |
 | `screen-context.ts` | O registro aberto na tela, junto da pergunta |
 | `activity.ts` | A "Atividade" do owner, lida de `tool_call` |
 | `history.ts`, `instructions.ts` | O que vai ao modelo |
@@ -73,12 +74,16 @@ despachante (`37-ferramentas.md`).
   nasce desligado. Área com dado pessoal (`PERSONAL_DATA_SETS`) só com o interruptor, que pede senha para ligar; desligá-lo
   tira as áreas. Só é oferecida a área de módulo ligado e com ferramenta. As travas de escrita e exclusão ficam fechadas no código.
 - **Limites:** `AI_MAX_STEPS` passos e `MAX_TOOL_CALLS` (**16**) chamadas por turno, contadas também dentro do mesmo passo,
-  mais os freios do núcleo e o teto de gasto do turno. Nenhuma transação fica aberta enquanto o modelo responde.
+  `MAX_TOOL_OUTPUT_BYTES` (**128 KB**) de resultado somados (o que não cabe vira `resposta_grande_demais`), mais os freios do
+  núcleo e o teto de gasto do turno, que só age entre passos. Nenhuma transação fica aberta enquanto o modelo responde.
 - **Autoridade:** relida antes de cada passo **e** de cada ferramenta. Perder qualquer ferramenta que o turno tinha o encerra
   (`stopped`): o que já foi lido está no contexto do modelo.
 - **Modelo sem a capacidade `tools`** só conversa, não recebe as chamadas antigas do histórico, e a tela avisa. O reserva sem ela não assume.
 - **Resultado:** vai inteiro ao modelo como texto de ferramenta; o que é de terceiros, em `third_party_content`. Na conversa fica até
-  8 KB: os textos longos encurtam e o JSON segue legível. Só a pessoa dona da conversa o lê, e a tela nunca o mostra.
+  8 KB: os textos longos encurtam e o JSON segue legível.
+- **Acesso perdido depois da consulta:** `buildHistory` só reenvia resultado de ferramenta que a pessoa alcança **neste** turno, e
+  `GET threads/:id` não devolve resultado, só o código da recusa e as "Fontes" (estas, com a área e a permissão vigentes).
+  Limite conhecido: o texto que o assistente escreveu com o dado fica na conversa e no histórico.
 - **Contexto de tela:** o corpo leva só `{ kind, id }` (cliente, conversa ou base). Vai junto da pergunta, só se a área estiver ligada,
   e não é gravado. Não dá acesso: a ferramenta confere o id como qualquer outro.
 - **Registro:** uma linha em `tool_call` por chamada, sem argumento nem resultado. `GET /api/ai/activity` a mostra ao owner, sem dizer a conversa.
