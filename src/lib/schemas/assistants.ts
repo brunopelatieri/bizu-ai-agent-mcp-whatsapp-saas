@@ -135,6 +135,21 @@ export type MyAssistants = {
   items: AssistantConnection[];
 };
 
+/** Um pedido de exclusão que espera a pessoa, com o registro lido agora. */
+export type AssistantApproval = {
+  id: string;
+  /** O nome que o aplicativo declara. */
+  appName: string;
+  /** "Excluir o cliente". */
+  action: string;
+  requestedAt: string;
+  expiresAt: string;
+  record:
+    | { kind: "ready"; label: string; impact: string[] }
+    /** Mudou depois do pedido ou já não existe: só dá para recusar. */
+    | { kind: "changed" | "missing" | "unreadable" };
+};
+
 export type AssistantSettingsView = {
   settings: {
     enabled: boolean;

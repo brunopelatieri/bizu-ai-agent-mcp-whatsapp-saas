@@ -64,6 +64,8 @@ async function snapshot() {
     "message",
     "audit_log",
     "tool_confirmation",
+    "custom_field",
+    "tool_approval",
   ];
   const rows: Record<string, string[]> = {};
   for (const table of tables) {
@@ -79,7 +81,7 @@ async function snapshot() {
 
 describe("escritas do catálogo no teste do agente", () => {
   it("há escritas para provar, e todas têm argumentos de teste", () => {
-    expect(WRITES.length).toBeGreaterThanOrEqual(11);
+    expect(WRITES.length).toBeGreaterThanOrEqual(14);
     expect(WRITES.map(({ name }) => name).sort()).toEqual(Object.keys(WRITE_ARGS).sort());
   });
 

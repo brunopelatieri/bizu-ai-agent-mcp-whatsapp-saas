@@ -132,7 +132,15 @@ própria. O funcionamento está em `docs/context/tech/37-ferramentas.md`.
 4. Testes: uma linha em `WRITES` (`catalog/escrita.test.ts`) e uma em `WRITE_ARGS` (`tests/db/tool-write-helpers.ts`), que a leva à matriz de
    papéis e ao isolamento entre organizações.
 
-No chat e nos agentes a escrita ainda não sai (AC4). Exclusão (`delete`) só a partir da fase M6 do MCP.
+No chat e nos agentes a escrita ainda não sai (AC4 e AC5).
+
+**Se ela exclui** (`category: "delete"`), ela só pede. Precisa de decisão e de spec, porque tira algo sem volta:
+
+1. `confirmation: "human"`, `hourlyLimit`, só rotas `GET` em `routes` e o `approval` de `tech/37-ferramentas.md` ("Pedido de exclusão"). O
+   `execute` é uma linha: `ctx.requestApproval(id)`.
+2. Em `target.read`, `state` leva tudo o que `label` e `impact` mostram; o texto do impacto é o da tela (`src/lib/format/deletion-impact.ts`).
+3. O `DELETE` entra na lista nominal de `define-tool.ts`. Rota da LGPD, da equipe, de canal ou de cobrança nunca entra.
+4. Testes: uma linha em `CASES` (`approval.test.ts`) e uma em `WRITE_ARGS`.
 
 ## Domínio novo: arquivo, rule, skill e linha do índice
 

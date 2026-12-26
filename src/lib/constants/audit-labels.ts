@@ -83,6 +83,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "mcp.connection_authorized": "Assistente conectado",
   "mcp.connection_revoked": "Conexão de assistente revogada",
   "tool.write_executed": "Alteração feita por um assistente",
+  "tool.approval_decided": "Pedido de exclusão de um assistente decidido",
 };
 
 export function auditActionLabel(action: string) {

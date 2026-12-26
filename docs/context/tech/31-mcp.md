@@ -4,12 +4,12 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
 - **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fases M1a, M1b, M2 a M5 e M7)
+## Estado atual (fases M0 a M7)
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
 descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
 consultas dos conjuntos `basico`, `clientes`, `atendimento`, `organizacao` e `conhecimento` e a edição de clientes e do atendimento, com
-confirmação por código (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
+confirmação por código e o pedido de exclusão que a pessoa aprova na tela (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
 "via assistente", a conexão da plataforma (abaixo) e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
@@ -78,6 +78,23 @@ troca de senha, o aplicativo e o proprietário da plataforma. O texto do termo v
 cliente não importar `src/lib/mcp/`.
 
 `/api/me` devolve `modules.mcp`, que mostra o menu. `audit_log.via`/`via_id`: `tech/21-tenant-rbac.md`.
+
+## Aprovações
+
+O cartão "Aprovações", em `/app/configuracoes/assistentes`, lista os pedidos de exclusão das conexões **da própria pessoa** na organização
+aberta, com o registro lido na hora. Um clique decide um pedido; não há "aprovar todos". O número aparece no menu, em Configurações e na aba.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/me/assistants/approvals` | Os pendentes. O registro é `ready` (nome e impacto), `changed`, `missing` ou `unreadable`; só `ready` tem **Excluir** |
+| `GET /api/me/assistants/approvals/count` | Só o número, sem ler registro nem gastar as leituras |
+| `POST /api/me/assistants/approvals/:id/approve` e `/refuse` | A decisão. 404 se não é dela; 409 `APPROVAL_UNAVAILABLE` ou `APPROVAL_CHANGED`; 500 `APPROVAL_UNKNOWN`; ou a resposta da própria rota de exclusão |
+
+- **Três travas antes de o pedido existir:** `delete_enabled` da organização, `delete_enabled` da conexão e o escopo `mcp:delete`. Aprovar relê
+  as duas primeiras, o plano, o conjunto e a conexão: fechou qualquer uma, o pedido some e não sai. Recusar só pede que o pedido seja dela.
+- `refusePrincipal` (`approval-routes.ts`) recusa o assistente em todas, também na leitura; o token OAuth não é sessão e recebe 401;
+  suporte personificado não decide. Nenhum `GET` muda nada.
+- A leitura e o `DELETE` saem por `asPerson` com o cookie e o IP de quem clicou: o limite por cliente conta na pessoa.
 
 ## Reuso do refresh e do código
 

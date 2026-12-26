@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api/client";
 import type {
+  AssistantApproval,
   AssistantPage,
   AssistantSettingsView,
   MyAssistants,
@@ -38,6 +39,52 @@ export const useTeamConnections = (page: number) =>
     `/api/assistants/connections?page=${page}`,
     ["team", page],
   );
+
+const APPROVALS_EVERY_MS = 30_000;
+
+/** O registro é lido a cada busca: a pessoa decide sobre o que existe agora, não sobre um cache. */
+export function useApprovals() {
+  const base = useAssistantsKey();
+
+  return useQuery({
+    queryKey: [...base, "approvals", "list"],
+    queryFn: () => apiFetch<{ items: AssistantApproval[] }>("/api/me/assistants/approvals"),
+    refetchInterval: APPROVALS_EVERY_MS,
+    refetchIntervalInBackground: false,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** Só o número, para o menu, que está em toda tela. */
+export function useApprovalCount() {
+  const base = useAssistantsKey();
+  const { mcpModule, tenant, permissions } = useAuth();
+
+  return useQuery({
+    queryKey: [...base, "approvals", "count"],
+    queryFn: () => apiFetch<{ pending: number }>("/api/me/assistants/approvals/count"),
+    enabled: Boolean(mcpModule && tenant) && permissions.includes("assistant:connect"),
+    refetchInterval: APPROVALS_EVERY_MS,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}
+
+/** O clique da pessoa em um pedido. Depois de excluir, as telas dos cadastros buscam de novo. */
+export function useDecideApproval() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "refuse" }) =>
+      apiFetch(`/api/me/assistants/approvals/${id}/${decision}`, { method: "POST" }),
+    onSuccess: (_result, { decision }) =>
+      toast.success(decision === "approve" ? "Excluído." : "Pedido recusado."),
+    onError: (error: Error) => toast.error(error.message),
+    // Também no erro: o pedido pode ter vencido, ou a exclusão ter saído.
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+}
 
 /**
  * Revogada a única linha da última página, volta à última que existe: vazia e sem paginação, a lista

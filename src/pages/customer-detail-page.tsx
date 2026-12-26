@@ -19,7 +19,7 @@ import { DetailRow } from "@/components/detail-row";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { roleLabel } from "@/lib/auth/permissions";
-import { conversationsLabel } from "@/lib/format/conversations";
+import { customerDeletionImpact } from "@/lib/format/deletion-impact";
 import { formatPhoneForDisplay } from "@/lib/phone/br";
 import { TagChip } from "@/components/crm/tag-chip";
 import { TagPicker } from "@/components/crm/tag-picker";
@@ -240,6 +240,7 @@ export function CustomerDetailPage() {
   const [removing, setRemoving] = useState(false);
   const remove = useCustomerMutation("Cliente removido.");
   const customer = query.data?.customer;
+  const [leaves, losesForever] = customerDeletionImpact(customer?.conversationCount, customer?.name);
 
   function confirmRemoval() {
     remove.mutate(
@@ -324,12 +325,7 @@ export function CustomerDetailPage() {
               title="Remover cliente"
               description={
                 <>
-                  {customer.name} sai desta organização e perde o acesso ao portal na hora.{" "}
-                  <strong>
-                    {customer.conversationCount
-                      ? `${conversationsLabel(customer.conversationCount)} de WhatsApp, com as mensagens e os arquivos, serão apagadas sem volta.`
-                      : "As conversas e os arquivos do atendimento ligados a este cliente também são apagados, sem volta."}
-                  </strong>
+                  {leaves} <strong>{losesForever}</strong>
                 </>
               }
               confirmLabel="Remover"

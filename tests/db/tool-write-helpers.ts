@@ -1,5 +1,5 @@
 import { type Scope, withScope } from "@/db/rls";
-import { customer, customerTag, tag } from "@/db/schema";
+import { customer, customerTag, customField, tag } from "@/db/schema";
 import type { DefinedTool } from "@/lib/tools/types";
 import { seedConversation, seedMessage } from "./inbox-helpers";
 import { phoneRow } from "./phone-helpers";
@@ -10,6 +10,9 @@ export type WriteTarget = {
   customerId: string;
   /** Já aplicada no cliente. */
   tagId: string;
+  /** Um campo adicional que ninguém preencheu, com a chave que a tela pede para excluir. */
+  fieldId: string;
+  fieldKey: string;
   /** A conversa de um contato com o telefone do cliente, na fila. */
   conversationId: string;
   contactId: string;
@@ -21,7 +24,7 @@ export type WriteTarget = {
 
 export async function writeTarget(scope: Scope, tenantId: string, channelId: string, label = "Alvo") {
   const phone = phoneRow();
-  const { customerId, tagId } = await withScope(scope, async (tx) => {
+  const { customerId, tagId, field } = await withScope(scope, async (tx) => {
     const [person] = await tx
       .insert(customer)
       .values({ tenantId, name: `${label}-cliente`, ...phone })
@@ -32,7 +35,13 @@ export async function writeTarget(scope: Scope, tenantId: string, channelId: str
       .returning();
     if (!person || !label_) throw new Error("alvo não criado");
     await tx.insert(customerTag).values({ tenantId, customerId: person.id, tagId: label_.id });
-    return { customerId: person.id, tagId: label_.id };
+    const key = `campo_${crypto.randomUUID().slice(0, 8)}`;
+    const [field] = await tx
+      .insert(customField)
+      .values({ tenantId, entity: "customer", key, label: `${label}-campo`, type: "text" })
+      .returning();
+    if (!field) throw new Error("alvo não criado");
+    return { customerId: person.id, tagId: label_.id, field };
   });
   const known = await seedConversation(scope, channelId, { phone: phone.phoneNormalized, waName: `${label}-contato` });
   const stranger = await seedConversation(scope, channelId, { waName: `${label}-novo` });
@@ -40,6 +49,8 @@ export async function writeTarget(scope: Scope, tenantId: string, channelId: str
   return {
     customerId,
     tagId,
+    fieldId: field.id,
+    fieldKey: field.key,
     conversationId: known.id,
     contactId: known.contactId,
     messageId: message.id,
@@ -67,6 +78,9 @@ export const WRITE_ARGS: Record<string, (target: WriteTarget, assigneeId: string
     conversa_id: strangerConversationId,
     nome: "Contato novo",
   }),
+  excluir_cliente: ({ customerId }) => ({ cliente_id: customerId }),
+  excluir_etiqueta: ({ tagId }) => ({ etiqueta_id: tagId }),
+  excluir_campo_adicional: ({ fieldId }) => ({ campo_id: fieldId }),
 };
 
 /** O corpo que cada rota de escrita recebe da tela. */
@@ -79,6 +93,7 @@ const BODIES: Record<string, (target: WriteTarget, assigneeId: string) => unknow
   renomear_contato: () => ({ name: "Nome novo" }),
   vincular_contato_a_cliente: ({ customerId }) => ({ customerId }),
   salvar_contato_como_cliente: () => ({ name: "Contato novo" }),
+  excluir_campo_adicional: ({ fieldKey }) => ({ confirm: fieldKey }),
 };
 
 /** O mesmo pedido, feito direto na rota. */
@@ -94,6 +109,8 @@ export function screenRequest(
     .replace("/messages/:id", `/messages/${target.messageId}`)
     .replace("/conversations/:id", `/conversations/${stranger ? target.strangerConversationId : target.conversationId}`)
     .replace("/contacts/:id", `/contacts/${stranger ? target.strangerId : target.contactId}`)
-    .replace(":tagId", target.tagId);
+    .replace(":tagId", target.tagId)
+    .replace("/tags/:id", `/tags/${target.tagId}`)
+    .replace("/custom-fields/:id", `/custom-fields/${target.fieldId}`);
   return { url, body: method === "GET" ? undefined : BODIES[tool.name]?.(target, assigneeId) };
 }

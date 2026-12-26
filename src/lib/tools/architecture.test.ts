@@ -73,4 +73,19 @@ describe("arquitetura do núcleo de ferramentas", () => {
       "lib/tools/confirmation-store.ts",
     ]);
   });
+
+  it("só approval-store abre e decide pedido de exclusão", () => {
+    expect(files(({ text }) => /\.(insert|update)\(toolApproval\)/.test(text))).toEqual([
+      "lib/tools/approval-store.ts",
+    ]);
+  });
+
+  it("só uma rota de clique decide, com a sessão da pessoa", () => {
+    const users = (name: string) =>
+      files(({ file, text }) => file !== "lib/tools/approval.ts" && new RegExp(`\\b${name}\\b`).test(text));
+    // Uma origem nova (o chat, na fase AC5) entra aqui de propósito, com a revisão dela.
+    expect(users("decideApproval")).toEqual(["lib/mcp/approvals.ts"]);
+    expect(users("asPerson").filter((file) => file !== "lib/tools/as-person.ts")).toEqual(["lib/mcp/approval-routes.ts"]);
+    expect(users("withAuditOrigin")).toEqual(["lib/audit.ts"]);
+  });
 });

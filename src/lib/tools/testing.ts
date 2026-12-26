@@ -1,4 +1,5 @@
 import type { ToolPrincipal } from "@/lib/auth/principal";
+import type { Approval, ApprovalStore } from "@/lib/tools/approval";
 import type { ToolCallRecord } from "@/lib/tools/call-store";
 import type { ConfirmationStore } from "@/lib/tools/confirmation";
 import { runTool, type ToolEnv } from "@/lib/tools/registry";
@@ -69,6 +70,72 @@ export function memoryConfirmations() {
   return { rows, store };
 }
 
+type FakeApproval = Omit<Approval, "overdue" | "resting"> &
+  Parameters<ApprovalStore["open"]>[0] & { decidedAt: Date | null };
+
+const REST_MS = 10 * 60_000;
+
+/** A loja em memória, com a mesma regra de `approval-store.ts` (provada em `tests/db/approval.test.ts`). */
+export function memoryApprovals() {
+  const rows: FakeApproval[] = [];
+  const view = (row: FakeApproval): Approval => ({
+    ...row,
+    overdue: row.expiresAt.getTime() <= Date.now(),
+    resting: (row.decidedAt ?? row.expiresAt).getTime() > Date.now() - REST_MS,
+  });
+  const same = (row: FakeApproval, match: object) =>
+    Object.entries(match).every(([key, value]) => row[key as keyof FakeApproval] === value);
+  const waits = (row: FakeApproval) => row.status === "pending" && row.expiresAt.getTime() > Date.now();
+
+  const store: ApprovalStore = {
+    async latest(key) {
+      const row = rows.filter((item) => same(item, key)).at(-1);
+      return row ? view(row) : null;
+    },
+    async open({ stateHash, targetType, ...key }, { ttlMinutes, maxPending }) {
+      const equal = rows.find((row) => waits(row) && same(row, { ...key, stateHash }));
+      if (equal) return view(equal);
+      for (const row of rows) if (row.status === "pending" && same(row, key)) row.status = "expired";
+      const { tenantId, via, viaId, userId } = key;
+      const budget = via === "mcp" ? { tenantId, via, viaId } : { tenantId, via, userId };
+      if (rows.filter((row) => waits(row) && same(row, budget)).length >= maxPending) return null;
+      const row: FakeApproval = {
+        ...key,
+        stateHash,
+        targetType,
+        id: crypto.randomUUID(),
+        status: "pending",
+        outcomeCode: null,
+        createdAt: new Date(),
+        decidedAt: null,
+        expiresAt: new Date(Date.now() + ttlMinutes * 60_000),
+      };
+      rows.push(row);
+      return view(row);
+    },
+    async pending(of) {
+      return rows.filter((row) => waits(row) && same(row, of)).map(view);
+    },
+    async find(of) {
+      const row = rows.find((item) => same(item, of));
+      return row ? view(row) : null;
+    },
+    async take({ status, outcomeCode = null, stateHash, ...match }) {
+      const row = rows.find(
+        (item) => waits(item) && same(item, stateHash === undefined ? match : { ...match, stateHash }),
+      );
+      if (!row) return false;
+      Object.assign(row, { status, outcomeCode, decidedAt: new Date() });
+      return true;
+    },
+    async settle({ id, status, outcomeCode }) {
+      const row = rows.find((item) => item.id === id && item.status === "executing");
+      if (row) Object.assign(row, { status, outcomeCode });
+    },
+  };
+  return { rows, store };
+}
+
 /**
  * `answers`: `"GET /api/tags"` → resposta. Rota sem resposta lança: a ferramenta chamou o que o teste
  * não esperava.
@@ -83,6 +150,7 @@ export async function runForTest(
     timeoutMs,
     onRequest,
     confirmations = memoryConfirmations(),
+    approvals = memoryApprovals(),
     ...env
   }: {
     answers?: Record<string, FakeAnswer | ((call: FakeCall) => FakeAnswer | Promise<FakeAnswer>)>;
@@ -92,6 +160,8 @@ export async function runForTest(
     onRequest?: (request: Request) => void;
     /** Para a segunda chamada achar o código da primeira. */
     confirmations?: ReturnType<typeof memoryConfirmations>;
+    /** Para a chamada seguinte achar o pedido de exclusão. */
+    approvals?: ReturnType<typeof memoryApprovals>;
   } & Pick<ToolEnv, "budget" | "writeBudget"> = {},
 ) {
   const calls: FakeCall[] = [];
@@ -106,6 +176,7 @@ export async function runForTest(
       timeoutMs,
       origin: "http://localhost",
       confirmations: confirmations.store,
+      approvals: approvals.store,
       record: async (record) => void records.push(record),
       audit: async (action, entry) =>
         void audits.push({ action, metadata: entry.metadata, origin: entry.origin }),
@@ -130,5 +201,5 @@ export async function runForTest(
       },
     },
   );
-  return { outcome, calls, records, audits, confirmations };
+  return { outcome, calls, records, audits, confirmations, approvals };
 }
