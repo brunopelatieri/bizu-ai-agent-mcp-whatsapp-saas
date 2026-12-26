@@ -358,6 +358,13 @@
       "when": 1798290200963,
       "tag": "0050_agentes_execucao",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798298538825,
+      "tag": "0051_agentes_exemplos",
+      "breakpoints": true
     }
   ]
 }

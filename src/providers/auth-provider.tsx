@@ -43,6 +43,8 @@ type AuthContextValue = {
   ai: MeResponse["ai"] | null;
   /** Módulo de agentes ligado neste servidor. */
   agentsModule: boolean;
+  /** Ajuste dos agentes por exemplos ligado neste servidor. */
+  agentTuningModule: boolean;
   /** O módulo MCP está ligado neste servidor. */
   mcpModule: boolean;
   /** Base de conhecimento ligada neste servidor. */
@@ -193,6 +195,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       limits: me?.limits ?? NO_LIMITS,
       ai: me?.ai ?? null,
       agentsModule: Boolean(me?.agents),
+      agentTuningModule: Boolean(me?.agentTuning),
       mcpModule: me?.modules.mcp ?? false,
       knowledge: me?.knowledge ?? false,
       security: me?.security ?? NO_REQUIREMENTS,

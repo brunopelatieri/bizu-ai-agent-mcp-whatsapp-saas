@@ -331,6 +331,14 @@ export const envSchema = z
     // Dias do registro de execução e, menor ou igual, do conteúdo dela (entrada, resposta e passos).
     AGENT_RUN_RETENTION_DAYS: boundedInteger(90, 1, 3650),
     AGENT_RUN_CONTENT_RETENTION_DAYS: boundedInteger(30, 1, 3650),
+    // Ajuste dos agentes por exemplos (módulo `agent_tuning`). Exige `AGENTS_ENABLED`.
+    AGENT_TUNING_ENABLED: z.preprocess(
+      emptyToUndefined,
+      z
+        .enum(["true", "false"])
+        .default("false")
+        .transform((value) => value === "true"),
+    ),
 
     // Ferramentas dos assistentes (`docs/context/tech/37-ferramentas.md`): dias de `tool_call`, sem conteúdo.
     TOOL_CALL_RETENTION_DAYS: boundedInteger(90, 1, 3650),
@@ -385,6 +393,13 @@ export const envSchema = z
         code: "custom",
         path: ["AGENT_RUN_CONTENT_RETENTION_DAYS"],
         message: "não pode ser maior que AGENT_RUN_RETENTION_DAYS",
+      });
+    }
+    if (env.AGENT_TUNING_ENABLED && !env.AGENTS_ENABLED) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AGENT_TUNING_ENABLED"],
+        message: "exige AGENTS_ENABLED=true",
       });
     }
 

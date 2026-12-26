@@ -93,6 +93,7 @@ export async function openRun(
       agentName: agent.name,
       agentVersionId: agent.versionId,
       definitionHash: agent.definitionHash,
+      examplesHash: plan.examplesHash,
       rootRunId: id,
       depth: plan.depth,
       mode,

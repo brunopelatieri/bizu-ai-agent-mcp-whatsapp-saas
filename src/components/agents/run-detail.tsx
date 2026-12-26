@@ -7,6 +7,7 @@ import { AgentsBlocked, isAgentsBlock } from "@/components/agents/agents-gate";
 import { formatDateTime, formatMs, formatNumber, formatUsd } from "@/components/agents/run-format";
 import { RunStatusBadge } from "@/components/agents/run-status";
 import { RunSteps } from "@/components/agents/run-steps";
+import { useAgentTuning } from "@/components/agents/tuning-slot";
 import { Markdown } from "@/components/ai/markdown";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,12 @@ function Actions({ run }: { run: AgentRunDetail }) {
   const erase = useAgentMutation({ success: "Conteúdo apagado." });
   const [confirming, setConfirming] = useState(false);
   const base = `/api/agents/runs/${run.id}`;
+  const tuning = useAgentTuning();
+  // O servidor confere de novo: teste, só quem rodou; o resto, quem lê o conteúdo.
+  const promotable =
+    run.mode === "playground"
+      ? run.mine
+      : (run.mode === "action" || run.mode === "trigger") && !run.contentHidden;
 
   return (
     <div className="flex flex-wrap gap-2 empty:hidden">
@@ -40,6 +47,14 @@ function Actions({ run }: { run: AgentRunDetail }) {
         >
           Parar
         </Button>
+      ) : null}
+      {tuning && promotable && run.agentId && run.input !== null && run.status !== "running" ? (
+        <tuning.PromoteRun
+          runId={run.id}
+          input={run.input}
+          output={run.output ?? ""}
+          fromRecord={run.mode !== "playground"}
+        />
       ) : null}
       {run.canErase ? (
         <Button variant="destructive" onClick={() => setConfirming(true)}>

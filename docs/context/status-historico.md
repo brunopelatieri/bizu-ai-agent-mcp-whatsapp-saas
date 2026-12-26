@@ -381,6 +381,18 @@ O que ficou está em `tech/35-agentes.md`. Diferenças para a spec, já anotadas
 | Lista de erros | Mais `AGENTS_DISABLED`, `AGENT_ACCESS_LOST`, `AGENT_CHECK_FAILED`, `AGENT_MONTHLY_BUDGET_REACHED`, `AGENT_STOPPED`, `AGENT_EMPTY_ANSWER`, `AGENT_RECORD_FAILED` e `AGENT_RUN_OPEN` | Cada parada com a causa que a pessoa entende |
 | `stop` e `DELETE …/content` só com ser dono da execução | Também pedem `agent:read` | Toda rota do módulo tem uma permissão mínima |
 
+### 2026-12-26: EV1 (exemplos dos agentes)
+
+O que ficou está em `tech/35-agentes.md` ("Exemplos"). Além do que a spec pede, anotado nela com **(EV1)**:
+
+| Spec | Entregue | Motivo |
+|---|---|---|
+| Aprovar sem corpo | Aprovar leva o `contentHash` do que foi lido (409 `AGENT_EXAMPLE_CHANGED`) | Outra pessoa pode mudar o texto entre a leitura e o clique |
+| Editar, sem regra para o aprovado | Editar devolve a rascunho | Só vai ao modelo o texto que alguém aprovou |
+| Credencial recusada só na importação | Recusada em toda entrada (400 `AGENT_EXAMPLE_CREDENTIAL`) | O exemplo vai ao provedor, venha de onde vier |
+| Sem teto por agente | 500 exemplos por agente | Toda linha é lida para montar a lista |
+| "Importar JSONL", sem formato | `{"input","output"}` ou `{"messages":[...]}` | O segundo é o da exportação (EV3) |
+
 ## Programa de IA, item 4: otimização de contexto
 
 Spec: `docs/specs/otimizacao-contexto/`. Medições: `contexto-medicoes.md`.

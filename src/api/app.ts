@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { zValidator } from "@hono/zod-validator";
 import { adminRoutes } from "@/api/admin";
 import { agentRoutes } from "@/api/agents";
+import { agentTuningRoutes } from "@/api/agent-tuning"; // módulo:agent_tuning
 import { adminAiRoutes } from "@/api/admin-ai";
 import { aiChatModule } from "@/api/ai-chat";
 import { adminChannelEventRoutes } from "@/api/admin-channel-events";
@@ -119,6 +120,8 @@ api.route("/", billingRoutes);
 api.route("/", auditRoutes);
 // Assistente de chat: módulo opcional. Sem a pasta `src/lib/ai-chat/`, não há rota.
 if (aiChatModule) api.route("/", aiChatModule.appRoutes);
+// Antes de `agentRoutes`: traz a própria cadeia de guardas, e a do cadastro não roda duas vezes.
+api.route("/", agentTuningRoutes); // módulo:agent_tuning
 api.route("/", agentRoutes);
 if (mcpModule) api.route("/", mcpModule.appRoutes);
 // Antes de `adminRoutes`: a saída da personificação vem de quem não tem papel de plataforma.

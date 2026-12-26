@@ -9,6 +9,7 @@
 //   npm run check:module-removal -- ai_chat   (assistente de chat: src/lib/ai-chat/)
 //   npm run check:module-removal -- whatsapp_cloud | whatsapp_qr   (canais: src/lib/channels/providers/<id>/)
 //   npm run check:module-removal -- agents   (agentes: várias pastas e as linhas de registro)
+//   npm run check:module-removal -- agent_tuning   (exemplos dos agentes: sai sozinho, e com os agentes)
 //   npm run check:module-removal -- knowledge   (base de conhecimento: várias pastas e arquivos, mais
 //                                                as linhas marcadas com "// módulo:knowledge")
 //   npm run check:module-removal -- mcp   (assistentes por MCP: src/lib/mcp/, as telas, o schema das
@@ -65,10 +66,26 @@ for (const provider of ["openrouter", "anthropic", "openai", "xai", "google"]) {
   };
 }
 
+// Ajuste por exemplos: depende dos agentes, que o descobrem pela pasta. A tabela e a LGPD são do núcleo.
+const TUNING_LINE = /\/\/ módulo:agent_tuning\s*$/;
+OTHER_MODULES.agent_tuning = {
+  paths: [
+    "src/lib/agent-tuning",
+    "src/lib/schemas/agent-tuning.ts",
+    "src/api/agent-tuning.ts",
+    "src/components/agent-tuning",
+    "tests/db/agent-tuning.test.ts",
+  ],
+  lines: { "src/api/app.ts": TUNING_LINE },
+  env: { AGENT_TUNING_ENABLED: "false" },
+};
+
 // Agentes: o módulo é maior que uma pasta. Saem os caminhos abaixo e as linhas que o registram
-// (`lines`). Schema, migration, LGPD, permissões e features do plano são do núcleo e ficam.
+// (`lines`). Schema, migration, LGPD, permissões e features do plano são do núcleo e ficam. O ajuste por
+// exemplos depende dele e sai junto.
 OTHER_MODULES.agents = {
   paths: [
+    ...OTHER_MODULES.agent_tuning.paths,
     "src/lib/agents",
     "src/lib/schemas/agent.ts",
     "src/lib/schemas/agent-runs.ts",
@@ -105,12 +122,12 @@ OTHER_MODULES.agents = {
     ".cursor/rules/agentes.mdc",
   ],
   lines: {
-    "src/api/app.ts": /\bagentRoutes\b/,
+    "src/api/app.ts": new RegExp(`\\bagentRoutes\\b|${TUNING_LINE.source}`),
     "src/routes.ts": /routes\/app(\.settings)?\.agents[.$]/,
     "src/jobs/index.ts": /\/\/ módulo:agents\s*$/,
     "src/jobs/queues.ts": /\/\/ módulo:agents\s*$/,
   },
-  env: { AGENTS_ENABLED: "false" },
+  env: { AGENTS_ENABLED: "false", AGENT_TUNING_ENABLED: "false" },
 };
 
 // Base de conhecimento: como os agentes, pastas e as linhas que a registram. Schema, migration, LGPD,

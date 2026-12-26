@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { formatMs, formatNumber, formatUsd } from "@/components/agents/run-format";
 import { RunSteps } from "@/components/agents/run-steps";
 import type { Turn } from "@/components/agents/run-stream";
+import { useAgentTuning } from "@/components/agents/tuning-slot";
 import { Markdown } from "@/components/ai/markdown";
 import { Message } from "@/components/ai/message";
 import type { AgentRunSummary } from "@/lib/schemas/agent-runs";
@@ -26,6 +27,7 @@ function Footer({ run }: { run: AgentRunSummary }) {
 
 export function TestTurn({ turn }: { turn: Turn }) {
   const running = !turn.end && !turn.error;
+  const tuning = useAgentTuning();
 
   return (
     <div className="min-w-0 space-y-2">
@@ -59,9 +61,17 @@ export function TestTurn({ turn }: { turn: Turn }) {
         ) : null}
         {turn.end ? <Footer run={turn.end} /> : null}
         {turn.runId && !running ? (
-          <Link to={`/app/agentes/execucoes/${turn.runId}`} className="text-xs text-primary hover:underline">
-            Ver esta execução
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to={`/app/agentes/execucoes/${turn.runId}`}
+              className="text-xs text-primary hover:underline"
+            >
+              Ver esta execução
+            </Link>
+            {tuning && turn.answer ? (
+              <tuning.PromoteRun runId={turn.runId} input={turn.input} output={turn.answer} />
+            ) : null}
+          </div>
         ) : null}
       </Message>
     </div>

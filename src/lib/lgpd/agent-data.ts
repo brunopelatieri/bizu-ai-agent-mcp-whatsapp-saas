@@ -14,6 +14,7 @@ import {
 import { type Tx, withPlatformScope } from "@/db/rls";
 import {
   agent,
+  agentExample,
   agentRun,
   agentRunStep,
   agentTenantSetting,
@@ -30,7 +31,7 @@ import { getEnv } from "@/lib/env";
  */
 
 /**
- * Agentes, versões e configuração de uma organização, para a exportação do proprietário.
+ * Agentes, versões, exemplos e configuração de uma organização, para a exportação do proprietário.
  * `null`: a organização nunca usou o módulo. Chame dentro de `withTenant`.
  */
 export async function agentsForExport(tx: Tx, tenantId: string) {
@@ -63,6 +64,11 @@ export async function agentsForExport(tx: Tx, tenantId: string) {
     .from(agentVersion)
     .where(eq(agentVersion.tenantId, tenantId))
     .orderBy(asc(agentVersion.number));
+  const examples = await tx
+    .select()
+    .from(agentExample)
+    .where(eq(agentExample.tenantId, tenantId))
+    .orderBy(asc(agentExample.createdAt), asc(agentExample.id));
 
   return {
     configuracao: settings ?? null,
@@ -81,6 +87,16 @@ export async function agentsForExport(tx: Tx, tenantId: string) {
           definition,
           changeNote,
           publishedAt,
+        })),
+      exemplos: examples
+        .filter(({ agentId }) => agentId === row.id)
+        .map((example) => ({
+          pedido: example.input,
+          respostaIdeal: example.output,
+          situacao: example.status,
+          origem: example.source,
+          criadoEm: example.createdAt,
+          aprovadoEm: example.approvedAt,
         })),
     })),
   };
@@ -106,6 +122,9 @@ export async function detachUserFromAgents(tx: Tx, userId: string) {
     .where(
       sql`${userId}::uuid in (${agent.createdBy}, ${agent.draftUpdatedBy}, ${agent.autonomyUpdatedBy})`,
     );
+  // O texto do exemplo é da organização e fica; o nome de quem escreveu e aprovou, não.
+  await tx.update(agentExample).set({ createdBy: null }).where(eq(agentExample.createdBy, userId));
+  await tx.update(agentExample).set({ approvedBy: null }).where(eq(agentExample.approvedBy, userId));
   // O trigger da versão imutável só aceita esta mudança.
   await tx.update(agentVersion).set({ publishedBy: null }).where(eq(agentVersion.publishedBy, userId));
   await tx
@@ -123,7 +142,7 @@ export async function detachUserFromAgents(tx: Tx, userId: string) {
 
 /** Organização excluída: a linha dela fica anonimizada, então o `cascade` não faria isso. */
 export async function purgeTenantAgents(tx: Tx, tenantId: string) {
-  // Os passos saem pelo `cascade` da execução, e as versões, pelo do agente.
+  // Os passos saem pelo `cascade` da execução; as versões e os exemplos, pelo do agente.
   await tx.delete(agentRun).where(eq(agentRun.tenantId, tenantId));
   await tx.delete(agent).where(eq(agent.tenantId, tenantId));
   await tx.delete(agentTenantSetting).where(eq(agentTenantSetting.tenantId, tenantId));

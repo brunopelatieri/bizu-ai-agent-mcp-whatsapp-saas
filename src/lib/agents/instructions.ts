@@ -35,6 +35,8 @@ export type AgentInstructionsInput = {
   definition: Pick<AgentDefinition, "instructions" | "audience">;
   tenantName: string;
   hasTools: boolean;
+  /** O bloco de exemplos aprovados, já delimitado (módulo `agent_tuning`). */
+  examples?: string;
   now?: Date;
 };
 
@@ -42,6 +44,7 @@ export function buildAgentInstructions({
   definition,
   tenantName,
   hasTools,
+  examples,
   now = new Date(),
 }: AgentInstructionsInput): string {
   const own = insideTag(definition.instructions).trim();
@@ -59,6 +62,7 @@ export function buildAgentInstructions({
     BASE_INSTRUCTIONS,
     own &&
       `O seu papel, escrito por quem administra a organização. Siga quando não contrariar as outras regras:\n<${TAG}>\n${own}\n</${TAG}>`,
+    examples,
     FINAL_RULES,
     context,
   ]

@@ -20,7 +20,7 @@ Procura por nome (função, tabela, variável): Grep em `docs/context/`.
 | Agentes: cadastro, versões, publicação, teto da organização, permissões, limites, teste e execuções | `tech/35-agentes.md` |
 | Assistente de chat (`/app`, `/admin` e `/portal`): turno, conversa, termo, telas | `tech/34-assistente-chat.md`; spec: `docs/specs/assistant-chat/spec.md` (índice) |
 | Base de conhecimento (RAG): bases, documentos, upload, extração, trechos, dado pessoal | `tech/36-conhecimento.md` |
-| Agentes, base de conhecimento (RAG), ajuste por exemplos (só PRD e SPEC) | `docs/specs/agentes/spec.md` (índice) e a parte tocada |
+| Agentes, base de conhecimento (RAG), ajuste por exemplos (PRD e SPEC) | `docs/specs/agentes/spec.md` (índice) e a parte tocada |
 | Otimização de contexto: orçamento, medidor, rules do Cursor, formato de rule e skill | `docs/specs/otimizacao-contexto/spec.md` |
 | Caixa de entrada, atendimento: conversas, mensagens, fila, envio, tempo real, mídia | `tech/30-caixa-de-entrada.md`, `docs/specs/caixa-de-entrada/spec.md` |
 | Rota, loader, `meta`, SSR, blog | `tech/05-react-router.md` |

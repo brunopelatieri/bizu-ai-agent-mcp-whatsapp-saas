@@ -22,6 +22,11 @@ import {
   agentStepKinds,
   agentStepStatuses,
 } from "../../lib/constants/agent-runs";
+import {
+  AGENT_EXAMPLE_TEXT,
+  agentExampleSources,
+  agentExampleStatuses,
+} from "../../lib/constants/agent-examples";
 import { agentStatuses } from "../../lib/constants/agent-statuses";
 import { TOOL_CATEGORIES } from "../../lib/tools/sets";
 import { scopedPolicy, tenantPolicy } from "../tenant-policy";
@@ -39,8 +44,10 @@ import { organization } from "./tenant";
  * - `agent_usage_month`: execuções e respostas do mês, para os limites do plano.
  * - `agent_run`, `agent_run_step`: o que rodou, em nome de quem, com que desfecho e custo. O conteúdo
  *   tem prazo próprio e leitura própria (A20, A41).
+ * - `agent_example`: pares de entrada e resposta ideal; só o aprovado entra nas instruções.
  *
- * Só `src/lib/agents/` lê e escreve; a LGPD (`src/lib/lgpd/agent-data.ts`) lê e apaga direto.
+ * Só `src/lib/agents/` lê e escreve (`agent_example`, só `src/lib/agent-tuning/`); a LGPD
+ * (`src/lib/lgpd/agent-data.ts`) lê e apaga direto.
  */
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -125,6 +132,54 @@ export const agentVersion = pgTable(
       foreignColumns: [agent.id, agent.tenantId],
     }).onDelete("cascade"),
     scopedPolicy(),
+  ],
+).enableRLS();
+
+/** Só `src/lib/agent-tuning/example-store.ts` lê e escreve. Apagado com o agente e com a organização. */
+export const agentExample = pgTable(
+  "agent_example",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    agentId: uuid("agent_id").notNull(),
+    input: text("input").notNull(),
+    output: text("output").notNull(),
+    source: text("source", { enum: agentExampleSources }).notNull(),
+    /** A execução de onde veio. Sem FK: ela é podada por idade e o exemplo fica. */
+    sourceRunId: uuid("source_run_id"),
+    status: text("status", { enum: agentExampleStatuses }).notNull().default("draft"),
+    /** A ordem entre os aprovados; nula nos demais. */
+    position: integer("position"),
+    /** O que a varredura de padrões achou (`findPersonalData`). Só aviso. */
+    piiFlags: text("pii_flags").array().notNull().default(sql`'{}'::text[]`),
+    approvedBy: author("approved_by"),
+    approvedAt: timestamptz("approved_at"),
+    createdBy: author("created_by"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("agent_example_agent_idx").on(table.agentId, table.status, table.position),
+    index("agent_example_tenant_idx").on(table.tenantId),
+    check("agent_example_status_known", sql`${table.status} in (${oneOf(agentExampleStatuses)})`),
+    check("agent_example_source_known", sql`${table.source} in (${oneOf(agentExampleSources)})`),
+    check(
+      "agent_example_text_size",
+      sql`char_length(${table.input}) between 1 and ${sql.raw(String(AGENT_EXAMPLE_TEXT))} and char_length(${table.output}) between 1 and ${sql.raw(String(AGENT_EXAMPLE_TEXT))}`,
+    ),
+    // Só o aprovado tem lugar na fila, e aprovado sem data de aprovação não existe.
+    check(
+      "agent_example_approval",
+      sql`(${table.status} = 'approved') = (${table.position} is not null) and (${table.status} <> 'approved' or ${table.approvedAt} is not null)`,
+    ),
+    // A chave estrangeira ignora o RLS: o par impede exemplo no agente de outra organização.
+    foreignKey({
+      name: "agent_example_same_tenant_fk",
+      columns: [table.agentId, table.tenantId],
+      foreignColumns: [agent.id, agent.tenantId],
+    }).onDelete("cascade"),
+    tenantPolicy(),
   ],
 ).enableRLS();
 
@@ -336,5 +391,6 @@ export const agentRunStep = pgTable(
 export type AgentRow = typeof agent.$inferSelect;
 export type AgentVersionRow = typeof agentVersion.$inferSelect;
 export type AgentTenantSettingRow = typeof agentTenantSetting.$inferSelect;
+export type AgentExampleRow = typeof agentExample.$inferSelect;
 export type AgentRunRow = typeof agentRun.$inferSelect;
 export type AgentRunStepRow = typeof agentRunStep.$inferSelect;

@@ -37,6 +37,8 @@ export default defineConfig({
       AI_PROVIDERS: "",
       // O mesmo para os agentes.
       AGENTS_ENABLED: "true",
+      // O ajuste por exemplos fica desligado: exige os agentes, e há teste que os desliga. O dele liga.
+      AGENT_TUNING_ENABLED: "false",
       // Base de conhecimento ligada pelo mesmo motivo (exige o Postgres com pgvector).
       KNOWLEDGE_ENABLED: "true",
       // MCP ligado pelo mesmo motivo. Os documentos dos aplicativos vêm de um transporte falso.
