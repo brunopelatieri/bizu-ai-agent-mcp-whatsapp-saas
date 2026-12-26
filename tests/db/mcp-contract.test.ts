@@ -261,7 +261,7 @@ describe("recusas", () => {
     expect((await newForm("tools/list", {}, tokens.access_token)).status).toBe(401);
   });
 
-  it("escrita e exclusão liberadas não inventam ferramenta que ainda não existe", async () => {
+  it("com a edição e a exclusão liberadas, entram só as escritas da área marcada; exclusão ainda não existe", async () => {
     const wide = await assistantWorld(owner);
     await enableAssistants(owner, wide.tenant.id, {
       write: true,
@@ -284,6 +284,13 @@ describe("recusas", () => {
       "ler_conversa",
       "ler_mensagens",
       "listar_conversas_do_contato",
+      "assumir_conversa",
+      "atribuir_conversa",
+      "mudar_situacao_da_conversa",
+      "favoritar_mensagem",
+      "renomear_contato",
+      "vincular_contato_a_cliente",
+      "salvar_contato_como_cliente",
     ]);
   });
 });
