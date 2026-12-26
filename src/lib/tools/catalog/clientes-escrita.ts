@@ -5,13 +5,16 @@ import {
   customFieldsPatch,
   FIELDS_ROUTE,
   fieldDefs,
+  newCustomerLines,
   patchProblem,
+  shownText,
+  TAGS_ROUTE,
 } from "@/lib/tools/catalog/campos";
 import { customerIn, statusLabel, tagsOf } from "@/lib/tools/catalog/clientes";
 import { defineTool } from "@/lib/tools/define-tool";
 import { toolError } from "@/lib/tools/errors";
 import { confirmationField, freeText, idField } from "@/lib/tools/fields";
-import { ok, quoted, thirdParty } from "@/lib/tools/outcome";
+import { ok, pickList, quoted, thirdParty } from "@/lib/tools/outcome";
 
 /**
  * Escrita no cadastro de clientes. Não muda telefone (a troca envia link por WhatsApp), e-mail (desfaz o
@@ -21,14 +24,9 @@ import { ok, quoted, thirdParty } from "@/lib/tools/outcome";
 const CUSTOMER = { method: "GET", path: "/api/customers/:id", params: { id: "uuid" } } as const;
 const TAG_PARAMS = { id: "uuid", tagId: "uuid" } as const;
 const NOTES_MAX = 2000;
-/** O que cabe entre aspas em uma linha do resumo. */
-const SHOWN_MAX = 200;
 
-/** O valor no resumo. Texto que não coube diz o tamanho: a pessoa precisa saber que não viu tudo. */
-const shown = (value: string | null | undefined) =>
-  !value
-    ? "vazio"
-    : `${quoted(value)}${value.length > SHOWN_MAX ? ` (só o começo de ${value.length} caracteres)` : ""}`;
+/** O valor no resumo. */
+const shown = (value: string | null | undefined) => (!value ? "vazio" : shownText(value));
 
 const change = (label: string, before: string | null | undefined, after: string | null | undefined) =>
   `${label}: de ${shown(before)} para ${shown(after)}`;
@@ -66,6 +64,13 @@ export const criarCliente = defineTool({
     campos: customFieldsInput().optional(),
   },
   routes: { campos: FIELDS_ROUTE, criar: { method: "POST", path: "/api/customers" } },
+  preview: {
+    routes: { campos: FIELDS_ROUTE, etiquetas: TAGS_ROUTE },
+    async describe(ctx, args) {
+      const lines = await newCustomerLines(ctx, args);
+      return Array.isArray(lines) ? { title: "Criar um cliente", lines } : lines;
+    },
+  },
   async execute(ctx, args) {
     let customFields: ReturnType<typeof customFieldsPatch> | undefined;
     if (args.campos) {
@@ -206,6 +211,21 @@ export const aplicarEtiquetaNoCliente = defineTool({
   input: tagInput,
   routes: {
     aplicar: { method: "PUT", path: "/api/customers/:id/tags/:tagId", params: TAG_PARAMS },
+  },
+  preview: {
+    routes: { cliente: CUSTOMER, etiquetas: TAGS_ROUTE },
+    async describe(ctx, args) {
+      const read = await ctx.call("cliente", { params: { id: args.cliente_id } });
+      if (!read.ok) return read.failure;
+      const tags = await ctx.call("etiquetas");
+      if (!tags.ok) return tags.failure;
+      const tag = pickList(tags.data, "tags", ["id", "name"]).find(({ id }) => id === args.etiqueta_id);
+      if (!tag) return toolError("nao_encontrado", { motivo: "Esta etiqueta não existe." });
+      return {
+        title: `Aplicar uma etiqueta no cliente ${quoted(customerIn(read.data).name)}`,
+        lines: [`Etiqueta: ${quoted(tag.name)}`],
+      };
+    },
   },
   async execute(ctx, args) {
     const response = await ctx.call("aplicar", {

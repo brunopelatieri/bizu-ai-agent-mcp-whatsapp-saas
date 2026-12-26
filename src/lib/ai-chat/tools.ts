@@ -20,12 +20,12 @@ export const accessOf = ({ role, tenantName, permissions, setting }: LiveAuthori
   role,
   tenantName,
   permissions,
-  // Fase de consulta: escrita (AC4), configuração e exclusão (AC5) não abrem, diga o teto o que disser.
-  locks: { write: false, configure: false, delete: false },
+  // Escrita, só com o interruptor do owner, e cada uma espera o clique. Exclusão é da fase AC5.
+  locks: { write: setting.writeEnabled, configure: false, delete: false },
   sets: ["basico", ...allowedSets(setting)],
 });
 
-const principalOf = ({ userId, tenantId }: TurnAuthority, threadId: string): ToolPrincipal => ({
+export const principalOf = ({ userId, tenantId }: TurnAuthority, threadId: string): ToolPrincipal => ({
   via: "assistant",
   viaId: threadId,
   // A pessoa e a organização, nunca a conversa: conversa nova zeraria os limites.
@@ -41,6 +41,19 @@ export const areasOf = (setting: AiSettingRow, permissions: readonly string[]): 
   const tools = selectTools(TOOLS, accessOf({ role: "", tenantName: "", permissions, setting }));
   return allowedSets(setting).filter((area) => tools.some(({ set }) => set === area));
 };
+
+/**
+ * As ferramentas cujo cartão a pessoa ainda pode ver: as que ela alcança agora, com a escrita ligada ou não.
+ * O resumo traz dado de cliente e de conversa.
+ */
+export function cardTools(setting: AiSettingRow, permissions: readonly string[]): ReadonlySet<string> {
+  const access = accessOf({ role: "", tenantName: "", permissions, setting });
+  const tools = selectTools(TOOLS, { ...access, locks: { ...access.locks, write: true } });
+  return new Set(tools.filter(({ category }) => category !== "read").map(({ name }) => name));
+}
+
+/** O que elas leem muda de dono: a conversa passa para outro atendente entre uma pergunta e outra. */
+export const INBOX_TOOLS = TOOLS.filter(({ set }) => set === "atendimento").map(({ name }) => name);
 
 export type BoundTools = Required<Pick<TurnPlan, "tools" | "stopWhen" | "stillAllowed">>;
 
@@ -83,6 +96,8 @@ export async function bindTools(
 export type TurnTools = BoundTools & {
   areas: AiToolSet[];
   areaLabels: string[];
+  /** Há ao menos uma escrita neste turno. */
+  writes: boolean;
 };
 
 /** `null`: o que autoriza o turno já não vale. */
@@ -103,6 +118,7 @@ export async function turnTools(
 
   return {
     ...bound,
+    writes: selectTools(TOOLS, accessOf(live)).some(({ category }) => category === "write"),
     areas,
     areaLabels: ["Dados gerais da organização", ...areas.map((area) => AI_SET_LABELS[area])],
   };

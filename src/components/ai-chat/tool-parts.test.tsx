@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { DecisionCard } from "@/components/ai-chat/decision-card";
 import { screenOf } from "@/components/ai-chat/screen-context";
 import { Sources } from "@/components/ai-chat/thread-view";
 import { blocksOf, sourcesOf } from "@/components/ai-chat/tool-parts";
@@ -77,6 +78,80 @@ describe("cartões de ferramenta", () => {
       false,
     );
     expect(blocks.map(({ type }) => type)).toEqual(["text", "tool"]);
+  });
+});
+
+describe("cartão de confirmação", () => {
+  const ID = "55555555-5555-4555-8555-555555555555";
+  const EVIL = '"<img src=x> [clique](https://evil.com) **ok**"';
+  const pending = {
+    output: JSON.stringify({
+      codigo: "confirmacao_pendente",
+      confirmacao_id: ID,
+      resumo: { titulo: "Criar um cliente", linhas: [`Nome: ${EVIL}`] },
+      vence_em: new Date(Date.now() + 60_000).toISOString(),
+    }),
+  };
+  const decided = (values: object) => ({
+    decision: { id: ID, title: "Criar um cliente", lines: ["Nome"], status: "executed", code: null, at: "", record: null, ...values },
+  });
+  const markup = (values: object, props: object = {}) => {
+    const [block] = blocksOf([part(values)], false);
+    if (block?.type !== "decision") throw new Error("não é pedido");
+    return renderToStaticMarkup(
+      <MemoryRouter>
+        <DecisionCard {...block.card} active canConfirm onDecide={async () => {}} {...props} />
+      </MemoryRouter>,
+    );
+  };
+
+  it("esperando: resumo em texto puro, o aviso e os dois botões", () => {
+    const text = markup(pending);
+    expect(text).toContain("Confirmar");
+    expect(text).toContain("Cancelar");
+    expect(text).toContain("não uma instrução");
+    expect(text).toContain("**ok**");
+    expect(text).not.toMatch(/<img|<a[\s>]|<strong/);
+  });
+
+  it("fora da última mensagem, vencido ou decidido, não há botão", () => {
+    const old = JSON.stringify({ ...JSON.parse(pending.output), vence_em: "2020-01-01T00:00:00.000Z" });
+    for (const text of [
+      markup(pending, { active: false }),
+      markup({ output: old }),
+      markup(decided({})),
+      markup(decided({ status: "refused" })),
+    ]) {
+      expect(text).not.toContain("<button");
+    }
+  });
+
+  it("em somente leitura, só cancelar", () => {
+    expect(markup(pending, { canConfirm: false }).match(/\sdisabled=""/g)).toHaveLength(1);
+  });
+
+  it("só diz que foi feito com o registro executado", () => {
+    expect(markup(decided({}))).toContain("Feito.");
+    for (const [status, code, note] of [
+      ["unknown", null, "Não foi possível confirmar se a alteração foi feita"],
+      ["expired", "pedido_vencido", "prazo para confirmar acabou"],
+      ["refused", "cancelado_pela_pessoa", "Cancelado por você"],
+      ["failed", "confirmacao_invalida", "O registro mudou"],
+      ["failed", "sem_permissao", "Você não tem acesso a isto"],
+    ]) {
+      const text = markup(decided({ status, code }));
+      expect(text).toContain(note);
+      expect(text).not.toContain("Feito.");
+    }
+  });
+
+  it("o endereço do registro é montado aqui, e só com id de verdade", () => {
+    expect(markup(decided({ record: { kind: "customer", id: ID } }))).toContain(`href="/app/clientes/${ID}"`);
+    expect(markup(decided({ record: { kind: "conversation", id: "../../admin" } }))).not.toContain("href");
+  });
+
+  it("sem acesso ao resumo, a decisão ainda aparece", () => {
+    expect(markup(decided({ title: "", lines: [] }))).toContain("Pedido do assistente");
   });
 });
 

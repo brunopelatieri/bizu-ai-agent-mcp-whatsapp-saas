@@ -83,6 +83,14 @@ function assertRoutes(spec: AnySpec) {
   }
 }
 
+function assertPreview({ category, preview }: AnySpec, confirmation: Confirmation) {
+  if (!preview) return;
+  must(category === "write" && confirmation === "none", "preview só em write sem confirmação");
+  const routes = Object.values(preview.routes);
+  must(!routes.some(isWriteRoute), "preview só declara rotas GET");
+  for (const route of routes) assertRoute(route, "tenant");
+}
+
 function assertConfirmation(spec: AnySpec, confirmation: Confirmation) {
   const isDelete = spec.category === "delete";
   if (isDelete) {
@@ -139,6 +147,7 @@ function build(spec: AnySpec): DefinedTool {
   assertScope(spec);
   assertRoutes(spec);
   assertConfirmation(spec, confirmation);
+  assertPreview(spec, confirmation);
   must(!spec.external || spec.category === "read", "external só em read");
   const { hourlyLimit } = spec;
   must(hourlyLimit === undefined || spec.category !== "read", "read não tem hourlyLimit");
@@ -167,6 +176,7 @@ function build(spec: AnySpec): DefinedTool {
     external: spec.external ?? false,
     hourlyLimit: hourlyLimit ?? null,
     approval: spec.approval ?? null,
+    preview: (spec.preview as DefinedTool["preview"]) ?? null,
     routes: Object.freeze(
       Object.fromEntries(
         Object.entries(spec.routes).map(([name, route]) => [

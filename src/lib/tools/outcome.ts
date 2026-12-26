@@ -84,6 +84,23 @@ export const cleanOutcome = (outcome: Outcome): Outcome =>
     : { ...outcome, content: clean(outcome.content, 0) as Record<string, unknown> };
 
 /** O texto que o modelo lê: os dados, ou o código com a mensagem e a dica. */
+/** Os desfechos que param a resposta: quem age agora é a pessoa. */
+const WAITS_FOR_PERSON: ReadonlySet<unknown> = new Set(["confirmacao_pendente", "aprovacao_pendente"]);
+
+/** O texto que foi ao modelo, lido de volta. `{}`: não é o objeto de um desfecho. */
+export function readOutcomeText(output: unknown): Record<string, unknown> {
+  try {
+    const value: unknown = typeof output === "string" ? JSON.parse(output) : null;
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export const waitsForPerson = (output: unknown) => WAITS_FOR_PERSON.has(readOutcomeText(output).codigo);
+
 export function textForModel(outcome: Outcome) {
   const safe = cleanOutcome(outcome);
   return JSON.stringify(safe.kind === "ok" ? safe.data : { codigo: safe.code, ...safe.content });

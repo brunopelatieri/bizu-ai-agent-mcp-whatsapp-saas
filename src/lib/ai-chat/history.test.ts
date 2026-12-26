@@ -98,6 +98,49 @@ describe("histórico do modelo", () => {
     }
   });
 
+  it("do atendimento, só o resultado lido na pergunta atual: a conversa pode ter mudado de atendente", () => {
+    const answer = message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] });
+    const options = { ...big, mayChange: ["listar_clientes"] };
+    const before = JSON.stringify(buildHistory([message("user", "1"), answer, message("user", "2")], options));
+    expect(before).not.toContain("Ana");
+    expect(before).toContain("pode ter mudado");
+    // Na continuação depois de um clique, a pergunta atual ainda é a mesma.
+    expect(JSON.stringify(buildHistory([message("user", "1"), answer], options))).toContain("Ana");
+  });
+
+  describe("pedido decidido", () => {
+    const decision = { id: "d1", title: "Criar", lines: ["NOME"], status: "executed", code: null, at: "", record: null };
+    const decided = (status = "executed", output: unknown = '{"cliente":"Ana"}') =>
+      message("assistant", "", { parts: [tool({ output, decision: { ...decision, status } })] });
+    const sent = (rows: StoredMessage[], options = {}) => JSON.stringify(buildHistory(rows, { ...big, ...options }));
+
+    it("no turno em que foi decidido, o modelo lê o desfecho, e nunca o cartão", async () => {
+      const history = buildHistory([message("user", "1"), decided()], big);
+      const converted = JSON.stringify(await toModelMessages(history));
+      expect(converted).toContain("Ana");
+      expect(converted).not.toContain("NOME");
+    });
+
+    it.each([
+      ["executed", "sim"],
+      ["unknown", "não se sabe"],
+      ["refused", "não"],
+    ])("%s, depois: diz se foi feito, sem convidar a repetir", (status, feito) => {
+      const old = [message("user", "1"), decided(status), message("user", "2"), message("user", "3")];
+      const lost = [message("user", "1"), decided(status), message("user", "2")];
+      for (const text of [sent(old), sent(lost, { tools: [] })]) {
+        expect(text).toContain(`"alteracao_feita":"${feito}"`);
+        expect(text).not.toContain("de novo se precisar");
+        expect(text).not.toContain("Ana");
+      }
+    });
+
+    it("a resposta que falhou depois da decisão fica no histórico", () => {
+      const failed = { ...decided(), status: "error" as const };
+      expect(sent([message("user", "1"), failed, message("user", "2")])).toContain("Ana");
+    });
+  });
+
   it("chamada sem desfecho recebe um de erro, e o provedor aceita a conversa", async () => {
     const rows = [
       message("user", "1"),

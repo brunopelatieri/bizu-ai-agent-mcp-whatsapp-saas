@@ -108,6 +108,9 @@ export const portalChatRequestSchema = z.strictObject({
   message: z.strictObject({ text: messageText }),
 });
 
+/** O clique no cartão. O corpo é vazio: tudo o mais está gravado no servidor. */
+export const confirmationParamSchema = z.object({ id: z.uuid(), confirmationId: z.uuid() });
+
 export const attachmentParamSchema = z.object({ id: z.uuid(), fileId: z.uuid() });
 
 export const aiNoticeSchema = z.strictObject({ version: z.string().min(1).max(32) });
@@ -139,10 +142,7 @@ export const updateAiThreadSchema = z
     message: "Nada para alterar.",
   });
 
-/**
- * O que `/app/configuracoes/ia` edita nesta fase. Escrita e exclusão entram com as fases AC4 e AC5: até
- * lá, mandar um deles é 400.
- */
+/** O que `/app/configuracoes/ia` edita. Exclusão entra com a fase AC5: até lá, mandá-la é 400. */
 export const aiSettingsFieldsSchema = z.strictObject({
   enabled: z.boolean(),
   modelChoiceEnabled: z.boolean(),
@@ -157,6 +157,8 @@ export const aiSettingsFieldsSchema = z.strictObject({
   }),
   /** Libera as áreas com dado pessoal de terceiros. Passar a ligado pede a senha. */
   personalDataEnabled: z.boolean(),
+  /** Deixa o assistente propor criar e editar; cada pedido sai com o clique. Passar a ligado pede a senha. */
+  writeEnabled: z.boolean(),
   /** O assistente do cliente, no portal. Passar a ligado pede a senha. */
   portalEnabled: z.boolean(),
   portalInstructions: z
@@ -288,6 +290,24 @@ export type AiMessageItem = {
   modelLabel: string | null;
   createdAt: string;
 };
+
+export type AiDecisionStatus = "executed" | "failed" | "refused" | "expired" | "unknown";
+
+/** O cartão de confirmação depois da decisão (`decision` na parte da ferramenta). Só a dona da conversa decide. */
+export type AiDecision = {
+  id: string;
+  title: string;
+  /** Texto puro. O que está entre aspas pode ser de terceiros. */
+  lines: string[];
+  status: AiDecisionStatus;
+  /** Por que não foi feito. */
+  code: string | null;
+  at: string;
+  record: { kind: "customer" | "conversation"; id: string } | null;
+};
+
+/** `POST /api/ai/threads/:id/confirmations/:confirmationId/confirm` e `…/refuse`. */
+export type AiDecisionResult = { part: unknown };
 
 /** `GET /api/ai/threads/:id`. As mensagens vêm da mais antiga para a mais nova dentro da página. */
 export type AiThreadDetail = {

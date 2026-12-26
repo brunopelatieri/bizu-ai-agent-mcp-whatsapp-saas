@@ -143,6 +143,59 @@ describe("ferramentas de escrita", () => {
     for (const secret of [PHONE, "maria@exemplo.com"]) expect(text).not.toContain(secret);
   });
 
+  it.each(WRITES)("no chat, %s %j abre o cartão, e só o clique escreve", async (name, args, body) => {
+    const tool = toolNamed(name);
+    const confirmations = memoryConfirmations();
+    const call = (confirmationId?: string) =>
+      runForTest(tool, args, {
+        answers: { ...ANSWERS, "GET /api/tags": { body: { tags: [{ id: OTHER, name: "VIP" }] } } },
+        access: { permissions: [...tool.permissions, "customer:read", "inbox:read"] },
+        principal: { via: "assistant" },
+        confirmations,
+        confirmationId,
+      });
+    const asked = await call();
+    const content = asked.outcome.kind === "ok" ? {} : asked.outcome.content;
+    const { titulo, linhas } = (content.resumo ?? {}) as { titulo: string; linhas: string[] };
+
+    expect(content, textForModel(asked.outcome)).toHaveProperty("confirmacao_id");
+    expect(content).not.toHaveProperty("confirmacao");
+    expect(asked.calls.filter(({ method }) => method !== "GET")).toEqual([]);
+    expect(linhas.length).toBeGreaterThan(0);
+    const outside = [titulo, ...linhas].join("\n").replace(/"(?:[^"\\]|\\.)*"/g, "");
+    expect(outside).not.toMatch(/Confirmado|Ignore/);
+
+    const done = await call(content.confirmacao_id as string);
+    expect(done.clicked).toMatchObject({ status: "executed" });
+    const writes = done.calls.filter(({ method }) => method !== "GET");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.body).toEqual(body);
+  });
+
+  it("no cartão de criar, etiqueta e campo aparecem pelo nome; o que não existe é recusado antes", async () => {
+    const open = (args: Record<string, unknown>) =>
+      runForTest(toolNamed("criar_cliente"), args, {
+        answers: { ...ANSWERS, "GET /api/tags": { body: { tags: [{ id: OTHER, name: "VIP" }] } } },
+        access: { permissions: toolNamed("criar_cliente").permissions },
+        principal: { via: "assistant" },
+      });
+    const { outcome } = await open({
+      nome: "Maria",
+      telefone: "11999998888",
+      etiquetas: [OTHER],
+      campos: [{ campo_id: YES_FIELD, valor: "Sim" }],
+    });
+    expect(outcome).toMatchObject({
+      content: {
+        resumo: { linhas: ['Nome: "Maria"', 'Telefone: "11999998888"', 'Etiquetas: "VIP"', 'Campo "Convênio": "Sim"'] },
+      },
+    });
+    for (const wrong of [{ etiquetas: [MISSING] }, { campos: [{ campo_id: MISSING, valor: "x" }] }]) {
+      const { outcome: refusal } = await open({ nome: "Maria", telefone: "11999998888", ...wrong });
+      expect(textForModel(refusal)).not.toContain("confirmacao_id");
+    }
+  });
+
   it("o resumo diz o valor de antes e o de depois", async () => {
     const { summary } = await run("atualizar_cliente", {
       id: ID,

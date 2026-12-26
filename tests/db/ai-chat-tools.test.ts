@@ -127,13 +127,12 @@ describe("o teto da organização", () => {
     expect(audit?.metadata).toMatchObject({ personalData: false, sets: "" });
   });
 
-  it("área que não existe, da plataforma ou repetida, e escrita, são 400; membro não mexe", async () => {
+  it("área que não existe, da plataforma ou repetida, e exclusão, são 400; membro não mexe", async () => {
     for (const [index, body] of [
       { sets: ["plataforma"] },
       { sets: ["portal"] },
       { sets: ["basico"] },
       { sets: ["organizacao", "organizacao"] },
-      { writeEnabled: true },
       { deleteEnabled: true },
     ].entries()) {
       if (index % 5 === 0) nextMinute();

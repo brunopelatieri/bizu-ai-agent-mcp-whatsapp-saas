@@ -23,7 +23,7 @@ import {
   type ThreadOwner,
   type TurnRef,
 } from "@/lib/ai-chat/thread-store";
-import { turnTools } from "@/lib/ai-chat/tools";
+import { INBOX_TOOLS, turnTools } from "@/lib/ai-chat/tools";
 import { acquireTurn, registerTurn, turnMustStop, unregisterTurn } from "@/lib/ai-chat/turn-lock";
 import { assertDailyBudget } from "@/lib/ai/budget";
 import { listCatalog } from "@/lib/ai/catalog";
@@ -110,9 +110,9 @@ async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<T
   // Modelo que não chama ferramentas só conversa, e as instruções dizem isso a ele.
   const reach = resolved.model.capabilities.includes("tools")
     ? await turnTools({ ...owner, sessionId }, request.threadId)
-    : { areaLabels: [] };
+    : { areaLabels: [], writes: false };
   if (!reach) throw new AiError("AI_DISABLED");
-  const { areaLabels, ...tools } = reach;
+  const { areaLabels, writes, ...tools } = reach;
 
   return {
     resolved,
@@ -122,6 +122,7 @@ async function planTurn(input: TurnInput, thread: AiThreadRow | null): Promise<T
       roleLabel: roleLabel(tenant.role),
       tenantInstructions: setting.instructions,
       areas: areaLabels,
+      writes,
     }),
   };
 }
@@ -297,7 +298,12 @@ class RunningTurn {
       const history = await loadAttachments(
         input.owner,
         turn.threadId,
-        buildHistory(rows, { contextTokens, capabilities, tools: Object.keys(plan.tools ?? {}) }),
+        buildHistory(rows, {
+          contextTokens,
+          capabilities,
+          tools: Object.keys(plan.tools ?? {}),
+          mayChange: INBOX_TOOLS,
+        }),
       );
       const running = await streamModel({
         purpose: "chat",

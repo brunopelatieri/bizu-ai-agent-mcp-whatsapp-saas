@@ -5,6 +5,7 @@ import { Message } from "@/components/ai/message";
 import { ToolCard } from "@/components/ai/tool-card";
 import { MessageFiles } from "@/components/ai-chat/attachments";
 import { ASSISTANT_NAME, errorLabels, labels, retryable } from "@/components/ai-chat/labels";
+import { DecisionCard } from "@/components/ai-chat/decision-card";
 import { StatusLine } from "@/components/ai-chat/status-line";
 import type { AiChatSession, ViewMessage } from "@/components/ai-chat/use-ai-chat";
 import { Button } from "@/components/ui/button";
@@ -80,10 +81,13 @@ function Thinking() {
 export function ThreadView({
   chat,
   canSend,
+  canConfirm,
   empty,
 }: {
   chat: AiChatSession;
   canSend: boolean;
+  /** A conversa ainda aceita alteração: ativa, e a organização fora de somente leitura. */
+  canConfirm: boolean;
   empty: ReactNode;
 }) {
   const { messages, busy, failure } = chat;
@@ -104,15 +108,22 @@ export function ThreadView({
     if (element && pinned.current) element.scrollTop = element.scrollHeight;
   });
 
+  // Depois de uma decisão, repetir a pergunta pediria de novo o que pode já estar feito.
+  const decided = last?.blocks.some((block) => block.type === "decision") ?? false;
   const retry =
-    canSend && chat.ready && question?.text
+    canSend && chat.ready && !decided && question?.text
       ? () => chat.send(question.text, question.files)
       : undefined;
   const savedError = !busy && last?.status === "error" ? (last.errorCode ?? "AI_ERROR") : null;
   const lastBlock = last?.role === "assistant" ? last.blocks.at(-1) : undefined;
-  // Depois de uma consulta concluída, o modelo volta a pensar.
+  // Depois de uma consulta concluída, ou de uma decisão, o modelo volta a pensar.
   const thinking =
-    busy && (!lastBlock || (lastBlock.type === "tool" && lastBlock.card.state !== "running"));
+    busy &&
+    (!lastBlock ||
+      lastBlock.type === "decision" ||
+      (lastBlock.type === "tool" && lastBlock.card.state !== "running"));
+  const asking =
+    !busy && lastBlock?.type === "decision" && lastBlock.card.state === "pending";
 
   return (
     <div
@@ -165,6 +176,14 @@ export function ThreadView({
               : message.blocks.map((block) =>
                   block.type === "text" ? (
                     <Markdown key={block.key} text={block.text} />
+                  ) : block.type === "decision" ? (
+                    <DecisionCard
+                      key={block.key}
+                      {...block.card}
+                      active={message === last && chat.ready}
+                      canConfirm={canConfirm}
+                      onDecide={chat.decide}
+                    />
                   ) : (
                     <ToolCard key={block.key} {...block.card} />
                   ),
@@ -192,6 +211,9 @@ export function ThreadView({
         ) : null}
       </div>
 
+      <p aria-live="assertive" className="sr-only">
+        {asking ? labels.decisionAsk : ""}
+      </p>
       <StatusLine busy={busy} answer={last?.role === "assistant" ? last.text : ""} />
     </div>
   );

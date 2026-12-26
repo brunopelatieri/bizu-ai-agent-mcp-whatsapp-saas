@@ -117,6 +117,15 @@ describe("defineTool", () => {
     ).toThrow();
   });
 
+  it("a prévia do cartão só lê, e só existe na escrita que não pede código", () => {
+    const describe = async () => ({ title: "Criar", lines: [] });
+    const routes = { ler: { method: "GET", path: "/api/coisas" } } as const;
+    expect(write({ preview: { routes, describe } }).preview).toBeTruthy();
+    const posting = { ler: { method: "POST", path: "/api/coisas" } } as const;
+    expect(() => write({ preview: { routes: posting, describe } })).toThrow("só declara rotas GET");
+    expect(() => read({ preview: { routes, describe } })).toThrow("preview só em write");
+  });
+
   it("só a consulta serve a terceiros", () => {
     expect(read({ external: true }).external).toBe(true);
     expect(() => write({ external: true })).toThrow();

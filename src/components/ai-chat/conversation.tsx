@@ -123,6 +123,7 @@ export function Conversation({
       <ThreadView
         chat={chat}
         canSend={!closed}
+        canConfirm={!config.readOnly && chat.thread?.status !== "archived"}
         empty={
           <div className="space-y-3">
             <p className="text-base font-medium text-foreground">{labels.emptyTitle}</p>

@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { buildCustomFieldsSchema, type CustomFieldDef, type CustomFieldsPatch } from "@/lib/crm/values";
+import {
+  buildCustomFieldsSchema,
+  type CustomFieldDef,
+  type CustomFieldsPatch,
+  displayCustomFieldValue,
+} from "@/lib/crm/values";
+import { toolError } from "@/lib/tools/errors";
 import { idField } from "@/lib/tools/fields";
 import { pickList, quoted } from "@/lib/tools/outcome";
+import type { Outcome, ToolContext } from "@/lib/tools/types";
 
 /** Os campos adicionais do cadastro na escrita: o modelo manda texto, e o tipo é o da definição. */
 
@@ -24,6 +31,8 @@ export const customFieldsInput = () =>
     .min(1)
     .max(30)
     .describe("Campos adicionais a preencher (até 30).");
+
+export const TAGS_ROUTE = { method: "GET", path: "/api/tags" } as const;
 
 type Filled = { campo_id: string; valor: string };
 
@@ -61,6 +70,61 @@ export const customFieldsPatch = (
     }),
   ),
 });
+
+type NewCustomer = {
+  nome: string;
+  telefone?: string;
+  email?: string;
+  documento?: string;
+  observacoes?: string;
+  etiquetas?: string[];
+  campos?: Filled[];
+};
+
+const SHOWN_MAX = 200;
+
+/** O valor entre aspas. Texto que não coube diz o tamanho: a pessoa precisa saber que não viu tudo. */
+export const shownText = (value: string) =>
+  `${quoted(value)}${value.length > SHOWN_MAX ? ` (só o começo de ${value.length} caracteres)` : ""}`;
+
+/** Um cliente novo no cartão do chat, com o nome das etiquetas e dos campos no lugar do id. */
+export async function newCustomerLines(
+  { call }: Pick<ToolContext, "call">,
+  args: NewCustomer,
+): Promise<string[] | Outcome> {
+  const lines = (
+    [
+      ["Nome", args.nome],
+      ["Telefone", args.telefone],
+      ["E-mail", args.email],
+      ["Documento", args.documento],
+      ["Observações", args.observacoes],
+    ] as const
+  ).flatMap(([label, value]) => (value ? [`${label}: ${shownText(value)}`] : []));
+
+  if (args.etiquetas?.length) {
+    const response = await call("etiquetas");
+    if (!response.ok) return response.failure;
+    const tags = pickList(response.data, "tags", ["id", "name"]);
+    const names = args.etiquetas.map((id) => tags.find((tag) => tag.id === id)?.name);
+    if (names.some((name) => name === undefined)) {
+      return toolError("nao_encontrado", { motivo: "Uma das etiquetas não existe." });
+    }
+    lines.push(`Etiquetas: ${names.map(quoted).join(", ")}`);
+  }
+  if (args.campos) {
+    const response = await call("campos");
+    if (!response.ok) return response.failure;
+    const defs = fieldDefs(response.data);
+    const patch = customFieldsPatch(defs, args.campos);
+    const problem = patchProblem(defs, patch);
+    if (problem) return toolError("entrada_invalida", { motivo: problem });
+    for (const def of defs.filter(({ id }) => Object.hasOwn(patch, id))) {
+      lines.push(`Campo ${quoted(def.label)}: ${shownText(displayCustomFieldValue(def, patch[def.id]) ?? "")}`);
+    }
+  }
+  return lines;
+}
 
 /** A regra da rota, antes de pedir a confirmação: ninguém confirma um valor que será recusado. */
 export function patchProblem(defs: readonly CustomFieldDef[], patch: CustomFieldsPatch) {

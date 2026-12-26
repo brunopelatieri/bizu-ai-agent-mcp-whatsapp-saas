@@ -24,6 +24,7 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import type { AiMessageStatus } from "@/lib/ai/constants";
 import {
   AI_ATTACHMENTS_MAX,
+  type AiDecisionResult,
   type AiFilePart,
   type AiThreadDetail,
   isFilePart,
@@ -35,6 +36,8 @@ export type ViewMessage = {
   text: string;
   /** Texto e ferramentas, na ordem. */
   blocks: ViewBlock[];
+  /** Quantas partes o servidor tem gravadas. Vazio: só existe no stream. */
+  saved?: number;
   sources: ViewSource[];
   files: AiFilePart[];
   status?: AiMessageStatus;
@@ -85,7 +88,9 @@ function reconcile(id: string, data: InfiniteData<AiThreadDetail> | undefined) {
   if (!chat || !turn) return;
 
   sent.delete(id);
-  const saved = data?.pages[0]?.messages.some(({ role, seq }) => role === "user" && seq > turn.before);
+  const saved =
+    turn.continued !== undefined ||
+    data?.pages[0]?.messages.some(({ role, seq }) => role === "user" && seq > turn.before);
   if (saved) {
     setUnsaved(id, false);
     // A conexão caiu, mas o turno segue no servidor: não é erro.
@@ -132,7 +137,9 @@ function chatFor(queryClient: QueryClient, area: ChatArea, id: string) {
       api: `${area.api}/chat`,
       credentials: "same-origin",
       // Só a mensagem nova: o histórico é do servidor, e qualquer outra chave é 400 (C13).
-      prepareSendMessagesRequest: ({ messages }) => {
+      prepareSendMessagesRequest: ({ messages, body }) => {
+        // Quem decide que há o que continuar é o servidor.
+        if (body?.kind === "continue") return { body: { threadId: id, kind: "continue" } };
         const parts = messages.at(-1)?.parts ?? [];
         const attachments = filesIn(parts).map(({ fileId }) => ({ fileId }));
         return {
@@ -199,12 +206,32 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
       ...message,
       text: textOf(parts),
       blocks: blocksOf(parts, message.status === "streaming"),
+      saved: parts.length,
       sources: sourcesOf(parts),
       files: filesIn(parts),
     }));
+  const { sent, chats } = useAiChatStore.getState();
+  // A continuação escreve na mesma mensagem: até o servidor devolver a versão nova, as duas se somam.
+  const continued = sent.get(id)?.continued;
+  const more = continued === undefined ? undefined : live.at(-1);
+  const joined = history.map((message) =>
+    more && message.id === more.id && message.saved === continued
+      ? {
+          ...message,
+          status: undefined,
+          text: [message.text, textOf(more.parts)].filter(Boolean).join("\n\n"),
+          blocks: [
+            ...message.blocks,
+            ...blocksOf(more.parts, streaming).map((block) => ({ ...block, key: `+${block.key}` })),
+          ],
+          sources: [...message.sources, ...sourcesOf(more.parts)],
+        }
+      : message,
+  );
   const known = new Set(history.map((message) => message.id));
   // Entre a gravação e a limpeza do chat, o turno estaria nas duas listas.
-  const reflected = !streaming && live.some((message) => known.has(message.id));
+  const reflected =
+    continued !== undefined || (!streaming && live.some((message) => known.has(message.id)));
   const current: ViewMessage[] = reflected
     ? []
     : live.map((message) => ({
@@ -217,10 +244,9 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
         modelLabel: message.metadata?.modelLabel,
         fallback: message.metadata?.fallback,
       }));
-  const messages = [...history, ...current];
+  const messages = [...joined, ...current];
   const busy = streaming || activeTurn;
 
-  const { sent } = useAiChatStore.getState();
   // O turno anterior ainda está sendo conferido (`settle`): outro por cima sumiria com ele. E sem o
   // histórico não dá para saber depois se a mensagem foi gravada. O rascunho fica na caixa.
   const ready = !busy && !sent.has(id) && (threadId === null || unsaved || query.data !== undefined);
@@ -247,6 +273,32 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
         { type: "text", text },
       ],
     });
+  }
+
+  /**
+   * O clique no cartão. Decidido, o assistente segue sabendo o que aconteceu; cancelado, ele nem é chamado.
+   * O servidor decide tudo pelo que tem gravado: daqui só vai o id.
+   */
+  async function decide(confirmationId: string, action: "confirm" | "refuse") {
+    if (!ready || sent.has(id)) return;
+    let confirmed = false;
+    try {
+      await apiFetch<AiDecisionResult>(
+        `${area.api}/threads/${id}/confirmations/${confirmationId}/${action}`,
+        { method: "POST" },
+      );
+      confirmed = action === "confirm";
+    } catch (error) {
+      const { code, message } = error as ApiError;
+      toast.error((code && errorLabels[code]) || message);
+    }
+    const { data } = await query.refetch();
+    const answer = data?.pages[0]?.messages.at(-1);
+    if (!confirmed || !answer || sent.has(id) || chats.get(id) !== chat) return;
+
+    sent.set(id, { text: "", before: answer.seq, files: [], continued: answer.parts.length });
+    setFailure(id, undefined);
+    void chat.sendMessage(undefined, { body: { kind: "continue" } });
   }
 
   async function stop() {
@@ -277,6 +329,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
     loadingOlder: query.isFetchingNextPage,
     loadOlder: () => void query.fetchNextPage(),
     send,
+    decide,
     stop: () => void stop(),
   };
 }

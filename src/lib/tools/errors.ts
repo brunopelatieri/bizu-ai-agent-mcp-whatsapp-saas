@@ -49,6 +49,26 @@ const TABLE = {
     mensagem: "Este código não vale. Nada foi alterado.",
     dica: "Chame de novo sem confirmacao para receber um resumo e um código novos, e mostre o resumo à pessoa.",
   },
+  aguardando_decisao: {
+    kind: "refused",
+    mensagem: "Já há um pedido esperando a decisão da pessoa. Nada foi alterado.",
+    dica: "Um pedido por vez. Depois da decisão, chame de novo se ainda fizer sentido.",
+  },
+  cancelado_pela_pessoa: {
+    kind: "refused",
+    mensagem: "A pessoa não confirmou. Nada foi alterado.",
+    dica: "Não repita o pedido, a menos que a pessoa peça.",
+  },
+  pedido_vencido: {
+    kind: "refused",
+    mensagem: "O prazo para confirmar acabou. Nada foi alterado.",
+    dica: "Se a pessoa ainda quiser, faça o pedido de novo.",
+  },
+  desfecho_desconhecido: {
+    kind: "error",
+    mensagem: "Não foi possível confirmar se a alteração foi feita.",
+    dica: "Não repita. Diga à pessoa para conferir o registro.",
+  },
   nao_encontrado: {
     kind: "error",
     mensagem: "Não encontrado.",
@@ -82,6 +102,12 @@ export function toolError(code: ToolErrorCode, extra: Record<string, unknown> = 
   const { kind, mensagem, dica } = TABLE[code];
   return (kind === "refused" ? refused : fail)(code, { mensagem, dica, ...extra });
 }
+
+/** O desfecho lido de volta de um registro, que só guarda o código. Código de conflito vem da API. */
+export const failureOf = (code: string | null): Outcome =>
+  code !== null && !Object.hasOwn(TABLE, code)
+    ? fail(code, { mensagem: TABLE.conflito.mensagem, dica: TABLE.conflito.dica })
+    : toolError((code ?? "erro_interno") as ToolErrorCode);
 
 const BY_API_CODE: Record<string, ToolErrorCode> = {
   EMAIL_NOT_VERIFIED: "conta_pendente",

@@ -9,7 +9,7 @@ import { loadRoleCatalog } from "@/lib/tenant/roles";
 import { TOOLS } from "@/lib/tools/catalog";
 import { runTool, selectTools } from "@/lib/tools/registry";
 import { TOOL_SETS } from "@/lib/tools/sets";
-import type { DefinedTool, Outcome, ToolAccess } from "@/lib/tools/types";
+import type { DefinedTool, ToolAccess } from "@/lib/tools/types";
 import { seedCloudChannel, tenantScope } from "./channels-helpers";
 import { seedConversation } from "./inbox-helpers";
 import { uniquePhone } from "./phone-helpers";
@@ -217,10 +217,18 @@ describe.each(ROLES)("papel %s", (role) => {
   }, 60_000);
 });
 
-it("chat: nenhuma escrita sai, nem do proprietário, que pode tudo na tela", async () => {
-  const outcomes: Record<string, Outcome["kind"]> = {};
+it("chat: nenhuma escrita sai da chamada do modelo, nem do proprietário, que pode tudo na tela", async () => {
+  const outcomes: Record<string, string> = {};
   for (const tool of ofTenant().filter((item) => !isRead(item))) {
-    outcomes[tool.name] = (await writeAs(tool, people.get("owner") as TestUser, "assistant")).kind;
+    const args = (WRITE_ARGS[tool.name] as (typeof WRITE_ARGS)[string])(await newTarget(), bossId());
+    const env = { principal: principalOf("assistant", bossId()), access: accessWith(allPermissions) };
+    const asked = await runTool(tool, args, env);
+    outcomes[tool.name] = asked.kind === "ok" ? "ok" : asked.code;
+    // O id do pedido não é código: o modelo não consegue confirmar com ele.
+    const id = asked.kind === "ok" ? "" : asked.content.confirmacao_id;
+    expect((await runTool(tool, { ...args, confirmacao: id }, env)).kind, tool.name).not.toBe("ok");
   }
-  expect(outcomes).toEqual(Object.fromEntries(Object.keys(WRITE_ARGS).map((name) => [name, "error"])));
+  expect(outcomes).toEqual(
+    Object.fromEntries(Object.keys(WRITE_ARGS).map((name) => [name, "confirmacao_pendente"])),
+  );
 });

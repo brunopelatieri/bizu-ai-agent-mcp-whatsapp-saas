@@ -16,7 +16,7 @@ import {
   updateThread,
 } from "@/lib/ai-chat/thread-store";
 import { abortTurn, releaseStaleTurn, requestStop } from "@/lib/ai-chat/turn-lock";
-import { visibleParts } from "@/lib/ai-chat/visible-parts";
+import { type Visible, visibleParts } from "@/lib/ai-chat/visible-parts";
 import { listCatalog } from "@/lib/ai/catalog";
 import { getEnv } from "@/lib/env";
 import {
@@ -40,6 +40,8 @@ export type ConversationShell<E extends Env> = {
   ownerOf(c: Context<E>): ThreadOwner;
   /** A pessoa alcança a base de conhecimento agora: é o que deixa "Fontes" sair. */
   showsSources(c: Context<E>): boolean;
+  /** As ferramentas cujo cartão de confirmação sai inteiro. Ausente: nenhuma. */
+  cardsOf?(c: Context<E>): ReadonlySet<string>;
   /** Lança se a pessoa não pode escolher este modelo. Sem ela, a conversa não se altera: não há `PATCH`. */
   assertModel?(c: Context<E>, modelId: string): Promise<void>;
   /** O código de erro da mensagem, como sai na API. Padrão: o gravado. */
@@ -49,12 +51,12 @@ export type ConversationShell<E extends Env> = {
 const toMessage = (
   row: AiMessageRow,
   labels: Map<string, string>,
-  { sources, errorCode }: { sources: boolean; errorCode: string | null },
+  { errorCode, ...visible }: Visible & { errorCode: string | null },
 ): AiMessageItem => ({
   id: row.id,
   seq: row.seq,
   role: row.role,
-  parts: visibleParts(row.parts, { sources }),
+  parts: visibleParts(row.parts, visible),
   status: row.status,
   errorCode,
   modelLabel: row.model ? (labels.get(row.model) ?? null) : null,
@@ -108,7 +110,7 @@ export function mountConversation<E extends Env>(
         listCatalog(),
       ]);
       const labels = labelsByRef(catalog);
-      const sources = shell.showsSources(own(c));
+      const visible = { sources: shell.showsSources(own(c)), cards: shell.cardsOf?.(own(c)) };
 
       return c.json<AiThreadDetail>({
         thread: {
@@ -119,7 +121,7 @@ export function mountConversation<E extends Env>(
             (found.agentId === null || turnComposer() !== null),
         },
         messages: found.messages.map((row) =>
-          toMessage(row, labels, { sources, errorCode: shownCode(row.errorCode) }),
+          toMessage(row, labels, { ...visible, errorCode: shownCode(row.errorCode) }),
         ),
         nextBefore: found.nextBefore,
         activeTurn: found.thread.activeTurn,
