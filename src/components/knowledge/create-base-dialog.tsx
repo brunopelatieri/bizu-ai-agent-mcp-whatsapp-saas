@@ -80,7 +80,7 @@ export function CreateBaseDialog({ open, onClose }: { open: boolean; onClose: ()
             hint={
               models.data && options.length === 0
                 ? "Nenhum modelo de vetores disponível. Fale com quem administra a plataforma."
-                : "Não muda depois sem preparar tudo de novo."
+                : "Trocar depois prepara todos os documentos de novo."
             }
           >
             {(id) => (

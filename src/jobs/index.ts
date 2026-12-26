@@ -11,6 +11,7 @@ import { handleChannelHealth, handleChannelInbound } from "@/jobs/channels";
 import { handleEmailSend } from "@/jobs/email";
 import { handleInboxMedia, handleInboxRetention, handleInboxSweep } from "@/jobs/inbox";
 import { handleKnowledgeIngest, handleKnowledgeSweep } from "@/jobs/knowledge"; // módulo:knowledge
+import { handleKnowledgeReindex } from "@/jobs/knowledge"; // módulo:knowledge
 import { handleLgpdDelete, handleLgpdExport } from "@/jobs/lgpd";
 import { handleMaintenancePrune } from "@/jobs/maintenance";
 import { handlePhoneVerify } from "@/jobs/phone";
@@ -61,6 +62,7 @@ export async function registerWorkers(
   await boss.offWork(QUEUE.phoneVerify);
   await boss.offWork(QUEUE.knowledgeIngest);
   await boss.offWork(QUEUE.knowledgeSweep);
+  await boss.offWork(QUEUE.knowledgeReindex);
   await boss.work(
     QUEUE.emailSend,
     { includeMetadata: true, batchSize: 1, localConcurrency: 4, ...options },
@@ -103,6 +105,7 @@ export async function registerWorkers(
   // Um documento por vez em cada processo: a extração de PDF mede a memória dele.
   await boss.work(QUEUE.knowledgeIngest, { includeMetadata: true, batchSize: 1, ...options }, handleKnowledgeIngest); // módulo:knowledge
   await boss.work(QUEUE.knowledgeSweep, options, handleKnowledgeSweep); // módulo:knowledge
+  await boss.work(QUEUE.knowledgeReindex, { includeMetadata: true, batchSize: 1, ...options }, handleKnowledgeReindex); // módulo:knowledge
 }
 
 /**

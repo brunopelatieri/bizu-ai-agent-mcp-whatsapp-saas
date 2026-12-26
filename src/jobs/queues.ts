@@ -41,10 +41,15 @@ export const QUEUE = {
   knowledgeIngestDead: "knowledge.ingest.dead",
   knowledgeSweep: "knowledge.sweep",
   knowledgeSweepDead: "knowledge.sweep.dead",
+  knowledgeReindex: "knowledge.reindex",
+  knowledgeReindexDead: "knowledge.reindex.dead",
 } as const;
 
 /** Payload de `knowledge.ingest`: só os ids. O documento nunca passa pela fila. */
 export type KnowledgeIngestJob = { tenantId: string; documentId: string };
+
+/** Payload de `knowledge.reindex`: o andamento fica na base e nos trechos. */
+export type KnowledgeReindexJob = { tenantId: string; baseId: string };
 
 /** Payload de `lgpd.export`: o pedido fica em `data_export`, a fila só leva o id. */
 export type LgpdExportJob = { exportId: string };
@@ -131,6 +136,7 @@ export const queueDefinitions: QueueDefinition[] = [
   { name: QUEUE.phoneVerifyDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.knowledgeIngestDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.knowledgeSweepDead, options: DEAD_LETTER_OPTIONS },
+  { name: QUEUE.knowledgeReindexDead, options: DEAD_LETTER_OPTIONS },
   {
     name: QUEUE.emailSend,
     options: {
@@ -291,6 +297,20 @@ export const queueDefinitions: QueueDefinition[] = [
       expireInSeconds: 900,
       deleteAfterSeconds: 7 * 24 * 3600,
       deadLetter: QUEUE.knowledgeIngestDead,
+    },
+  },
+  {
+    // `exclusive`: um job vivo por base (`singletonKey` = `knowledge_base.id`). Retomável: só faz o que
+    // falta. Expira em 1 h porque uma base cheia são dezenas de chamadas de vetores.
+    name: QUEUE.knowledgeReindex,
+    options: {
+      policy: "exclusive",
+      retryLimit: 3,
+      retryDelay: 60,
+      retryBackoff: true,
+      expireInSeconds: 3600,
+      deleteAfterSeconds: 7 * 24 * 3600,
+      deadLetter: QUEUE.knowledgeReindexDead,
     },
   },
   {

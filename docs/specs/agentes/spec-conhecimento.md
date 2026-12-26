@@ -335,6 +335,14 @@ máximo uma por base a cada 24 horas. A tela mostra antes a estimativa de tokens
 
 Uma busca nunca compara vetores de dois modelos: o filtro por `model_ref` garante.
 
+**Como ficou (KB3, 2026-12-25):** além das duas rotas de escrita há `GET …/reindex` (`knowledge:manage`), com as
+opções, a estimativa, o andamento e o desfecho; o limite de 24 h e o aviso de falha saem do `audit_log`
+(`knowledge.reindex_started`, `_cancelled`, `_failed`, além de `knowledge.reindexed`). Detalhe:
+`docs/context/tech/36-conhecimento.md`.
+
+**Impacto no MCP: nenhum.** Trocar o modelo gasta, reprocessa a base inteira e é decisão de quem a gere: as três
+rotas ficam na lista negra do núcleo de ferramentas, e o assistente continua só listando bases e buscando.
+
 ## Exclusão e LGPD
 
 - **Excluir documento:** apaga os trechos (`CASCADE`) e o arquivo, este pela `deleteFile` do

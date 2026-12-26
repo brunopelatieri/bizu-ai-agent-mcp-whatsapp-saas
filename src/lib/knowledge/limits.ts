@@ -26,6 +26,15 @@ export const SEARCH_MAX_DISTANCE = 0.69;
 /** Texto somado de uma resposta: seis trechos inteiros de 1.600 caracteres e sobra. */
 export const SEARCH_MAX_CHARS = 10_000;
 
+/**
+ * Trechos por chamada de vetores na troca de modelo: uma janela do `embedModel` (2 × 64), que assim
+ * grava o que pagou antes de o teto do dia ser conferido de novo.
+ */
+export const REINDEX_BATCH = 128;
+
+/** Uma troca de modelo por base neste intervalo: freia o gasto com vetores (A48). */
+export const REINDEX_INTERVAL_MS = 24 * 3600_000;
+
 export const extractLimits = (): ExtractLimits => ({
   maxChars: getEnv().KNOWLEDGE_MAX_DOC_CHARS,
   timeoutMs: 30_000,

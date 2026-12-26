@@ -1,6 +1,6 @@
 # Base de conhecimento (RAG)
 
-- **Escopo:** bases de conhecimento do tenant, documentos, ingestão (extração, trechos, dado pessoal, vetores), busca, as duas ferramentas, limites do plano e LGPD. A troca do modelo de vetores é a KB3.
+- **Escopo:** bases de conhecimento do tenant, documentos, ingestão (extração, trechos, dado pessoal, vetores), busca, as duas ferramentas, limites do plano e LGPD. Inclui a troca do modelo de vetores (KB3).
 - **Specs relacionadas:** `docs/specs/agentes/spec-conhecimento.md`, `spec-seguranca.md`, `spec-interface.md`; fatos medidos em `kb0-inventario.md`
 - **Paths do código:** `src/lib/knowledge/`, `src/api/knowledge.ts`, `src/jobs/knowledge.ts`, `src/components/knowledge/`, `src/pages/knowledge-*`, `src/routes/app.knowledge*`, `src/lib/schemas/knowledge.ts`, `src/lib/privacy/`, `src/db/schema/knowledge.ts`, `src/lib/lgpd/knowledge-data.ts`, `src/lib/tools/catalog/conhecimento.ts`, `drizzle/0044_base_conhecimento.sql`, `tests/db/knowledge-*`
 
@@ -101,6 +101,27 @@ da rota: chamar `searchKnowledge` direto pula os cinco.
   `busca_parcial: true`, sem nome, título nem id.
 - Falha de busca chega como erro (`erro_interno`), nunca lista vazia.
 
+## Troca do modelo de vetores (`reindex.ts`, KB3)
+
+`ready` → `reindexing` (com `embedding_next_model_ref`) → `ready` no modelo novo. O job `knowledge.reindex` preenche
+`embedding_next` em lotes de 128 (só os nulos, então retoma de onde parou); sem nulos, **uma** transação copia para
+`embedding`, troca `model_ref` e o modelo da base. A busca segue no modelo antigo até ali.
+
+| No meio da troca | O que acontece |
+|---|---|
+| Documento novo | Ganha os dois vetores; se o do modelo novo falhar, entra sem ele e o job completa |
+| Virada enquanto um documento era preparado | Usa o vetor novo já pedido, ou pede de novo; nunca grava vetor antigo com o modelo novo |
+| Virada enquanto uma busca rodava | `nearest` confere o modelo da base depois da consulta e a busca é refeita uma vez |
+| Teto do dia, plano sem a base, organização fora do acesso pleno | O job para sem erro; `knowledge.sweep` o devolve à fila de hora em hora |
+| Provedor fora, limite de taxa | Repete; na última, desfaz a troca |
+| Modelo desligado, sem chave, vetor de outro tamanho | Desfaz a troca na hora |
+| Modelo **antigo** indisponível | A troca segue (só usa o novo); documento novo espera em `pending` |
+
+- **Toda escrita trava a base e confere** que ainda é a mesma troca: cancelar no meio não deixa vetor novo.
+- Uma troca por base a cada 24 h, contada no `audit_log` (`knowledge.reindex_started`): cancelar ou falhar não
+  devolve a vez. O desfecho (`reindexed`, `reindex_cancelled`, `reindex_failed` com o código) também vem de lá.
+- O gasto vai para `ai_usage` da organização (`purpose = embedding`, sem pessoa) e conta no teto do dia.
+
 ## Rotas (`/api/knowledge/*`)
 
 `knowledge:read` (todos os papéis) lê; `knowledge:manage` (owner e admin) muda, sempre fora da personificação.
@@ -108,7 +129,8 @@ da rota: chamar `searchKnowledge` direto pula os cinco.
 | Rota | Faz |
 |---|---|
 | `GET options` | Modelos de vetores para escolher (`manage`) |
-| `GET/POST bases`, `GET/PATCH/DELETE bases/:id` | Base; o modelo de vetores não muda depois de criada |
+| `GET/POST bases`, `GET/PATCH/DELETE bases/:id` | Base; o `PATCH` não muda o modelo de vetores |
+| `GET/POST bases/:id/reindex`, `POST .../reindex/cancel` | Troca de modelo (`manage`): o `GET` traz opções, estimativa, andamento e desfecho; o início responde 202 |
 | `GET/POST bases/:id/documents` | Lista (20 por página) e envio (20 por minuto) |
 | `GET search?q&baseIds&limit` | Busca por sentido (`knowledge:read`, 60 por minuto por pessoa, `q` até 500). Pede a feature do plano; recusa sessão personificada, `read_only` e navegação vinda de outro site |
 | `POST bases/:id/find` | Procura literal (`ILIKE`) nos trechos, títulos e textos ainda não preparados: é o que acha o titular de um dado |

@@ -8,6 +8,16 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Troca do modelo de vetores de uma base de conhecimento (fase KB3 de `docs/specs/agentes/`)**.
+  - Cartão "Modelo de vetores" na tela da base: opções com a estimativa de tokens e custo, andamento e cancelamento.
+    `GET/POST /api/knowledge/bases/:id/reindex` e `POST .../reindex/cancel`, com `knowledge:manage`.
+  - Job `knowledge.reindex`, retomável: a base continua respondendo com o modelo antigo até a virada, que é uma
+    transação só. Uma troca por base a cada 24 horas; o gasto entra em `ai_usage` e no teto do dia.
+  - **Migração:** nenhuma no banco. Fila nova (`knowledge.reindex`): rode `npm run jobs:install` ao atualizar.
+    Nenhuma ferramenta MCP nova.
+
 ### Alterado
 
 - **Correção: CNPJ alfanumérico aceito nos dados de faturamento** (formato da Receita Federal em vigor desde julho de 2026).

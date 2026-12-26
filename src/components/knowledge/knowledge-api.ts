@@ -6,6 +6,7 @@ import type {
   KnowledgeBaseView,
   KnowledgeChunkView,
   KnowledgeDocumentView,
+  KnowledgeReindexView,
   KnowledgeSearchResult,
 } from "@/lib/schemas/knowledge";
 import { useAuth } from "@/providers/auth-provider";
@@ -93,6 +94,17 @@ export function useDocument(documentId: string, page: number) {
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       query.state.data && working(query.state.data.document) ? 5000 : false,
+  });
+}
+
+/** A troca do modelo de vetores: relida enquanto está em curso, que é quando muda sozinha. */
+export function useReindex(baseId: string) {
+  const key = useKey();
+
+  return useQuery({
+    queryKey: [...key, "reindex", baseId],
+    queryFn: () => apiFetch<KnowledgeReindexView>(`${PATH}/bases/${baseId}/reindex`),
+    refetchInterval: (query) => (query.state.data?.status === "reindexing" ? 5000 : false),
   });
 }
 

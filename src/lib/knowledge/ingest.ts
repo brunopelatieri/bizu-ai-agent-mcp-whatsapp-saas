@@ -19,7 +19,7 @@ import { documentFile } from "@/lib/knowledge/document-store";
 import { ExtractError, extractDocument } from "@/lib/knowledge/extract";
 import { extractLimits, knowledgeLimits } from "@/lib/knowledge/limits";
 import { scanPersonalData } from "@/lib/knowledge/pii";
-import { enqueueIngest } from "@/lib/knowledge/queue";
+import { enqueueIngest, enqueueReindex } from "@/lib/knowledge/queue";
 
 /**
  * O trabalho de `knowledge.ingest` (`spec-conhecimento.md`, "Fontes e ingestão"). **Não roda dentro
@@ -30,7 +30,7 @@ import { enqueueIngest } from "@/lib/knowledge/queue";
  */
 
 /** Falhas que passam sozinhas: valem nova tentativa. As demais precisam de alguém. */
-const TRANSIENT: readonly AiErrorCode[] = [
+export const TRANSIENT: readonly AiErrorCode[] = [
   "AI_PROVIDER_UNAVAILABLE",
   "AI_RATE_LIMITED",
   "AI_TIMEOUT",
@@ -121,18 +121,41 @@ async function refusal(
   return chunksAfter > getEnv().KNOWLEDGE_MAX_CHUNKS_PER_BASE ? "BASE_FULL" : null;
 }
 
+type ModelVectors = { modelRef: string; vectors: number[][] };
+
 type Prepared = {
   chunks: Chunk[];
-  vectors: number[][];
+  current: ModelVectors;
+  /** Os vetores do modelo de destino, quando a base está trocando de modelo. */
+  next: ModelVectors | null;
   tokens: number;
   chars: number;
   contentHash: string;
   piiFlags: KnowledgePiiFlag[];
 };
 
+/**
+ * Que vetor vale para o modelo que a base tem **agora**, com a linha travada: a troca de modelo pode ter
+ * virado, começado ou sido cancelada depois que o vetor foi pedido. `null`: nenhum dos que há serve.
+ */
+function vectorsFor(
+  base: { embeddingModelRef: string; embeddingNextModelRef: string | null },
+  { current, next }: Prepared,
+) {
+  if (base.embeddingModelRef === current.modelRef) {
+    const match = next && next.modelRef === base.embeddingNextModelRef;
+    return { ...current, nextVectors: match ? next.vectors : null };
+  }
+
+  return next?.modelRef === base.embeddingModelRef ? { ...next, nextVectors: null } : null;
+}
+
+/** `stale`: o modelo da base mudou. `incomplete`: falta o vetor do modelo de destino. */
+type Committed = "done" | "stale" | "incomplete";
+
 /** A única transação que grava: trechos, contadores e `ready` juntos, ou nada. */
 function commit(tenantId: string, documentId: string, baseId: string, prepared: Prepared) {
-  return withTenant(tenantId, async (tx) => {
+  return withTenant(tenantId, async (tx): Promise<Committed> => {
     const [base] = await tx
       .select()
       .from(knowledgeBase)
@@ -143,9 +166,11 @@ function commit(tenantId: string, documentId: string, baseId: string, prepared: 
       .from(knowledgeDocument)
       .where(and(eq(knowledgeDocument.id, documentId), eq(knowledgeDocument.status, "processing")))
       .for("update");
-    if (!base || !document) return;
+    if (!base || !document) return "done";
 
-    const { chunks, vectors, chars, contentHash, piiFlags, tokens } = prepared;
+    const { chunks, chars, contentHash, piiFlags, tokens } = prepared;
+    const chosen = vectorsFor(base, prepared);
+    if (!chosen) return "stale";
     const total = base.chunks - document.chunks + chunks.length;
     const refused = await refusal(tx, document, contentHash, total);
     if (refused) {
@@ -153,10 +178,10 @@ function commit(tenantId: string, documentId: string, baseId: string, prepared: 
         .update(knowledgeDocument)
         .set({ status: "failed", errorCode: refused, processedAt: new Date() })
         .where(eq(knowledgeDocument.id, documentId));
-      return;
+      return "done";
     }
 
-    await replaceChunks(tx, document, chunks, vectors, base.embeddingModelRef);
+    await replaceChunks(tx, document, chunks, chosen.vectors, chosen.modelRef, chosen.nextVectors);
     await tx
       .update(knowledgeBase)
       .set({ chunks: total, chars: Math.max(0, base.chars - document.chars) + chars })
@@ -176,8 +201,17 @@ function commit(tenantId: string, documentId: string, baseId: string, prepared: 
         processedAt: new Date(),
       })
       .where(eq(knowledgeDocument.id, documentId));
+
+    return base.embeddingNextModelRef && !chosen.nextVectors ? "incomplete" : "done";
   });
 }
+
+const baseById = async (tenantId: string, baseId: string) => {
+  const [base] = await withTenant(tenantId, (tx) =>
+    tx.select().from(knowledgeBase).where(eq(knowledgeBase.id, baseId)),
+  );
+  return base;
+};
 
 export async function ingestDocument(
   { tenantId, documentId }: { tenantId: string; documentId: string },
@@ -220,27 +254,49 @@ export async function ingestDocument(
     const piiFlags = scanPersonalData([document.title, text, ...decoded].join("\n"));
 
     stage = "EMBEDDING_FAILED";
-    const { vectors, tokens } = await embedModel({
-      purpose: "embedding",
-      modelRef: base.embeddingModelRef,
-      values: chunks.map((chunk) => chunk.content),
-      kind: "document",
-      tenantId,
-      userId: document.createdBy,
-    });
-    if (vectors.some((vector) => vector.length !== KNOWLEDGE_DIMENSIONS)) {
-      await fail(tenantId, documentId, "EMBEDDING_FAILED");
-      return;
-    }
+    const vectorsFrom = async (modelRef: string) => {
+      const result = await embedModel({
+        purpose: "embedding",
+        modelRef,
+        values: chunks.map((chunk) => chunk.content),
+        kind: "document",
+        tenantId,
+        userId: document.createdBy,
+      });
+      if (result.vectors.some((vector) => vector.length !== KNOWLEDGE_DIMENSIONS)) {
+        // Modelo de outro tamanho é configuração: não adianta tentar de novo.
+        throw new AiError("AI_NO_MODEL");
+      }
+      return { modelRef, vectors: result.vectors, tokens: result.tokens };
+    };
 
-    await commit(tenantId, documentId, base.id, {
-      chunks,
-      vectors,
-      tokens,
-      chars: text.length,
-      contentHash,
-      piiFlags,
-    });
+    // A virada da troca de modelo pode cair entre o vetor e a gravação: aí refaz, uma vez.
+    let committed: Committed = "stale";
+    for (let round = 0; round < 2 && committed === "stale"; round += 1) {
+      // Lida agora, e não no começo: a extração pode levar meio minuto.
+      const models = await baseById(tenantId, base.id);
+      if (!models) return;
+      const current = await vectorsFrom(models.embeddingModelRef);
+      // Sem o segundo vetor o documento entra assim mesmo, e a troca o completa.
+      const next = models.embeddingNextModelRef
+        ? await vectorsFrom(models.embeddingNextModelRef).catch((error) => {
+            if (error instanceof AiError) return null;
+            throw error;
+          })
+        : null;
+
+      committed = await commit(tenantId, documentId, base.id, {
+        chunks,
+        current,
+        next,
+        tokens: current.tokens,
+        chars: text.length,
+        contentHash,
+        piiFlags,
+      });
+    }
+    if (committed === "stale") await wait();
+    if (committed === "incomplete") await enqueueReindex(tenantId, base.id);
   } catch (error) {
     if (error instanceof ExtractError) {
       await fail(tenantId, documentId, error.code);
@@ -253,6 +309,11 @@ export async function ingestDocument(
         return;
       }
       if (!TRANSIENT.includes(error.aiCode)) {
+        // O modelo antigo pode ter sido desligado, e é a troca em curso que resolve: espera por ela.
+        if ((await baseById(tenantId, base.id))?.status === "reindexing") {
+          await wait();
+          return;
+        }
         await fail(tenantId, documentId, "EMBEDDING_FAILED");
         return;
       }
