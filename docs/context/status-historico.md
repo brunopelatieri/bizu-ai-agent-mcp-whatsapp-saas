@@ -393,6 +393,9 @@ O que ficou está em `tech/35-agentes.md` ("Exemplos"). Além do que a spec pede
 | Sem teto por agente | 500 exemplos por agente | Toda linha é lida para montar a lista |
 | "Importar JSONL", sem formato | `{"input","output"}` ou `{"messages":[...]}` | O segundo é o da exportação (EV3) |
 
+Decidido pelo proprietário em 2026-12-26: exemplo que veio de execução sobre um cliente **não** é apagado com o
+cliente; fica como a spec diz (até apagar o exemplo, o agente ou a organização).
+
 ## Programa de IA, item 4: otimização de contexto
 
 Spec: `docs/specs/otimizacao-contexto/`. Medições: `contexto-medicoes.md`.
