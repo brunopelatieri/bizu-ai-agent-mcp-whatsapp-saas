@@ -1,21 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useChatArea } from "@/components/ai-chat/area";
 import { labels } from "@/components/ai-chat/labels";
 import { aiKeys } from "@/components/ai-chat/queries";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/client";
 import type { AiChatConfig } from "@/lib/schemas/ai-chat";
-import { useAuth } from "@/providers/auth-provider";
 
 /** O aviso de uso de IA, na primeira conversa de cada pessoa. */
 export function NoticeGate({ notice }: { notice: AiChatConfig["notice"] }) {
   const queryClient = useQueryClient();
-  const tenantId = useAuth().tenant?.id ?? "";
+  const area = useChatArea();
   // Aviso mudou no meio (409): reler traz a versão nova.
-  const reload = () => queryClient.invalidateQueries({ queryKey: aiKeys.config(tenantId) });
+  const reload = () => queryClient.invalidateQueries({ queryKey: aiKeys.config(area.key) });
   const accept = useMutation({
     mutationFn: () =>
-      apiFetch("/api/ai/notice", { method: "POST", body: JSON.stringify({ version: notice.version }) }),
+      apiFetch(`${area.api}/notice`, { method: "POST", body: JSON.stringify({ version: notice.version }) }),
     onSuccess: reload,
     onError: (error) => {
       toast.error(error.message);

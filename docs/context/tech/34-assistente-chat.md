@@ -1,14 +1,14 @@
 # Assistente de chat
 
-- **Escopo:** conversa da equipe com a IA em `/app`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
+- **Escopo:** conversa da equipe com a IA em `/app` e do proprietário da plataforma em `/admin`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
-- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/lib/ai/tool-adapter.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/lib/ai/tool-adapter.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `src/routes/admin/assistant.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
 
 ## Estado
 
-Fases AC2, AC3 (ferramentas de consulta), AC7 (chave própria) e AC9 (anexos) feitas, só em `/app`. O assistente **consulta** os
-dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita (AC4), exclusão e chat do
-`/admin` (AC5) e portal (AC8).
+Fases AC2, AC3 (ferramentas de consulta), AC6 (assistente do `/admin`), AC7 (chave própria) e AC9 (anexos) feitas. O
+assistente **consulta** os dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita
+(AC4), exclusão (AC5) e portal (AC8). O que segue descreve o `/app`; o que muda no `/admin` está em "Assistente da administração".
 
 ## O que precisa estar ligado para conversar
 
@@ -23,9 +23,11 @@ Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 | Arquivo | Faz |
 |---|---|
 | `routes/app.ts`, `routes/settings.ts`, `routes/keys.ts` | `/api/ai/*` da equipe, da gestão e da chave própria |
-| `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação |
+| `routes/admin.ts`, `platform/` | `/api/admin/ai/*` do assistente da administração: guardas, interruptor, autoridade e plano do turno |
+| `routes/conversation.ts` | As rotas de conversa que `/app` e `/admin` montam (`mountConversation`); as guardas são de quem monta |
+| `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação. `runTurn` é o da equipe; `startTurn`, o comum |
 | `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
-| `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
+| `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono (`tenantId` nulo: o `/admin`) |
 | `authority.ts` | Relê sessão, vínculo, permissão, plano, interruptor e áreas enquanto o turno roda |
 | `sets.ts`, `tools.ts` | As áreas que existem e as ligadas; o principal e as ferramentas do turno |
 | `visible-parts.ts` | O que a tela recebe de uma conversa gravada: sem o resultado das ferramentas |
@@ -83,7 +85,10 @@ despachante (`37-ferramentas.md`).
   8 KB: os textos longos encurtam e o JSON segue legível.
 - **Acesso perdido depois da consulta:** `buildHistory` só reenvia resultado de ferramenta que a pessoa alcança **neste** turno, e
   `GET threads/:id` não devolve resultado, só o código da recusa e as "Fontes" (estas, com a área e a permissão vigentes).
-  Limite conhecido: o texto que o assistente escreveu com o dado fica na conversa e no histórico.
+  **Limites conhecidos** (revisão da AC3, risco baixo, aceitos sem mudar o código):
+  - A conferência é por ferramenta, não por registro. Quem mantém `inbox:read` mas deixa de ver **uma** conversa do atendimento
+    ainda tem o resultado dela reenviado ao modelo na pergunta seguinte; depois disso ele já sai como omitido.
+  - Os argumentos das chamadas (busca, id) e o texto que o assistente escreveu com o dado ficam na conversa e no histórico.
 - **Contexto de tela:** o corpo leva só `{ kind, id }` (cliente, conversa ou base). Vai junto da pergunta, só se a área estiver ligada,
   e não é gravado. Não dá acesso: a ferramenta confere o id como qualquer outro.
 - **Registro:** uma linha em `tool_call` por chamada, sem argumento nem resultado. `GET /api/ai/activity` a mostra ao owner, sem dizer a conversa.
@@ -135,10 +140,35 @@ servidor; o arquivo só é achado com `created_by` da própria pessoa.
   Nenhuma resposta traz a chave: só os quatro últimos caracteres, a situação e as datas.
 - O corpo de `/chat` não aceita modelo: a pessoa o troca depois da primeira mensagem (`PATCH threads/:id`).
 
+## Assistente da administração (`/admin`)
+
+As mesmas tabelas, motor e telas, com `scope = 'platform'` e `tenant_id` nulo. A RLS separa os dois lados e `ownedBy`
+repete a condição: uma conversa nunca abre no outro (404), nem para quem é das duas áreas.
+
+- **Quem:** só `platform_owner`, com 2FA ligado em qualquer `NODE_ENV` (`PLATFORM_2FA_REQUIRED`), fora da personificação, com o
+  interruptor ligado e o termo vigente (`AI_DISABLED`). `mayUseAdminChat` é a regra, na rota, no turno e em `/api/me` (`ai.adminChat`).
+- **Interruptor:** linha `ai_chat` de `platform_setting` (`{ adminEnabled, termsVersion, acceptedBy, acceptedAt }`), só por
+  `platform/setting-store.ts`; valor de outro formato é desligado. `PUT settings` liga com 2FA, termo e `confirmIdentity` (5 por
+  minuto) e desliga sem nada. `PATCH /api/admin/settings` não a alcança. Auditoria: `ai.terms_accepted` e `ai.platform_setting_updated`.
+- **Termo e aviso próprios** (`platformTerms`, `platformNotice`, versão `plataforma-…`): aceitar o do `/app` não vale aqui.
+  O termo é um modelo: **revisão jurídica pendente antes de ligar em produção**.
+- **Ferramentas:** só o conjunto `plataforma`, que só lê (`37-ferramentas.md`), com `via: "assistant"`, `scope: "platform"`. As
+  rotas são os `GET` de `PLATFORM_READABLE`; `requireAuth` e `requirePlatform` recusam o resto. Os clientes dos owners não são lidos.
+- **Custo:** sempre a chave da plataforma, `ai_usage` sem organização (`surface = 'admin'`), sem vaga do mês. Valem o teto do dia e
+  o do turno. As mensagens por minuto e os dois turnos por pessoa são somados com os do `/app`.
+- **Não há** anexo, agente nem contexto de tela: o corpo é estrito (`adminChatRequestSchema`), e o que sobra é 400.
+- **Autoridade:** a cada passo e ferramenta relê sessão, papel, 2FA, banimento e interruptor. Perdido o papel, a pessoa deixa de
+  abrir as próprias conversas, que ficam até a retenção ou a exclusão da conta; sair de uma organização não as apaga.
+- **Rotas:** `GET` e `PUT /api/admin/ai/settings`; `GET config`, `POST notice`, `threads*` e `POST chat`, com os contratos do `/app`
+  (`usage: null`). Montadas antes de `src/api/admin-ai.ts`, que segue com catálogo e uso.
+- **Telas:** `area.tsx` diz à interface em que lado ela está (API, cache, textos). `/admin/assistente`, o painel (`Ctrl+J`) e a aba
+  "Assistente" de `/admin/ia`. Prova: `tests/db/ai-chat-admin.test.ts` e `mcp-platform.test.ts`.
+
 ## LGPD
 
 `src/lib/lgpd/ai-data.ts`, no **núcleo**: poda, exporta e apaga também com o módulo desligado ou sem a pasta. A conta é
 anonimizada, não apagada, então o `cascade` não dispara: cada exclusão chama `eraseAiData`. Prazos em `lgpd.md`.
+Valem também para as do `/admin`; quem aceitou o termo dele sai do registro com a conta.
 
 ## Interface
 
@@ -146,9 +176,9 @@ anonimizada, não apagada, então o `cascade` não dispara: cada exclusão chama
   único que importa `react-markdown`. Os textos legais vêm pela API: a tela não importa de `src/lib/ai-chat/`.
 - A caixa de texto fecha pela cota só quando o modelo que responderia usa a chave da plataforma (`closedReason`, `conversation.tsx`).
 - Markdown da IA: sem HTML, sem imagem (vira texto alternativo e endereço); só link interno é clicável, o externo vira texto com o endereço e "copiar".
-- O stream vive no `store.ts` e sobrevive à navegação; trocar de organização ou sair o zera.
+- O stream vive no `store.ts` e sobrevive à navegação; trocar de organização, passar do `/app` ao `/admin` ou sair o zera.
 
 ## Remover
 
-Apague `src/lib/ai-chat/` (`npm run check:module-removal -- ai_chat`). As rotas somem e `/api/me` deixa de trazer `ai.chat`,
+Apague `src/lib/ai-chat/` (`npm run check:module-removal -- ai_chat`). As rotas somem e `/api/me` deixa de trazer `ai.chat` e `ai.adminChat`,
 o que tira o botão e os menus. Tabelas e LGPD ficam, de propósito: há dado pessoal nelas.

@@ -149,7 +149,7 @@ ferramenta").
 
 ## Conjunto `plataforma`
 
-Só na conexão da plataforma (`31-mcp.md`), só consulta, sem `permission`: quem autoriza é `requirePlatform`. Toda rota está em
+Só na conexão da plataforma (`31-mcp.md`) e no assistente do `/admin` (`34-assistente-chat.md`), só consulta, sem `permission`: quem autoriza é `requirePlatform`. Toda rota está em
 `PLATFORM_READABLE` (`routes.ts`), e a definição que fugir dela não carrega.
 
 | Ferramenta | Rota | Devolve |

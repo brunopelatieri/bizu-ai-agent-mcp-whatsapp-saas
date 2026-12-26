@@ -214,10 +214,12 @@ export function missingPlatform2fa(user: AuthUser) {
   );
 }
 
+/** Quem pode agir pela plataforma: a conexão MCP dela e o assistente do `/admin`. Agente, nunca. */
+const PLATFORM_VIAS: readonly ToolPrincipal["via"][] = ["mcp", "assistant"];
+
 /**
- * O principal que alcança `/api/admin/*`: o da conexão MCP da plataforma, em um `GET` da lista, agindo
- * pelo proprietário com o 2FA ligado. O 2FA vale com qualquer `NODE_ENV`, ao contrário da tela. O chat e
- * os agentes seguem fora até terem a trava deles.
+ * O principal que alcança `/api/admin/*`: o da plataforma, em um `GET` da lista, agindo pelo proprietário
+ * com o 2FA ligado. O 2FA vale com qualquer `NODE_ENV`, ao contrário da tela.
  */
 const platformPrincipalPasses = (
   { scope, via }: ToolPrincipal,
@@ -225,7 +227,7 @@ const platformPrincipalPasses = (
   { method, path }: { method: string; path: string },
 ) =>
   scope === "platform" &&
-  via === "mcp" &&
+  PLATFORM_VIAS.includes(via) &&
   isPlatformRead(method, path) &&
   platformRole === "platform_owner" &&
   twoFactorEnabled;
@@ -234,7 +236,7 @@ const platformPrincipalPasses = (
  * Vem depois de `requireAuth`. Restrinja a `platform_owner` nas rotas que o suporte
  * não pode usar. As rotas `/api/auth/two-factor/*` ficam de fora, e por elas se ativa o 2FA.
  *
- * Assistente só passa pela conexão da plataforma, e só para ler: ver `platformPrincipalPasses`.
+ * Assistente só passa com o escopo da plataforma, e só para ler: ver `platformPrincipalPasses`.
  */
 export function requirePlatform(roles: PlatformRole[] = PLATFORM_STAFF) {
   return createMiddleware<AuthEnv>(async (c, next) => {

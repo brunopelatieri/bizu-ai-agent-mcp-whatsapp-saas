@@ -3,6 +3,7 @@ import { type QueryClient, useInfiniteQuery, useQueryClient, type InfiniteData }
 import { DefaultChatTransport } from "ai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { type ChatArea, useChatArea } from "@/components/ai-chat/area";
 import { toDraftFile, toFilePart } from "@/components/ai-chat/attachments";
 import { errorLabels } from "@/components/ai-chat/labels";
 import { aiKeys, threadQuery } from "@/components/ai-chat/queries";
@@ -27,7 +28,6 @@ import {
   type AiThreadDetail,
   isFilePart,
 } from "@/lib/schemas/ai-chat";
-import { useAuth } from "@/providers/auth-provider";
 
 export type ViewMessage = {
   id: string;
@@ -101,27 +101,27 @@ function reconcile(id: string, data: InfiniteData<AiThreadDetail> | undefined) {
   chat.messages = [];
 }
 
-function invalidateTurn(queryClient: QueryClient, tenantId: string) {
-  void queryClient.invalidateQueries({ queryKey: aiKeys.threads(tenantId) });
+function invalidateTurn(queryClient: QueryClient, { key }: ChatArea) {
+  void queryClient.invalidateQueries({ queryKey: aiKeys.threads(key) });
   // Uso do mês, aviso e modelo: também é por aqui que uma sessão vencida é percebida.
-  void queryClient.invalidateQueries({ queryKey: aiKeys.config(tenantId) });
+  void queryClient.invalidateQueries({ queryKey: aiKeys.config(key) });
 }
 
-async function settle(queryClient: QueryClient, tenantId: string, chat: Chat<AiUIMessage>) {
+async function settle(queryClient: QueryClient, area: ChatArea, chat: Chat<AiUIMessage>) {
   const id = chat.id;
   // Conversa apagada ou organização trocada: nada a conferir.
   if (useAiChatStore.getState().chats.get(id) !== chat) return;
 
   try {
-    reconcile(id, await queryClient.fetchInfiniteQuery({ ...threadQuery(tenantId, id), staleTime: 0 }));
+    reconcile(id, await queryClient.fetchInfiniteQuery({ ...threadQuery(area, id), staleTime: 0 }));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) reconcile(id, undefined);
     else setRecovering(id, Date.now());
   }
-  invalidateTurn(queryClient, tenantId);
+  invalidateTurn(queryClient, area);
 }
 
-function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
+function chatFor(queryClient: QueryClient, area: ChatArea, id: string) {
   const { chats } = useAiChatStore.getState();
   const found = chats.get(id);
   if (found) return found;
@@ -129,7 +129,7 @@ function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
   const chat: Chat<AiUIMessage> = new Chat<AiUIMessage>({
     id,
     transport: new DefaultChatTransport<AiUIMessage>({
-      api: "/api/ai/chat",
+      api: `${area.api}/chat`,
       credentials: "same-origin",
       // Só a mensagem nova: o histórico é do servidor, e qualquer outra chave é 400 (C13).
       prepareSendMessagesRequest: ({ messages }) => {
@@ -141,13 +141,13 @@ function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
             kind: "message",
             message: { text: textOf(parts), ...(attachments.length > 0 && { attachments }) },
             // No momento do envio: a pessoa pode ter trocado de tela com o painel aberto.
-            screen: screenOf(window.location.pathname),
+            ...(area.kind === "app" && { screen: screenOf(window.location.pathname) }),
           },
         };
       },
     }),
     onError: (error) => setFailure(id, parseFailure(error)),
-    onFinish: () => void settle(queryClient, tenantId, chat),
+    onFinish: () => void settle(queryClient, area, chat),
   });
   chats.set(id, chat);
   return chat;
@@ -156,13 +156,13 @@ function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
 /** A conversa na tela: o histórico do servidor mais o turno em curso neste navegador. */
 export function useAiChat(threadId: string | null, onStart: (id: string) => void) {
   const queryClient = useQueryClient();
-  const tenantId = useAuth().tenant?.id ?? "";
+  const area = useChatArea();
   const freshId = useAiChatStore((state) => state.freshId);
   const id = threadId ?? freshId;
   const unsaved = useAiChatStore((state) => state.unsaved[id] ?? false);
   const failure = useAiChatStore((state) => state.failures[id]);
   const recovering = useAiChatStore((state) => state.recovering[id]);
-  const chat = chatFor(queryClient, tenantId, id);
+  const chat = chatFor(queryClient, area, id);
   const { messages: live, status } = useChat<AiUIMessage>({ chat, throttle: 50 });
   const streaming = status === "submitted" || status === "streaming";
 
@@ -172,7 +172,7 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   }, [threadId, freshId]);
 
   const query = useInfiniteQuery({
-    ...threadQuery(tenantId, id),
+    ...threadQuery(area, id),
     enabled: threadId !== null && (!unsaved || recovering !== undefined) && !streaming,
     // Turno sem stream aqui (tela recarregada, outra aba, conexão caída): consulta até terminar.
     refetchInterval: ({ state }) =>
@@ -188,9 +188,9 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   const activeTurn = query.data?.pages[0]?.activeTurn ?? false;
   const wasActive = useRef(false);
   useEffect(() => {
-    if (wasActive.current && !activeTurn) invalidateTurn(queryClient, tenantId);
+    if (wasActive.current && !activeTurn) invalidateTurn(queryClient, area);
     wasActive.current = activeTurn;
-  }, [activeTurn, queryClient, tenantId]);
+  }, [activeTurn, queryClient, area]);
 
   const history: ViewMessage[] = [...(query.data?.pages ?? [])]
     .reverse()
@@ -252,12 +252,12 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   async function stop() {
     // O servidor primeiro: só o `stop()` do navegador o deixaria respondendo.
     try {
-      await apiFetch(`/api/ai/threads/${id}/stop`, { method: "POST" });
+      await apiFetch(`${area.api}/threads/${id}/stop`, { method: "POST" });
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) toast.error((error as Error).message);
     }
     await chat.stop();
-    await queryClient.invalidateQueries({ queryKey: aiKeys.thread(tenantId, id) });
+    await queryClient.invalidateQueries({ queryKey: aiKeys.thread(area.key, id) });
   }
 
   return {

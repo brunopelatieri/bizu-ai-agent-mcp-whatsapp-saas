@@ -15,7 +15,7 @@ export function Composer({
   ready,
   maxChars,
   closed,
-  accepted,
+  accepted: types,
   inputRef,
   modelSlot,
   onSend,
@@ -29,8 +29,8 @@ export function Composer({
   maxChars: number;
   /** Motivo de não dar para escrever. */
   closed: ReactNode;
-  /** Tipos de arquivo que o modelo desta conversa recebe. */
-  accepted: string[];
+  /** Tipos de arquivo que o modelo desta conversa recebe. `null`: aqui não se anexa (o `/admin`). */
+  accepted: string[] | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   modelSlot: ReactNode;
   onSend: (text: string) => void;
@@ -41,13 +41,14 @@ export function Composer({
   const text = useAiChatStore((state) => state.drafts[id] ?? "");
   const files = useAiChatStore((state) => state.files[id]);
   const fieldId = useId();
+  const accepted = types ?? [];
   const tooLong = text.length > maxChars;
   // Arquivo subindo, recusado ou que o modelo atual não recebe segura o envio.
   const filesReady = (files ?? []).every((file) => file.attachment && accepted.includes(file.mime));
   const canSend = ready && !closed && !tooLong && filesReady && text.trim().length > 0;
 
   function attach(list: FileList) {
-    if (!closed) addFiles(id, list, accepted);
+    if (!closed && types) addFiles(id, list, accepted);
   }
 
   // O painel monta a caixa depois de aberto (pacote e configuração ainda carregando).
@@ -75,7 +76,7 @@ export function Composer({
       <DraftFiles id={id} accepted={accepted} />
 
       <div className="flex items-end gap-2">
-        <AttachButton id={id} accepted={accepted} disabled={Boolean(closed)} />
+        {types ? <AttachButton id={id} accepted={types} disabled={Boolean(closed)} /> : null}
         <label htmlFor={fieldId} className="sr-only">
           {labels.composerLabel}
         </label>
@@ -89,9 +90,9 @@ export function Composer({
           className="max-h-[calc(8lh+1rem)] min-h-11 resize-none"
           onChange={(event) => setDraft(id, event.target.value)}
           onPaste={(event) => {
-            const { files: pasted, types } = event.clipboardData;
+            const { files: pasted, types: kinds } = event.clipboardData;
             // Word e Excel põem também uma imagem na área de transferência: ali, o que vale é o texto.
-            if (pasted.length === 0 || types.includes("text/plain")) return;
+            if (pasted.length === 0 || kinds.includes("text/plain")) return;
             event.preventDefault();
             attach(pasted);
           }}
@@ -123,7 +124,7 @@ export function Composer({
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         {modelSlot}
-        {accepted.length === 0 ? <span>{labels.attachmentUnsupported}</span> : null}
+        {types?.length === 0 ? <span>{labels.attachmentUnsupported}</span> : null}
         {text.length >= maxChars * COUNTER_FROM ? (
           <span className={tooLong ? "text-destructive" : undefined}>{labels.counter(text.length, maxChars)}</span>
         ) : null}

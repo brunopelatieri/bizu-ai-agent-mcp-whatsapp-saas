@@ -75,6 +75,8 @@ const AUDIT_LABELS: Record<string, string> = {
   "knowledge.reindex_cancelled": "Troca do modelo de vetores cancelada",
   "knowledge.reindex_failed": "Troca do modelo de vetores desfeita por falha",
   "knowledge.reindexed": "Modelo de vetores de uma base trocado",
+  "ai.platform_setting_updated": "Assistente da administração ligado ou desligado",
+  "ai.terms_accepted": "Termo do assistente de IA aceito",
   "mcp.setting_updated": "Configuração dos assistentes alterada",
   "mcp.platform_setting_updated": "Conexão da plataforma ligada ou desligada",
   "mcp.terms_accepted": "Termo de conexão de assistentes aceito",

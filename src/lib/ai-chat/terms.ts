@@ -49,3 +49,35 @@ export const personNotice = (): AiLegalText => ({
     "A resposta é gerada por IA e pode conter erros. Confira antes de usar.",
   ],
 });
+
+/**
+ * O assistente da administração tem termo e aviso próprios: ali quem controla os dados é a plataforma, e
+ * o que ele consulta é outra coisa. As versões têm nome próprio: aceitar um nunca vale pelo outro.
+ */
+export const PLATFORM_TERMS_VERSION = "plataforma-2026-12";
+
+export const platformTerms = (): AiLegalText => ({
+  version: PLATFORM_TERMS_VERSION,
+  title: "Termo do assistente da administração",
+  paragraphs: [
+    `O que o proprietário escrever no assistente da administração é enviado a um provedor de inteligência artificial (${PROVIDERS}), que processa os dados fora do Brasil.`,
+    "Para responder, ele consulta a administração da plataforma: contagens, organizações, planos e as contas da equipe, com nome e e-mail. O que ele lê vai junto ao mesmo provedor. Os clientes das organizações, as conversas e os telefones não são consultados.",
+    "A plataforma é a controladora desses dados pessoais e decide usar o recurso.",
+    "Ele só consulta: não suspende, não bane, não troca plano, não edita e não exclui. Só o proprietário da plataforma, com a verificação em duas etapas ligada, conversa com ele.",
+    `As conversas são privadas de cada proprietário e ficam guardadas, com os dados consultados, ${retention()}.`,
+    "O custo é da plataforma e conta no teto de gasto do dia.",
+    "As respostas são geradas por IA e podem conter erros. Elas não substituem a conferência de uma pessoa.",
+  ],
+});
+
+export const PLATFORM_NOTICE_VERSION = "plataforma-2026-12";
+
+export const platformNotice = (): AiLegalText => ({
+  version: PLATFORM_NOTICE_VERSION,
+  title: "Antes de conversar com o assistente da administração",
+  paragraphs: [
+    `O que você escrever e o que o assistente consultar, inclusive nome e e-mail de contas da equipe, são enviados a um provedor de inteligência artificial (${PROVIDERS}), fora do Brasil, para gerar a resposta. Evite dados pessoais que não sejam necessários.`,
+    `A conversa fica guardada, com os dados consultados, ${retention()}. Só você a lê, e pode apagá-la quando quiser.`,
+    "A resposta é gerada por IA e pode conter erros. Confira antes de usar.",
+  ],
+});

@@ -84,7 +84,10 @@ async function aiInfo(
       impersonating: Boolean(user.impersonatedBy),
     }));
 
-  return { admin: user.platformRole !== "user", ...(chat && { chat }) };
+  const admin = user.platformRole !== "user";
+  const adminChat = admin && (await aiChatModule?.adminInfo(user));
+
+  return { admin, ...(chat && { chat }), ...(adminChat && { adminChat }) };
 }
 
 export const meRoutes = new Hono<AuthEnv>();

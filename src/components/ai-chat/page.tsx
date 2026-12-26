@@ -1,6 +1,7 @@
 import { List } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { useChatArea } from "@/components/ai-chat/area";
 import { Conversation } from "@/components/ai-chat/conversation";
 import { ASSISTANT_NAME, labels } from "@/components/ai-chat/labels";
 import { showThread } from "@/components/ai-chat/store";
@@ -9,13 +10,12 @@ import { useAiChat } from "@/components/ai-chat/use-ai-chat";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
-const BASE = "/app/assistente";
-
 /** Lista e conversa lado a lado; no celular a lista é uma gaveta. */
 export default function AiPage() {
   const threadId = useParams().threadId ?? null;
   const navigate = useNavigate();
-  const chat = useAiChat(threadId, (id) => void navigate(`${BASE}/${id}`, { replace: true }));
+  const { page } = useChatArea();
+  const chat = useAiChat(threadId, (id) => void navigate(`${page}/${id}`, { replace: true }));
   const [drawer, setDrawer] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -30,9 +30,9 @@ export default function AiPage() {
   const list = (
     <ThreadList
       selectedId={threadId}
-      onSelect={(id) => go(`${BASE}/${id}`)}
-      onNew={() => go(BASE)}
-      onDeleted={(id) => id === threadId && go(BASE)}
+      onSelect={(id) => go(`${page}/${id}`)}
+      onNew={() => go(page)}
+      onDeleted={(id) => id === threadId && go(page)}
     />
   );
 

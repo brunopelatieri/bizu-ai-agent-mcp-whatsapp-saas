@@ -8,6 +8,7 @@ import {
   aiThread,
   file,
   organization,
+  platformSetting,
 } from "@/db/schema";
 import { deleteTenantUsage, forgetUsageActor } from "@/lib/ai/usage-store";
 import { getEnv } from "@/lib/env";
@@ -25,6 +26,12 @@ import { isFilePart } from "@/lib/schemas/ai-chat";
  * Os anexos são linhas de `file` com `owner_type = ai_message`, sem chave estrangeira para a conversa:
  * saem daqui junto com ela, e os objetos, depois do commit (`removeStoredObjects`).
  */
+
+/**
+ * A linha de `platform_setting` do assistente da administração. O valor guarda quem aceitou o termo
+ * (`acceptedBy`), e por isso a chave mora aqui: quem apaga a pessoa roda sem o módulo.
+ */
+export const AI_CHAT_SETTING_KEY = "ai_chat";
 
 /** Teto de mensagens no zip, das mais novas para trás: o arquivo inteiro é montado em memória. */
 const EXPORT_MESSAGE_LIMIT = 20_000;
@@ -173,6 +180,19 @@ export type AiErasure =
   | { customerId: string }
   | { tenantId: string; userId?: undefined };
 
+/** Quem ligou o assistente do `/admin` e aceitou o termo dele. A data e a versão ficam. */
+async function forgetPlatformAcceptance(tx: Tx, userId: string) {
+  const ours = eq(platformSetting.key, AI_CHAT_SETTING_KEY);
+  await tx
+    .update(platformSetting)
+    .set({ value: sql`jsonb_set(${platformSetting.value}, '{acceptedBy}', 'null'::jsonb)` })
+    .where(and(ours, sql`${platformSetting.value} ->> 'acceptedBy' = ${userId}`));
+  await tx
+    .update(platformSetting)
+    .set({ updatedBy: null })
+    .where(and(ours, eq(platformSetting.updatedBy, userId)));
+}
+
 /**
  * Pela `tx` de quem chama: a conversa sai na mesma transação que a pessoa. As mensagens vão por
  * `cascade` da conversa, e um turno em curso para sozinho ao não achar mais a conversa dele. Devolve as
@@ -220,6 +240,7 @@ export async function eraseAiData(tx: Tx, who: AiErasure): Promise<string[]> {
   );
   await tx.delete(aiNoticeAcceptance).where(eq(aiNoticeAcceptance.userId, who.userId));
   await forgetUsageActor(tx, { userId: who.userId });
+  await forgetPlatformAcceptance(tx, who.userId);
   return keys;
 }
 
