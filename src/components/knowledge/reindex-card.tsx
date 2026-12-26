@@ -86,7 +86,7 @@ function Running({ baseId, view }: { baseId: string; view: KnowledgeReindexView 
         open={confirming}
         title="Cancelar a troca de modelo?"
         description="O que já foi preparado é descartado, o gasto não volta, e esta base só poderá trocar de modelo de novo 24 horas depois do início desta troca."
-        confirmLabel="Cancelar a troca"
+        confirmLabel="Descartar a troca"
         pending={cancel.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
