@@ -30,6 +30,7 @@ export function AdminAiPage() {
       {isOwner ? (
         <Tabs
           value={tab}
+          className="flex-col"
           onValueChange={(next) => setParams({ tab: String(next) }, { replace: true })}
         >
           <TabsList>

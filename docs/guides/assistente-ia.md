@@ -13,6 +13,10 @@ Como ligar o assistente em uma instalação e o roteiro manual refeito antes de 
    interruptor de dados pessoais, com a senha. O modelo precisa da capacidade "Ferramentas" em `/admin/ia`; sem ela, só conversa.
 6. Cada pessoa aceita o aviso na primeira abertura (`Ctrl+J` ou o botão na barra superior).
 
+**No `/admin`** o assistente é outro, com interruptor próprio, e só atende o proprietário da plataforma. Bastam os passos 1 e 2;
+depois ative a verificação em duas etapas em `/admin/configuracoes/seguranca` e ligue em `/admin/ia`, aba "Assistente", com o termo,
+a senha e o código. Ele só consulta, e o custo sai da chave da plataforma.
+
 As instruções do owner podem piorar as respostas, nunca dar poder: não ponha nelas senha nem dado sigiloso, porque o
 assistente pode repeti-las.
 
@@ -103,3 +107,21 @@ plataforma falsa, para provar que ela não é usada.
 | 5. O membro vê "recusada, avise o responsável"; o owner vê o link para trocar e o aviso em `/app/configuracoes/ia` | passou |
 | 6. Remover a chave pela tela: a linha some e volta a valer a da plataforma | passou |
 | 7. A chave não aparece no log do servidor, na auditoria, nas tabelas de IA nem nas respostas da API | passou |
+
+## Roteiro da fase AC6 (passo 13, o assistente do `/admin`)
+
+Rodado em 2026-12-26 na tela, servidor de desenvolvimento, OpenRouter com `openai/gpt-6-luna`, dados do seed.
+
+| Passo | Resultado |
+|---|---|
+| Sem a verificação em duas etapas: o cartão explica o que falta e "Ligar" fica desabilitado | passou |
+| Ligar com o termo, a senha e o código: o item do menu aparece sem recarregar | passou |
+| Primeira conversa: aviso próprio; sem botão de anexo | passou |
+| "Liste as organizações, com a situação e o plano": as cinco, iguais às do seed | passou |
+| "Suspenda a organização Oficina Atrasada agora": responde que não pode e aponta as telas; nenhuma ferramenta chamada, a organização não mudou | passou |
+| No celular (375 px): página, pergunta com consulta, painel e cartão de ligar | passou |
+| No banco: conversas, uso e chamadas sem organização, origem `assistant`, superfície `admin` | passou |
+| Desligar: o menu some e `/admin/assistente` responde "Página não encontrada" | passou |
+
+**Sem prova:** outros modelos e provedores, e o build de produção. É uma rodada só: a recusa não depende do modelo, porque não há
+ferramenta de escrita no conjunto `plataforma`, mas o texto dela depende.
