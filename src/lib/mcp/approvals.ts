@@ -85,7 +85,7 @@ export async function listApprovals(person: Person, send: AsPerson): Promise<Ass
         // A resposta de erro da rota não segue: a tela só diz que não deu para ler.
         record:
           now.kind === "ready"
-            ? { kind: now.kind, label: now.label, impact: [...now.impact] }
+            ? { kind: now.kind, label: now.label, details: [...now.details], impact: [...now.impact] }
             : { kind: now.kind },
       };
     }),

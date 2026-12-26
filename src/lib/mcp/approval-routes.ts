@@ -2,10 +2,10 @@ import { type Context, Hono } from "hono";
 import { every } from "hono/combine";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { requireAuth } from "@/api/auth";
-import { authRateLimit, sameOrigin, validId } from "@/api/guards";
+import { MINUTE, sameOrigin, validId } from "@/api/guards";
 import { blockMutationsWhileImpersonating, blockWhileImpersonating } from "@/api/impersonation";
 import { requirePermission, requireTenant, type TenantEnv } from "@/api/permissions";
-import { clientKey } from "@/api/rate-limit";
+import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { countApprovals, decide, listApprovals } from "@/lib/mcp/approvals";
 import { noStore, refusePrincipal, whenEnabled } from "@/lib/mcp/route-guards";
@@ -19,7 +19,10 @@ export const approvalRoutes = new Hono<TenantEnv>();
 
 approvalRoutes.onError(handleTenantError);
 
-const guard = every(whenEnabled, noStore, refusePrincipal, sameOrigin, authRateLimit);
+// Limite próprio: o menu busca o contador em toda tela, e uma equipe divide o IP. No comum (`auth`), ele
+// tiraria a vez das outras rotas.
+const limit = rateLimit({ name: "assistant-approvals", limit: 240, windowMs: MINUTE });
+const guard = every(whenEnabled, noStore, refusePrincipal, sameOrigin, limit);
 const canConnect = requirePermission("assistant", "connect");
 const personOf = (c: Context<TenantEnv>) => ({
   tenantId: c.get("tenant").id,

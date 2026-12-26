@@ -87,6 +87,11 @@ export type ApprovalTarget = {
   label: string;
   /** O que sai junto, com as palavras do diálogo de exclusão da tela. */
   impact: readonly string[];
+  /**
+   * Só para a tela, **nunca para o assistente**: o que identifica o registro e nenhuma ferramenta muda. Sem
+   * isto, ele renomeia um registro, pede a exclusão, e a pessoa só lê o nome que ele escolheu.
+   */
+  details?: readonly string[];
   /** O que a pessoa viu ao decidir. Se mudar depois do pedido, ele não vale. */
   state: unknown;
   /** O corpo do `DELETE`, se a rota exige um. */

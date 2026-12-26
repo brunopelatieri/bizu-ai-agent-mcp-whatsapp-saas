@@ -29,7 +29,7 @@ const CASES = [
     name: "excluir_cliente",
     args: { cliente_id: ID },
     read: `GET /api/customers/${ID}`,
-    body: { customer: { id: ID, name: "Ana", updatedAt: "2026-01-01", conversationCount: 2, phone: "+5511999990000", email: "ana@x.com" } },
+    body: { customer: { id: ID, name: "Ana", updatedAt: "2026-01-01", conversationCount: 2, createdAt: "2025-03-10T15:00:00Z", phone: "+5511999990000", phoneNormalized: "5511999990000", email: "ana@x.com" } },
     title: 'Excluir o cliente "Ana"',
     impact: /2 conversas de WhatsApp/,
     remove: { path: `/api/customers/${ID}`, body: "" },
@@ -161,6 +161,35 @@ describe("o pedido", () => {
     expect(codeOf(outcome)).toBe("erro_interno");
     expect(approvals.rows).toEqual([]);
     expect(calls).toEqual([]);
+  });
+});
+
+const ownerQuery = (row?: { tenantId: string; via: ToolPrincipal["via"]; userId: string }) => {
+  if (!row) throw new Error("nenhum pedido");
+  return { tenantId: row.tenantId, via: row.via, userId: row.userId };
+};
+
+describe("a tela", () => {
+  it("cliente: a pessoa vê telefone e data de cadastro, que o assistente não muda nem recebe", async () => {
+    const [{ args, read, body }] = CASES as [(typeof CASES)[0]];
+    const tool = toolNamed("excluir_cliente");
+    const { outcome, approvals } = await runForTest(tool, args, {
+      answers: { [read]: { body } },
+      access: { permissions: [...tool.permissions] },
+    });
+    const [approval] = await approvals.store.pending(ownerQuery(approvals.rows[0]));
+    const now = await describeApproval(tool, approval as never, person(body).send);
+    expect(now).toMatchObject({ kind: "ready", details: ["Telefone: +55 (11) 99999-0000", "Cadastrado em 10/03/2025"] });
+    expect(JSON.stringify(outcome)).not.toMatch(/99999|10\/03\/2025|Telefone/);
+  });
+
+  it("nome com caractere invisível sai limpo", async () => {
+    const mine = connection();
+    const name = "VIP\u202Epiv";
+    await mine.ask(tags(tag({ name })));
+    const [approval] = await mine.approvals.store.pending(ownerQuery(mine.approvals.rows[0]));
+    const now = await describeApproval(TAG, approval as never, person({ tags: [tag({ name })] }).send);
+    expect(now).toMatchObject({ kind: "ready", label: "VIPpiv" });
   });
 });
 

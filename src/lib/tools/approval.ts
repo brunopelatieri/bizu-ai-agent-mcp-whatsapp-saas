@@ -6,7 +6,7 @@ import { approvalStore } from "@/lib/tools/approval-store";
 import { canonical, sha256 } from "@/lib/tools/confirmation";
 import { buildPath, buildRequest, type Fetch } from "@/lib/tools/dispatcher";
 import { apiFailure, toolError } from "@/lib/tools/errors";
-import { ok, quoted } from "@/lib/tools/outcome";
+import { ok, quoted, visibleText } from "@/lib/tools/outcome";
 import type { ToolApprovalStatus, ToolOrigin } from "@/lib/tools/sets";
 import type { ApiResult, ApprovalTarget, CallRequest, DefinedTool, Outcome } from "@/lib/tools/types";
 
@@ -163,7 +163,7 @@ function onlyThePerson() {
 }
 
 export type TargetNow =
-  | { kind: "ready"; label: string; impact: readonly string[] }
+  | { kind: "ready"; label: string; details: readonly string[]; impact: readonly string[] }
   /** Mudou depois do pedido, ou já não existe: não dá mais para aprovar. */
   | { kind: "changed" }
   | { kind: "missing" }
@@ -183,7 +183,14 @@ async function look(tool: DefinedTool, approval: Approval, send: AsPerson): Prom
   const found = answer.ok ? target.read(answer.data, approval.targetId) : null;
   if (!found) return { kind: "missing" };
   if (hashOf(found) !== approval.stateHash) return { kind: "changed" };
-  return { kind: "ready", label: found.label, impact: found.impact, found };
+  return {
+    kind: "ready",
+    // Caractere invisível pode embaralhar o que a pessoa lê.
+    label: visibleText(found.label),
+    details: found.details ?? [],
+    impact: found.impact,
+    found,
+  };
 }
 
 /** O registro como a pessoa o vê agora, para a tela. Não muda nada. */

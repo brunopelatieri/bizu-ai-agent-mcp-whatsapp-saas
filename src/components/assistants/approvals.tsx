@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { QueryState } from "@/components/admin/query-state";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { useApprovals, useDecideApproval } from "@/components/assistants/assistants-api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +39,7 @@ export function ApprovalItem({
           Pedido por {approval.appName} às {timeOf(approval.requestedAt)}. Vence às{" "}
           {timeOf(approval.expiresAt)}.
         </p>
+        {ready && record.details.length > 0 ? <p>{record.details.join(" · ")}</p> : null}
         {ready ? (
           record.impact.map((line) => <p key={line}>{line}</p>)
         ) : (
@@ -64,13 +67,15 @@ export function ApprovalItem({
 }
 
 /**
- * Os pedidos de exclusão dos assistentes desta pessoa, com o registro lido agora. Um clique decide um
- * pedido: não existe "aprovar todos", e enquanto um é decidido os outros esperam.
+ * Os pedidos de exclusão dos assistentes desta pessoa, com o registro lido agora. Excluir abre o
+ * mesmo diálogo da tela do cadastro, para um pedido só: não existe "aprovar todos", e enquanto um é decidido os outros esperam.
  */
 export function Approvals() {
   const list = useApprovals();
   const decide = useDecideApproval();
   const items = list.data?.items ?? [];
+  // O diálogo guarda o pedido lido: a lista muda de lugar sozinha, e um clique duplo cairia no seguinte.
+  const [asked, setAsked] = useState<AssistantApproval | null>(null);
 
   return (
     <Card id="aprovacoes">
@@ -91,12 +96,27 @@ export function Approvals() {
                   key={approval.id}
                   approval={approval}
                   pending={decide.isPending}
-                  onDecide={(decision) => decide.mutate({ id: approval.id, decision })}
+                  onDecide={(decision) =>
+                    decision === "approve" ? setAsked(approval) : decide.mutate({ id: approval.id, decision })
+                  }
                 />
               ))}
             </ul>
           )}
         </QueryState>
+        {asked?.record.kind === "ready" ? (
+          <ConfirmDialog
+            open
+            title={`${asked.action} “${asked.record.label}”?`}
+            description={[...asked.record.details.map((line) => `${line}.`), ...asked.record.impact].join(" ")}
+            confirmLabel="Excluir"
+            pending={decide.isPending}
+            onCancel={() => setAsked(null)}
+            onConfirm={() =>
+              decide.mutate({ id: asked.id, decision: "approve" }, { onSettled: () => setAsked(null) })
+            }
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

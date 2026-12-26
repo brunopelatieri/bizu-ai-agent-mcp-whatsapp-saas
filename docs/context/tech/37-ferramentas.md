@@ -83,12 +83,15 @@ Excluir (`category: "delete"`, `confirmation: "human"`) é pedir. O modelo só a
 approval: {
   action: "Excluir o cliente",
   route: { method: "DELETE", path: "/api/customers/:id", params: { id: "uuid" } },
-  target: { type: "customer", route: "cliente", read: (data, id) => ({ label, impact, state, body }) },
+  target: { type: "customer", route: "cliente", read: (data, id) => ({ label, details, impact, state, body }) },
 },
 execute: (ctx, args) => ctx.requestApproval(args.cliente_id),
 ```
 
 `target.read` é a única leitura do alvo: serve ao resumo do assistente, à lista da tela e à conferência no clique. `null` é "não existe".
+
+`details` vai **só à tela**, nunca ao assistente: no cliente, telefone e data de cadastro. O nome não basta, porque o próprio assistente pode
+trocá-lo (`atualizar_cliente`) e pedir a exclusão em seguida. Alvo que alguma ferramenta renomeia precisa de `details` que nenhuma muda.
 
 1. **Pedir** (`requestApproval`): lê o alvo e abre a linha `pending`, com o hash do estado. Volta `aprovacao_pendente` com o resumo e onde
    aprovar, **sem** o id do pedido. Repetir reencontra o mesmo pedido; se o registro mudou, o novo toma o lugar.

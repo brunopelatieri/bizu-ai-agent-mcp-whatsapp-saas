@@ -9,7 +9,7 @@ const approval: AssistantApproval = {
   action: "Excluir o cliente",
   requestedAt: "2026-12-26T12:00:00.000Z",
   expiresAt: "2026-12-26T12:15:00.000Z",
-  record: { kind: "ready", label: "Ana Souza", impact: ["Ela sai da organização.", "2 conversas somem."] },
+  record: { kind: "ready", label: "Ana Souza", details: ["Telefone: (11) 98888-7777"], impact: ["Ela sai da organização.", "2 conversas somem."] },
 };
 const html = (changes: Partial<AssistantApproval> = {}, pending = false) =>
   renderToStaticMarkup(
@@ -19,7 +19,7 @@ const html = (changes: Partial<AssistantApproval> = {}, pending = false) =>
 describe("um pedido de exclusão", () => {
   it("mostra quem pediu, o registro e o impacto antes dos botões", () => {
     const text = html();
-    for (const part of ["Pedido por Claude", "Excluir o cliente “Ana Souza”", "2 conversas somem."]) {
+    for (const part of ["Pedido por Claude", "Excluir o cliente “Ana Souza”", "Telefone: (11) 98888-7777", "2 conversas somem."]) {
       expect(text).toContain(part);
       expect(text.indexOf(part)).toBeLessThan(text.indexOf("<button"));
     }

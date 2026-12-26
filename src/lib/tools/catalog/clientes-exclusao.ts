@@ -3,6 +3,7 @@ import {
   customFieldDeletionImpact,
   tagDeletionImpact,
 } from "@/lib/format/deletion-impact";
+import { formatPhoneForDisplay } from "@/lib/phone/br";
 import { FIELDS_ROUTE } from "@/lib/tools/catalog/campos";
 import { customerIn } from "@/lib/tools/catalog/clientes";
 import { defineTool } from "@/lib/tools/define-tool";
@@ -17,6 +18,9 @@ import { pickList } from "@/lib/tools/outcome";
 const HOURLY = 20;
 const byId = { id: "uuid" } as const;
 const ASKS = "Não exclui: abre um pedido que só a pessoa aprova, na tela do Bizu.";
+
+const dayOf = (iso: unknown) =>
+  new Date(String(iso)).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
 const inList = (data: unknown, key: string, fields: readonly string[], id: string) =>
   pickList(data, key, ["id", ...fields]).find((item) => item.id === id) ?? null;
@@ -38,11 +42,13 @@ export const excluirCliente = defineTool({
       type: "customer",
       route: "cliente",
       read(data) {
-        const { name, updatedAt, conversationCount } = customerIn(data);
+        const { name, updatedAt, conversationCount, phoneNormalized, createdAt } = customerIn(data);
+        const phone = phoneNormalized ? formatPhoneForDisplay(String(phoneNormalized)) : "não informado";
         return {
           label: String(name),
           impact: customerDeletionImpact(Number(conversationCount ?? 0)),
-          state: { name, updatedAt, conversationCount },
+          details: [`Telefone: ${phone}`, `Cadastrado em ${dayOf(createdAt)}`],
+          state: { name, updatedAt, conversationCount, phoneNormalized, createdAt },
         };
       },
     },

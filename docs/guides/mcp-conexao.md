@@ -197,7 +197,7 @@ O assistente pode pedir para excluir **cliente**, **etiqueta** e **campo adicion
 organização e na conexão, e o seu papel tem de poder excluir. Nada sai na conversa, nem com o seu "sim" lá.
 
 1. O pedido aparece em Configurações → Assistentes → **Aprovações**, e o menu mostra quantos esperam.
-2. Leia o nome e o que some junto. **Excluir** apaga na hora, sem volta; **Recusar** encerra o pedido.
+2. Leia o nome, o telefone e o que some junto. Confira o telefone: o assistente pode editar nomes, mas não telefones. **Excluir** pede uma última confirmação e apaga sem volta; **Recusar** encerra o pedido.
 3. Só você vê e decide os seus, em 15 minutos. Se o registro mudar nesse tempo, o pedido deixa de valer.
 
 Recusado ou vencido, o assistente só pode pedir o mesmo de novo depois de 10 minutos. Um pedido que você não fez é sinal de que ele leu

@@ -41,6 +41,8 @@ export const useTeamConnections = (page: number) =>
   );
 
 const APPROVALS_EVERY_MS = 30_000;
+/** O menu está em toda tela e em toda aba. */
+const COUNT_EVERY_MS = 60_000;
 
 /** O registro é lido a cada busca: a pessoa decide sobre o que existe agora, não sobre um cache. */
 export function useApprovals() {
@@ -65,7 +67,7 @@ export function useApprovalCount() {
     queryKey: [...base, "approvals", "count"],
     queryFn: () => apiFetch<{ pending: number }>("/api/me/assistants/approvals/count"),
     enabled: Boolean(mcpModule && tenant) && permissions.includes("assistant:connect"),
-    refetchInterval: APPROVALS_EVERY_MS,
+    refetchInterval: COUNT_EVERY_MS,
     refetchIntervalInBackground: false,
     retry: false,
   });

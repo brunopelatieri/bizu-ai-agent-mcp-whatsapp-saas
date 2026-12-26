@@ -145,7 +145,7 @@ export type AssistantApproval = {
   requestedAt: string;
   expiresAt: string;
   record:
-    | { kind: "ready"; label: string; impact: string[] }
+    | { kind: "ready"; label: string; details: string[]; impact: string[] }
     /** Mudou depois do pedido ou já não existe: só dá para recusar. */
     | { kind: "changed" | "missing" | "unreadable" };
 };

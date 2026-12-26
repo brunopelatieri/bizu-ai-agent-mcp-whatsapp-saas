@@ -82,7 +82,7 @@ cliente não importar `src/lib/mcp/`.
 ## Aprovações
 
 O cartão "Aprovações", em `/app/configuracoes/assistentes`, lista os pedidos de exclusão das conexões **da própria pessoa** na organização
-aberta, com o registro lido na hora. Um clique decide um pedido; não há "aprovar todos". O número aparece no menu, em Configurações e na aba.
+aberta, com o registro lido na hora. **Excluir** abre o diálogo da tela do cadastro, um pedido por vez; não há "aprovar todos". O número aparece no menu, em Configurações e na aba.
 
 | Rota | O que faz |
 |---|---|

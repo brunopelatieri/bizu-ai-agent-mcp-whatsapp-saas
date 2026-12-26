@@ -270,8 +270,8 @@ cadastro que não fez e depois recebe acesso.
 
 ### RISK-016 — Pedido de exclusão aprovado sem leitura (risco aceito)
 
-O assistente pede, e a pessoa pode clicar em **Excluir** sem ler, ainda mais se um texto de terceiro o levou a pedir. O que limita: o nome e o
-impacto são lidos na hora e escritos pelo Bizu, nunca pelo modelo; um clique por registro, sem "aprovar todos"; até 5 esperando; 10
+O assistente pede, e a pessoa pode clicar em **Excluir** sem ler, ainda mais se um texto de terceiro o levou a pedir. O que limita: o registro é
+lido na hora pelo Bizu; o cliente traz telefone e data de cadastro, que o assistente não muda (o nome ele pode ter trocado antes); um diálogo por registro, sem "aprovar todos"; até 5 esperando; 10
 minutos entre um pedido recusado e outro igual; e a exclusão nasce desligada na organização e na conexão. Não há lixeira: o que sai, sai.
 
 ### RISK-006 — Pré-sequestro de conta dentro de 24 h (risco aceito)

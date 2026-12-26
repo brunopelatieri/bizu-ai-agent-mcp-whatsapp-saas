@@ -8,6 +8,7 @@ import { ASSISTANT_NOT_ALLOWED, runAs } from "@/lib/auth/principal";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { resetEnvForTests } from "@/lib/env";
+import { formatPhoneForDisplay } from "@/lib/phone/br";
 import { executeDeletion } from "@/lib/lgpd/deletion";
 import type { AssistantApproval } from "@/lib/schemas/assistants";
 import { seedCloudChannel, tenantScope } from "./channels-helpers";
@@ -43,7 +44,7 @@ let claude: string;
 let claudeId: string;
 
 async function open(person: TestUser, tenantId: string, { app = CLAUDE, deleteEnabled = true } = {}) {
-  const { tokens, connectionId } = await connect(app, person.cookie, { tenantId, sets: SETS, deleteEnabled });
+  const { tokens, connectionId } = await connect(app, person.cookie, { tenantId, sets: SETS, writeEnabled: true, deleteEnabled });
   return { token: tokens.access_token, connectionId };
 }
 
@@ -224,6 +225,22 @@ describe("do pedido à exclusão", () => {
     const rows = await rowsOf(claudeId);
     expect(rows).toHaveLength(before + 1);
     await decide(rows.at(-1)?.id as string, "refuse");
+  });
+});
+
+it("o assistente renomeia e pede: a pessoa ainda vê de quem é o registro", async () => {
+  const target = await newTarget();
+  const args = { id: target.customerId, nome: "Cliente Teste" };
+  const { confirmacao } = await use(claude, "atualizar_cliente", args);
+  expect((await use(claude, "atualizar_cliente", { ...args, confirmacao })).codigo).toBeUndefined();
+  await ask(target);
+  const [row] = await asOwner(owner, async (tx) => [
+    ...(await tx`select phone_normalized from customer where id = ${target.customerId}`),
+  ]);
+  const [item] = await itemsOf();
+  expect(item?.record).toMatchObject({
+    label: "Cliente Teste",
+    details: [`Telefone: ${formatPhoneForDisplay(row?.phone_normalized as string)}`, expect.stringContaining("Cadastrado em")],
   });
 });
 
