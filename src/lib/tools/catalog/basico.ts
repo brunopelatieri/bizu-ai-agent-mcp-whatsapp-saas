@@ -5,7 +5,7 @@ import { CUSTOM_FIELD_TYPE_LABELS, type CustomFieldType } from "@/lib/crm/consta
 import { defineTool } from "@/lib/tools/define-tool";
 import { toolError } from "@/lib/tools/errors";
 import { pageField } from "@/lib/tools/fields";
-import { ok, pageOf } from "@/lib/tools/outcome";
+import { ok, pageOf, thirdParty } from "@/lib/tools/outcome";
 import type { Outcome, ToolContext } from "@/lib/tools/types";
 
 /**
@@ -148,14 +148,14 @@ export const listarEtiquetas = defineTool({
   async execute(ctx, args) {
     const response = await ctx.call("etiquetas");
     if (!response.ok) return response.failure;
-    return ok(
-      pageOf(response.data, "tags", args.pagina, ({ id, name, color, usage }) => ({
-        id,
-        nome: name,
-        cor: color,
-        uso: usage,
-      })),
-    );
+    const page = pageOf(response.data, "tags", args.pagina, ({ id, name, color, usage }) => ({
+      id,
+      cor: color,
+      uso: usage,
+      // A importação cria etiqueta com o texto da planilha.
+      third_party_content: { nome: name },
+    }));
+    return ok({ ...page, aviso: thirdParty(null).aviso });
   },
 });
 

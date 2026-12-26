@@ -15,9 +15,9 @@ const PAGE = 20;
 /** Teto das mensagens de uma resposta, já cortadas e escapadas. O resultado dos aplicativos vai a ~150.000. */
 const MESSAGES_MAX = 120_000;
 const TABS = { fila: "queue", minhas: "mine", todas: "all" } as const;
-const STATUS = { aberta: "open", pendente: "pending", encerrada: "closed" } as const;
+export const STATUS = { aberta: "open", pendente: "pending", encerrada: "closed" } as const;
 
-const STATUS_LABELS: Record<ConversationStatus, string> = {
+export const STATUS_LABELS: Record<ConversationStatus, string> = {
   open: "aberta",
   pending: "pendente",
   closed: "encerrada",
@@ -53,11 +53,11 @@ const SENDERS: Record<string, string> = {
   system: "sistema",
 };
 
-const conversationId = () => idField("Id de listar_conversas");
+export const conversationId = () => idField("Id de listar_conversas");
 const cursorField = () =>
   z.string().min(1).max(200).optional().describe("proximo_cursor da resposta anterior (até 200 caracteres).");
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 const direction = (value: unknown) =>
   value === "in" ? "recebida" : value === "out" ? "enviada" : null;
@@ -68,7 +68,7 @@ const channelOf = (channel: unknown) => {
 };
 
 /** Resposta sem o objeto esperado é erro, nunca campo vazio. */
-function objectIn(data: unknown, key: string): Row {
+export function objectIn(data: unknown, key: string): Row {
   const value = (data as Row | null)?.[key];
   if (typeof value !== "object" || value === null) {
     throw new Error(`A resposta da rota não traz "${key}"`);

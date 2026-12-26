@@ -39,6 +39,16 @@ const TABLE = {
     mensagem: "Muitas chamadas em pouco tempo.",
     dica: "Espere e tente depois.",
   },
+  confirmacao_pendente: {
+    kind: "refused",
+    mensagem: "Nada foi alterado ainda: falta a confirmação.",
+    dica: "Mostre o resumo à pessoa. Só se ela aceitar, chame de novo com os mesmos dados e este código em confirmacao.",
+  },
+  confirmacao_invalida: {
+    kind: "refused",
+    mensagem: "Este código não vale. Nada foi alterado.",
+    dica: "Chame de novo sem confirmacao para receber um resumo e um código novos, e mostre o resumo à pessoa.",
+  },
   nao_encontrado: {
     kind: "error",
     mensagem: "Não encontrado.",
@@ -93,6 +103,9 @@ const BY_STATUS: Record<number, ToolErrorCode> = {
   429: "limite_de_chamadas",
 };
 
+/** Conflito cujo texto traz o nome de alguém. O nome só sai marcado, nas consultas. */
+const NAMES_SOMEONE = ["ALREADY_ASSIGNED"];
+
 const API_CODE = /^[A-Z][A-Z0-9_]{2,60}$/;
 // Todo recurso fora do plano recusa com este final, seja qual for o módulo.
 const NOT_IN_PLAN = /_NOT_IN_PLAN$/;
@@ -110,7 +123,8 @@ export function apiFailure(status: number, body: unknown): Outcome {
   // O conflito leva o código da própria API: é ele que diz o que fazer.
   if (mapped === "conflito" && known) {
     const { mensagem, dica } = TABLE.conflito;
-    return fail(known.toLowerCase(), { mensagem, dica, ...motivo });
+    const named = NAMES_SOMEONE.includes(known) ? { motivo: "A conversa já tem outro atendente." } : motivo;
+    return fail(known.toLowerCase(), { mensagem, dica, ...named });
   }
   return toolError(mapped, motivo);
 }

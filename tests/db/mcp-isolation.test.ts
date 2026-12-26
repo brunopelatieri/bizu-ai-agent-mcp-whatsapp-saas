@@ -17,6 +17,7 @@ import {
 } from "./mcp-helpers";
 import { uniquePhone } from "./phone-helpers";
 import { addMember, call, cleanUp, connectOwner } from "./tenant-helpers";
+import { WRITE_ARGS, type WriteTarget, writeTarget } from "./tool-write-helpers";
 
 /**
  * Duas organizações e um assistente ligado a uma delas: nada da outra sai, por lista nem por id. E o
@@ -32,6 +33,8 @@ type Org = World & {
   channelId: string;
   conversationId: string;
   token: string;
+  /** O que as ferramentas de escrita mudariam. */
+  target: WriteTarget;
 };
 
 let owner: postgres.Sql;
@@ -47,6 +50,7 @@ async function post<T>(path: string, cookie: string, body: unknown) {
 const ceiling = (personalData = true) => ({
   sets: personalData ? ["clientes", "atendimento", "organizacao"] : ["organizacao"],
   personalData,
+  write: true,
 });
 
 async function organization(name: string, label: string): Promise<Org> {
@@ -70,6 +74,7 @@ async function organization(name: string, label: string): Promise<Org> {
   const { tokens } = await connect(CLAUDE, cookie, {
     tenantId: world.tenant.id,
     sets: ["clientes", "atendimento", "organizacao"],
+    writeEnabled: true,
   });
   return {
     ...world,
@@ -78,6 +83,7 @@ async function organization(name: string, label: string): Promise<Org> {
     channelId,
     conversationId: conversation.id,
     token: tokens.access_token,
+    target: await writeTarget(scope, world.tenant.id, channelId, label),
   };
 }
 
@@ -89,7 +95,7 @@ beforeAll(async () => {
   b = await organization(`Clínica ${FOREIGN} B`, FOREIGN);
   // A pessoa da A também é da B: a conexão é de uma organização só.
   await addMember(owner, b.tenant.id, a.person, "admin");
-});
+}, 60_000);
 
 afterAll(async () => {
   setEmailProviderForTests(undefined);
@@ -139,7 +145,32 @@ const CROSSED: Record<string, { args: () => Record<string, unknown>; expected: R
     args: () => ({ id: b.conversationId }),
     expected: /"codigo":"nao_encontrado"/,
   },
+  criar_cliente: {
+    args: () => ({ nome: "x", telefone: uniquePhone(), etiquetas: [b.tagId] }),
+    expected: /"codigo":"(nao_encontrado|entrada_invalida)"/,
+  },
+  ...Object.fromEntries(
+    Object.entries(WRITE_ARGS)
+      .filter(([name]) => name !== "criar_cliente")
+      .map(([name, args]) => [
+        name,
+        { args: () => args(b.target, b.person.id), expected: /"codigo":"nao_encontrado"/ },
+      ]),
+  ),
 };
+
+/** Tudo o que uma escrita poderia mudar na organização. */
+const snapshotOf = (tenantId: string) =>
+  owner.begin(async (tx) => {
+    await tx`select set_config('app.bypass_tenant', 'on', true)`;
+    return [
+      ...(await tx`select id::text, name, notes, status, updated_at::text from customer where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select customer_id::text, tag_id::text from customer_tag where tenant_id = ${tenantId} order by 1, 2`),
+      ...(await tx`select id::text, status, assigned_user_id::text, updated_at::text from conversation where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select id::text, name, customer_id::text, user_id::text from chat_contact where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select id::text, is_favorite from message where tenant_id = ${tenantId} order by id`),
+    ];
+  });
 
 describe("isolamento entre organizações", () => {
   it("toda ferramenta que recebe id está neste teste", () => {
@@ -151,6 +182,31 @@ describe("isolamento entre organizações", () => {
     const result = await callTool(a.token, name, args());
     expect(result.text).toMatch(expected);
     expect(result.text).not.toContain(FOREIGN);
+  });
+
+  it("id próprio misturado com id alheio: recusa, e nada muda na outra organização", async () => {
+    const before = await snapshotOf(b.tenant.id);
+    const mine = a.target;
+    const mixed: [string, Record<string, unknown>][] = [
+      ["aplicar_etiqueta_no_cliente", { cliente_id: mine.customerId, etiqueta_id: b.target.tagId }],
+      ["aplicar_etiqueta_no_cliente", { cliente_id: b.target.customerId, etiqueta_id: mine.tagId }],
+      ["atribuir_conversa", { id: mine.conversationId, atendente_id: b.person.id }],
+      ["vincular_contato_a_cliente", { conversa_id: mine.conversationId, cliente_id: b.target.customerId }],
+      [
+        "salvar_contato_como_cliente",
+        { conversa_id: mine.strangerConversationId, nome: "x", etiquetas: [b.target.tagId] },
+      ],
+    ];
+    for (const [name, args] of mixed) {
+      const result = await callTool(a.token, name, args);
+      expect(result.isError, `${name}: ${result.text}`).toBe(true);
+      expect(result.text).toMatch(/"codigo":"(nao_encontrado|entrada_invalida)"/);
+      expect(result.text).not.toContain(FOREIGN);
+    }
+    for (const name of Object.keys(CROSSED)) {
+      await callTool(a.token, name, (CROSSED[name] as (typeof CROSSED)[string]).args());
+    }
+    expect(await snapshotOf(b.tenant.id)).toEqual(before);
   });
 
   it("as próprias respondem: a recusa acima é do isolamento, não de um pedido errado", async () => {

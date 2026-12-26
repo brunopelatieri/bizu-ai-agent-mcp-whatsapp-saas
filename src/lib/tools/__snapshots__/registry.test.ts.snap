@@ -361,6 +361,262 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
   },
   {
     "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Criar cliente",
+    },
+    "description": "Cadastra um cliente na organização. Antes, confira com buscar_clientes se ele já existe: telefone repetido é recusado. Não envia convite nem mensagem.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "campos": {
+          "description": "Campos adicionais a preencher (até 30).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "campo_id": {
+                "description": "Id de listar_campos_adicionais",
+                "maxLength": 36,
+                "minLength": 36,
+                "type": "string",
+              },
+              "valor": {
+                "description": "Em texto: data AAAA-MM-DD, sim ou não, número, ou o valor da opção (várias, separadas por vírgula). Até 2000 caracteres.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "campo_id",
+              "valor",
+            ],
+            "type": "object",
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "type": "array",
+        },
+        "documento": {
+          "description": "CPF, CNPJ ou outro (até 30 caracteres)",
+          "maxLength": 30,
+          "minLength": 1,
+          "type": "string",
+        },
+        "email": {
+          "description": "E-mail (até 254 caracteres)",
+          "maxLength": 254,
+          "minLength": 1,
+          "type": "string",
+        },
+        "etiquetas": {
+          "description": "Etiquetas do cliente (até 20).",
+          "items": {
+            "description": "Id de listar_etiquetas",
+            "maxLength": 36,
+            "minLength": 36,
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+        "nome": {
+          "description": "Nome (até 120 caracteres)",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+        },
+        "observacoes": {
+          "description": "Observações (até 2000 caracteres)",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string",
+        },
+        "telefone": {
+          "description": "Telefone com DDD, ou com + e o código do país (até 30 caracteres)",
+          "maxLength": 30,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "nome",
+        "telefone",
+      ],
+      "type": "object",
+    },
+    "name": "criar_cliente",
+    "title": "Criar cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Atualizar cliente",
+    },
+    "description": "Muda nome, observações ou campos adicionais de um cliente. O que não for enviado fica como está. Telefone, e-mail e situação só mudam na tela. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "campos": {
+          "description": "Campos adicionais a preencher (até 30).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "campo_id": {
+                "description": "Id de listar_campos_adicionais",
+                "maxLength": 36,
+                "minLength": 36,
+                "type": "string",
+              },
+              "valor": {
+                "description": "Em texto: data AAAA-MM-DD, sim ou não, número, ou o valor da opção (várias, separadas por vírgula). Até 2000 caracteres.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "campo_id",
+              "valor",
+            ],
+            "type": "object",
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "type": "array",
+        },
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "id": {
+          "description": "Id de buscar_clientes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "limpar": {
+          "description": "O que apagar (até 1).",
+          "items": {
+            "enum": [
+              "observacoes",
+            ],
+            "type": "string",
+          },
+          "maxItems": 1,
+          "type": "array",
+        },
+        "limpar_campos": {
+          "description": "Campos adicionais a esvaziar (até 30).",
+          "items": {
+            "description": "Id de listar_campos_adicionais",
+            "maxLength": 36,
+            "minLength": 36,
+            "type": "string",
+          },
+          "maxItems": 30,
+          "type": "array",
+        },
+        "nome": {
+          "description": "Nome novo (até 120 caracteres)",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+        },
+        "observacoes": {
+          "description": "Texto novo, que substitui o atual (até 2000 caracteres)",
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "atualizar_cliente",
+    "title": "Atualizar cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Aplicar etiqueta no cliente",
+    },
+    "description": "Coloca uma etiqueta que já existe em um cliente. Se ele já a tem, nada muda.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cliente_id": {
+          "description": "Id de buscar_clientes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "etiqueta_id": {
+          "description": "Id de listar_etiquetas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "cliente_id",
+        "etiqueta_id",
+      ],
+      "type": "object",
+    },
+    "name": "aplicar_etiqueta_no_cliente",
+    "title": "Aplicar etiqueta no cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Remover etiqueta do cliente",
+    },
+    "description": "Tira uma etiqueta de um cliente. A etiqueta continua existindo. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cliente_id": {
+          "description": "Id de buscar_clientes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "etiqueta_id": {
+          "description": "Id de listar_etiquetas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "cliente_id",
+        "etiqueta_id",
+      ],
+      "type": "object",
+    },
+    "name": "remover_etiqueta_do_cliente",
+    "title": "Remover etiqueta do cliente",
+  },
+  {
+    "annotations": {
       "destructiveHint": false,
       "openWorldHint": false,
       "readOnlyHint": true,
@@ -511,6 +767,308 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
     },
     "name": "listar_conversas_do_contato",
     "title": "Outras conversas do contato",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Assumir conversa",
+    },
+    "description": "Põe a pessoa como atendente de uma conversa da fila. Se já é dela, nada muda; se é de outro atendente, é recusado. Não envia mensagem.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "assumir_conversa",
+    "title": "Assumir conversa",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Atribuir conversa",
+    },
+    "description": "Passa a conversa para outro atendente ou a devolve à fila. Sem atendente_id nem devolver_a_fila, só lista quem pode receber. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "atendente_id": {
+          "description": "Id em pode_receber, da resposta sem este campo",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "devolver_a_fila": {
+          "description": "true: tira o atendente.",
+          "type": "boolean",
+        },
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "atribuir_conversa",
+    "title": "Atribuir conversa",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Mudar situação da conversa",
+    },
+    "description": "Encerra, deixa pendente ou reabre uma conversa. O atendente não muda e nada é enviado ao contato. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "situacao": {
+          "description": "A situação nova.",
+          "enum": [
+            "aberta",
+            "pendente",
+            "encerrada",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+        "situacao",
+      ],
+      "type": "object",
+    },
+    "name": "mudar_situacao_da_conversa",
+    "title": "Mudar situação da conversa",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Favoritar mensagem",
+    },
+    "description": "Marca uma mensagem com estrela, para a equipe achar depois e a limpeza automática não a apagar. A estrela só sai pela tela.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id de ler_mensagens",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "favoritar_mensagem",
+    "title": "Favoritar mensagem",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Renomear contato",
+    },
+    "description": "Muda o nome que a equipe deu ao contato de uma conversa, ou apaga esse nome. Não muda o cadastro do cliente. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "conversa_id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "limpar": {
+          "description": "O que apagar (até 1).",
+          "items": {
+            "enum": [
+              "nome",
+            ],
+            "type": "string",
+          },
+          "maxItems": 1,
+          "type": "array",
+        },
+        "nome": {
+          "description": "Nome novo (até 120 caracteres)",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "conversa_id",
+      ],
+      "type": "object",
+    },
+    "name": "renomear_contato",
+    "title": "Renomear contato",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Vincular contato a cliente",
+    },
+    "description": "Liga o contato de uma conversa a um cliente com o mesmo telefone, ou desfaz a ligação. Sem cliente_id nem desvincular, só lista os clientes possíveis. Pede confirmação: a primeira chamada só devolve o resumo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cliente_id": {
+          "description": "Id em clientes_possiveis, da resposta sem este campo",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "confirmacao": {
+          "description": "Código do resumo (até 80 caracteres). Omita na primeira chamada.",
+          "maxLength": 80,
+          "type": "string",
+        },
+        "conversa_id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "desvincular": {
+          "description": "true: desfaz a ligação atual.",
+          "type": "boolean",
+        },
+      },
+      "required": [
+        "conversa_id",
+      ],
+      "type": "object",
+    },
+    "name": "vincular_contato_a_cliente",
+    "title": "Vincular contato a cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Salvar contato como cliente",
+    },
+    "description": "Cadastra como cliente o contato de uma conversa, com o telefone do WhatsApp, e liga os dois. Recusa se o contato já está ligado a alguém ou se o telefone já é de outro cliente. Não envia mensagem.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "campos": {
+          "description": "Campos adicionais a preencher (até 30).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "campo_id": {
+                "description": "Id de listar_campos_adicionais",
+                "maxLength": 36,
+                "minLength": 36,
+                "type": "string",
+              },
+              "valor": {
+                "description": "Em texto: data AAAA-MM-DD, sim ou não, número, ou o valor da opção (várias, separadas por vírgula). Até 2000 caracteres.",
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string",
+              },
+            },
+            "required": [
+              "campo_id",
+              "valor",
+            ],
+            "type": "object",
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "type": "array",
+        },
+        "conversa_id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "email": {
+          "description": "E-mail (até 254 caracteres)",
+          "maxLength": 254,
+          "minLength": 1,
+          "type": "string",
+        },
+        "etiquetas": {
+          "description": "Etiquetas do cliente (até 20).",
+          "items": {
+            "description": "Id de listar_etiquetas",
+            "maxLength": 36,
+            "minLength": 36,
+            "type": "string",
+          },
+          "maxItems": 20,
+          "type": "array",
+        },
+        "nome": {
+          "description": "Nome (até 120 caracteres)",
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "conversa_id",
+        "nome",
+      ],
+      "type": "object",
+    },
+    "name": "salvar_contato_como_cliente",
+    "title": "Salvar contato como cliente",
   },
   {
     "annotations": {

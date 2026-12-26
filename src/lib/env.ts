@@ -331,6 +331,8 @@ export const envSchema = z
 
     // Ferramentas dos assistentes (`docs/context/tech/37-ferramentas.md`): dias de `tool_call`, sem conteúdo.
     TOOL_CALL_RETENTION_DAYS: boundedInteger(90, 1, 3650),
+    // Minutos que o código de confirmação de uma escrita vale.
+    TOOL_CONFIRMATION_TTL_MIN: boundedInteger(5, 1, 60),
 
     // Assistentes de terceiros pelo MCP (`docs/context/tech/31-mcp.md`). Mesma regra: só o texto `true` liga.
     MCP_ENABLED: z.preprocess(

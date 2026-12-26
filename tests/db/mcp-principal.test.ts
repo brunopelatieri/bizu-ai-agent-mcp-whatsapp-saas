@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { api } from "@/api/app";
 import { runAs, type ToolPrincipal } from "@/lib/auth/principal";
 import { getAuth } from "@/lib/auth/server";
+import { INBOX_WRITABLE } from "@/lib/tools/routes";
 import { call, cleanUp, connectOwner } from "./tenant-helpers";
 import { assistantWorld, CLAUDE, connect, memberOf, fakeTransport, type World } from "./mcp-helpers";
 
@@ -176,6 +178,24 @@ describe("o que o principal nunca alcança", () => {
     );
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject(denied);
+  });
+
+  it("na caixa de entrada, grava só o que está em INBOX_WRITABLE: enviar nunca", async () => {
+    const writes = api.routes.filter(
+      ({ method, path }) =>
+        ["POST", "PUT", "PATCH", "DELETE"].includes(method) && path.startsWith("/api/inbox/") && !path.includes("*"),
+    );
+    const routes = [...new Set(writes.map(({ method, path }) => `${method} ${path}`))];
+    expect(routes.length).toBeGreaterThan(INBOX_WRITABLE.length);
+    const open: string[] = [];
+    for (const route of routes) {
+      const [method, path] = route.split(" ") as [string, string];
+      const response = await as(principal(), method, path.replace(/:\w+/g, randomUUID()), {});
+      const { code } = (await response.json()) as { code?: string };
+      if (code !== denied.code) open.push(route);
+      else expect(response.status, route).toBe(403);
+    }
+    expect(open.sort()).toEqual([...INBOX_WRITABLE].sort());
   });
 
   it("o que a personificação também não faz, inclusive autorizar outro assistente", async () => {

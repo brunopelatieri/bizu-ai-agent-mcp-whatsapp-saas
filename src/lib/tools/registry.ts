@@ -2,6 +2,8 @@ import { logError } from "@/api/log";
 import { createLimiter } from "@/api/rate-limit";
 import { audit, countAuditRows } from "@/lib/audit";
 import type { ToolPrincipal } from "@/lib/auth/principal";
+import { type ConfirmationStore, createConfirmationGate } from "@/lib/tools/confirmation";
+import { confirmationStore } from "@/lib/tools/confirmation-store";
 import { recordToolCall, type ToolCallRecord } from "@/lib/tools/call-store";
 import { createDispatcher, type Fetch } from "@/lib/tools/dispatcher";
 import { toolError } from "@/lib/tools/errors";
@@ -33,11 +35,15 @@ export const selectTools = (
   scope: ToolScope = "tenant",
 ) => catalog.filter((tool) => allows(tool, access, scope));
 
+type Budget = () => Promise<{ allowed: boolean; retryAfter: number }>;
+
 export type ToolEnv = {
   principal: ToolPrincipal;
   access: ToolAccess;
   /** O orçamento da origem, que é do adaptador (no MCP, `MCP_RATE_PER_MIN` por conexão). */
-  budget?: () => Promise<{ allowed: boolean; retryAfter: number }>;
+  budget?: Budget;
+  /** O das chamadas que não são consulta, além do de cima. Pedir um resumo conta (no MCP, `MCP_RATE_WRITE_PER_MIN`). */
+  writeBudget?: Budget;
 };
 
 /** Trocados só em teste (`testing.ts`). */
@@ -47,9 +53,10 @@ export type ToolDeps = {
   timeoutMs?: number;
   record: (call: ToolCallRecord) => Promise<void>;
   audit: typeof audit;
+  confirmations: ConfirmationStore;
 };
 
-const defaultDeps: ToolDeps = { record: recordToolCall, audit };
+const defaultDeps: ToolDeps = { record: recordToolCall, audit, confirmations: confirmationStore };
 
 const MAX_ELEMENTS = 5000;
 const MAX_ARGUMENT_DEPTH = 10;
@@ -101,8 +108,12 @@ function hourlyBudget({ name, hourlyLimit }: DefinedTool, budgetKey: string) {
   return limiter(budgetKey);
 }
 
-async function overBudget(tool: DefinedTool, { principal, budget }: ToolEnv): Promise<Outcome | null> {
-  for (const spend of [budget, () => hourlyBudget(tool, principal.budgetKey)]) {
+async function overBudget(
+  tool: DefinedTool,
+  { principal, budget, writeBudget }: ToolEnv,
+): Promise<Outcome | null> {
+  const writes = tool.category === "read" ? undefined : writeBudget;
+  for (const spend of [budget, writes, () => hourlyBudget(tool, principal.budgetKey)]) {
     const result = await spend?.();
     if (result && !result.allowed) {
       return toolError("limite_de_chamadas", { tente_em_segundos: result.retryAfter });
@@ -141,6 +152,7 @@ async function execute(
     violation ??= new Error(`Ferramenta ${tool.name}: ${message}`);
     throw violation;
   };
+  const confirmation = createConfirmationGate(tool, args, principal, deps.confirmations);
 
   const ctx: ToolContext = {
     principal,
@@ -158,8 +170,18 @@ async function execute(
       origin: deps.origin,
       timeoutMs: deps.timeoutMs,
     }),
-    // Os dois portões são das fases M5 e M6. Até lá a falha é fechada: a escrita não sai.
-    requireConfirmation: async () => violate("a confirmação ainda não existe (fase M5)"),
+    requireConfirmation: async (given, summary, { state } = {}) => {
+      if (tool.confirmation !== "token") violate("requireConfirmation sem confirmation token");
+      // O código é do MCP. No chat e nos agentes quem confirma é o clique da pessoa, que ainda não existe
+      // (fase AC4 do chat): até lá a falha é fechada e a escrita não sai.
+      if (principal.via !== "mcp") violate("a confirmação por clique ainda não existe");
+      // O que se confirma é o pedido inteiro, nunca um recorte que a ferramenta escolheu.
+      if (given !== args) violate("confirme com os argumentos da chamada");
+      const pending = await confirmation.ask(summary, state);
+      if (pending === null) gateClosed = false;
+      return pending;
+    },
+    // Fase M6. Até lá a falha é fechada.
     requestApproval: async () => violate("a aprovação ainda não existe (fase M6)"),
     skipConfirmation: () => {
       if (!tool.conditionalConfirmation) violate("skipConfirmation sem conditionalConfirmation");
@@ -181,6 +203,10 @@ async function execute(
       metadata: { tool: tool.name, via: principal.via, viaId: principal.viaId, routes: written },
     });
   }
+  await confirmation.settle(
+    result.status === "fulfilled" && !violation ? result.value : undefined,
+    written > 0,
+  );
   if (violation) throw violation;
   if (result.status === "rejected") throw result.reason;
   return result.value;

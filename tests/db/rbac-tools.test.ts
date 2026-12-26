@@ -9,7 +9,7 @@ import { loadRoleCatalog } from "@/lib/tenant/roles";
 import { TOOLS } from "@/lib/tools/catalog";
 import { runTool, selectTools } from "@/lib/tools/registry";
 import { TOOL_SETS } from "@/lib/tools/sets";
-import type { DefinedTool, ToolAccess } from "@/lib/tools/types";
+import type { DefinedTool, Outcome, ToolAccess } from "@/lib/tools/types";
 import { seedCloudChannel, tenantScope } from "./channels-helpers";
 import { seedConversation } from "./inbox-helpers";
 import { uniquePhone } from "./phone-helpers";
@@ -23,6 +23,7 @@ import {
   createUser,
   type TestUser,
 } from "./tenant-helpers";
+import { screenRequest, WRITE_ARGS, writeTarget } from "./tool-write-helpers";
 
 /**
  * Cada ferramenta contra cada papel: ela aparece **se e só se** as rotas que declara respondem a essa
@@ -37,6 +38,15 @@ const CUSTOM_ROLES: Record<string, string[]> = {
   "so-numeros": ["channel:read"],
   "so-arquivos": ["file:read"],
   "so-atendimento": ["inbox:read"],
+  "so-cria": ["customer:create"],
+  "cria-e-le": ["customer:create", "customer:read"],
+  "so-edita": ["customer:update"],
+  "edita-e-le": ["customer:update", "customer:read"],
+  "so-responde": ["inbox:reply"],
+  "atende": ["inbox:read", "inbox:reply"],
+  "atende-e-cadastra": ["inbox:read", "inbox:reply", "customer:create", "customer:read"],
+  "atende-e-edita": ["inbox:read", "inbox:reply", "customer:update", "customer:read"],
+  "distribui": ["inbox:read", "inbox:assign"],
 };
 const ROLES = [...STATIC_ROLES, ...Object.keys(CUSTOM_ROLES)];
 
@@ -53,6 +63,7 @@ let tenantId: string;
 let customerId: string;
 /** Na fila, sem atendente: visível a todo papel com `inbox:read`. */
 let conversationId: string;
+let channelId: string;
 const people = new Map<string, TestUser>();
 
 beforeAll(async () => {
@@ -76,8 +87,9 @@ beforeAll(async () => {
   expect(created.status).toBe(201);
   customerId = ((await created.json()) as { customer: { id: string } }).customer.id;
   const scope = tenantScope(tenantId);
-  conversationId = (await seedConversation(scope, (await seedCloudChannel(scope)).id)).id;
-});
+  channelId = (await seedCloudChannel(scope)).id;
+  conversationId = (await seedConversation(scope, channelId)).id;
+}, 60_000);
 
 afterAll(async () => {
   setEmailProviderForTests(undefined);
@@ -108,14 +120,23 @@ const accessWith = (permissions: readonly string[]): ToolAccess => ({
 const ofTenant = () =>
   TOOLS.filter(({ scope, set }) => scope === "tenant" && set !== "conhecimento");
 
+const isRead = (tool: DefinedTool) => tool.category === "read";
 const argsOf = (tool: DefinedTool) =>
   ARGS[tool.name]?.({ customer: customerId, conversation: conversationId }) ?? {};
+const newTarget = () => writeTarget(tenantScope(tenantId), tenantId, channelId);
+const bossId = () => (people.get("owner") as TestUser).id;
 
 /** O status de cada rota declarada, chamada pela pessoa como a tela chama. */
 async function statuses(tool: DefinedTool, person: TestUser) {
   const results: number[] = [];
+  const target = isRead(tool) ? null : await newTarget();
   for (const { method, path } of Object.values(tool.routes)) {
-    // Toda ferramenta de hoje é consulta: a primeira de escrita ensina este teste a chamá-la.
+    if (target) {
+      const { url, body } = screenRequest(tool, { method, path }, target, bossId());
+      const response = await call(method, url, { cookie: person.cookie, body });
+      results.push(response.status === 201 ? 200 : response.status);
+      continue;
+    }
     expect(method, tool.name).toBe("GET");
     const id = tool.set === "atendimento" ? conversationId : customerId;
     const response = await call("GET", path.replace(":id", id), { cookie: person.cookie });
@@ -123,6 +144,21 @@ async function statuses(tool: DefinedTool, person: TestUser) {
   }
   return results;
 }
+
+/** Pede e, se a ferramenta pedir, confirma: como o aplicativo faz depois do "sim" da pessoa. */
+async function writeAs(tool: DefinedTool, person: TestUser, via: (typeof ORIGINS)[number]) {
+  const args = (WRITE_ARGS[tool.name] as (typeof WRITE_ARGS)[string])(await newTarget(), bossId());
+  const env = { principal: principalOf(via, person.id), access: accessWith(allPermissions) };
+  const first = await runTool(tool, args, env);
+  if (first.kind === "ok" || first.code !== "confirmacao_pendente") return first;
+  return runTool(tool, { ...args, confirmacao: first.content.confirmacao }, env);
+}
+
+it("toda ferramenta de escrita da organização está neste teste", () => {
+  expect(ofTenant().filter((tool) => !isRead(tool)).map(({ name }) => name).sort()).toEqual(
+    Object.keys(WRITE_ARGS).sort(),
+  );
+});
 
 describe.each(ROLES)("papel %s", (role) => {
   it("cada ferramenta aparece se e só se as rotas dela respondem", async () => {
@@ -143,7 +179,7 @@ describe.each(ROLES)("papel %s", (role) => {
     const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
     const listed = selectTools(TOOLS, accessWith(permissions));
 
-    for (const tool of ofTenant()) {
+    for (const tool of ofTenant().filter(isRead)) {
       // `allPermissions`: como se o adaptador mentisse. Quem decide continua sendo a rota.
       const outcome = await runTool(tool, argsOf(tool), {
         principal: principalOf(via, person.id),
@@ -154,4 +190,27 @@ describe.each(ROLES)("papel %s", (role) => {
       );
     }
   });
+
+  it("mcp: a escrita que aparece é feita; a que não aparece é recusada pela API", async () => {
+    const person = people.get(role) as TestUser;
+    const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
+    const listed = selectTools(TOOLS, accessWith(permissions));
+
+    for (const tool of ofTenant().filter((item) => !isRead(item))) {
+      // `criar_cliente` só lê as definições (`customer:read`) quando recebe campo adicional: sem ele, a API deixa.
+      const allowed = listed.includes(tool) || (tool.name === "criar_cliente" && role === "so-cria");
+      const outcome = await writeAs(tool, person, "mcp");
+      expect(outcome, `${tool.name}: ${JSON.stringify(outcome)}`).toMatchObject(
+        allowed ? { kind: "ok" } : { kind: "refused", code: "sem_permissao" },
+      );
+    }
+  });
+});
+
+it("chat: nenhuma escrita sai, nem do proprietário, que pode tudo na tela", async () => {
+  const outcomes: Record<string, Outcome["kind"]> = {};
+  for (const tool of ofTenant().filter((item) => !isRead(item))) {
+    outcomes[tool.name] = (await writeAs(tool, people.get("owner") as TestUser, "assistant")).kind;
+  }
+  expect(outcomes).toEqual(Object.fromEntries(Object.keys(WRITE_ARGS).map((name) => [name, "error"])));
 });

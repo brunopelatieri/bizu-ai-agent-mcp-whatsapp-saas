@@ -67,4 +67,10 @@ describe("arquitetura do núcleo de ferramentas", () => {
       "lib/tools/call-store.ts",
     ]);
   });
+
+  it("só confirmation-store abre e consome confirmação", () => {
+    expect(files(({ text }) => /\.(insert|update)\(toolConfirmation\)/.test(text))).toEqual([
+      "lib/tools/confirmation-store.ts",
+    ]);
+  });
 });

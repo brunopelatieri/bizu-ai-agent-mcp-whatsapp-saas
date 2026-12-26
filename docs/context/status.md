@@ -79,14 +79,13 @@ OAuth 2.1, em módulo opcional e desligado.
 - **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
-- **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
-  pessoais) e de `organizacao` (quatro).
-- **M4 feita** (`tech/37-ferramentas.md`, sem migration): quatro consultas de `atendimento`, atrás do interruptor de dados
-  pessoais, com a visibilidade por pessoa das rotas da caixa de entrada. O chat (AC3) passa a oferecer a área.
-- **Decidido pelo proprietário (M4, 2026-12-26):** fica como está. Contato sem nome sai sem identificação (telefone
-  fora), e quem já tinha marcado "Atendimento" ganha as ferramentas sem novo consentimento. `privacidade.md` já cita
-  conversas e mensagens do atendimento (`2027-02`).
-- **Próxima:** M5 (edição com confirmação).
+- **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
+  atendimento, atrás do interruptor de dados pessoais. O proprietário aceitou a M4 como está (2026-12-26).
+- **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
+  `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
+- **Depende do proprietário (M5):** rodar o roteiro manual do guia no Claude, no ChatGPT e no Grok; o termo da conexão não fala de edição
+  (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
+- **Próxima:** M6 (exclusão com aprovação na tela).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
@@ -110,7 +109,7 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
+- **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 já pode começar (M5 do MCP feita).
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, KB1 e KB3 feitas, KB2 sem chat nem agente)
 

@@ -1,9 +1,12 @@
 import { eq, lt, sql } from "drizzle-orm";
 import { type Tx, withPlatformScope } from "@/db/rls";
-import { toolCall } from "@/db/schema";
+import { toolCall, toolConfirmation } from "@/db/schema";
 import { getEnv } from "@/lib/env";
 
-/** `tool_call` na exclusão e na poda. A linha não guarda argumento nem resultado: só quem, o quê e quando. */
+/**
+ * `tool_call` e `tool_confirmation` na exclusão e na poda. Nenhuma guarda argumento nem resultado: só quem,
+ * o quê e quando.
+ */
 
 /** Pessoa anonimizada: a linha dela fica no banco, então o `set null` não dispara. */
 export async function forgetToolCallActor(
@@ -12,6 +15,8 @@ export async function forgetToolCallActor(
 ) {
   if ("userId" in person) {
     await tx.update(toolCall).set({ userId: null }).where(eq(toolCall.userId, person.userId));
+    // A confirmação é da pessoa: sem ela, não serve a ninguém.
+    await tx.delete(toolConfirmation).where(eq(toolConfirmation.userId, person.userId));
     return;
   }
   await tx
@@ -23,6 +28,7 @@ export async function forgetToolCallActor(
 /** Organização excluída: a linha dela fica anonimizada, então o `cascade` não faria isso. */
 export async function purgeTenantToolCalls(tx: Tx, tenantId: string) {
   await tx.delete(toolCall).where(eq(toolCall.tenantId, tenantId));
+  await tx.delete(toolConfirmation).where(eq(toolConfirmation.tenantId, tenantId));
 }
 
 /** Devolve quantas linhas apagou. */
@@ -38,6 +44,19 @@ export async function pruneToolCalls(now: Date) {
         ),
       )
       .returning({ id: toolCall.id }),
+  );
+  return rows.length;
+}
+
+/** As vencidas há mais de um dia. Devolve quantas apagou. */
+export async function pruneToolConfirmations(now: Date) {
+  const rows = await withPlatformScope("tool_confirmation.prune", (tx) =>
+    tx
+      .delete(toolConfirmation)
+      .where(
+        lt(toolConfirmation.expiresAt, sql`${now.toISOString()}::timestamptz - interval '1 day'`),
+      )
+      .returning({ id: toolConfirmation.id }),
   );
   return rows.length;
 }

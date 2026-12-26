@@ -36,6 +36,20 @@ export type ToolOrigin = (typeof TOOL_ORIGINS)[number];
 export const TOOL_OUTCOMES = ["ok", "refused", "error", "simulated"] as const;
 export type ToolOutcome = (typeof TOOL_OUTCOMES)[number];
 
+/**
+ * O caminho de uma confirmação. `executing` vencido é "desfecho desconhecido": a escrita pode ter saído.
+ * `refused` e `expired` são da confirmação por clique (o chat, fase AC4).
+ */
+export const TOOL_CONFIRMATION_STATUSES = [
+  "pending",
+  "executing",
+  "executed",
+  "failed",
+  "refused",
+  "expired",
+] as const;
+export type ToolConfirmationStatus = (typeof TOOL_CONFIRMATION_STATUSES)[number];
+
 export type ToolLock = "write" | "configure" | "delete";
 
 /** A trava que cada categoria exige aberta. Consultar não tem trava. */

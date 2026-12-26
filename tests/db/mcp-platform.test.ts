@@ -426,13 +426,14 @@ describe("o que cada conexão enxerga", () => {
   it("com todas as áreas ligadas, nenhuma ferramenta passa de uma conexão para a outra", async () => {
     // Sem o módulo da base de conhecimento, a área dela não é oferecida: o teste vale do mesmo jeito.
     const sets = availableSets();
-    await enableAssistants(owner, client.tenant.id, { sets, personalData: true });
+    await enableAssistants(owner, client.tenant.id, { sets, personalData: true, write: true });
     // Outro proprietário: autorizar é limitado a 30 por minuto por pessoa, e o arquivo já gasta quase tudo.
     const platform = (await connectPlatform(await newBoss())).tokens.access_token;
     const { access_token: tenant } = (
       await connect(CLAUDE, client.person.cookie, {
         tenantId: client.tenant.id,
         sets,
+        writeEnabled: true,
       })
     ).tokens;
 

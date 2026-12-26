@@ -4,11 +4,12 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec.md` (índice), `spec-autorizacao.md`, `spec-seguranca.md`, `m0-inventario.md`
 - **Paths do código:** `src/lib/mcp/`, `src/api/mcp.ts`, `src/lib/auth/{principal,mcp-connections,mcp-module}.ts`, `src/lib/schemas/assistants.ts`, `src/db/schema/{oauth,mcp}.ts`, `src/lib/lgpd/mcp-data.ts`, `src/components/assistants/`, `src/pages/{authorize-assistant-page,app/assistentes-page,admin/assistants-page}.tsx`
 
-## Estado atual (fases M1a, M1b, M2, M3, M4 e M7)
+## Estado atual (fases M1a, M1b, M2 a M5 e M7)
 
 Módulo opcional, desligado (`MCP_ENABLED=false`): desligado, todas as rotas dele respondem 404. Pronto:
 descoberta, autorização, troca e renovação do token, revogação, principal nas guardas, `/api/mcp` com as
-consultas dos conjuntos `basico`, `clientes`, `atendimento`, `organizacao` e `conhecimento` (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
+consultas dos conjuntos `basico`, `clientes`, `atendimento`, `organizacao` e `conhecimento` e a edição de clientes e do atendimento, com
+confirmação por código (`37-ferramentas.md`), as telas, o e-mail de conexão, a auditoria
 "via assistente", a conexão da plataforma (abaixo) e o guia `docs/guides/mcp-conexao.md`.
 
 **Sem prova com o aplicativo real:** ChatGPT (`private_key_jwt`) e Grok (registro dinâmico) foram feitos
@@ -162,10 +163,13 @@ atividade" numa conexão da equipe filtra por ela.
 |---|---|
 | Conexões por organização | `mcp_connections` do plano; conta `active` e `pending` de até 10 min, um por pessoa e aplicativo |
 | Ferramentas por conexão | `MCP_RATE_PER_MIN` (120); pedidos HTTP, o triplo |
+| Escritas por conexão | `MCP_RATE_WRITE_PER_MIN` (20), além do de cima; pedir o resumo e confirmar contam uma cada |
 | `authorize` | 30/min por pessoa ou IP; aplicativo inédito, 5/min por IP e 10/min por origem |
 | Metadados e registro | 60/min e 5/min por IP |
 
-`MCP_RATE_WRITE_PER_MIN` já existe e só passa a valer na M5.
+A edição vale com as duas travas ligadas, relidas a cada pedido: `mcp_tenant_setting.write_enabled` (o teto do owner) e
+`mcp_connection.write_enabled` (a escolha no aceite). Desligar uma tira as ferramentas da lista, e um código já aberto não serve.
+Revogar a conexão apaga as confirmações dela.
 
 ## Atualizar o Better Auth
 

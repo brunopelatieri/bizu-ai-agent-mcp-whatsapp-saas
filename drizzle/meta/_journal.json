@@ -344,6 +344,13 @@
       "when": 1798232583098,
       "tag": "0048_mcp_audit_via",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798256641607,
+      "tag": "0049_confirmacao_ferramentas",
+      "breakpoints": true
     }
   ]
 }
