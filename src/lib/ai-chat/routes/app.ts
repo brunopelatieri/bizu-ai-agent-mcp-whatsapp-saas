@@ -143,19 +143,20 @@ const personOnly = createMiddleware(async (c, next) => {
 const DECISION = "/api/ai/threads/:id/confirmations/:confirmationId";
 const decisionParams = zValidator("param", confirmationParamSchema, validationError);
 
-const shownPart = (c: Context<ChatEnv>, part: unknown): AiDecisionResult => ({
+const shownPart = (c: Context<ChatEnv>, part: unknown, continues = false): AiDecisionResult => ({
+  continues,
   part: visibleParts([part], { sources: showsSources(c), cards: cardsOf(c) })[0],
 });
 
 chatRoutes.post(`${DECISION}/confirm`, personOnly, decisionRateLimit, decisionParams, async (c) => {
   const { id, confirmationId } = c.req.valid("param");
-  const part = await confirmRequest({
+  const { part, continues } = await confirmRequest({
     ...ownerOf(c),
     sessionId: c.get("session").id,
     threadId: id,
     confirmationId,
   });
-  return c.json(shownPart(c, part));
+  return c.json(shownPart(c, part, continues));
 });
 
 /** Só reduz: fica aberta com a organização em somente leitura (`EXACT_WHEN_READ_ONLY`). */

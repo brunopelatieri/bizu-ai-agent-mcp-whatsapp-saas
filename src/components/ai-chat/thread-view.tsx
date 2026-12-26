@@ -181,6 +181,7 @@ export function ThreadView({
                       key={block.key}
                       {...block.card}
                       active={message === last && chat.ready}
+                      busy={message === last && !chat.ready}
                       canConfirm={canConfirm}
                       onDecide={chat.decide}
                     />

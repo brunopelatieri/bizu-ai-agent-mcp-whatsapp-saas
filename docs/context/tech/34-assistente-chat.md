@@ -108,8 +108,8 @@ desenha o cartão com o resumo, **Confirmar** e **Cancelar**.
 - **Confirmar** (`POST …/threads/:id/confirmations/:confirmationId/confirm`, corpo ignorado): relê a autoridade, trava a conversa pelo dono,
   acha o pedido na **última** mensagem e toma a conversa como um turno (`active_turn_id`). Ferramenta e argumentos saem da parte gravada, e o
   acesso é o de agora: teto que o owner baixou depois do pedido vale no clique. Depois grava o desfecho e `pending_continue`.
-- **Nenhuma transação fica aberta** enquanto a ferramenta roda. Se o processo cair no meio, o pedido continua na tela, e o próximo clique
-  ou a próxima mensagem lê o registro: feito, falhou ou desconhecido, sem repetir.
+- **Nenhuma transação fica aberta** enquanto a ferramenta roda. Se o processo cair no meio, a próxima leitura da conversa solta o
+  turno vencido e põe no cartão o que o registro diz (`repairRequest`): feito, falhou ou desconhecido, sem repetir.
 - **Cancelar** (`…/refuse`) encerra o pedido, não chama o modelo e não abre continuação. Fica aberta em `read_only`.
 - **Escrever outra coisa** cancela o pedido na mesma transação da pergunta (`addQuestion`). "Sim" digitado não confirma nada.
 - **Dois cliques:** com o primeiro em curso, `AI_THREAD_BUSY`; depois, a resposta é a decisão já tomada.
@@ -117,9 +117,10 @@ desenha o cartão com o resumo, **Confirmar** e **Cancelar**.
 - **Na mensagem:** a parte guarda em `output` o desfecho, que o modelo lê, e em `decision` o cartão, que só a tela lê. `buildHistory` nunca
   convida a repetir o que já foi decidido, e a resposta que falhou depois de uma decisão continua no histórico.
 - **Tela** (`decision-card.tsx`): texto puro; botões só na última mensagem, dentro do prazo e sem turno em curso; "Feito" só com `executed`.
-  Depois de confirmar, a tela pede a continuação e soma os blocos novos à mensagem até o servidor devolver a versão gravada. Resposta
+  Se a resposta do clique traz `continues`, a tela pede a continuação e soma os blocos novos à mensagem até o servidor devolver a versão gravada. Resposta
   com decisão não oferece "Tentar de novo".
-- **Sem acesso à ferramenta**, o cartão perde o resumo e o link (`cardTools`); resta que houve uma decisão, e qual.
+- **Sem acesso à ferramenta**, o cartão perde o resumo e o link (`cardTools`); resta que houve uma decisão, e qual. Os argumentos da
+  escrita também não saem, nem para a tela nem para o modelo.
 
 Prova: `tests/db/ai-chat-decisions.test.ts`.
 

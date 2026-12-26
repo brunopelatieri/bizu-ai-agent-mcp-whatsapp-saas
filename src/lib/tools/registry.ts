@@ -12,7 +12,7 @@ import { confirmationStore } from "@/lib/tools/confirmation-store";
 import { recordToolCall, type ToolCallRecord } from "@/lib/tools/call-store";
 import { createDispatcher, type Fetch } from "@/lib/tools/dispatcher";
 import { failureOf, toolError } from "@/lib/tools/errors";
-import { cleanOutcome, ok, refused, shownText, visibleText } from "@/lib/tools/outcome";
+import { cleanOutcome, fullText, ok, refused, visibleText } from "@/lib/tools/outcome";
 import { LOCK_OF, type ToolScope } from "@/lib/tools/sets";
 import type { DefinedTool, Outcome, Summary, ToolAccess, ToolContext } from "@/lib/tools/types";
 
@@ -145,8 +145,8 @@ function needsGate(tool: DefinedTool, { principal, access }: ToolEnv) {
 /** O cartão de quem não traz `preview`: o nome da ação e o que foi pedido, campo a campo. */
 const plainSummary = ({ title }: DefinedTool, args: Record<string, unknown>): Summary => ({
   title,
-  lines: Object.entries(args).map(
-    ([name, value]) => `${name}: ${shownText(typeof value === "object" ? JSON.stringify(value) : String(value))}`,
+  lines: Object.entries(args).flatMap(([name, value]) =>
+    fullText(name, typeof value === "object" ? JSON.stringify(value) : String(value)),
   ),
 });
 
@@ -191,12 +191,12 @@ async function execute(
   };
   const confirmation = createConfirmationGate(tool, args, principal, deps.confirmations, click);
 
-  // No chat, a escrita que o MCP faz direto também espera o clique. Não há estado lido: o que se confirma
-  // são os argumentos.
+  // No chat, a escrita que o MCP faz direto também espera o clique. O estado é o próprio resumo, montado de
+  // novo no clique: etiqueta ou cliente que mudou de nome não é o que a pessoa leu.
   if (principal.via === "assistant" && tool.category === "write" && tool.confirmation === "none") {
-    const summary = click ? { title: "", lines: [] } : await previewOf(tool, args, env, deps);
+    const summary = await previewOf(tool, args, env, deps);
     if ("kind" in summary) return summary;
-    const pending = await confirmation.ask(summary, null);
+    const pending = await confirmation.ask(summary, summary);
     if (pending) return pending;
     gateClosed = false;
   }

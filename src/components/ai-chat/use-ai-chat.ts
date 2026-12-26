@@ -281,20 +281,20 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
    */
   async function decide(confirmationId: string, action: "confirm" | "refuse") {
     if (!ready || sent.has(id)) return;
-    let confirmed = false;
+    let continues = false;
     try {
-      await apiFetch<AiDecisionResult>(
+      const result = await apiFetch<AiDecisionResult>(
         `${area.api}/threads/${id}/confirmations/${confirmationId}/${action}`,
         { method: "POST" },
       );
-      confirmed = action === "confirm";
+      continues = result.continues;
     } catch (error) {
       const { code, message } = error as ApiError;
       toast.error((code && errorLabels[code]) || message);
     }
     const { data } = await query.refetch();
     const answer = data?.pages[0]?.messages.at(-1);
-    if (!confirmed || !answer || sent.has(id) || chats.get(id) !== chat) return;
+    if (!continues || !answer || sent.has(id) || chats.get(id) !== chat) return;
 
     sent.set(id, { text: "", before: answer.seq, files: [], continued: answer.parts.length });
     setFailure(id, undefined);

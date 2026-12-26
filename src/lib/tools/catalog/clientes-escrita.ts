@@ -13,7 +13,7 @@ import { customerIn, statusLabel, tagsOf } from "@/lib/tools/catalog/clientes";
 import { defineTool } from "@/lib/tools/define-tool";
 import { toolError } from "@/lib/tools/errors";
 import { confirmationField, freeText, idField } from "@/lib/tools/fields";
-import { ok, pickList, quoted, shownText, thirdParty } from "@/lib/tools/outcome";
+import { fullText, ok, pickList, quoted, shownText, thirdParty } from "@/lib/tools/outcome";
 
 /**
  * Escrita no cadastro de clientes. Não muda telefone (a troca envia link por WhatsApp), e-mail (desfaz o
@@ -27,8 +27,13 @@ const NOTES_MAX = 2000;
 /** O valor no resumo. */
 const shown = (value: string | null | undefined) => (!value ? "vazio" : shownText(value));
 
-const change = (label: string, before: string | null | undefined, after: string | null | undefined) =>
-  `${label}: de ${shown(before)} para ${shown(after)}`;
+/** O de antes pode sair cortado, porque está na tela; o novo sai inteiro. */
+function change(label: string, before: string | null | undefined, after: string | null | undefined) {
+  const next = after ? fullText(`${label}, texto novo`, after) : [];
+  return after && shownText(after) !== quoted(after)
+    ? [`${label}: de ${shown(before)} para um texto de ${after.length} caracteres`, ...next]
+    : [`${label}: de ${shown(before)} para ${shown(after)}`];
+}
 
 /** O cliente que acabou de nascer. */
 export const createdCustomer = (data: unknown) => {
@@ -100,7 +105,7 @@ function fieldChanges(
 ) {
   return defs
     .filter(({ id }) => Object.hasOwn(patch, id))
-    .map((def) =>
+    .flatMap((def) =>
       change(
         `Campo ${quoted(def.label)}`,
         displayCustomFieldValue(def, current[def.id]),
@@ -169,8 +174,8 @@ export const atualizarCliente = defineTool({
       {
         title: `Atualizar o cliente ${quoted(name)}`,
         lines: [
-          ...(args.nome === undefined ? [] : [change("Nome", name, args.nome)]),
-          ...(notes === undefined ? [] : [change("Observações", customer.notes as string | null, notes)]),
+          ...(args.nome === undefined ? [] : change("Nome", name, args.nome)),
+          ...(notes === undefined ? [] : change("Observações", customer.notes as string | null, notes)),
           ...fieldChanges(defs, current, patch),
         ],
       },

@@ -307,7 +307,11 @@ export type AiDecision = {
 };
 
 /** `POST /api/ai/threads/:id/confirmations/:confirmationId/confirm` e `…/refuse`. */
-export type AiDecisionResult = { part: unknown };
+export type AiDecisionResult = {
+  part: unknown;
+  /** Há uma continuação a pedir (`kind: "continue"`). */
+  continues: boolean;
+};
 
 /** `GET /api/ai/threads/:id`. As mensagens vêm da mais antiga para a mais nova dentro da página. */
 export type AiThreadDetail = {

@@ -22,10 +22,14 @@ const waiting = () => and(eq(toolConfirmation.status, "pending"), isNull(toolCon
 
 type Row = Pick<typeof toolConfirmation.$inferSelect, "status" | "outcomeCode">;
 
-/** Só leitura. Linha que a poda levou conta como vencida: ela só apaga as vencidas há mais de um dia. */
+/**
+ * Só leitura. A poda leva a linha um dia depois de vencer: `pruned` diz o que a falta dela quer dizer. Pedido
+ * em que ninguém clicou venceu; o que um clique tinha tomado, não se sabe.
+ */
 export async function confirmationEndIn(
   tx: Tx,
   match: ClickMatch,
+  pruned: "expired" | "unknown" = "expired",
 ): Promise<ConfirmationEnd | "pending"> {
   const [row] = await tx
     .select({
@@ -35,7 +39,7 @@ export async function confirmationEndIn(
     })
     .from(toolConfirmation)
     .where(clicked(match));
-  if (!row) return { status: "expired", outcomeCode: null };
+  if (!row) return { status: pruned, outcomeCode: null };
   if (row.status === "pending") return row.live ? "pending" : { status: "expired", outcomeCode: null };
   return endOf(row as Row & { status: Exclude<Row["status"], "pending"> });
 }

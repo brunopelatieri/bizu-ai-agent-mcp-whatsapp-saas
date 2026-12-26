@@ -39,6 +39,20 @@ let channelId: string;
 let target: WriteTarget;
 let restoreEnv = () => {};
 
+/** Os cliques deste arquivo passam do limite por minuto: cada teste começa com contadores novos. */
+const round = vi.hoisted(() => ({ number: 0 }));
+vi.mock("@/api/rate-limit", async (original) => {
+  const real = await original<typeof import("@/api/rate-limit")>();
+  return {
+    ...real,
+    rateLimit: (options: Parameters<typeof real.rateLimit>[0]) =>
+      real.rateLimit({
+        ...options,
+        key: async (c) => `${round.number}:${await (options.key ?? real.clientKey)(c)}`,
+      }),
+  };
+});
+
 type Decision = { id: string; status: string; title: string; lines: string[]; code: string | null; record: { id: string } | null };
 type Part = { type: string; output?: string; input?: Record<string, unknown>; decision?: Decision };
 
@@ -63,6 +77,7 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(async () => {
+  round.number += 1;
   await setCeiling();
   target = await writeTarget(tenantScope(team.tenantId), team.tenantId, channelId);
 });
@@ -289,6 +304,38 @@ describe("confirmar", () => {
     expect((await decisionIn(await decide("confirm", threadId, id))).status).toBe("unknown");
     expect(await nameOf()).toBe(before);
   });
+});
+
+describe("o servidor caiu com o clique no meio", () => {
+  const stuck = async (row: "executing" | "executed" | "pending" | "podada") => {
+    const { threadId, id } = await ask();
+    await asPlatform(owner, (tx) => tx`update ai_thread set active_turn_id = ${randomUUID()},
+      active_turn_at = now() - interval '1 hour' where id = ${threadId}`);
+    await asPlatform(owner, (tx) =>
+      row === "podada"
+        ? tx`delete from tool_confirmation where id = ${id}`
+        : tx`update tool_confirmation set status = ${row} where id = ${id}`,
+    );
+    return toolPart(await threadOf(team.owner.cookie, threadId));
+  };
+
+  it.each([["executing", "unknown"], ["executed", "executed"], ["podada", "unknown"]] as const)(
+    "registro %s: abrir a conversa já mostra %s, e não um pedido que vence como não feito",
+    async (row, status) => expect((await stuck(row))?.decision).toMatchObject({ status }),
+  );
+
+  it("ninguém tinha clicado: o pedido segue de pé", async () => {
+    const part = await stuck("pending");
+    expect(part?.decision).toBeUndefined();
+    expect(outputOf(part).codigo).toBe("confirmacao_pendente");
+  });
+});
+
+it("só o clique que decidiu libera a continuação", async () => {
+  const { threadId, id } = await ask();
+  const continues = async () => ((await (await decide("confirm", threadId, id)).json()) as { continues: boolean }).continues;
+  expect(await continues()).toBe(true);
+  expect(await continues()).toBe(false);
 });
 
 describe("quem clica, e quando", () => {

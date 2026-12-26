@@ -61,6 +61,19 @@ export const quoted = (value: unknown) =>
 export const shownText = (value: string) =>
   `${quoted(value)}${value.length > MAX_QUOTED ? ` (só o começo de ${value.length} caracteres)` : ""}`;
 
+const PIECE = 800;
+
+/** Um valor que vai ser gravado, inteiro, para o resumo: ninguém confirma o que não leu. Longo, sai em partes. */
+export function fullText(label: string, value: string): string[] {
+  const text = [...visibleText(value).replace(/\s+/g, " ").trim()];
+  if (text.length <= MAX_QUOTED) return [`${label}: ${quoted(value)}`];
+  const total = Math.ceil(text.length / PIECE);
+  return Array.from({ length: total }, (_, index) => {
+    const piece = JSON.stringify(text.slice(index * PIECE, (index + 1) * PIECE).join(""));
+    return `${label}${total > 1 ? ` (parte ${index + 1} de ${total})` : ""}: ${piece}`;
+  });
+}
+
 /** Texto que alguém de fora escreveu só sai neste campo. Em lista, ponha o aviso uma vez, por fora. */
 export const thirdParty = (content: unknown) => ({
   third_party_content: content,

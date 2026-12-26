@@ -38,10 +38,13 @@ export function DecisionCard({
   link,
   expiresAt,
   active,
+  busy,
   canConfirm,
   onDecide,
 }: DecisionView & {
   active: boolean;
+  /** A conversa está tomada: uma resposta terminando, ou um clique dado em outra aba. */
+  busy: boolean;
   canConfirm: boolean;
   onDecide: (id: string, action: "confirm" | "refuse") => Promise<void>;
 }) {
@@ -69,7 +72,8 @@ export function DecisionCard({
     }
   }
 
-  const waiting = expired ? labels.decisionExpired : active || running ? null : labels.decisionIdle;
+  const idle = expired ? labels.decisionExpired : labels.decisionIdle;
+  const waiting = busy ? labels.decisionBusy : active && !expired ? null : idle;
   const text = running ? labels.decisionRunning : (note ?? waiting);
 
   return (

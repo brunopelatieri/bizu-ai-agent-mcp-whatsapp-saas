@@ -62,7 +62,8 @@ escrita. Quem só acrescenta (`additive`, ou criar) não pede.
 - `args` é o objeto inteiro da chamada; um recorte é erro de programação, e nada sai.
 - Dura `TOOL_CONFIRMATION_TTL_MIN` (5). A tabela guarda só hashes: nem o código, nem os argumentos, nem o resumo.
 - Situação: `pending`, `executing`, `executed` ou `failed`. Escrita que passou do prazo fica em `executing`: ninguém sabe se gravou.
-- Texto de gente no resumo sai por `quoted()`, sempre entre aspas; o que não coube diz o tamanho.
+- Texto de gente no resumo sai por `quoted()`, sempre entre aspas; o que não coube diz o tamanho. O valor **novo** sai inteiro, em
+  partes se for longo (`fullText()`): ninguém confirma o que não leu.
 - **O que não garante:** o modelo pode encadear as duas chamadas sem mostrar nada. Por isso exclusão e ação de saída ficam fora dela.
 - **Homônimos:** o resumo identifica cliente e conversa pelo nome, sem telefone. O código está preso ao id certo, mas a pessoa não distingue
   dois "João". O nome do contato pode ser o do perfil do WhatsApp, que ele mesmo escolhe.
@@ -79,7 +80,7 @@ Com `via: "assistant"`, **toda** `category: "write"` abre um pedido, também as 
   o cartão mostra o título e os argumentos crus. Resumo acima de `CARD_MAX_BYTES` (6 KB) é `entrada_invalida`: ninguém confirma o que não leu.
 - **Clicar:** `confirmByClick({ confirmationId, tool, args, env })` é o único consumo. Só serve a `assistant`, escopo `tenant` e escrita.
   Passa a linha a `executing` antes de rodar qualquer coisa, casando id, pessoa, organização, conversa e ferramenta; depois o portão compara o
-  hash dos argumentos e do estado lido. Não bateu: `failed` / `confirmacao_invalida`, e o pedido está gasto.
+  hash dos argumentos e do estado lido. Na de `confirmation: "none"`, o estado é o próprio resumo do `preview`, montado de novo. Não bateu: `failed` / `confirmacao_invalida`, e o pedido está gasto.
 - **Desfecho** (`ConfirmationEnd`): `executed`, `failed`, `refused`, `expired` ou `unknown`. `unknown` é a linha em `executing`: a escrita
   saiu e não se sabe se gravou (prazo, queda, resposta 5xx). Nunca é repetida.
 - **Encerrar sem fazer:** `closeConfirmationIn(tx, …)`, na transação de quem chama. Se a linha já terminou, devolve como terminou.

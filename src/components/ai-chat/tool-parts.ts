@@ -136,7 +136,7 @@ const DECISION_NOTES: Record<AiDecision["status"], (code: string | null) => stri
   failed: (code) =>
     code === "confirmacao_invalida"
       ? labels.decisionChanged
-      : labels.decisionFailed(toolErrorLabels[code ?? ""] ?? labels.toolError),
+      : labels.decisionFailed(toolErrorLabels[code ?? ""] ?? labels.decisionError),
 };
 
 /** O pedido desta parte, decidido ou esperando. Só "feito" com o registro executado. */

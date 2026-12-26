@@ -1,4 +1,5 @@
 import { decisionOf, isToolPart, toolNameOf } from "@/lib/ai-chat/decision-parts";
+import { TOOLS } from "@/lib/tools/catalog";
 import { readOutcomeText } from "@/lib/tools/outcome";
 
 /**
@@ -7,6 +8,10 @@ import { readOutcomeText } from "@/lib/tools/outcome";
  * certo, enquanto ela alcança a base de conhecimento, de onde saíram os trechos ("Fontes") e, enquanto ela
  * alcança a ferramenta, o cartão de confirmação.
  */
+
+const WRITES: ReadonlySet<string> = new Set(
+  TOOLS.filter(({ category }) => category !== "read").map(({ name }) => name),
+);
 
 export type Visible = { sources: boolean; cards?: ReadonlySet<string> };
 
@@ -28,10 +33,14 @@ function sourcesOnly(result: Fields): Fields | null {
 
 export const visibleParts = (parts: readonly unknown[], { sources, cards }: Visible): unknown[] =>
   parts.map((part) => {
-    if (!isToolPart(part) || part.output === undefined) return part;
+    if (!isToolPart(part)) return part;
 
-    const { output, decision: _decision, ...call } = part;
     const card = cards?.has(toolNameOf(part)) ?? false;
+    const { output, decision: _decision, ...sent } = part;
+    // Os argumentos de uma escrita são o cadastro inteiro de alguém.
+    const call = WRITES.has(toolNameOf(part)) && !card ? { ...sent, input: {} } : sent;
+    if (output === undefined) return call;
+
     const decision = decisionOf(part);
     // Sem acesso, resta que houve uma decisão, e qual: nem o resumo nem o registro.
     const rest = decision

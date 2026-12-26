@@ -74,6 +74,13 @@ describe("o que a tela recebe de uma conversa gravada", () => {
     });
   });
 
+  it("os argumentos de uma escrita só saem para quem alcança a ferramenta", () => {
+    const part = { type: "tool-criar_cliente", state: "input-available", input: { documento: "123" } };
+    const see = (cards?: ReadonlySet<string>) => JSON.stringify(visibleParts([part], { sources: true, cards }));
+    expect(see(new Set(["criar_cliente"]))).toContain("123");
+    expect(see()).not.toContain("123");
+  });
+
   it("texto e anexo passam como estão", () => {
     const parts = [{ type: "text", text: "oi" }, { type: "file", filename: "a.pdf" }];
     expect(visibleParts(parts, { sources: false })).toEqual(parts);

@@ -135,6 +135,13 @@ describe("histórico do modelo", () => {
       }
     });
 
+    it("sem a ferramenta, nem os argumentos voltam ao provedor", () => {
+      const part = { ...tool(), input: { documento: "CPF-123" } };
+      const rows = [message("user", "1"), message("assistant", "", { parts: [part] }), message("user", "2")];
+      expect(sent(rows)).toContain("CPF-123");
+      expect(sent(rows, { tools: [] })).not.toContain("CPF-123");
+    });
+
     it("a resposta que falhou depois da decisão fica no histórico", () => {
       const failed = { ...decided(), status: "error" as const };
       expect(sent([message("user", "1"), failed, message("user", "2")])).toContain("Ana");

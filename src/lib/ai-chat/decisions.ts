@@ -42,7 +42,8 @@ async function decide(click: Click, part: ToolPart, access: ReturnType<typeof ac
   });
 }
 
-export async function confirmRequest(click: Click): Promise<ToolPart> {
+/** `continues`: este clique liberou uma continuação. O de uma aba atrasada só lê o que já foi feito. */
+export async function confirmRequest(click: Click): Promise<{ part: ToolPart; continues: boolean }> {
   const { tenantId, userId, threadId, confirmationId } = click;
   const live = await liveAuthority(click);
   if (!live) throw new AiError("AI_DISABLED");
@@ -50,7 +51,7 @@ export async function confirmRequest(click: Click): Promise<ToolPart> {
   const turn = { tenantId, userId, threadId, turnId: randomUUID() };
   const taken = await takeDecision(turn, confirmationId);
   // O segundo clique recebe o que o primeiro fez.
-  if (taken.decided) return taken.part;
+  if (taken.decided) return { part: taken.part, continues: false };
 
   let result: ClickResult;
   try {
@@ -62,7 +63,7 @@ export async function confirmRequest(click: Click): Promise<ToolPart> {
 
   const part = decidedPart(taken.part, result, setOf(taken.part));
   await finishDecision(turn, taken.messageId, confirmationId, part);
-  return part;
+  return { part, continues: true };
 }
 
 /** **Cancelar**: nada roda, e o modelo não é chamado. */

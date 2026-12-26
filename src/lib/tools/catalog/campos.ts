@@ -7,7 +7,7 @@ import {
 } from "@/lib/crm/values";
 import { toolError } from "@/lib/tools/errors";
 import { idField } from "@/lib/tools/fields";
-import { pickList, quoted, shownText } from "@/lib/tools/outcome";
+import { fullText, pickList, quoted } from "@/lib/tools/outcome";
 import type { Outcome, ToolContext } from "@/lib/tools/types";
 
 /** Os campos adicionais do cadastro na escrita: o modelo manda texto, e o tipo é o da definição. */
@@ -94,7 +94,7 @@ export async function newCustomerLines(
       ["Documento", args.documento],
       ["Observações", args.observacoes],
     ] as const
-  ).flatMap(([label, value]) => (value ? [`${label}: ${shownText(value)}`] : []));
+  ).flatMap(([label, value]) => (value ? fullText(label, value) : []));
 
   if (args.etiquetas?.length) {
     const response = await call("etiquetas");
@@ -114,7 +114,7 @@ export async function newCustomerLines(
     const problem = patchProblem(defs, patch);
     if (problem) return toolError("entrada_invalida", { motivo: problem });
     for (const def of defs.filter(({ id }) => Object.hasOwn(patch, id))) {
-      lines.push(`Campo ${quoted(def.label)}: ${shownText(displayCustomFieldValue(def, patch[def.id]) ?? "")}`);
+      lines.push(...fullText(`Campo ${quoted(def.label)}`, displayCustomFieldValue(def, patch[def.id]) ?? ""));
     }
   }
   return lines;

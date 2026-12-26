@@ -397,12 +397,24 @@ describe("confirmação por clique (chat)", () => {
     expect(confirmations.rows).toEqual([]);
   });
 
-  it("sem `preview`, o cartão mostra os argumentos e diz quanto do texto não coube", async () => {
+  it("sem `preview`, o cartão mostra os argumentos, inteiros", async () => {
     const tool = adding({ preview: undefined, input: { nome: freeText("Nome", 500) } });
     const { outcome } = await world(tool).run({ nome: "a".repeat(300) }, chat);
     const { titulo, linhas } = contentOf(outcome).resumo as { titulo: string; linhas: string[] };
     expect(titulo).toBe(tool.title);
-    expect(linhas).toEqual([expect.stringMatching(/^nome: "a+…" \(só o começo de 300 caracteres\)$/)]);
+    expect(linhas).toEqual([`nome: "${"a".repeat(300)}"`]);
+  });
+
+  it("no que o MCP grava direto, o que o cartão mostrou também tem de valer no clique", async () => {
+    const describe = async (ctx: { call(route: string): Promise<unknown> }) => ({
+      title: "Criar",
+      lines: [quoted(((await ctx.call("ler")) as { data: { nome?: string } }).data.nome)],
+    });
+    const preview = { routes: { ler: { method: "GET", path: "/api/coisa" } as const }, describe };
+    const { click } = await asked(adding({ preview }));
+    const { clicked, calls } = await click({ answers: { "GET /api/coisa": { body: { nome: "Outra" } } } });
+    expect(clicked).toMatchObject({ status: "failed", outcomeCode: "confirmacao_invalida" });
+    expect(wrote(calls)).toBe(false);
   });
 
   it("a rota falhou por dentro: não se sabe, e a tela não diz que não foi feito", async () => {

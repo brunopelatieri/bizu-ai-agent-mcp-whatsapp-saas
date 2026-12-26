@@ -100,10 +100,16 @@ describe("cartão de confirmação", () => {
     if (block?.type !== "decision") throw new Error("não é pedido");
     return renderToStaticMarkup(
       <MemoryRouter>
-        <DecisionCard {...block.card} active canConfirm onDecide={async () => {}} {...props} />
+        <DecisionCard {...block.card} active busy={false} canConfirm onDecide={async () => {}} {...props} />
       </MemoryRouter>,
     );
   };
+
+  it("conversa tomada em outra aba: nem botões, nem que não foi feito", () => {
+    const text = markup(pending, { active: false, busy: true });
+    expect(text).toContain("Aguarde");
+    expect(text).not.toMatch(/Confirmar<|não confirmado|Nada foi alterado/);
+  });
 
   it("esperando: resumo em texto puro, o aviso e os dois botões", () => {
     const text = markup(pending);

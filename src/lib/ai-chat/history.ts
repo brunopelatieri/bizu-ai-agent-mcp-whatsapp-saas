@@ -141,8 +141,10 @@ export function buildHistory(
       .map((part) => {
         if (!isTool(part)) return part;
         const omitted = omission(toolNameOf(part), index);
-        if (decisionOf(part)) return decided(part, omitted);
-        return omitted ? withResult(part, omitted) : part;
+        // Sem o acesso, nem os argumentos: os de uma escrita são o cadastro inteiro de alguém.
+        const sent = omitted === NO_LONGER_ALLOWED && "input" in part ? { ...part, input: {} } : part;
+        if (decisionOf(sent)) return decided(sent, omitted);
+        return omitted ? withResult(sent, omitted) : sent;
       });
     const files = (role === "user" ? parts.filter(isFilePart) : []).map((part) =>
       index >= previousQuestion && capabilities.includes(attachmentCapability(part.mediaType))

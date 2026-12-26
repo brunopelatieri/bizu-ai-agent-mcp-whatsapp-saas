@@ -36,7 +36,7 @@ import type {
 import { notFound } from "@/lib/tenant/errors";
 import { TOOLS } from "@/lib/tools/catalog";
 import type { ClickMatch } from "@/lib/tools/confirmation";
-import { closeConfirmationIn } from "@/lib/tools/confirmation-store";
+import { closeConfirmationIn, confirmationEndIn } from "@/lib/tools/confirmation-store";
 import { outcomeOfEnd } from "@/lib/tools/registry";
 
 /**
@@ -355,9 +355,28 @@ const saveParts = (tx: Tx, messageId: string, parts: unknown[]) =>
 async function closeRequest(tx: Tx, owner: TeamOwner, threadId: string, part: ToolPart) {
   const confirmationId = requestOf(part)?.id as string;
   const end = await closeConfirmationIn(tx, confirmationOf({ ...owner, threadId, confirmationId }, part));
-  const set = TOOLS.find(({ name }) => name === toolNameOf(part))?.set;
-  return decidedPart(part, { ...end, outcome: outcomeOfEnd(end) }, set);
+  return decidedPart(part, { ...end, outcome: outcomeOfEnd(end) }, setOf(part));
 }
+
+/**
+ * A conversa foi solta por prazo com um pedido na tela: um clique pode ter ficado no meio. O cartão passa a
+ * dizer o que o registro diz; sem isto ele venceria na tela como "nada foi alterado". O que ninguém clicou
+ * segue pendente.
+ */
+export async function repairRequest(tx: Tx, owner: TeamOwner, threadId: string) {
+  const last = await lastAnswer(tx, threadId);
+  const part = last?.parts.find((item) => requestOf(item)) as ToolPart | undefined;
+  if (!last || !part) return;
+
+  const confirmationId = requestOf(part)?.id as string;
+  const match = confirmationOf({ ...owner, threadId, confirmationId }, part);
+  const end = await confirmationEndIn(tx, match, "unknown");
+  if (end === "pending") return;
+  const next = decidedPart(part, { ...end, outcome: outcomeOfEnd(end) }, setOf(part));
+  await saveParts(tx, last.id, replacePart(last.parts, confirmationId, next));
+}
+
+const setOf = (part: ToolPart) => TOOLS.find(({ name }) => name === toolNameOf(part))?.set;
 
 /** A pessoa escreveu em vez de clicar: o que esperava por ela é cancelado, na transação da pergunta. */
 async function dropRequest(tx: Tx, owner: TeamOwner, threadId: string) {

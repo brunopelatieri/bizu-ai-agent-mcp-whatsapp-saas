@@ -199,11 +199,14 @@ describe("ferramentas de escrita", () => {
   it("o resumo diz o valor de antes e o de depois", async () => {
     const { summary } = await run("atualizar_cliente", {
       id: ID,
-      observacoes: "x".repeat(500),
+      observacoes: `${"x".repeat(1500)}FIM`,
       campos: [{ campo_id: TEXT_FIELD, valor: "Verde" }],
     });
-    expect(summary?.linhas[0]).toMatch(/^Observações: de "Antiga" para "x+.*\(só o começo de 500 caracteres\)$/);
-    expect(summary?.linhas[1]).toBe('Campo "Cor": de "Azul" para "Verde"');
+    // O texto novo sai inteiro, em partes: ninguém confirma o que não leu.
+    expect(summary?.linhas[0]).toBe('Observações: de "Antiga" para um texto de 1503 caracteres');
+    expect(summary?.linhas[1]).toMatch(/^Observações, texto novo \(parte 1 de 2\): "x{800}"$/);
+    expect(summary?.linhas[2]).toMatch(/^Observações, texto novo \(parte 2 de 2\): "x{700}FIM"$/);
+    expect(summary?.linhas[3]).toBe('Campo "Cor": de "Azul" para "Verde"');
   });
 
   it("desvincular manda os dois lados vazios", async () => {
