@@ -4,13 +4,15 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
 - **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
 
-## Estado atual (fases M2, M3, M4 e M7)
+## Estado atual (fases M2 a M5 e M7)
 
 Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de seis conjuntos:
-`basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+`basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis);
+mais a escrita, com confirmação por código: `clientes` (quatro) e `atendimento` (sete). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), este só com as de escopo `tenant`.
 
-Ainda fechado de propósito: confirmação por código e por clique (M5) e pedido de exclusão (M6). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
+Ainda fechado de propósito: a confirmação por clique (AC4 do chat) e o pedido de exclusão (M6). No chat e nos agentes **nenhuma** escrita
+sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, termina em `erro_interno` sem gravar.
 
 | Arquivo | Papel |
 |---|---|
@@ -23,6 +25,7 @@ Ainda fechado de propósito: confirmação por código e por clique (M5) e pedid
 | `dispatcher.ts` | O único que chama `runAs`: leva o pedido à API, em processo |
 | `outcome.ts`, `errors.ts` | O que o modelo lê |
 | `call-store.ts` | O único que insere em `tool_call` |
+| `confirmation.ts`, `confirmation-store.ts` | O portão da confirmação por código e o único escritor de `tool_confirmation` |
 | `testing.ts` | `runForTest`: roda uma ferramenta com a API respondida à mão |
 | `catalog/` | As ferramentas, um arquivo por conjunto |
 
@@ -32,18 +35,42 @@ Ainda fechado de propósito: confirmação por código e por clique (M5) e pedid
 
 1. **Entrada.** `null` vale ausente e caractere invisível sai antes. Inválida: `entrada_invalida` com o campo e a dica,
    sem gastar limite e sem linha em `tool_call`.
-2. **Limite.** O da origem (`budget`, do adaptador) e o `hourlyLimit` da ferramenta.
+2. **Limite.** O da origem (`budget`, do adaptador), o de escritas (`writeBudget`, em tudo que não é consulta) e o `hourlyLimit` da ferramenta.
 3. **Acesso, de novo.** Conjunto, trava, permissão, `only` e `audience`: chamar pelo nome o que não foi listado é recusa.
 4. **Simulação.** Com `principal.run.dryRun`, escrita responde `simulado` e não chama nada.
 5. **Execução.** `ctx.call("rota", { params, query, body })` só alcança rota declarada e passa por **toda** a cadeia da
    API (`requireAuth`, tenant, permissão, plano, `read_only`). A permissão da ferramenta só decide se ela aparece.
 6. **Registro.** Escrita em que nenhuma rota auditou grava `tool.write_executed`; toda chamada grava uma linha em `tool_call`.
 
-O despachante monta o pedido do zero (nenhum cabeçalho de fora), confere o tipo de cada `:param`, espera 50 s e lê até
+O despachante monta o pedido do zero (nenhum cabeçalho de fora; escrita leva sempre o tipo JSON, mesmo sem corpo, senão o
+`csrfGuard` a toma por formulário), confere o tipo de cada `:param`, espera 50 s e lê até
 2 MB. Escrita que passa do prazo conta como feita na auditoria, porque a rota pode ter terminado.
 
 **Cuidado com `runAs`:** o que nasce lá dentro herda o principal (`AsyncLocalStorage`). O despachante aquece antes os
 módulos que carrega sob demanda; singleton novo com temporizador ou conexão (fila, pool) precisa do mesmo.
+
+## Confirmação por código
+
+Escrita que troca ou tira algo declara `confirmation: "token"` e chama `ctx.requireConfirmation(args, resumo, { state })` antes da rota de
+escrita. Quem só acrescenta (`additive`, ou criar) não pede.
+
+1. Sem `confirmacao`: nada é gravado. Volta `confirmacao_pendente` com o resumo (valor de antes e de depois), o código e `vence_em`.
+2. Com ela, o código é consumido em uma sentença só (`UPDATE … WHERE`), e a escrita sai. Não valeu: `confirmacao_invalida`, sem dizer por quê.
+
+- O código vale para a mesma conexão, pessoa, organização, ferramenta, argumentos e **estado** lido. O estado leva o que o resumo mostra: se
+  alguém mudou na tela, a pessoa confirma de novo.
+- `args` é o objeto inteiro da chamada; um recorte é erro de programação, e nada sai.
+- Dura `TOOL_CONFIRMATION_TTL_MIN` (5). A tabela guarda só hashes: nem o código, nem os argumentos, nem o resumo.
+- Situação: `pending`, `executing`, `executed` ou `failed`. Escrita que passou do prazo fica em `executing`: ninguém sabe se gravou.
+- Texto de gente no resumo sai por `quoted()`, sempre entre aspas; o que não coube diz o tamanho.
+- **O que não garante:** o modelo pode encadear as duas chamadas sem mostrar nada. Por isso exclusão e ação de saída ficam fora dela.
+- **Homônimos:** o resumo identifica cliente e conversa pelo nome, sem telefone. O código está preso ao id certo, mas a pessoa não distingue
+  dois "João". O nome do contato pode ser o do perfil do WhatsApp, que ele mesmo escolhe.
+- O estado é conferido na segunda chamada, não na transação da rota: mudança na tela nesse instante pode ser sobrescrita.
+- **AC4:** a confirmação por clique é outro modo de consumir a mesma linha. `requireConfirmation` recusa tudo que não é `mcp` até lá, e os
+  estados `refused` e `expired` já estão no `CHECK`.
+
+`tool_confirmation` é apagada ao revogar a conexão, na exclusão da pessoa ou da organização e na poda, um dia depois de vencer.
 
 ## Desfechos
 
@@ -52,10 +79,10 @@ chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error`
 
 | Código | Quando |
 |---|---|
-| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas` | recusa |
+| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas`, `confirmacao_pendente`, `confirmacao_invalida` | recusa |
 | `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
 
-Código da API terminado em `_NOT_IN_PLAN` vira `limite_do_plano`, seja de que módulo for.
+`ALREADY_ASSIGNED` leva um motivo fixo: o texto da rota traz o nome do atendente. Código da API terminado em `_NOT_IN_PLAN` vira `limite_do_plano`, seja de que módulo for.
 
 Texto escrito por gente de fora sai só em `thirdParty()` (em lista, `third_party_content` por item e um `aviso` só).
 Lista sai por `pageOf` (50 por página, ou o tamanho pedido), por `routePage` (a página que a própria rota já cortou) ou
@@ -71,7 +98,7 @@ Vale em toda conexão e não pede consentimento novo: não entra nele nada que s
 | `contexto_da_conexao` | `GET /api/me` | – | organização, papel, aplicativo, o que pode, áreas |
 | `ler_plano_e_uso` | `GET /api/me` | – | situação; com `billing:read`, também plano, recursos, limites e uso |
 | `listar_equipe` | `GET /api/team` | – | nome e papel |
-| `listar_etiquetas` | `GET /api/tags` | `customer:read` | id, nome, cor e uso |
+| `listar_etiquetas` | `GET /api/tags` | `customer:read` | id, cor, uso e, como texto de terceiros, o nome |
 | `listar_campos_adicionais` | `GET /api/custom-fields` | `customer:read` | id, rótulo, tipo e opções |
 | `listar_numeros_de_whatsapp` | `GET /api/channels` | `channel:read` | id, nome, tipo, situação, padrão; nunca o número |
 
@@ -94,13 +121,26 @@ conexão, relidos a cada pedido.
 - A busca é a da tela: casa também com telefone, e-mail e documento, embora nenhum deles volte. Por isso dá para
   deduzir um deles por tentativa de trechos: a máscara reduz o que sai sozinho, não o que se pergunta.
 - O nome de etiqueta vai como texto de terceiros porque a importação cria etiqueta a partir da planilha.
-  `listar_etiquetas` (`basico`) ainda o devolve solto.
 - Observações e campos adicionais são texto livre e vão como estão: o que a equipe escrever ali sai, inclusive um
   documento ou telefone.
 
+Escrita (`clientes-escrita.ts`), com a trava de edição ligada na organização **e** na conexão:
+
+| Ferramenta | Rota | Permissão (`customer:…`) | Confirma |
+|---|---|---|---|
+| `criar_cliente` | `POST /api/customers` | `create`, `read` | não |
+| `atualizar_cliente` | `PATCH /api/customers/:id` | `update`, `read` | sim |
+| `aplicar_etiqueta_no_cliente` | `PUT …/:id/tags/:tagId` | `update` | não |
+| `remover_etiqueta_do_cliente` | `DELETE …/:id/tags/:tagId` | `update`, `read` | sim |
+
+- **Só na tela:** telefone (a troca envia link por WhatsApp), e-mail (desfaz o acesso ao portal) e situação (corta o acesso).
+- Campo não enviado fica como está; para esvaziar há `limpar` e `limpar_campos`, porque `null` vale ausente.
+- Campo adicional chega em texto e é convertido pelo tipo da definição (`campos.ts`). Valor que a rota recusaria é recusado antes do resumo.
+- `criar_cliente` pede também `customer:read` porque as definições dos campos vêm de uma rota que a exige.
+
 ## Conjunto `atendimento`
 
-Só consulta, atrás do interruptor de dados pessoais. As quatro pedem `inbox:read`, e **quem vê qual conversa é da rota**
+Atrás do interruptor de dados pessoais. As quatro consultas pedem `inbox:read`, e **quem vê qual conversa é da rota**
 (`visibleConversation`, `30-caixa-de-entrada.md`): a ferramenta não repete a regra, e o que a pessoa não vê é
 `nao_encontrado`. A relida é a cada chamada: conversa que muda de dono some no pedido seguinte.
 
@@ -123,6 +163,25 @@ Só consulta, atrás do interruptor de dados pessoais. As quatro pedem `inbox:re
 - Ler não marca como lida: `…/read` não é ferramenta.
 - No chat da equipe a mensagem tem teto de 128 KB somando as consultas (`34-assistente-chat.md`): uma página muito
   grande de `ler_mensagens` volta como `resposta_grande_demais`, e o modelo pede menos itens.
+
+Escrita (`atendimento-escrita.ts`). Nenhuma envia mensagem. Todas pedem `inbox:read` e, menos `atribuir_conversa`, `inbox:reply`:
+
+| Ferramenta | Rota (`/api/inbox/…`) | Mais permissão | Confirma |
+|---|---|---|---|
+| `assumir_conversa` | `POST conversations/:id/claim` | – | não |
+| `atribuir_conversa` | `POST conversations/:id/assign` | `inbox:assign` | sim |
+| `mudar_situacao_da_conversa` | `POST conversations/:id/status` | – | sim |
+| `favoritar_mensagem` | `PUT messages/:id/favorite` | – | não |
+| `renomear_contato` | `PATCH contacts/:id` | – | sim |
+| `vincular_contato_a_cliente` | `POST contacts/:id/link` | `customer:update`, `customer:read` | sim |
+| `salvar_contato_como_cliente` | `POST contacts/:id/customer` | `customer:create`, `customer:read` | não |
+
+- **A guarda da rota** (`src/api/inbox.ts`) só abre ao assistente o que está em `INBOX_WRITABLE` (`routes.ts`): enviar, reenviar, abrir
+  conversa, continuar por outro número e marcar como lida respondem `ASSISTANT_NOT_ALLOWED`.
+- O contato é alcançado pelo id da **conversa**: o id dele não sai nas consultas.
+- `atribuir_conversa` sem escolha devolve quem pode receber (`listar_equipe` não traz ids); `vincular_contato_a_cliente`, os clientes com
+  o telefone do contato. Ligar a outro cliente, ou a alguém da equipe, é na tela.
+- `favoritar_mensagem` só marca: tirar a estrela deixa a limpeza automática apagar a mensagem.
 
 ## Conjunto `organizacao`
 

@@ -82,13 +82,32 @@ export const PLATFORM_READABLE: readonly string[] = [
 ];
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const PLATFORM_PATHS = PLATFORM_READABLE.map(
-  (path) => new RegExp(`^${path.replaceAll(":id", UUID)}$`, "i"),
-);
+const exact = (path: string) => new RegExp(`^${path.replaceAll(":id", UUID)}$`, "i");
+const PLATFORM_PATHS = PLATFORM_READABLE.map(exact);
 
 /** O pedido, como chegou, é uma leitura da lista? Só `GET` (nem `HEAD`), pelo caminho inteiro. */
 export const isPlatformRead = (method: string, path: string) =>
   method === "GET" && PLATFORM_PATHS.some((pattern) => pattern.test(path));
+
+/**
+ * O que um assistente grava na caixa de entrada, e nada mais: a guarda da rota (`src/api/inbox.ts`) recusa
+ * ao principal toda outra escrita. Enviar, reenviar, abrir conversa e marcar como lida ficam fora.
+ */
+export const INBOX_WRITABLE: readonly string[] = [
+  "POST /api/inbox/conversations/:id/claim",
+  "POST /api/inbox/conversations/:id/assign",
+  "POST /api/inbox/conversations/:id/status",
+  "PUT /api/inbox/messages/:id/favorite",
+  "PATCH /api/inbox/contacts/:id",
+  "POST /api/inbox/contacts/:id/link",
+  "POST /api/inbox/contacts/:id/customer",
+];
+
+const INBOX_REQUESTS = INBOX_WRITABLE.map(exact);
+
+/** O pedido, como chegou, é uma escrita da lista? */
+export const isInboxWrite = (method: string, path: string) =>
+  INBOX_REQUESTS.some((pattern) => pattern.test(`${method} ${path}`));
 
 /**
  * Os `GET` do assistente no portal. A rota passa por `requirePortalTenant`, não escreve e não recebe id:

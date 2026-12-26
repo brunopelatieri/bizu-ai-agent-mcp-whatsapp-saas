@@ -13,12 +13,19 @@ import { maskDocument, ok, pickList, routePage, thirdParty } from "@/lib/tools/o
 
 const STATUS = { lead: "lead", ativo: "active", bloqueado: "blocked" } as const;
 
-const statusLabel = (status: unknown) =>
+export const statusLabel = (status: unknown) =>
   CUSTOMER_STATUS_LABELS[status as CustomerStatus] ?? String(status);
 
 /** Só id e nome. Vai em `third_party_content`: a importação cria etiqueta a partir da planilha. */
-const tagsOf = (customer: Record<string, unknown>) =>
+export const tagsOf = (customer: Record<string, unknown>) =>
   pickList(customer, "tags", ["id", "name"]).map(({ id, name }) => ({ id, nome: name }));
+
+/** A ficha na resposta da rota. Resposta sem ela é erro, nunca ficha vazia. */
+export function customerIn(data: unknown): Record<string, unknown> {
+  const customer = (data as { customer?: unknown } | null)?.customer;
+  if (typeof customer !== "object" || customer === null) throw new Error("A resposta não traz o cliente");
+  return customer as Record<string, unknown>;
+}
 
 export const buscarClientes = defineTool({
   name: "buscar_clientes",
@@ -77,7 +84,7 @@ export const lerCliente = defineTool({
   async execute(ctx, args) {
     const response = await ctx.call("cliente", { params: { id: args.id } });
     if (!response.ok) return response.failure;
-    const { customer } = response.data as { customer: Record<string, unknown> };
+    const customer = customerIn(response.data);
 
     // Só os campos ativos, como a ficha na tela: valor de campo arquivado não sai.
     const values = (customer.customFields ?? {}) as CustomFieldValues;

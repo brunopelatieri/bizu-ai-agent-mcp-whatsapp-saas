@@ -26,6 +26,7 @@ import {
   createUser,
   type TestUser,
 } from "./tenant-helpers";
+import { WRITE_ARGS, type WriteTarget } from "./tool-write-helpers";
 
 /** `tool_call` (RLS, retenção, LGPD) e o núcleo inteiro contra a API e o banco de verdade, sem o MCP. */
 
@@ -77,13 +78,27 @@ const run = (name: string, principal: ToolPrincipal, access = accessOf(), args =
 /** As que pedem `id`: sem um, a entrada é recusada antes de a API decidir. */
 const NEEDS_ID = ["ler_cliente", "ler_conversa", "ler_mensagens", "listar_conversas_do_contato"];
 
-/** Toda ferramenta da organização, com o acesso todo aberto: quem recusa é a API. */
+const NOTHING: WriteTarget = {
+  customerId: randomUUID(),
+  tagId: randomUUID(),
+  conversationId: randomUUID(),
+  contactId: randomUUID(),
+  messageId: randomUUID(),
+  strangerConversationId: randomUUID(),
+  strangerId: randomUUID(),
+};
+
+/** Toda ferramenta da organização, com o acesso todo aberto: quem recusa é a API. Pelo MCP, para a escrita sair. */
 const refusedBy = (name: string, principal: ToolPrincipal) =>
   run(
     name,
-    principal,
-    accessOf({ sets: TOOL_SETS, permissions: allPermissions }),
-    NEEDS_ID.includes(name) ? { id: randomUUID() } : {},
+    { ...principal, via: "mcp" },
+    accessOf({
+      sets: TOOL_SETS,
+      permissions: allPermissions,
+      locks: { write: true, configure: true, delete: true },
+    }),
+    WRITE_ARGS[name]?.(NOTHING, randomUUID()) ?? (NEEDS_ID.includes(name) ? { id: randomUUID() } : {}),
   );
 const ofTenant = () => NUCLEO.filter(({ scope }) => scope === "tenant");
 

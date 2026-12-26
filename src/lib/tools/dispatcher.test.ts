@@ -1,4 +1,6 @@
+import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+import { createCsrfGuard } from "@/api/security";
 import { currentPrincipal, runAs } from "@/lib/auth/principal";
 import { createDispatcher } from "@/lib/tools/dispatcher";
 import { defineTool } from "@/lib/tools/define-tool";
@@ -66,6 +68,16 @@ describe("pedido", () => {
     expect([...(read?.headers.keys() ?? [])]).toEqual(["accept"]);
     expect([...(write?.headers.keys() ?? [])].sort()).toEqual(["accept", "content-type"]);
     expect(await write?.json()).toEqual({ nome: "João" });
+  });
+
+  it("escrita sem corpo leva o tipo JSON: sem ele o csrfGuard a toma por formulário", async () => {
+    const { call, requests } = setup(() => json({}));
+    await call("criar");
+    expect(requests[0]?.headers.get("content-type")).toBe("application/json");
+    const guard = new Hono();
+    guard.use(createCsrfGuard(() => "http://localhost:5173"));
+    guard.post("*", (c) => c.json({}));
+    expect((await guard.request(requests[0] as Request)).status).toBe(200);
   });
 
   it("roda como o principal, e só durante a chamada", async () => {

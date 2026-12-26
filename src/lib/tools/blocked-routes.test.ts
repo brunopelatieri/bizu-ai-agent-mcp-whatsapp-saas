@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { api } from "@/api/app";
-import { APPROVABLE_ROUTES, assertRoute, DELETE_OUTSIDE_DELETE, paramsOf } from "@/lib/tools/routes";
+import {
+  APPROVABLE_ROUTES,
+  assertRoute,
+  DELETE_OUTSIDE_DELETE,
+  INBOX_WRITABLE,
+  isInboxWrite,
+  isPlatformRead,
+  paramsOf,
+} from "@/lib/tools/routes";
 import type { DeclaredRoute } from "@/lib/tools/types";
 
 /**
@@ -54,6 +62,32 @@ describe("lista negra contra as rotas da API", () => {
   it("o que grava e é alcançável está escrito à mão", () => {
     const writes = routes.filter((route) => !["GET", "DELETE"].includes(route.method) && reachable(route));
     expect(writes.map(({ method, path }) => `${method} ${path}`).sort()).toEqual(WRITABLE);
+  });
+
+  it("na caixa de entrada, a guarda da rota abre só o que uma ferramenta pode declarar, menos marcar como lida", () => {
+    expect([...INBOX_WRITABLE].sort()).toEqual(
+      WRITABLE.filter((route) => route.includes("/api/inbox/") && !route.endsWith("/read")),
+    );
+  });
+
+  it("a guarda da caixa de entrada casa o pedido inteiro: outro método, sufixo ou codificação não passa", () => {
+    const id = "44444444-4444-4444-8444-444444444444";
+    const requests = INBOX_WRITABLE.map((route) => route.replace(":id", id).split(" ") as [string, string]);
+    for (const [method, path] of requests) {
+      expect(isInboxWrite(method, path)).toBe(true);
+      // A conexão da plataforma segue só com `GET`.
+      expect(isPlatformRead(method, path)).toBe(false);
+      for (const other of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].filter((name) => name !== method)) {
+        expect(isInboxWrite(other, path), `${other} ${path}`).toBe(false);
+      }
+      const variants = [`${path}/`, `/${path}`, `${path}/x`, `${path}?x=1`, `${path}%2f`, `${path}\n`];
+      for (const variant of [...variants, path.replace(id, "x"), path.replace(id, `${id}/../${id}`)]) {
+        expect(isInboxWrite(method, variant), variant).toBe(false);
+      }
+    }
+    for (const action of ["messages", "transfer", "read", "template"]) {
+      expect(isInboxWrite("POST", `/api/inbox/conversations/${id}/${action}`), action).toBe(false);
+    }
   });
 
   it("o DELETE alcançável é só o nominal", () => {

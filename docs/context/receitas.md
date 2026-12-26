@@ -114,7 +114,25 @@ própria. O funcionamento está em `docs/context/tech/37-ferramentas.md`.
    conteúdo) se tiver a permissão em `accessOf`; some o que for próprio dela.
 7. Atualize a tabela do conjunto em `tech/37-ferramentas.md`.
 
-Escrita (`write`, `configure`) e exclusão (`delete`) só funcionam a partir das fases M5 e M6 do MCP.
+**Se ela grava** (`category: "write"`), some:
+
+1. `additive: true` só se acrescenta e pode ser repetida. Se troca ou tira algo, `confirmation: "token"`, o campo
+   `confirmacao: confirmationField()` e, antes da rota de escrita:
+
+   ```ts
+   const pending = await ctx.requireConfirmation(
+     args, // o objeto inteiro da chamada
+     { title: `Renomear ${quoted(antes)}`, lines: [`Nome: de ${quoted(antes)} para ${quoted(args.nome)}`] },
+     { state: { antes } }, // tudo o que o resumo mostra
+   );
+   if (pending) return pending;
+   ```
+2. Recuse o que a rota recusaria **antes** do resumo. Ninguém confirma um pedido inválido.
+3. Rota da caixa de entrada: acrescente em `INBOX_WRITABLE` (`routes.ts`), senão a guarda recusa o assistente.
+4. Testes: uma linha em `WRITES` (`catalog/escrita.test.ts`) e uma em `WRITE_ARGS` (`tests/db/tool-write-helpers.ts`), que a leva à matriz de
+   papéis e ao isolamento entre organizações.
+
+No chat e nos agentes a escrita ainda não sai (AC4). Exclusão (`delete`) só a partir da fase M6 do MCP.
 
 ## Domínio novo: arquivo, rule, skill e linha do índice
 
