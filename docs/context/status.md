@@ -87,7 +87,7 @@ OAuth 2.1, em módulo opcional e desligado.
   etiqueta ou campo; a pessoa decide em "Aprovações". Fecha a primeira versão (M0 a M7). No chat, só na AC5.
 - **Depende do proprietário (M6):** passos 5.3 a 5.7 do guia; o termo da conexão não detalha a exclusão.
 
-### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
+### Item 2: assistente de chat nativo
 
 `docs/specs/assistant-chat/`, PRD e SPEC aprovados em 2026-12-24: chat em `/app`, `/admin` e
 `/portal` sobre o AI SDK 7, com camada de modelo em `src/lib/ai/`, em módulo opcional e desligado.
@@ -104,7 +104,6 @@ OAuth 2.1, em módulo opcional e desligado.
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
-- **AC4:** termo e aviso com a edição (`2026-12.3`) aprovados.
 - **AC8:** aviso ao cliente aprovado (2026-12-26); falta decidir se termo e política citam o portal.
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
