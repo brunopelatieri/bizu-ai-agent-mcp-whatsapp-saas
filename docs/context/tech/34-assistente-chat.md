@@ -2,12 +2,12 @@
 
 - **Escopo:** conversa da equipe com a IA em `/app`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
-- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/lib/ai/tool-adapter.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
 
 ## Estado
 
-Fases AC2, AC7 (chave própria) e AC9 (anexos) feitas: conversa **sem ferramentas**, só em `/app`. O assistente não consulta nem altera dados da
-organização, e as instruções dizem isso a ele. Faltam ferramentas (AC3), confirmação de escrita (AC4), chat do
+Fases AC2, AC3 (ferramentas de consulta), AC7 (chave própria) e AC9 (anexos) feitas, só em `/app`. O assistente **consulta** os
+dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita (AC4), exclusão e chat do
 `/admin` (AC5) e portal (AC8).
 
 ## O que precisa estar ligado para conversar
@@ -26,7 +26,11 @@ Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 | `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação |
 | `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono |
-| `authority.ts` | Relê sessão, vínculo, permissão, plano e interruptor enquanto o turno roda |
+| `authority.ts` | Relê sessão, vínculo, permissão, plano, interruptor e áreas enquanto o turno roda |
+| `sets.ts`, `tools.ts` | As áreas que existem e as ligadas; o principal e as ferramentas do turno |
+| `visible-parts.ts` | O que a tela recebe de uma conversa gravada: sem o resultado das ferramentas |
+| `screen-context.ts` | O registro aberto na tela, junto da pergunta |
+| `activity.ts` | A "Atividade" do owner, lida de `tool_call` |
 | `history.ts`, `instructions.ts` | O que vai ao modelo |
 | `attachments.ts`, `attachment-store.ts`, `pdf.ts` | Envio, conferência e leitura dos anexos; a tabela `file`; contagem de páginas em worker |
 | `settings-store.ts`, `terms.ts` | Configuração da organização, termo do owner e aviso da pessoa |
@@ -59,6 +63,34 @@ As instruções (`instructions.ts`) dizem, no turno sem ferramentas, que a proib
 organização e das pessoas: sem isso, a regra fixa "use só dados das ferramentas" fazia o modelo recusar até escrever um texto.
 Tempo de resposta medido e roteiro manual: `docs/guides/assistente-ia.md`.
 
+## Ferramentas
+
+`tools.ts` monta, a cada turno, o principal (`via: "assistant"`, `viaId` = a conversa, `budgetKey` = pessoa e organização) e o
+acesso; `selectTools` (escopo `tenant`) escolhe, e `src/lib/ai/tool-adapter.ts` converte para o AI SDK sem conhecer nome de
+ferramenta nem de conjunto. Ferramenta nova do catálogo aparece aqui sem mudar nada. **Quem autoriza é a rota**, pelo
+despachante (`37-ferramentas.md`).
+
+- **Teto do owner** (`ai_tenant_setting.sets` e `personal_data_enabled`, colunas desde a `0042`): `basico` sempre; o resto
+  nasce desligado. Área com dado pessoal (`PERSONAL_DATA_SETS`) só com o interruptor, que pede senha para ligar; desligá-lo
+  tira as áreas. Só é oferecida a área de módulo ligado e com ferramenta. As travas de escrita e exclusão ficam fechadas no código.
+- **Limites:** `AI_MAX_STEPS` passos e `MAX_TOOL_CALLS` (**16**) chamadas por turno, contadas também dentro do mesmo passo,
+  `MAX_TOOL_OUTPUT_BYTES` (**128 KB**) de resultado somados (o que não cabe vira `resposta_grande_demais`), mais os freios do
+  núcleo e o teto de gasto do turno, que só age entre passos. Nenhuma transação fica aberta enquanto o modelo responde.
+- **Autoridade:** relida antes de cada passo **e** de cada ferramenta. Perder qualquer ferramenta que o turno tinha o encerra
+  (`stopped`): o que já foi lido está no contexto do modelo.
+- **Modelo sem a capacidade `tools`** só conversa, não recebe as chamadas antigas do histórico, e a tela avisa. O reserva sem ela não assume.
+- **Resultado:** vai inteiro ao modelo como texto de ferramenta; o que é de terceiros, em `third_party_content`. Na conversa fica até
+  8 KB: os textos longos encurtam e o JSON segue legível.
+- **Acesso perdido depois da consulta:** `buildHistory` só reenvia resultado de ferramenta que a pessoa alcança **neste** turno, e
+  `GET threads/:id` não devolve resultado, só o código da recusa e as "Fontes" (estas, com a área e a permissão vigentes).
+  Limite conhecido: o texto que o assistente escreveu com o dado fica na conversa e no histórico.
+- **Contexto de tela:** o corpo leva só `{ kind, id }` (cliente, conversa ou base). Vai junto da pergunta, só se a área estiver ligada,
+  e não é gravado. Não dá acesso: a ferramenta confere o id como qualquer outro.
+- **Registro:** uma linha em `tool_call` por chamada, sem argumento nem resultado. `GET /api/ai/activity` a mostra ao owner, sem dizer a conversa.
+- **"Fontes":** saem do resultado da busca na base, nunca do texto do modelo (`sourcesOf`, `tool-parts.ts`), com link interno.
+
+Custo da lista e roteiro com provedor real: `docs/guides/assistente-ia.md`.
+
 ## Anexos
 
 PNG, JPEG, WebP e PDF, até 4 por mensagem, tipo conferido pela assinatura do conteúdo; limites de `MAX_UPLOAD_MB` e
@@ -87,13 +119,14 @@ servidor; o arquivo só é achado com `created_by` da própria pessoa.
 |---|---|
 | `GET /api/ai/config`, `POST notice`, `GET threads`, `GET`, `PATCH` e `DELETE threads/:id`, `POST threads/:id/stop`, `POST chat` | `ai_chat:use` |
 | `POST threads/:id/attachments`, `GET threads/:id/attachments/:fileId` | `ai_chat:use` |
-| `GET` e `PUT settings`, `POST settings/disable`, `GET usage` | `ai_chat:manage` (reservada ao owner) |
+| `GET` e `PUT settings`, `POST settings/disable`, `GET usage`, `GET activity` | `ai_chat:manage` (reservada ao owner) |
 | `GET keys`, `PUT` e `DELETE keys/:provider` | `ai_chat:manage` |
 
 - Em `read_only`: ler, apagar conversa, parar e desligar seguem abertos, por método e caminho exatos (`src/api/permissions.ts`).
 - Ligar pede o termo vigente e `confirmIdentity`. Desligar tem rota própria, sem senha e sem depender do plano.
 - `/api/me` traz `ai.chat: { enabled, manage }` com organização ativa; em personificação, `enabled` é falso.
 - `GET usage` dá ao owner a contagem por pessoa, nunca o conteúdo.
+- `PUT settings` com área pessoal e o interruptor desligado é `AI_SETS_NEED_PERSONAL_DATA` (400).
 - Só é oferecido, e aceito, modelo de conversa que pode responder **naquela organização** (`selectableModels(tenantId)`): ligado e, com a
   chave própria ativa, mesmo sem preço (`ownKey: true`); com a da plataforma, com preço. Chave própria recusada tira os modelos do provedor.
 - `keyRefused` em `config` e `settings`: o modelo padrão depende de uma chave própria recusada. A tela diz isso, e não "ainda não configurada".

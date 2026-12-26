@@ -18,8 +18,8 @@ const tool = (values: object = {}) => ({
   ...values,
 });
 
-const big = { contextTokens: 200_000 };
-const texts = (rows: StoredMessage[], options = big) =>
+const big = { contextTokens: 200_000, tools: ["listar_clientes"] };
+const texts = (rows: StoredMessage[], options: Parameters<typeof buildHistory>[1] = big) =>
   buildHistory(rows, options).map(({ parts }) => (parts[0] as { text: string }).text);
 
 describe("histórico do modelo", () => {
@@ -85,6 +85,19 @@ describe("histórico do modelo", () => {
     ]);
   });
 
+  it("ferramenta que a pessoa perdeu: nem o resultado do turno anterior volta ao modelo", () => {
+    const rows = [
+      message("user", "1"),
+      message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] }),
+      message("user", "2"),
+    ];
+    for (const tools of [["listar_equipe"], [], undefined]) {
+      const sent = JSON.stringify(buildHistory(rows, { contextTokens: 200_000, tools }));
+      expect(sent).not.toContain("Ana");
+      expect(sent).toContain("não tem mais acesso");
+    }
+  });
+
   it("chamada sem desfecho recebe um de erro, e o provedor aceita a conversa", async () => {
     const rows = [
       message("user", "1"),
@@ -99,6 +112,18 @@ describe("histórico do modelo", () => {
 
     expect(results).toHaveLength(1);
     expect(JSON.stringify(results)).toContain("interrompida");
+  });
+
+  it("modelo que não chama ferramentas não recebe as chamadas antigas", () => {
+    const rows = [
+      message("user", "1"),
+      message("assistant", "", { parts: [{ type: "step-start" }, tool()] }),
+      message("user", "2"),
+      message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] }),
+      message("user", "3"),
+    ];
+
+    expect(texts(rows, { ...big, capabilities: [] } as typeof big)).toEqual(["1", "2", "achei", "3"]);
   });
 
   it("raciocínio e metadados do provedor nunca voltam ao modelo", () => {

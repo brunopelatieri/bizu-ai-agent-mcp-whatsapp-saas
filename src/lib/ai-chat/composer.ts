@@ -1,6 +1,7 @@
 import type { AiThreadRow } from "@/db/schema/ai";
 import type { StreamModelInput } from "@/lib/ai/run";
 import type { ResolvedModel } from "@/lib/ai/types";
+import type { AiToolSet } from "@/lib/schemas/ai-chat";
 
 /**
  * Ponto de registro do módulo dos agentes. Conversa com `agent_id` tem as instruções, o modelo, as
@@ -12,6 +13,10 @@ export type TurnPlan = {
   instructions: string;
   tools?: StreamModelInput["tools"];
   stopWhen?: StreamModelInput["stopWhen"];
+  /** As áreas com ferramenta neste turno: é por elas que a tela aberta vira pista. */
+  areas?: AiToolSet[];
+  /** O que autorizou este plano ainda vale? Sem ela, a conferência comum (`stillAllowed`). */
+  stillAllowed?: () => Promise<boolean>;
 };
 
 export type ComposerInput = {

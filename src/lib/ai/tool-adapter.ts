@@ -1,0 +1,93 @@
+import { isStepCount, jsonSchema, type Tool, type ToolSet } from "ai";
+import { logError } from "@/api/log";
+import type { StreamModelInput } from "@/lib/ai/run";
+import { getEnv } from "@/lib/env";
+import { toolError } from "@/lib/tools/errors";
+import { textForModel } from "@/lib/tools/outcome";
+import { runTool, type ToolEnv } from "@/lib/tools/registry";
+import type { DefinedTool, JsonSchema, Outcome } from "@/lib/tools/types";
+
+/**
+ * Do núcleo de ferramentas para o formato do AI SDK (`docs/context/tech/37-ferramentas.md`). Não conhece
+ * nome de ferramenta nem de conjunto: recebe o que `selectTools` devolveu, e quem autoriza é a rota.
+ */
+
+export type AdapterOptions = {
+  /**
+   * Quem age e o que alcança **agora**: relido antes de cada chamada (C34). `null`: o que autorizou o
+   * turno não vale mais, e a ferramenta não roda.
+   */
+  env: () => Promise<ToolEnv | null>;
+  /** Chamadas aceitas nesta lista. As de um passo rodam juntas, e a parada só age entre passos. */
+  maxCalls: number;
+  /** Bytes devolvidos ao modelo, somados. O resultado que não couber vira erro, e o turno segue. */
+  maxOutputBytes: number;
+};
+
+/** O código de confirmação nunca vale fora do MCP: o modelo nem vê o campo. */
+function withoutConfirmation(schema: JsonSchema): JsonSchema {
+  const { confirmacao: _code, ...properties } = (schema.properties ?? {}) as Record<string, unknown>;
+  const required = (schema.required as string[] | undefined)?.filter((name) => name !== "confirmacao");
+  return { ...schema, properties, ...(required && { required }) };
+}
+
+export function toAiSdkTools(
+  selected: readonly DefinedTool[],
+  { env, maxCalls, maxOutputBytes }: AdapterOptions,
+): ToolSet {
+  let calls = 0;
+  let bytes = 0;
+
+  async function answer(tool: DefinedTool, args: unknown, signal?: AbortSignal): Promise<Outcome> {
+    calls += 1;
+    if (calls > maxCalls) {
+      return toolError("limite_de_chamadas", {
+        motivo: "Esta mensagem já usou todas as consultas que podia.",
+        dica: "Responda com o que já tem e diga o que faltou.",
+      });
+    }
+    const current = await env();
+    // O turno pode ter sido parado enquanto o acesso era relido.
+    if (!current || signal?.aborted) {
+      return toolError("sem_permissao", { motivo: "O acesso mudou durante a resposta." });
+    }
+    return runTool(tool, args, current);
+  }
+
+  return Object.fromEntries(
+    selected.map((tool): [string, Tool] => [
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        // Sem validação aqui: `runTool` valida e responde com o campo e a dica.
+        inputSchema: jsonSchema(withoutConfirmation(tool.jsonSchema)),
+        // Nunca lança: o texto de um erro solto iria ao modelo.
+        execute: async (args: unknown, { abortSignal }: { abortSignal?: AbortSignal }) => {
+          const outcome = await answer(tool, args, abortSignal).catch((error: unknown) => {
+            logError(`Falha ao preparar a ferramenta ${tool.name}`, error);
+            return toolError("erro_interno");
+          });
+          const text = textForModel(outcome);
+          const size = Buffer.byteLength(text);
+          if (bytes + size > maxOutputBytes) {
+            return textForModel(
+              toolError("resposta_grande_demais", {
+                motivo: "O resultado não cabe no que esta mensagem ainda pode ler.",
+                dica: "Peça menos itens ou responda com o que já tem.",
+              }),
+            );
+          }
+          bytes += size;
+          return text;
+        },
+      },
+    ]),
+  );
+}
+
+/** As paradas de um turno com ferramentas: passos e chamadas. */
+export const toolStops = (maxCalls: number): NonNullable<StreamModelInput["stopWhen"]> => [
+  isStepCount(getEnv().AI_MAX_STEPS),
+  ({ steps }) => steps.reduce((total, step) => total + step.toolCalls.length, 0) >= maxCalls,
+];

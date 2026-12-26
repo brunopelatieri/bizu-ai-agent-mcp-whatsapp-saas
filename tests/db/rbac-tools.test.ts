@@ -85,9 +85,12 @@ afterAll(async () => {
   await owner.end();
 });
 
-const principalOf = (userId: string): ToolPrincipal => {
+/** As origens que chamam ferramenta em nome de alguém da equipe: a rota responde igual a todas. */
+const ORIGINS = ["mcp", "assistant"] as const;
+
+const principalOf = (via: (typeof ORIGINS)[number], userId: string): ToolPrincipal => {
   const id = randomUUID();
-  return { via: "mcp", viaId: id, budgetKey: id, userId, scope: "tenant", tenantId };
+  return { via, viaId: id, budgetKey: id, userId, scope: "tenant", tenantId };
 };
 
 const accessWith = (permissions: readonly string[]): ToolAccess => ({
@@ -135,7 +138,7 @@ describe.each(ROLES)("papel %s", (role) => {
     }
   });
 
-  it("o que aparece responde; o que não aparece é recusado pela API, mesmo com o acesso inflado", async () => {
+  it.each(ORIGINS)("%s: o que aparece responde; o que não aparece é recusado pela API, mesmo com o acesso inflado", async (via) => {
     const person = people.get(role) as TestUser;
     const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
     const listed = selectTools(TOOLS, accessWith(permissions));
@@ -143,7 +146,7 @@ describe.each(ROLES)("papel %s", (role) => {
     for (const tool of ofTenant()) {
       // `allPermissions`: como se o adaptador mentisse. Quem decide continua sendo a rota.
       const outcome = await runTool(tool, argsOf(tool), {
-        principal: principalOf(person.id),
+        principal: principalOf(via, person.id),
         access: accessWith(allPermissions),
       });
       expect(outcome, tool.name).toMatchObject(

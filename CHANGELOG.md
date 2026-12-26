@@ -62,6 +62,7 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - `listar_conversas`, `ler_conversa`, `ler_mensagens` e `listar_conversas_do_contato`, só com o interruptor de dados
     de clientes ligado: cada pessoa lê o que já vê na tela; sem telefone nem arquivos; texto marcado como de terceiros.
   - Ler pelo assistente não marca a conversa como lida.
+  - O assistente de chat passa a oferecer a área "Atendimento", desligada até o proprietário marcar.
   - **Migração:** nenhuma. Conexão que já tinha marcado "Atendimento" passa a ver as ferramentas sem novo consentimento.
 - **Consultas de clientes e da organização pelo assistente (fase M3 de `docs/specs/mcp/`)**.
   - `buscar_clientes` e `ler_cliente`, só com o interruptor de dados de clientes ligado pelo proprietário: sem telefone
@@ -111,6 +112,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - `requireAuth` e `requirePlatform` aceitam esse principal só nos `GET` de `PLATFORM_READABLE` (`src/lib/tools/routes.ts`).
   - **Migração:** nenhuma.
 
+- **Ferramentas de consulta no assistente de chat (fase AC3 de `docs/specs/assistant-chat/`).**
+  - O assistente consulta os dados da organização em nome da pessoa, com as permissões dela: equipe, etiquetas, clientes, assinatura,
+    auditoria e base de conhecimento. Nada é alterado. Cada consulta aparece na conversa, e a busca na base mostra as "Fontes".
+  - Em `/app/configuracoes/ia`, o owner escolhe as áreas (todas nascem desligadas) e libera os dados pessoais, com a senha. "Atividade" mostra o
+    que foi consultado, por quem e quando, sem o conteúdo (`GET /api/ai/activity`).
+  - Modelo sem a capacidade "Ferramentas" em `/admin/ia` segue só conversando.
+  - **Migração:** nenhuma. O chat segue ligado e já consulta a área básica (organização, plano, equipe, etiquetas, campos e números).
+    O termo, o aviso e a política de privacidade **ainda não falam** da consulta: revise-os antes de publicar.
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
     no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.

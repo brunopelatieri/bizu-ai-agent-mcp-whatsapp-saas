@@ -7,9 +7,11 @@ import { toast } from "sonner";
 import { QueryState } from "@/components/admin/query-state";
 import { labels } from "@/components/ai-chat/labels";
 import { aiKeys } from "@/components/ai-chat/queries";
+import { ActivityCard } from "@/components/ai-chat/settings/activity-card";
 import { EnableDialog } from "@/components/ai-chat/settings/enable-dialog";
 import { KeysCard, RefusedKeyNotice } from "@/components/ai-chat/settings/keys-card";
 import { settingsLabels as text } from "@/components/ai-chat/settings/labels";
+import { ReachCard } from "@/components/ai-chat/settings/reach-card";
 import { UsageCard } from "@/components/ai-chat/settings/usage-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +26,11 @@ import {
 } from "@/lib/schemas/ai-chat";
 import { useAuth } from "@/providers/auth-provider";
 
-const formSchema = aiSettingsFieldsSchema.omit({ enabled: true });
+const formSchema = aiSettingsFieldsSchema.omit({
+  enabled: true,
+  sets: true,
+  personalDataEnabled: true,
+});
 type FormValues = Pick<AiSettings, "modelChoiceEnabled" | "defaultModelId" | "instructions">;
 
 /** Manda só o que mudou. */
@@ -199,9 +205,19 @@ export default function SettingsPanel() {
             </CardContent>
           </Card>
 
+          <ReachCard
+            // O formulário recomeça do que o servidor gravou.
+            key={`${settings.sets.join()}:${settings.personalDataEnabled}`}
+            settings={settings}
+            readOnly={readOnly}
+            needsTotp={Boolean(user?.twoFactorEnabled)}
+            pending={save.isPending}
+            onSave={save.mutate}
+          />
           <PreferencesForm settings={settings} readOnly={readOnly} pending={save.isPending} onSave={save.mutate} />
           <KeysCard readOnly={readOnly} featureInPlan={settings.featureInPlan} />
           <UsageCard />
+          <ActivityCard />
 
           {enabling ? (
             <EnableDialog

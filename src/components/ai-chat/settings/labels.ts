@@ -1,4 +1,5 @@
 import { ASSISTANT_NAME } from "@/components/ai-chat/labels";
+import type { AiActivityItem, AiActivityPeriod, AiToolSet } from "@/lib/schemas/ai-chat";
 
 /** Textos de `/app/configuracoes/ia`. */
 export const settingsLabels = {
@@ -20,6 +21,42 @@ export const settingsLabels = {
   notConfigured: "Ainda não há modelo de IA pronto para responder. Cadastre uma chave própria ou fale com quem administra a plataforma.",
   readOnly: "A organização está em somente leitura: só é possível desligar.",
   limit: (limit: number) => `Limite do plano: ${limit} mensagens por mês.`,
+
+  reachTitle: "O que o assistente consulta",
+  reachHint:
+    "Cada pessoa só consulta o que já pode ver no sistema. O assistente não altera nem exclui nada.",
+  reachBasic: "Sempre ligado: plano e uso, equipe, etiquetas, campos e números de WhatsApp.",
+  personalData: "Liberar dados pessoais de clientes",
+  personalDataHint:
+    "O que o assistente consultar nas áreas marcadas com “dados pessoais” é enviado ao provedor de IA, fora do Brasil.",
+  personalTag: "dados pessoais",
+  areaHints: {
+    clientes: "Busca e ficha de clientes, sem telefone nem e-mail.",
+    atendimento: "Conversas e mensagens do atendimento.",
+    organizacao: "Dados da organização, assinatura, faturas e auditoria.",
+    conhecimento: "Trechos dos documentos das bases de conhecimento.",
+  } satisfies Record<AiToolSet, string>,
+  releaseTitle: "Liberar dados pessoais de clientes?",
+  release: "Liberar",
+
+  activityTitle: "Atividade do assistente",
+  activityHint: "As consultas que o assistente fez. O que foi perguntado e respondido não aparece aqui.",
+  period: "Período",
+  periods: {
+    "7": "Últimos 7 dias",
+    "30": "Últimos 30 dias",
+    "90": "Últimos 90 dias",
+  } satisfies Record<AiActivityPeriod, string>,
+  when: "Quando",
+  tool: "Consulta",
+  outcome: "Resultado",
+  outcomes: {
+    ok: "Concluída",
+    refused: "Recusada",
+    error: "Com erro",
+    simulated: "Simulada",
+  } satisfies Record<AiActivityItem["outcome"], string>,
+  noActivity: "Nenhuma consulta neste período.",
 
   modelTitle: "Modelo e instruções",
   defaultModel: "Modelo padrão",

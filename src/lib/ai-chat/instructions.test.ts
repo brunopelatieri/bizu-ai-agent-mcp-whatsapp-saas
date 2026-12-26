@@ -33,7 +33,13 @@ describe("instruções do assistente", () => {
 
   it("sem ferramentas, a proibição de inventar não vira recusa de escrever e explicar", () => {
     expect(build()).toContain("conhecimento geral você pode");
-    expect(build({ areas: ["Clientes"] })).not.toContain("conhecimento geral");
+  });
+
+  it("com ferramentas, manda consultar antes de dizer que não sabe, e não o que já está ali", () => {
+    const text = build({ areas: ["Clientes"] });
+    expect(text).toContain("Áreas ligadas: Clientes.");
+    expect(text).toContain("só diga que não sabe depois de tentar");
+    expect(text).not.toContain("Você não tem ferramentas");
   });
 
   it("o texto da organização não fecha a própria delimitação", () => {

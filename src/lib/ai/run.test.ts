@@ -693,6 +693,22 @@ describe("arquivos na entrada", () => {
     expect(input).toBeLessThan(6_000);
   });
 
+  it("turno com ferramentas não passa para um reserva que não as chama", async () => {
+    const down: FakeTurn = { throws: providerError(503) };
+    const main = fakeProvider([down, down]);
+    const spare = fakeProvider([{ text: "não devia" }], { id: "reserva" });
+    const { stream } = setup({
+      resolveFallback: vi.fn(async () =>
+        fakeResolved(spare, { model: fakeModel({ provider: spare.id, capabilities: [] }) }),
+      ),
+    });
+
+    await expect(stream(inputFor(main, { tools }))).rejects.toMatchObject({
+      code: "AI_PROVIDER_UNAVAILABLE",
+    });
+    expect(spare.calls).toHaveLength(0);
+  });
+
   it("o reserva sem a capacidade não recebe o arquivo", async () => {
     const provider = fakeProvider([{ throws: providerError(503) }, { throws: providerError(503) }]);
     const spare = fakeProvider([{ text: "não devia" }], { id: "reserva" });

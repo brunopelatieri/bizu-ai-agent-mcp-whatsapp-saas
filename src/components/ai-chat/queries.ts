@@ -8,6 +8,7 @@ export const aiKeys = {
   threads: (tenantId: string) => ["ai", tenantId, "threads"] as const,
   thread: (tenantId: string, id: string) => ["ai", tenantId, "thread", id] as const,
   settings: (tenantId: string) => ["ai", tenantId, "settings"] as const,
+  activity: (tenantId: string) => ["ai", tenantId, "activity"] as const,
   usage: (tenantId: string) => ["ai", tenantId, "usage"] as const,
   keys: (tenantId: string) => ["ai", tenantId, "keys"] as const,
 };

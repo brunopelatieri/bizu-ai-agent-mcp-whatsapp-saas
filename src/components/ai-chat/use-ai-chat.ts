@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { toDraftFile, toFilePart } from "@/components/ai-chat/attachments";
 import { errorLabels } from "@/components/ai-chat/labels";
 import { aiKeys, threadQuery } from "@/components/ai-chat/queries";
+import { screenOf } from "@/components/ai-chat/screen-context";
 import {
   type AiUIMessage,
   type Failure,
@@ -17,6 +18,7 @@ import {
   setUnsaved,
   useAiChatStore,
 } from "@/components/ai-chat/store";
+import { blocksOf, sourcesOf, type ViewBlock, type ViewSource } from "@/components/ai-chat/tool-parts";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import type { AiMessageStatus } from "@/lib/ai/constants";
 import {
@@ -31,6 +33,9 @@ export type ViewMessage = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  /** Texto e ferramentas, na ordem. */
+  blocks: ViewBlock[];
+  sources: ViewSource[];
   files: AiFilePart[];
   status?: AiMessageStatus;
   errorCode?: string | null;
@@ -42,11 +47,11 @@ const POLL_MS = 2_000;
 
 export const textOf = (parts: unknown[]) =>
   parts
-    .map((part) => {
+    .flatMap((part) => {
       const { type, text } = part as { type?: string; text?: string };
-      return type === "text" ? (text ?? "") : "";
+      return type === "text" && text ? [text] : [];
     })
-    .join("");
+    .join("\n\n");
 
 /** Os anexos de uma mensagem: do histórico (`file`) ou do envio em curso (`data-attachment`). */
 const filesIn = (parts: unknown[]): AiFilePart[] =>
@@ -135,6 +140,8 @@ function chatFor(queryClient: QueryClient, tenantId: string, id: string) {
             threadId: id,
             kind: "message",
             message: { text: textOf(parts), ...(attachments.length > 0 && { attachments }) },
+            // No momento do envio: a pessoa pode ter trocado de tela com o painel aberto.
+            screen: screenOf(window.location.pathname),
           },
         };
       },
@@ -188,7 +195,13 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
   const history: ViewMessage[] = [...(query.data?.pages ?? [])]
     .reverse()
     .flatMap((page) => page.messages)
-    .map(({ parts, ...message }) => ({ ...message, text: textOf(parts), files: filesIn(parts) }));
+    .map(({ parts, ...message }) => ({
+      ...message,
+      text: textOf(parts),
+      blocks: blocksOf(parts, message.status === "streaming"),
+      sources: sourcesOf(parts),
+      files: filesIn(parts),
+    }));
   const known = new Set(history.map((message) => message.id));
   // Entre a gravação e a limpeza do chat, o turno estaria nas duas listas.
   const reflected = !streaming && live.some((message) => known.has(message.id));
@@ -198,6 +211,8 @@ export function useAiChat(threadId: string | null, onStart: (id: string) => void
         id: message.id,
         role: message.role === "user" ? "user" : "assistant",
         text: textOf(message.parts),
+        blocks: blocksOf(message.parts, streaming),
+        sources: sourcesOf(message.parts),
         files: filesIn(message.parts),
         modelLabel: message.metadata?.modelLabel,
         fallback: message.metadata?.fallback,

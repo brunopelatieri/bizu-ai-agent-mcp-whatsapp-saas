@@ -1,29 +1,16 @@
-import { type McpTenantToolSet, mcpTenantToolSets } from "@/db/schema/mcp";
+import { mcpTenantToolSets } from "@/db/schema/mcp";
 import { getEnv } from "@/lib/env";
-
-/** Áreas com dado pessoal de terceiros: pedem o interruptor próprio do owner. */
-export const PERSONAL_DATA_SETS: readonly McpTenantToolSet[] = [
-  "clientes",
-  "atendimento",
-  // O que a organização enviou é texto livre e pode citar gente.
-  "conhecimento",
-];
+import { offeredSets, setsInCeiling } from "@/lib/tools/ceiling";
 
 type Access = { writeEnabled: boolean; deleteEnabled: boolean; sets: string[] };
 type Ceiling = Access & { personalDataEnabled: boolean };
 
-/** A área de um módulo opcional só existe com ele ligado no servidor. */
-const moduleOn = (set: McpTenantToolSet) =>
-  set !== "conhecimento" || getEnv().KNOWLEDGE_ENABLED;
-
 /** As áreas que este servidor oferece. */
-export const availableSets = () => mcpTenantToolSets.filter(moduleOn);
+export const availableSets = () =>
+  offeredSets(mcpTenantToolSets, { conhecimento: getEnv().KNOWLEDGE_ENABLED });
 
-/** As áreas que o teto deixa marcar. */
-export const allowedSets = (ceiling: Ceiling) =>
-  (ceiling.sets as McpTenantToolSet[]).filter(
-    (set) => moduleOn(set) && (ceiling.personalDataEnabled || !PERSONAL_DATA_SETS.includes(set)),
-  );
+/** As áreas que o teto deixa marcar. A regra é do núcleo (`src/lib/tools/ceiling.ts`). */
+export const allowedSets = (ceiling: Ceiling) => setsInCeiling(availableSets(), ceiling);
 
 /** O pedido cabe no teto da organização? Acima dele é recusado, nunca aparado. */
 export const withinCeiling = (asked: Access, ceiling: Ceiling) =>

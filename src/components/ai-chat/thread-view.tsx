@@ -1,16 +1,46 @@
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { Link } from "react-router";
+import { Markdown } from "@/components/ai/markdown";
 import { Message } from "@/components/ai/message";
+import { ToolCard } from "@/components/ai/tool-card";
 import { MessageFiles } from "@/components/ai-chat/attachments";
 import { ASSISTANT_NAME, errorLabels, labels, retryable } from "@/components/ai-chat/labels";
 import { StatusLine } from "@/components/ai-chat/status-line";
 import type { AiChatSession, ViewMessage } from "@/components/ai-chat/use-ai-chat";
 import { Button } from "@/components/ui/button";
 
+/** Parou nas consultas, sem texto depois delas: sem este aviso, a resposta pareceria incompleta. */
+const endedOnTool = ({ role, status, blocks }: ViewMessage) =>
+  role === "assistant" && status === "complete" && blocks.at(-1)?.type === "tool";
+
+/** Os documentos lidos na resposta. O nome é texto puro; o endereço é interno e montado aqui. */
+export function Sources({ sources }: Pick<ViewMessage, "sources">) {
+  if (sources.length === 0) return null;
+
+  return (
+    <section aria-label={labels.sources} className="text-xs text-muted-foreground">
+      <h3 className="font-medium">{labels.sources}</h3>
+      <ul>
+        {sources.map(({ href, title, numbers, pages }) => (
+          <li key={href} className="break-words">
+            {numbers.map((number) => `[${number}] `).join("")}
+            <Link to={href} className="inline-block py-1 text-primary underline underline-offset-2">
+              {title}
+            </Link>
+            {pages.length > 0 ? `, ${labels.sourcePages(pages)}` : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function footerOf(message: ViewMessage, errorText: string | null) {
   return (
     <p className="text-xs text-muted-foreground empty:hidden">
       {[
         message.status === "stopped" ? labels.stopped : null,
+        endedOnTool(message) ? labels.noAnswer : null,
         errorText,
         message.fallback && message.modelLabel ? labels.fallback(message.modelLabel) : message.modelLabel,
       ]
@@ -79,7 +109,10 @@ export function ThreadView({
       ? () => chat.send(question.text, question.files)
       : undefined;
   const savedError = !busy && last?.status === "error" ? (last.errorCode ?? "AI_ERROR") : null;
-  const thinking = busy && (last?.role === "user" || !last?.text);
+  const lastBlock = last?.role === "assistant" ? last.blocks.at(-1) : undefined;
+  // Depois de uma consulta concluída, o modelo volta a pensar.
+  const thinking =
+    busy && (!lastBlock || (lastBlock.type === "tool" && lastBlock.card.state !== "running"));
 
   return (
     <div
@@ -114,7 +147,6 @@ export function ThreadView({
           <Message
             key={message.id}
             role={message.role}
-            text={message.text}
             author={message.role === "user" ? labels.you : ASSISTANT_NAME}
             attachments={
               message.files.length > 0 ? (
@@ -127,7 +159,21 @@ export function ThreadView({
                 ? (errorLabels[message.errorCode ?? "AI_ERROR"] ?? errorLabels.AI_ERROR ?? null)
                 : null,
             )}
-          />
+          >
+            {message.role === "user"
+              ? message.text
+              : message.blocks.map((block) =>
+                  block.type === "text" ? (
+                    <Markdown key={block.key} text={block.text} />
+                  ) : (
+                    <ToolCard key={block.key} {...block.card} />
+                  ),
+                )}
+            {/* Só com a resposta pronta: antes, a lista cresceria no meio do texto. */}
+            {message.role === "assistant" && !(busy && message === last) ? (
+              <Sources sources={message.sources} />
+            ) : null}
+          </Message>
         ))}
       </div>
 
