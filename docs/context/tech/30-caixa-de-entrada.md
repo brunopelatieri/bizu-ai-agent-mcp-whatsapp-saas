@@ -131,7 +131,9 @@ canais); `undefined` volta à ingestão real. Retorno `false` = aviso `ignored`.
    GREATEST`, e encerrada volta a `open` **sem dono** (`assigned_*` e `closed_*` zerados).
 4. **Mensagem** (`ON CONFLICT (channel_id, provider_message_id) DO NOTHING`): se não inseriu (corrida
    com outro aviso), o savepoint desfaz a conversa e o item vira `ignored`. A citação é resolvida pelo
-   `provider_message_id`.
+   `provider_message_id`, **só entre as mensagens da própria conversa**: citar mensagem de outra
+   conversa do mesmo número grava sem vínculo. `selectMessageRows` repete a exigência no join, para
+   a prévia nunca trazer conteúdo de conversa que a pessoa talvez não veja, nem de vínculo já gravado.
 5. **Mídia** (`media.ts`): Evolution já gravou o objeto sob `inbound/` → `storedMediaFile` confere a
    chave (`isStoredMedia`) e cria o `file` (`ready`); Cloud → `pending` + `provider_media_id` +
    `payload.media` (nome e tipo declarados) e o job `inbox.media` é enfileirado **depois do commit**

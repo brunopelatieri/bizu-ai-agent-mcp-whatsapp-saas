@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Scope, Tx } from "@/db/rls";
 import { channel, chatContact, conversation, customer, file, message, user } from "@/db/schema";
@@ -170,14 +170,20 @@ const messageFields = {
   cursorAt: cursorTime(message.createdAt),
 };
 
-/** `SELECT` de mensagens com arquivo, autor e a mensagem citada. */
+/**
+ * `SELECT` de mensagens com arquivo, autor e a mensagem citada. A citada só entra se for da mesma
+ * conversa: a visibilidade é conferida na conversa da mensagem, não na dela.
+ */
 export function selectMessageRows(tx: Tx) {
   return tx
     .select(messageFields)
     .from(message)
     .leftJoin(file, eq(file.id, message.fileId))
     .leftJoin(sender, eq(sender.id, message.senderUserId))
-    .leftJoin(quoted, eq(quoted.id, message.replyToMessageId));
+    .leftJoin(
+      quoted,
+      and(eq(quoted.id, message.replyToMessageId), eq(quoted.conversationId, message.conversationId)),
+    );
 }
 
 type MessageRowView = Awaited<ReturnType<ReturnType<typeof selectMessageRows>["execute"]>>[number];

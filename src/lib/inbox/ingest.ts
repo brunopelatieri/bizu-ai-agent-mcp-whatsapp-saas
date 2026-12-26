@@ -214,6 +214,7 @@ async function applyMessage(
         echo,
       });
 
+      // Só da própria conversa: a prévia da citada não pode trazer o que a pessoa talvez não veja.
       const [quoted] = event.replyToProviderMessageId
         ? await sp
             .select({ id: message.id })
@@ -221,6 +222,7 @@ async function applyMessage(
             .where(
               and(
                 eq(message.channelId, target.id),
+                eq(message.conversationId, thread.id),
                 eq(message.providerMessageId, event.replyToProviderMessageId),
               ),
             )

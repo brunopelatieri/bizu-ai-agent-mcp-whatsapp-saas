@@ -402,6 +402,32 @@ describe("/api/inbox: leitura e fila", () => {
       expect(JSON.stringify(second)).not.toContain("payload");
     });
 
+    it("citação só mostra mensagem da própria conversa, mesmo com o vínculo cruzado já gravado", async () => {
+      const { a, b } = await matrix();
+      const hidden = await seedMessage(scope(), { conversationId: b.id, channelId }, { text: "segredo do B" });
+      const own = await seedMessage(scope(), { conversationId: a.id, channelId }, {
+        text: "pergunta",
+        createdAt: new Date(Date.now() - 2000),
+      });
+      await seedMessage(scope(), { conversationId: a.id, channelId }, {
+        text: "resposta certa",
+        replyToMessageId: own.id,
+        createdAt: new Date(Date.now() - 1000),
+      });
+      await seedMessage(scope(), { conversationId: a.id, channelId }, {
+        text: "resposta cruzada",
+        replyToMessageId: hidden.id,
+      });
+
+      const body = await bodyOf(await call("GET", `/api/inbox/conversations/${a.id}/messages`, { cookie: as("memberA") }));
+      const items = body.items as { text: string; replyTo: { id: string; preview: string } | null }[];
+      const replyOf = (text: string) => items.find((item) => item.text === text)?.replyTo;
+
+      expect(replyOf("resposta certa")).toMatchObject({ id: own.id, preview: "pergunta" });
+      expect(replyOf("resposta cruzada")).toBeNull();
+      expect(JSON.stringify(body)).not.toContain("segredo do B");
+    });
+
     it("busca por nome e por telefone com e sem o 9º dígito", async () => {
       const found = await seedConversation(scope(), channelId, { phone: "551187654321", waName: "Marina Souza" });
       await seedConversation(scope(), channelId, { waName: "Outro Nome" });

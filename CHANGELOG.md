@@ -20,6 +20,10 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Alterado
 
+- **Correção (segurança): a mensagem citada vem só da própria conversa** (caixa de entrada e `ler_mensagens` do MCP).
+  - A ingestão procurava a citada em todo o número, e a leitura unia só pelo id: a prévia podia trazer texto de outra conversa,
+    inclusive de uma que a pessoa não pode ver.
+  - **Migração:** nenhuma. Um vínculo cruzado já gravado deixa de aparecer.
 - **Correção: CNPJ alfanumérico aceito nos dados de faturamento** (formato da Receita Federal em vigor desde julho de 2026).
   - `isValidCnpj` (`src/lib/schemas/billing.ts`) aceita letras `A-Z` nas 12 primeiras posições, com valor ASCII menos 48 no módulo 11;
     os 2 dígitos verificadores seguem numéricos e os CNPJs numéricos continuam valendo. O documento é gravado sem máscara e em maiúsculas.

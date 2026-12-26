@@ -358,6 +358,19 @@ describe("ingestão da caixa de entrada", () => {
       expect(rows[1]?.replyToMessageId).toBe(rows[0]?.id);
     });
 
+    it("citação de mensagem de outra conversa do mesmo número não é ligada", async () => {
+      const ch = await seedCloudChannel(tenantScope(tenantA));
+
+      await deliver(ch, [inbound({ providerMessageId: "wamid.alheia", text: "segredo" })]);
+      await deliver(ch, [
+        inbound({ fromPhone: "5511988880002", replyToProviderMessageId: "wamid.alheia", text: "isso" }),
+      ]);
+
+      expect(await conversationsOf(ch.id)).toHaveLength(2);
+      const reply = (await messagesOf(ch.id)).find((row) => row.text === "isso");
+      expect(reply?.replyToMessageId).toBeNull();
+    });
+
     it("grupo, transmissão e status (sem telefone nem LID) ficam ignored", async () => {
       const ch = await seedQrChannel(tenantScope(tenantA));
 
