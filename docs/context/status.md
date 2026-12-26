@@ -97,7 +97,8 @@ OAuth 2.1, em módulo opcional e desligado.
   PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
   a "Atividade" e as "Fontes", sem migration.
 - **Depende do proprietário:**
-  - o aviso, o termo e a política de privacidade falam no texto da conversa, não nos anexos: atualizar e subir a versão?
+  - com a M4, o chat passa a consultar as conversas de atendimento: citar em `privacidade.md` antes de publicar cabe no mesmo
+    aceite (`2027-02`);
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);
@@ -106,8 +107,6 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-  - o termo, o aviso e a política de privacidade não falam da consulta de dados (AC3): adotar a redação proposta (`lgpd.md`)
-    e subir as versões? Subir o termo desliga o chat de cada organização até o owner aceitar de novo;
 - **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 sem chat nem agente)
