@@ -6,7 +6,8 @@ describe("o texto que o registro guarda", () => {
   it("sai mascarado e sem o que o Postgres recusa", () => {
     const text = storable("CPF 529.982.247-25\u0000 e cartão 4111 1111 1111 1111 \ud83d");
 
-    expect(text).not.toMatch(/529\.982|4111 1111|\u0000/);
+    expect(text).not.toMatch(/529\.982|4111 1111/);
+    expect(text.includes("\u0000")).toBe(false);
     expect(text).toContain("\ufffd");
     expect(storable("Bom dia 🙂")).toBe("Bom dia 🙂");
   });

@@ -112,16 +112,17 @@ OAuth 2.1, em módulo opcional e desligado.
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
 - **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, KB1 e KB3 feitas, KB2 sem chat nem agente)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2 e KB1 a KB3 feitas)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
 
 - **Feito:** revisão de segurança do desenho; KB0 (PA15 revista: imagem própria `postgres:16-alpine`
   com o pgvector compilado); AG0 (P1 a P10 aceitas); AG1, o cadastro (`tech/35-agentes.md`, migration
-  `0043`). Nenhum agente roda.
-- **Entra com a M2 do MCP:** as ferramentas dos conjuntos, a lista negra de rotas do núcleo e
-  `tools/blocked-routes.test.ts`.
+  `0043`).
+- **AG2** (2026-12-26): execução com pessoa e teste em simulação no editor, registro em "Execuções", cota, tetos, parada
+  e LGPD (`tech/35-agentes.md`, migration `*_agentes_execucao`). O agente consulta com as permissões de quem testa e não
+  grava. Relato e desvios: `status-historico.md`.
 - **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
   arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
   `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
@@ -137,13 +138,12 @@ OAuth 2.1, em módulo opcional e desligado.
   núcleo de ferramentas, que só existe na M2 do MCP.
 - **KB2** (2026-12-25): busca por vetor, `GET /api/knowledge/search`, a tela "testar busca" e o conjunto
   `conhecimento` (listar bases e buscar, com a citação numerada), sem migration.
-  O chat o usa desde a AC3, com a seção "Fontes". **Falta** o agente (AG2 e AG8). **Proprietário confirma:** limiar
+  O chat o usa desde a AC3, com a seção "Fontes", e o agente desde a AG2. **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
   sem migration. **Decidido pelo proprietário (2026-12-26):** fica como está. Cancelar ou falhar gasta a troca das
   24 h, em somente leitura não dá para cancelar, e com o modelo antigo desligado o documento novo espera a troca.
-- **Fases:** faltam AG2 a AG8, o resto da KB2 (agente) e EV1 a EV3; dependem do núcleo de ferramentas
-  (M2 em diante).
+- **Fases:** faltam AG3 (espera AC4 e AC5) a AG8 e EV1 a EV3; AG4 e EV1 já podem começar.
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas
 

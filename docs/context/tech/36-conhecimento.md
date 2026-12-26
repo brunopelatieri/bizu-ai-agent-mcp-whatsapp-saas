@@ -8,7 +8,7 @@
 
 Fase KB1 feita: criar bases, enviar documentos, preparar (job), conferir trechos, procurar um texto na base,
 exportar e excluir. **KB2**: a busca por vetor, a rota, a tela "testar busca" e as ferramentas do conjunto
-`conhecimento`, que o `/api/mcp` e o chat (AC3) usam. **Falta** o uso no agente (AG2 e AG8). Módulo
+`conhecimento`, que o `/api/mcp` e o chat (AC3) e os agentes (AG2) usam. **Falta** a resposta automática (AG8). Módulo
 desligado por padrão (`KNOWLEDGE_ENABLED`): rotas em 404, o menu "Conhecimento" some (`/api/me` devolve
 `knowledge: true` só quando ligado) e o conjunto não é oferecido.
 
@@ -177,6 +177,6 @@ chamadas dele em `deletion.ts` e `export.ts`, e a migration `0044` com a entrada
 - Excluir documento ou base apaga as linhas de `file` na mesma transação; os objetos saem depois do commit.
 - Em `.txt`, `.md`, `.csv` e `.json` o tipo vem da extensão, não do navegador.
 
-Falta: o uso no agente, com a resposta automática (AG2 e AG8). As rotas
+O agente alcança só as bases da versão dele, com o público dela (`35-agentes.md`). Falta a resposta automática (AG8). As rotas
 `/api/knowledge/*` estão na lista negra do núcleo de ferramentas (`37-ferramentas.md`), menos os `GET` de listar
 bases e de buscar, que são as duas rotas de leitura das ferramentas.

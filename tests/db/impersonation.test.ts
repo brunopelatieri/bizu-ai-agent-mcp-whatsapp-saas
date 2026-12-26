@@ -670,6 +670,11 @@ describe("personificação", () => {
       ["POST", `/api/agents/${anyId}/archive`],
       ["POST", `/api/agents/${anyId}/restore`],
       ["DELETE", `/api/agents/${anyId}`],
+      // As execuções trazem o que a pessoa consultou: nem a leitura (A41).
+      ["GET", "/api/agents/runs"],
+      ["GET", `/api/agents/runs/${anyId}`],
+      ["POST", `/api/agents/runs/${anyId}/stop`],
+      ["DELETE", `/api/agents/runs/${anyId}/content`],
     ])("%s %s responde IMPERSONATION_BLOCKED e audita", async (method, path) => {
       const response = await call(method, path, {
         cookie,

@@ -205,7 +205,8 @@ Runtime (a lista completa está em `.env.example`; a validação, em `src/lib/en
 - Assistente de IA (opcional): `AI_CHAT_ENABLED` (só `true` liga), `AI_PROVIDERS`, a chave de cada provedor usado (`AI_*_API_KEY`) e os
   tetos (`AI_DAILY_BUDGET_USD`, `AI_TURN_BUDGET_USD` e outros, todos com padrão). Lista comentada em `docker/.env.prod.example`; passos em `tech/33-ia-modelos.md`
 - Agentes (opcional): `AGENTS_ENABLED` (só `true` liga) e os tetos `AGENT_MAX_STEPS`, `AGENT_MAX_DEPTH`, `AGENT_RUN_TIMEOUT_S` e
-  `AGENT_RUN_BUDGET_USD`, todos com padrão
+  `AGENT_RUN_BUDGET_USD`, mais os prazos do registro `AGENT_RUN_RETENTION_DAYS` (90) e
+  `AGENT_RUN_CONTENT_RETENTION_DAYS` (30, nunca maior que o outro; torto derruba a subida). Todos com padrão
 - Pagamentos: só `STRIPE_*` (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`), obrigatórias com `stripe` em `PAYMENT_PROVIDERS`. Variáveis de outros provedores entram junto com o módulo em `src/lib/payments/providers/<id>/`
 
 Em Postgres próprio, as migrations rodam em etapa separada (`npm run db:migrate` com `DIRECT_URL`),
