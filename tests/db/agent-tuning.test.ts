@@ -1,7 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
-import { resetEnvForTests } from "@/lib/env";
 import { executeDeletion } from "@/lib/lgpd/deletion";
 import { buildExportFiles } from "@/lib/lgpd/export";
 import type { AgentPromptPreview } from "@/lib/schemas/agent-runs";
@@ -26,14 +25,7 @@ let owner: postgres.Sql;
 let org: RunningOrg;
 let restoreEnv = () => {};
 
-/** O padrão da suíte é desligado (`vitest.db.config.ts`); este arquivo liga. */
-const enableTuning = (enabled = true) => {
-  process.env.AGENT_TUNING_ENABLED = String(enabled);
-  resetEnvForTests();
-};
-
 beforeAll(async () => {
-  enableTuning();
   owner = connectOwner();
   restoreEnv = overrideEnv({ AI_OPENROUTER_API_KEY: "chave-de-teste", AI_RATE_PER_MIN: 1000 });
   org = await runningOrg(owner, { runs: 1000 });
@@ -45,7 +37,6 @@ afterAll(async () => {
   await clearAi();
   await cleanUp(owner);
   await owner.end();
-  enableTuning(false);
 });
 
 const base = (agentId = org.agentId) => `/api/agents/${agentId}/examples`;
@@ -463,14 +454,11 @@ describe("LGPD dos exemplos", () => {
 
     expect((await exported(at.boss)).agentes[0].exemplos).toMatchObject(expected);
 
-    const before = process.env.AGENTS_ENABLED;
-    process.env.AGENTS_ENABLED = "false";
-    enableTuning(false);
+    const restore = overrideEnv({ AGENTS_ENABLED: false, AGENT_TUNING_ENABLED: false });
     try {
       expect((await exported(at.boss)).agentes[0].exemplos).toMatchObject(expected);
     } finally {
-      process.env.AGENTS_ENABLED = before;
-      enableTuning();
+      restore();
     }
   });
 
