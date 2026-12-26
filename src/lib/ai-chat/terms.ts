@@ -99,7 +99,7 @@ export const portalNotice = (tenantName: string): AiLegalText => ({
     `Quem responde aqui é um programa de inteligência artificial, e não uma pessoa da equipe de ${tenantName}, que oferece este assistente e responde pelo uso dos seus dados.`,
     `O que você escrever é enviado a um provedor de inteligência artificial (${PROVIDERS}), fora do Brasil, para gerar a resposta. Evite dados pessoais que não sejam necessários.`,
     `Para responder, o assistente pode consultar o seu cadastro em ${tenantName} (nome, e-mail, telefone e situação; do documento, só os dois últimos caracteres), e o que ele lê vai ao mesmo provedor. Ele não vê o cadastro de mais ninguém e não altera nada.`,
-    `A conversa fica guardada, com os dados consultados, ${retention()}. A equipe de ${tenantName} não a lê: vê só quantas mensagens foram enviadas. Você pode apagá-la quando quiser.`,
+    `A conversa fica guardada, com os dados consultados, ${retention()}. A equipe de ${tenantName} não a lê: vê só quantas mensagens foram enviadas. Você pode apagá-la aqui enquanto o assistente estiver disponível; depois disso, peça a exclusão a ${tenantName} ou exclua a sua conta do portal.`,
     `A resposta é gerada por IA e pode conter erros. Confirme com ${tenantName} antes de tomar uma decisão.`,
   ],
 });

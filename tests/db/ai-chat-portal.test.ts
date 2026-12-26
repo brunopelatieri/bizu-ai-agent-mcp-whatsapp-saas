@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { aiChatModule } from "@/api/ai-chat";
 import { api } from "@/api/app";
 import { withPlatformScope } from "@/db/rls";
 import { customer as customerTable } from "@/db/schema";
 import { ASSISTANT_NOT_ALLOWED, runAs, type ToolPrincipal } from "@/lib/auth/principal";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { setEmailProviderForTests } from "@/lib/email/send";
+import { customerMessagesToday } from "@/lib/ai/usage-store";
 import { eraseAiData } from "@/lib/lgpd/ai-data";
 import { buildExportFiles } from "@/lib/lgpd/export";
 import type { AiChatConfig, AiThreadDetail, AiThreadList } from "@/lib/schemas/ai-chat";
@@ -259,6 +261,16 @@ describe("ligar o portal", () => {
       await enablePortal();
     }
     expect((await call("GET", `${BASE}/config`, { cookie: ana.cookie })).status).toBe(200);
+  });
+
+  it("falha do assistente não derruba o portal: só some do menu", async () => {
+    if (!aiChatModule) throw new Error("sem o módulo do assistente");
+    const broken = vi.spyOn(aiChatModule, "portalInfo").mockRejectedValueOnce(new Error("x"));
+    const response = await call("GET", "/api/portal/me", { cookie: ana.cookie });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ai: { enabled: false }, active: { id: team.tenantId } });
+    expect(broken).toHaveBeenCalledOnce();
+    broken.mockRestore();
   });
 
   it("módulo desligado: 404, e /me não fala do assistente", async () => {
@@ -668,6 +680,37 @@ describe("limites", () => {
     } finally {
       await save({ portalDailyPerCustomer: 20 });
     }
+  });
+
+  it("o dia do limite é o de Brasília", async () => {
+    script([{ text: "um" }]);
+    await talk(ana);
+    // 20h30 de 1º de janeiro em Brasília.
+    await sql(
+      (tx) => tx`update ai_usage set created_at = '2030-01-01T23:30:00Z' where customer_id = ${ana.customerId}`,
+    );
+    const at = (now: string) =>
+      withPlatformScope("teste", (tx) => customerMessagesToday(tx, ana.customerId, new Date(now)));
+    expect(await at("2030-01-02T01:00:00Z")).toBe(1);
+    expect(await at("2030-01-02T02:59:59Z")).toBe(1);
+    expect(await at("2030-01-02T03:00:00Z")).toBe(0);
+  });
+
+  it("a recusa do modelo gasta a mensagem do dia, e as vagas do mês voltam", async () => {
+    script([
+      {
+        throws: Object.assign(new Error("x"), {
+          name: "AI_APICallError",
+          statusCode: 403,
+          responseBody: '{"error":{"message":"Input was flagged by moderation"}}',
+        }),
+      },
+    ]);
+    const before = await monthOf();
+    const response = await send(ana.cookie);
+    expect(await codeOf(response)).toBe("AI_REFUSED");
+    await vi.waitFor(async () => expect(await monthOf()).toEqual(before), { timeout: 10_000 });
+    expect((await configOf(ana.cookie)).usage?.used).toBe(1);
   });
 
   it("apagar a conversa não devolve a mensagem do dia", async () => {

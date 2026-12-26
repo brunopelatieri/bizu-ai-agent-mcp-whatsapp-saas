@@ -218,16 +218,19 @@ export const monthlyMessagesUsed = (tenantId: string, now = new Date()) =>
 export const monthlyPortalMessagesUsed = (tenantId: string, now = new Date()) =>
   monthlyUsed(tenantId, "portalMessages", now);
 
+const isMessage = () => and(eq(aiUsage.purpose, "chat"), eq(aiUsage.kind, "message"));
+
 /** A mensagem que conta: a falha antes do primeiro pedaço foi devolvida (`releasesMessage`). */
 const counted = () =>
   and(
-    eq(aiUsage.purpose, "chat"),
-    eq(aiUsage.kind, "message"),
+    isMessage(),
     sql`not (${aiUsage.outcome} = 'error' and ${aiUsage.firstTokenMs} is null and ${aiUsage.errorCode} is distinct from 'AI_INTERRUPTED')`,
   );
 
 /**
- * As mensagens de hoje (dia UTC) de uma ficha no portal, com a que está em curso. Para decidir, só sob a
+ * As mensagens de hoje de uma ficha no portal, com a que está em curso. O dia é o de Brasília, e não o UTC
+ * dos tetos em dinheiro: a recusa diz "volte amanhã" ao cliente. A recusa do modelo também conta, embora
+ * devolva as vagas do mês: sem isso, repetir um pedido recusado chamaria o provedor sem limite. Para decidir, só sob a
  * trava da pessoa e abrindo a linha na mesma transação (`acquireTurn`).
  */
 export async function customerMessagesToday(tx: Tx, customerId: string, now = new Date()) {
@@ -238,8 +241,11 @@ export async function customerMessagesToday(tx: Tx, customerId: string, now = ne
       and(
         eq(aiUsage.customerId, customerId),
         eq(aiUsage.surface, "portal"),
-        gte(aiUsage.createdAt, instant(utcDayStart(now))),
-        counted(),
+        gte(
+          aiUsage.createdAt,
+          sql`date_trunc('day', ${instant(now)} at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'`,
+        ),
+        or(counted(), and(isMessage(), eq(aiUsage.errorCode, "AI_REFUSED"))),
       ),
     );
 

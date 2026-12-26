@@ -44,7 +44,7 @@ const PLACES = {
 
 export type ChatArea = (typeof PLACES)[Kind] & {
   kind: Kind;
-  /** A organização, `platform` ou `portal:<organização>`: separa o cache e o store. */
+  /** A organização, `platform` ou `portal:<organização>:<pessoa>`: separa o cache e o store. */
   key: string;
   text: (typeof areaTexts)[Kind];
 };
@@ -55,7 +55,8 @@ export function useChatArea(): ChatArea {
   const { kind } = place;
   const key =
     place.kind === "portal"
-      ? `portal:${place.tenantId}`
+      ? // Com a pessoa: outro cliente pode entrar na mesma aba sem o anterior ter saído.
+        `portal:${place.tenantId}:${place.personId}`
       : kind === "admin"
         ? "platform"
         : teamTenantId;

@@ -180,7 +180,7 @@ cliente, a mesma conta em outra organização e a equipe recebem 404. A equipe n
   ficha; a rota acha a ficha pela conta e recusa se não for a mesma (401). O documento sai mascarado antes de ir ao modelo e ao banco.
 - **Owner:** cartão "Portal do cliente" em `/app/configuracoes/ia`: interruptor (ligar pede a senha), instruções (4.000), modelo (só
   `portal_allowed`), mensagens por cliente por dia (1 a 200, padrão 20) e teto do mês. As instruções podem ser repetidas ao cliente.
-- **Limites**, também com chave própria: um turno por vez e `AI_RATE_PER_MIN` por conta; o do dia (UTC) é contado em `ai_usage`
+- **Limites**, também com chave própria: um turno por vez e `AI_RATE_PER_MIN` por conta; o do dia (de Brasília; a recusa do modelo também conta) é contado em `ai_usage`
   **sob a trava do turno**, que já abre a linha (`openUsageIn`), então dois pedidos juntos não passam; o teto do mês sai de
   `claimPortalMessage`. Com a chave da plataforma, gasta também a vaga do plano. Apagar a conversa não devolve mensagem.
 - **Erros:** o que é da organização com a plataforma (chave, crédito, cota, teto) vira `AI_PORTAL_UNAVAILABLE`, no pedido, no stream e

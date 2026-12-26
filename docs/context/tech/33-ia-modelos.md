@@ -100,7 +100,7 @@ costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`
 | Fatia da organização | `AI_TENANT_DAILY_SHARE_PCT` do teto | o mesmo, só para ela |
 | Teto do turno | `AI_TURN_BUDGET_USD`, conferido entre passos | o turno termina em `error` |
 | Portal, por mês | `portal_monthly_cap`; `claimPortalMessage` sobre `portal_messages`, em uma instrução SQL. Sem teto, só conta | `AI_PORTAL_UNAVAILABLE` 503. Vale também com chave própria |
-| Portal, por cliente e dia | `portal_daily_per_customer`; `customerMessagesToday` sobre `ai_usage`, dia em UTC | `AI_PORTAL_DAILY_LIMIT` 429. Vale também com chave própria |
+| Portal, por cliente e dia | `portal_daily_per_customer`; `customerMessagesToday` sobre `ai_usage`, dia de Brasília; a recusa do modelo conta | `AI_PORTAL_DAILY_LIMIT` 429. Vale também com chave própria |
 
 - Os três tetos em dinheiro valem só com a chave da plataforma. O teto do turno é conferido **entre** passos:
   o passo em curso termina, então o gasto pode passar do teto por um passo.
