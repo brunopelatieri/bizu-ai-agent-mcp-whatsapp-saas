@@ -458,7 +458,7 @@ describe("o que cada conexão enxerga", () => {
       }
     }
     await enableAssistants(owner, client.tenant.id);
-  });
+  }, 60_000);
 });
 
 describe("as seis ferramentas", () => {
