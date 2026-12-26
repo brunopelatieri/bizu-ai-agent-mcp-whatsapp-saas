@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { type Tx, withTenant } from "@/db/rls";
 import { removeStoredObjects } from "@/lib/files";
 import { eraseAiData } from "@/lib/lgpd/ai-data";
+import { eraseMemberRunContent } from "@/lib/lgpd/agent-data";
 import { auditInTransaction } from "@/lib/audit";
 import {
   canActOnRole,
@@ -299,6 +300,8 @@ export async function removeMember(
     await releaseAssignments(tx, target.userId, tenantId);
     // As conversas dele com o assistente **nesta** organização: privadas, ninguém mais as leria.
     aiFileKeys = await eraseAiData(tx, { userId: target.userId, tenantId });
+    // O que ele consultou pelos agentes desta organização; o registro da execução fica.
+    await eraseMemberRunContent(tx, target.userId, tenantId);
     await revokeConnectionsInTransaction(
       tx,
       { userId: target.userId, tenantId },

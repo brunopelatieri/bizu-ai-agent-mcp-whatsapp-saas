@@ -3,6 +3,7 @@ import { logError } from "@/api/log";
 import type { Tx } from "@/db/rls";
 import { customer } from "@/db/schema";
 import { eraseAiData } from "@/lib/lgpd/ai-data";
+import { purgeRunContentFor } from "@/lib/lgpd/agent-data";
 import { auditInTransaction } from "@/lib/audit";
 import { purgeCustomerContacts, purgeTeamCustomerContacts } from "@/lib/inbox/privacy";
 import { deleteVerificationsOf } from "@/lib/phone/verification-records";
@@ -56,6 +57,8 @@ export async function deleteCustomerIn(
   // As conversas deste cadastro com o assistente do portal, só nesta organização. Antes de apagar a
   // ficha: depois, o `set null` já teria tirado o cliente da linha de uso.
   const aiFileKeys = await eraseAiData(tx, { customerId: found.id });
+  // O que os agentes guardaram ao trabalhar com esta ficha.
+  await purgeRunContentFor(tx, "customer", [found.id]);
   const [removed] = await tx
     .delete(customer)
     .where(byId(tenantId, customerId))

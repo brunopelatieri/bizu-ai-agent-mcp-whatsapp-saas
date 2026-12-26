@@ -16,7 +16,14 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import {
+  agentRunModes,
+  agentRunStatuses,
+  agentStepKinds,
+  agentStepStatuses,
+} from "../../lib/constants/agent-runs";
 import { agentStatuses } from "../../lib/constants/agent-statuses";
+import { TOOL_CATEGORIES } from "../../lib/tools/sets";
 import { scopedPolicy, tenantPolicy } from "../tenant-policy";
 import { user } from "./auth";
 import { organization } from "./tenant";
@@ -30,6 +37,8 @@ import { organization } from "./tenant";
  *   LGPD muda `published_by`).
  * - `agent_tenant_setting`: o que o owner permite. Uma linha por organização.
  * - `agent_usage_month`: execuções e respostas do mês, para os limites do plano.
+ * - `agent_run`, `agent_run_step`: o que rodou, em nome de quem, com que desfecho e custo. O conteúdo
+ *   tem prazo próprio e leitura própria (A20, A41).
  *
  * Só `src/lib/agents/` lê e escreve; a LGPD (`src/lib/lgpd/agent-data.ts`) lê e apaga direto.
  */
@@ -185,6 +194,147 @@ export const agentUsageMonth = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * Uma execução. Só `src/lib/agents/run-store.ts` lê e escreve; a LGPD apaga direto. `input`, `output` e
+ * `state` são conteúdo: só a pessoa da execução e o proprietário leem (A41), e o prazo é curto.
+ */
+export const agentRun = pgTable(
+  "agent_run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    /** Nulo em agente de código e depois que o agente é excluído. */
+    agentId: uuid("agent_id").references(() => agent.id, { onDelete: "set null" }),
+    /** A chave do agente de código (AG6). */
+    agentKey: text("agent_key"),
+    agentName: text("agent_name").notNull(),
+    /** Nula em rascunho e em código. Sem FK: a versão some com o agente e o registro fica. */
+    agentVersionId: uuid("agent_version_id"),
+    definitionHash: text("definition_hash").notNull(),
+    examplesHash: text("examples_hash"),
+    /** A árvore. Na raiz, `root_run_id` é o próprio id. Sem FK: a poda apaga por idade. */
+    parentRunId: uuid("parent_run_id"),
+    rootRunId: uuid("root_run_id").notNull(),
+    depth: integer("depth").notNull().default(0),
+    mode: text("mode", { enum: agentRunModes }).notNull(),
+    dryRun: boolean("dry_run").notNull(),
+    attended: boolean("attended").notNull(),
+    audience: text("audience", { enum: ["internal", "external"] }).notNull(),
+    /** A pessoa em nome de quem rodou. Nula só depois da anonimização. */
+    userId: author("user_id"),
+    triggerId: uuid("trigger_id"),
+    threadId: uuid("thread_id"),
+    evalRunId: uuid("eval_run_id"),
+    /** O registro que a execução recebeu como contexto: por ele a exclusão alcança o conteúdo. */
+    subjectType: text("subject_type"),
+    subjectId: uuid("subject_id"),
+    modelRef: text("model_ref").notNull(),
+    overrides: jsonb("overrides").$type<Record<string, unknown>>(),
+    status: text("status", { enum: agentRunStatuses }).notNull(),
+    /** Código estável; nulo em `succeeded`. */
+    outcomeCode: text("outcome_code"),
+    input: text("input"),
+    output: text("output"),
+    /** Mensagens para continuar depois de uma decisão (AG3). Nenhuma rota devolve. */
+    state: jsonb("state").$type<unknown>(),
+    continueCount: integer("continue_count").notNull().default(0),
+    steps: integer("steps").notNull().default(0),
+    toolCalls: integer("tool_calls").notNull().default(0),
+    writes: integer("writes").notNull().default(0),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    /** Milionésimos de dólar. Nulo: chave da organização em modelo sem preço. */
+    costMicroUsd: bigint("cost_micro_usd", { mode: "bigint" }),
+    cancelRequestedAt: timestamptz("cancel_requested_at"),
+    startedAt: timestamptz("started_at"),
+    finishedAt: timestamptz("finished_at"),
+    contentPrunedAt: timestamptz("content_pruned_at"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("agent_run_tenant_created_idx").on(table.tenantId, table.createdAt),
+    index("agent_run_tenant_agent_idx").on(table.tenantId, table.agentId, table.createdAt),
+    index("agent_run_root_idx").on(table.rootRunId),
+    index("agent_run_tenant_user_idx").on(table.tenantId, table.userId, table.status),
+    index("agent_run_subject_idx").on(
+      table.tenantId,
+      table.subjectType,
+      table.subjectId,
+      table.createdAt,
+    ),
+    // A poda e a varredura percorrem todas as organizações.
+    index("agent_run_created_idx").on(table.createdAt),
+    index("agent_run_user_idx").on(table.userId),
+    index("agent_run_agent_idx").on(table.agentId),
+    unique("agent_run_id_tenant_key").on(table.id, table.tenantId),
+    check("agent_run_mode_known", sql`${table.mode} in (${oneOf(agentRunModes)})`),
+    check("agent_run_status_known", sql`${table.status} in (${oneOf(agentRunStatuses)})`),
+    check("agent_run_audience_known", sql`${table.audience} in ('internal', 'external')`),
+    check("agent_run_subject_pair", sql`(${table.subjectType} is null) = (${table.subjectId} is null)`),
+    // Avaliação nunca altera dado (spec-execucao, "Em nome de quem").
+    check("agent_run_eval_simulated", sql`${table.mode} <> 'eval' or ${table.dryRun}`),
+    // O texto da conversa mora em `ai_message`, privado da pessoa (A20).
+    check(
+      "agent_run_chat_without_content",
+      sql`${table.mode} <> 'chat' or (${table.input} is null and ${table.output} is null)`,
+    ),
+    check(
+      "agent_run_counts_not_negative",
+      sql`${table.steps} >= 0 and ${table.toolCalls} >= 0 and ${table.writes} >= 0 and ${table.inputTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.depth} >= 0`,
+    ),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
+export const agentRunStep = pgTable(
+  "agent_run_step",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    runId: uuid("run_id").notNull(),
+    seq: integer("seq").notNull(),
+    kind: text("kind", { enum: agentStepKinds }).notNull(),
+    toolName: text("tool_name"),
+    toolCategory: text("tool_category", { enum: TOOL_CATEGORIES }),
+    /** Sem FK: são tabelas do núcleo, com prazo próprio. */
+    toolCallId: uuid("tool_call_id"),
+    confirmationId: uuid("confirmation_id"),
+    approvalId: uuid("approval_id"),
+    childRunId: uuid("child_run_id"),
+    status: text("status", { enum: agentStepStatuses }).notNull(),
+    errorCode: text("error_code"),
+    durationMs: integer("duration_ms"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    costMicroUsd: bigint("cost_micro_usd", { mode: "bigint" }),
+    /** A cópia **para exibir**, já mascarada e cortada. */
+    content: jsonb("content").$type<Record<string, unknown>>(),
+    /** Argumentos exatos da escrita que espera decisão (AG3). Nenhuma rota devolve. */
+    pendingArgs: jsonb("pending_args").$type<unknown>(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_run_step_seq_idx").on(table.runId, table.seq),
+    index("agent_run_step_tenant_idx").on(table.tenantId),
+    check("agent_run_step_kind_known", sql`${table.kind} in (${oneOf(agentStepKinds)})`),
+    check("agent_run_step_status_known", sql`${table.status} in (${oneOf(agentStepStatuses)})`),
+    check("agent_run_step_seq_positive", sql`${table.seq} > 0`),
+    // A chave estrangeira ignora o RLS: o par impede passo na execução de outra organização.
+    foreignKey({
+      name: "agent_run_step_same_tenant_fk",
+      columns: [table.runId, table.tenantId],
+      foreignColumns: [agentRun.id, agentRun.tenantId],
+    }).onDelete("cascade"),
+    tenantPolicy(),
+  ],
+).enableRLS();
+
 export type AgentRow = typeof agent.$inferSelect;
 export type AgentVersionRow = typeof agentVersion.$inferSelect;
 export type AgentTenantSettingRow = typeof agentTenantSetting.$inferSelect;
+export type AgentRunRow = typeof agentRun.$inferSelect;
+export type AgentRunStepRow = typeof agentRunStep.$inferSelect;

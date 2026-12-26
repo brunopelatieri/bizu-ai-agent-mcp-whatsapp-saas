@@ -344,6 +344,13 @@
       "when": 1798232583098,
       "tag": "0048_mcp_audit_via",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798256915293,
+      "tag": "0051_agentes_execucao",
+      "breakpoints": true
     }
   ]
 }
