@@ -83,9 +83,9 @@ OAuth 2.1, em módulo opcional e desligado.
   pessoais) e de `organizacao` (quatro).
 - **M4 feita** (`tech/37-ferramentas.md`, sem migration): quatro consultas de `atendimento`, atrás do interruptor de dados
   pessoais, com a visibilidade por pessoa das rotas da caixa de entrada. O chat (AC3) passa a oferecer a área.
-- **Depende do proprietário (M4):** contato sem nome sai sem identificação (telefone fora); quem já tinha marcado
-  "Atendimento" ganha as ferramentas sem novo consentimento. `privacidade.md` já cita conversas e mensagens do
-  atendimento (`2027-02`).
+- **Decidido pelo proprietário (M4, 2026-12-26):** fica como está. Contato sem nome sai sem identificação (telefone
+  fora), e quem já tinha marcado "Atendimento" ganha as ferramentas sem novo consentimento. `privacidade.md` já cita
+  conversas e mensagens do atendimento (`2027-02`).
 - **Próxima:** M5 (edição com confirmação).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
@@ -140,8 +140,8 @@ OAuth 2.1, em módulo opcional e desligado.
   O chat o usa desde a AC3, com a seção "Fontes". **Falta** o agente (AG2 e AG8). **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
-  sem migration. **Proprietário decide:** cancelar ou falhar gasta a troca das 24 h; em somente leitura não dá
-  para cancelar.
+  sem migration. **Decidido pelo proprietário (2026-12-26):** fica como está. Cancelar ou falhar gasta a troca das
+  24 h, em somente leitura não dá para cancelar, e com o modelo antigo desligado o documento novo espera a troca.
 - **Fases:** faltam AG2 a AG8, o resto da KB2 (agente) e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 
