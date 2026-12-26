@@ -468,6 +468,7 @@ Variáveis, topologia e riscos: [`docs/context/infra-deploy.md`](docs/context/in
 | `LOGIN_LOCKOUT_SCOPE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_MINUTES`, `LOGIN_LOCKOUT_MINUTES` | Bloqueio de login por tentativas: escopo (`email`, `email_ip` ou `off`), falhas até bloquear, janela e duração em minutos |
 | `AI_CHAT_ENABLED`, `AI_PROVIDERS`, `AI_*_API_KEY` | Opcional: assistente de IA em `/app` e a tela `/admin/ia`; desligado por padrão, e cada organização o liga em `/app/configuracoes/ia`. Tetos de gasto em `.env.example` |
 | `AGENTS_ENABLED`, `AGENT_*` | Opcional: agentes de IA (`/app/agentes`), com teste em simulação; desligado por padrão. Publicar exige um modelo no catálogo |
+| `AGENT_TUNING_ENABLED` | Opcional: exemplos aprovados (pedido e resposta ideal) nas instruções do agente; exige os agentes ligados; desligado por padrão |
 | `KNOWLEDGE_ENABLED`, `KNOWLEDGE_MAX_*` | Opcional: base de conhecimento; desligada por padrão. Ligada, exige o pgvector |
 | `PHONE_VERIFICATION_REQUIRED` | `true` (padrão): a conta com WhatsApp pendente só vê "Confirme seu WhatsApp" (403 `PHONE_UNVERIFIED` na API); `false`: entra com um aviso |
 | `PHONE_VERIFICATION_TTL_MINUTES` | Validade, em minutos, do link de verificação de telefone (padrão 30) |

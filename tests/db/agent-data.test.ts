@@ -138,8 +138,9 @@ describe("LGPD dos agentes", () => {
     const model = await createTestModel();
     const { boss, tenantId } = await createAgentOrg(owner);
     await publishAgent(boss, model);
-    const before = process.env.AGENTS_ENABLED;
+    const before = { ...process.env };
     process.env.AGENTS_ENABLED = "false";
+    process.env.AGENT_TUNING_ENABLED = "false";
     resetEnvForTests();
 
     try {
@@ -154,7 +155,8 @@ describe("LGPD dos agentes", () => {
       expect(await makeDueAndRun(tenantId)).toBe("executed");
       expect(await countOf("agent", tenantId)).toBe(0);
     } finally {
-      process.env.AGENTS_ENABLED = before;
+      process.env.AGENTS_ENABLED = before.AGENTS_ENABLED;
+      process.env.AGENT_TUNING_ENABLED = before.AGENT_TUNING_ENABLED;
       resetEnvForTests();
     }
   });

@@ -13,7 +13,9 @@ import {
 import { DraftEditor } from "@/components/agents/draft-editor";
 import { EditorColumns } from "@/components/agents/editor-columns";
 import { type DraftSaveState, Playground } from "@/components/agents/playground";
+import { useAgentTuning } from "@/components/agents/tuning-slot";
 import { useCan } from "@/components/auth/can";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AGENT_SURFACE_LABELS } from "@/lib/agents/limits";
 import type { AgentDetail } from "@/lib/schemas/agent";
@@ -54,6 +56,8 @@ function AgentView({ id }: { id: string }) {
   const [compare, setCompare] = useState(false);
   const agent = query.data?.agent;
   const manage = can("agent", "manage");
+  const tuning = useAgentTuning();
+  const [tab, setTab] = useState<"editor" | "examples">("editor");
   const reload = () => void query.refetch().then(() => setGeneration((value) => value + 1));
 
   if (query.isError && isAgentsBlock(query.error)) return <AgentsBlocked error={query.error} />;
@@ -75,41 +79,68 @@ function AgentView({ id }: { id: string }) {
           </div>
           {manage ? <AgentActions agent={agent} /> : null}
           {manage && blocked ? <p className="text-sm text-muted-foreground">{blocked}</p> : null}
-          {manage ? (
-            <EditorColumns
-              compare={compare}
-              definition={
-                <>
-                  <DraftEditor
-                    key={`editor-${generation}`}
+          {tuning ? (
+            <fieldset className="flex gap-2 border-b border-border pb-2">
+              <legend className="sr-only">Partes do agente</legend>
+              {(
+                [
+                  ["editor", "Editor"],
+                  ["examples", "Exemplos"],
+                ] as const
+              ).map(([name, label]) => (
+                <Button
+                  key={name}
+                  type="button"
+                  variant={tab === name ? "default" : "ghost"}
+                  aria-pressed={tab === name}
+                  onClick={() => setTab(name)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </fieldset>
+          ) : null}
+          {tuning && tab === "examples" ? (
+            <tuning.ExamplesPanel agentId={agent.id} disabled={Boolean(blocked)} />
+          ) : null}
+          {/* O editor fica montado: trocar de aba não perde a conversa de teste nem o que se digita. */}
+          <div className={tuning && tab !== "editor" ? "hidden" : "space-y-4"}>
+            {manage ? (
+              <EditorColumns
+                compare={compare}
+                definition={
+                  <>
+                    <DraftEditor
+                      key={`editor-${generation}`}
+                      agent={agent}
+                      onReload={reload}
+                      onSaveState={setSaveState}
+                    />
+                    {/* A chave é o que se edita aqui: salvar o rascunho não apaga o que se digita. */}
+                    <AgentIdentity
+                      key={JSON.stringify([agent.name, agent.description, agent.slug])}
+                      agent={agent}
+                      disabled={Boolean(blocked)}
+                    />
+                    <VersionHistory id={id} canRestore={!blocked} onRestored={reload} />
+                  </>
+                }
+                test={
+                  <Playground
                     agent={agent}
-                    onReload={reload}
-                    onSaveState={setSaveState}
+                    saveState={saveState}
+                    compare={compare}
+                    onCompare={setCompare}
                   />
-                  {/* A chave é o que se edita aqui: salvar o rascunho não apaga o que se digita. */}
-                  <AgentIdentity
-                    key={JSON.stringify([agent.name, agent.description, agent.slug])}
-                    agent={agent}
-                    disabled={Boolean(blocked)}
-                  />
-                  <VersionHistory id={id} canRestore={!blocked} onRestored={reload} />
-                </>
-              }
-              test={
-                <Playground
-                  agent={agent}
-                  saveState={saveState}
-                  compare={compare}
-                  onCompare={setCompare}
-                />
-              }
-            />
-          ) : (
-            <>
-              <Published agent={agent} />
-              <VersionHistory id={id} canRestore={false} onRestored={reload} />
-            </>
-          )}
+                }
+              />
+            ) : (
+              <>
+                <Published agent={agent} />
+                <VersionHistory id={id} canRestore={false} onRestored={reload} />
+              </>
+            )}
+          </div>
         </div>
       ) : null}
     </QueryState>

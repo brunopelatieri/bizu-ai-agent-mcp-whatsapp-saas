@@ -63,6 +63,7 @@ export function testPlan(provider: AiProviderModule, changes: Partial<RunPlan> =
     params: {},
     overrides: null,
     instructions: "INSTRUCOES",
+    examplesHash: null,
     tools: [],
     limits: { maxSteps: 4, timeoutS: 30, budgetMicroUsd: 1_000_000n },
     ...changes,

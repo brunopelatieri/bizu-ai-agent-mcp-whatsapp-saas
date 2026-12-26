@@ -58,6 +58,13 @@ Tenant, RLS.
 Todo exemplo nasce `draft`. Só `approved` conta. Aprovar é um clique de quem tem `agent:manage`,
 depois de ler o texto: é o filtro humano contra dado pessoal e contra exemplo ruim.
 
+**(EV1)** Aprovar leva o `contentHash` do texto lido (409 `AGENT_EXAMPLE_CHANGED`); editar devolve o exemplo a
+rascunho; a credencial é recusada em toda entrada, não só na importação; cada agente guarda até 500 exemplos; o
+JSONL aceita `{"input","output"}` e `{"messages":[...]}`.
+
+**(EV1, decisão do proprietário em 2026-12-26)** Excluir um cliente **não** apaga o exemplo que veio de uma
+execução sobre ele. O exemplo fica até alguém apagá-lo, ou apagar o agente ou a organização.
+
 ### Como entram no agente
 
 - `composeRun` monta o bloco "Exemplos" com os aprovados, em ordem de `position`, até **8

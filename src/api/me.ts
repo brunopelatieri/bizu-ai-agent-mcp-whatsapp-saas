@@ -142,6 +142,7 @@ meRoutes.get("/api/me", authRateLimit, requireAuth, async (c) => {
     usage: tenant && { ai_messages_month: await monthlyMessagesUsed(tenant.id) },
     ...(getEnv().AI_CHAT_ENABLED && { ai: await aiInfo(user, tenant, permissions) }),
     ...(getEnv().AGENTS_ENABLED && { agents: true as const }),
+    ...(getEnv().AGENT_TUNING_ENABLED && { agentTuning: true as const }),
     ...(getEnv().KNOWLEDGE_ENABLED && { knowledge: true }),
     modules: { mcp: mcpModule !== null && getEnv().MCP_ENABLED },
     security: {

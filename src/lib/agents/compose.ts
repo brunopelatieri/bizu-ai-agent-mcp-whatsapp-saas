@@ -6,6 +6,7 @@ import { resolveAgentModel } from "@/lib/agents/model";
 import { accessOf, toolsFor } from "@/lib/agents/principal";
 import { type LiveAuthority, readAuthority, type RunAuthority } from "@/lib/agents/recheck";
 import type { ToolCategory } from "@/lib/agents/tool-catalog";
+import { examplesBlockFor } from "@/lib/agents/tuning";
 import { modelRef } from "@/lib/ai/resolve";
 import type { ResolvedModel } from "@/lib/ai/types";
 import { byteLength, bytesPerToken, tokensFromBytes, usdToMicro } from "@/lib/ai/usage";
@@ -41,6 +42,8 @@ export type RunPlan = {
   params: AgentDefinition["params"];
   overrides: AgentRunOverrides | null;
   instructions: string;
+  /** Retrato do bloco de exemplos que está nas instruções; `null` sem exemplos. */
+  examplesHash: string | null;
   tools: DefinedTool[];
   limits: { maxSteps: number; timeoutS: number; budgetMicroUsd: bigint };
 };
@@ -78,6 +81,8 @@ export async function composeRun({
   const tools = resolved.model.capabilities.includes("tools")
     ? toolsFor(accessOf(live, definition, { depth }))
     : [];
+  // Os exemplos são de quem roda as instruções: o sub-agente recebe os dele, nunca os do pai.
+  const examples = await examplesBlockFor(authority.tenantId, agent.id);
   const { limits } = definition;
   const env = getEnv();
   const ceiling = usdToMicro(env.AGENT_RUN_BUDGET_USD);
@@ -96,7 +101,9 @@ export async function composeRun({
       definition,
       tenantName: live.tenantName,
       hasTools: tools.length > 0,
+      examples: examples?.text,
     }),
+    examplesHash: examples?.hash ?? null,
     tools,
     limits: {
       // A definição foi conferida ao salvar, mas o teto da instalação pode ter baixado depois.

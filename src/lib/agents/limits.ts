@@ -71,5 +71,15 @@ export const AGENT_RUN_LIMITS = {
   historyText: 16_000,
 } as const;
 
+/** Exemplos aprovados nas instruções (`spec-ajuste.md`). O que não cabe fica de fora. */
+export const AGENT_EXAMPLE_LIMITS = {
+  inPrompt: 8,
+  /** Entrada e resposta somadas, dos exemplos que entram. */
+  promptChars: 6_000,
+  /** Guardados por agente, em qualquer situação. */
+  perAgent: 500,
+  importLines: 200,
+} as const;
+
 /** Prefixo do nome da ferramenta que chama um sub-agente (`delegar_<alias>`). */
 export const DELEGATE_PREFIX = "delegar_";

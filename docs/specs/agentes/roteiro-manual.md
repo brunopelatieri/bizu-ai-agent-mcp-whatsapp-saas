@@ -20,3 +20,17 @@ sem rolagem lateral.
 
 **Limite do passo 7:** na data, o catálogo só tinha ferramentas de leitura, então o papel testado foi sem
 `customer:read`. O caso "lê, mas não edita" fica para a AG3. As escritas chegaram com a M5 e, no teste, só simulam (`tests/db/agent-writes.test.ts`).
+
+## EV1, 2026-12-26
+
+OpenRouter, `openai/gpt-6-luna`; banco próprio, organização de exemplo. Três execuções, US$ 0,0003 no total.
+
+| Passo | O que se viu | Resultado |
+|---|---|---|
+| 13 | Três exemplos cadastrados, um deles com CPF de teste (o aviso de dado pessoal apareceu no formulário e no cartão). Dois aprovados: "O que vai ao modelo" traz só os dois, no bloco `<exemplos>`, e o rascunho fica fora. A resposta seguiu o fecho dos exemplos. "Virar exemplo" num turno do teste criou rascunho com origem `playground`. As três execuções gravaram o mesmo `examples_hash` | passou |
+
+Computador e, na aba Exemplos, 375 px de largura sem rolagem lateral.
+
+**Visto no passo:** perguntado sobre horário ou convênio que só aparecem nos exemplos, o modelo disse que
+não consegue consultar. É o esperado (o bloco declara os fatos dos exemplos ilustrativos): quem quiser que o
+agente saiba o horário escreve nas instruções ou usa a base de conhecimento.

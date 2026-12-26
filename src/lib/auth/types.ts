@@ -48,6 +48,8 @@ export type MeResponse = {
   ai?: { admin: boolean; chat?: AiChatInfo; adminChat?: AiChatInfo };
   /** Só com o módulo de agentes ligado (`AGENTS_ENABLED`): o menu mostra "Agentes". */
   agents?: true;
+  /** Só com o ajuste por exemplos ligado (`AGENT_TUNING_ENABLED`): a aba "Exemplos" do agente. */
+  agentTuning?: true;
   /** Só com a base de conhecimento ligada no servidor. O plano diz se a organização a tem. */
   knowledge?: boolean;
   /** Módulos opcionais ligados nesta instalação: a tela mostra ou esconde o menu deles. */

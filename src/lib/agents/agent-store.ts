@@ -87,6 +87,14 @@ async function findAgent(tx: Tx, tenantId: string, id: string, { lock = false } 
   return row;
 }
 
+/**
+ * Para o que se guarda ligado a um agente (os exemplos): 404 se não for da organização. Com `lock`, as
+ * escritas do mesmo agente entram em fila até o fim da transação.
+ */
+export async function assertOwnAgent(tx: Tx, tenantId: string, id: string, { lock = false } = {}) {
+  await findAgent(tx, tenantId, id, { lock });
+}
+
 async function findVersion(tx: Tx, tenantId: string, agentId: string, versionId: string) {
   const [row] = await tx
     .select()

@@ -1,12 +1,12 @@
 # Agentes
 
-- **Escopo:** cadastro, versões, validação, alcance, teto da organização, permissões, limites do plano, execução com pessoa, teste (playground) em simulação, registro das execuções e dados pessoais. Decisões, sub-agente rodando, chat, gatilhos e exemplos são de outras fases.
-- **Specs relacionadas:** `docs/specs/agentes/spec.md` (índice); `spec-agente.md`, `spec-execucao.md`, `spec-seguranca.md`, `spec-interface.md`, `spec-plano.md`
-- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/api/agent-{guards,runs}.ts`, `src/jobs/agents.ts`, `src/lib/constants/agent-runs.ts`, `src/lib/schemas/agent-runs.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0043_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`
+- **Escopo:** cadastro, versões, validação, alcance, teto da organização, permissões, limites do plano, execução com pessoa, teste (playground) em simulação, registro das execuções, exemplos aprovados e dados pessoais. Decisões, sub-agente rodando, chat, gatilhos e avaliação são de outras fases.
+- **Specs relacionadas:** `docs/specs/agentes/spec.md` (índice); `spec-agente.md`, `spec-execucao.md`, `spec-ajuste.md`, `spec-seguranca.md`, `spec-interface.md`, `spec-plano.md`
+- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/api/agent-{guards,runs}.ts`, `src/jobs/agents.ts`, `src/lib/constants/agent-runs.ts`, `src/lib/schemas/agent-runs.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0043_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`; exemplos: `src/lib/agent-tuning/`, `src/api/agent-tuning.ts`, `src/components/agent-tuning/`, `src/lib/schemas/agent-tuning.ts`, `drizzle/0052_agentes_exemplos.sql`
 
 ## Estado
 
-AG1 (cadastro) e AG2 (execução com pessoa) feitas. O agente roda **só no teste do editor, e só simulando**: consulta
+AG1 (cadastro), AG2 (execução com pessoa) e EV1 (exemplos) feitas. O agente roda **só no teste do editor, e só simulando**: consulta
 de verdade, com as permissões de quem testa, e não grava nada. Modo real é da AG3, sub-agente da AG4, chat e ação na
 tela da AG5. As ferramentas são as do núcleo (`37-ferramentas.md`), menos a categoria `configure`. Módulo desligado
 por padrão (`AGENTS_ENABLED=false`).
@@ -109,6 +109,32 @@ ler o cadastro, arquivar e excluir não exigem a feature nem os agentes ligados 
 **Quem lê o conteúdo:** a pessoa da execução e o proprietário. Quem só administra vê ferramentas, situação e custo, com
 `contentHidden: true` e os textos nulos. A lista nunca traz conteúdo.
 
+## Exemplos (módulo `agent_tuning`)
+
+Pedido e resposta ideal que entram nas instruções. Tabela `agent_example` (migration `0052`, RLS forçado, sai com o
+agente). Desligado por padrão (`AGENT_TUNING_ENABLED`, exige `AGENTS_ENABLED`).
+
+| Arquivo de `src/lib/agent-tuning/` | Faz |
+|---|---|
+| `examples.ts` | Quem entra (aprovados, na ordem, até 8 e 6.000 caracteres), o bloco delimitado e o hash. Puro |
+| `example-store.ts` | **Único** que lê e escreve `agent_example` (a LGPD é direta). Escrita trava a linha do agente |
+| `promote.ts`, `import.ts` | "Virar exemplo" e o arquivo JSONL (até 200 linhas) |
+| `index.ts` | O que o núcleo descobre por `src/lib/agents/tuning.ts`; devolve nada com o módulo desligado |
+
+- **No modelo:** bloco depois do papel do agente e antes das regras finais; apresentado como demonstração, sem as marcas
+  de bloco. `agent_run.examples_hash` guarda o hash do que entrou. Vale na próxima execução, **sem publicar versão**.
+- **Só aprovado entra.** Todo exemplo nasce rascunho; aprovar leva o `contentHash` lido; editar volta a rascunho.
+  Arquivar tira. Credencial é recusada em toda entrada; dado pessoal é sinalizado (`piiFlags`).
+- **Rotas** (`src/api/agent-tuning.ts`): `GET/POST /api/agents/:id/examples`, `PATCH/DELETE …/:exampleId`,
+  `…/approve`, `…/archive`, `PUT …/order`, `POST …/import`, `POST /api/agents/runs/:runId/promote`. Todas com
+  `agent:manage`, sem sessão personificada **nem no `GET`**, 404 com o módulo desligado. Em `read_only`, só a lista.
+- **Virar exemplo:** teste, só quem rodou; botão no produto e gatilho, quem lê o conteúdo; conversa e avaliação,
+  ninguém. Conteúdo apagado: 409 `AGENT_RUN_CONTENT_GONE`.
+- **Para a AG7 (A40):** aprovar, arquivar, editar ou ordenar aprovado de agente com gatilho armado tem de atualizar
+  ou pausar o gatilho; o ponto é o `example-store.ts`.
+- **Telas:** aba "Exemplos" do editor e o botão no teste e em "Execuções" (`tuning-slot.ts` descobre
+  `src/components/agent-tuning/`). Some sem o módulo (`agentTuning` em `/api/me`).
+
 ## Plano e permissões
 
 Features `agents`, `agent_automation`, `agent_auto_reply`; métricas `agents`, `agent_runs_month`,
@@ -131,5 +157,7 @@ nome de quem escreveu e apaga com a organização, com o módulo ligado ou não.
 (`execucoes-de-agentes.json`), apaga o conteúdo quando ela sai da equipe ou exclui a conta, quando o cliente ou a conversa
 da execução some ou perde mensagens (`purgeRunContentFor`, com as filhas), e poda: conteúdo em
 `AGENT_RUN_CONTENT_RETENTION_DAYS` (30), registro em `AGENT_RUN_RETENTION_DAYS` (90), também pelo `maintenance.prune`.
-`npm run check:module-removal -- agents` tira `src/lib/agents/`, a rota, as telas, os testes e a rule do módulo;
-schema, migration, permissões, features e LGPD ficam.
+`npm run check:module-removal -- agents` tira `src/lib/agents/`, a rota, as telas, os testes e a rule do módulo (e o
+`agent_tuning` junto); `-- agent_tuning` tira só os exemplos. Schema, migration, permissões, features e LGPD ficam.
+Os exemplos vão na exportação do proprietário e perdem o nome de quem criou e aprovou quando a conta sai. O texto
+fica até o agente ou a organização serem excluídos, **mesmo o que veio da execução sobre um cliente apagado**.

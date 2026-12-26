@@ -10,6 +10,14 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Exemplos dos agentes (fase EV1 de `docs/specs/agentes/`)**.
+  - Aba "Exemplos" no editor do agente: pedido e resposta ideal, escritos à mão, importados de um JSONL ou criados com
+    "Virar exemplo" a partir de um teste ou de uma execução. Todo exemplo nasce rascunho; só o aprovado vai ao modelo
+    (até 8 e 6.000 caracteres), e vale na próxima execução, sem publicar versão.
+  - Rotas `/api/agents/:id/examples…` e `POST /api/agents/runs/:runId/promote`, com `agent:manage`; o suporte personificado
+    não lê. Nenhuma ferramenta MCP nova.
+  - Módulo `agent_tuning`, desligado por padrão: `AGENT_TUNING_ENABLED` (exige `AGENTS_ENABLED=true`).
+  - **Migração:** `npm run db:migrate` (`0052`, tabela `agent_example`).
 - **O assistente cria e edita, com confirmação (fase AC4 de `docs/specs/assistant-chat/`)**.
   - Na conversa do `/app`, cada alteração vira um cartão com o que vai mudar, **Confirmar** e **Cancelar**. Nada é gravado sem o clique da
     dona da conversa; escrever outra coisa cancela o pedido. São as onze ferramentas de `clientes` e `atendimento` do MCP.

@@ -19,7 +19,7 @@ paths:
 - Métrica de plano ausente é **zero**. Vaga de agente confere e grava sob `withAgentSlot`.
 - Falha fechada: o que não dá para conferir (ferramenta, modelo, sub-agente) recusa a publicação.
 - `src/lib/lgpd/agent-data.ts` é do núcleo: não importa `src/lib/agents/` nem depende de `AGENTS_ENABLED` (só lê os dois prazos `AGENT_RUN_*_RETENTION_DAYS`). O schema também não importa o módulo.
-- Arquivo novo do módulo entra em `OTHER_MODULES.agents` (`scripts/check-module-removal.mjs`).
+- Arquivo novo do módulo entra em `OTHER_MODULES.agents` ou `.agent_tuning` (`scripts/check-module-removal.mjs`).
 - Só `runner.ts` chama modelo, por `streamModel`, com plano de `composeRun`. Nenhum outro caminho monta execução.
 - Dinheiro antes do modelo: teto do dia, do mês e vaga conferidos em `startRun`. Acesso relido (`recheck.ts`) antes de cada passo e ferramenta; perdeu ou não deu para conferir, para.
 - Só `run-store.ts` escreve em `agent_run*`, e o texto passa por `run-content.ts`. Conteúdo só para a pessoa da execução e o proprietário; rota de execução recusa personificação **também no `GET`**.

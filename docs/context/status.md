@@ -111,7 +111,7 @@ OAuth 2.1, em módulo opcional e desligado.
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
 - **Fases:** falta a AC5 (primeira versão), já liberada pela M6.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2 e KB1 a KB3 feitas)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2, EV1 e KB1 a KB3 feitas)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
@@ -121,12 +121,11 @@ OAuth 2.1, em módulo opcional e desligado.
   `0043`).
 - **AG2** (2026-12-26): execução com pessoa, teste em simulação e registro em "Execuções" (`tech/35-agentes.md`,
   migration `0050`). Consulta com as permissões de quem testa e não grava. Desvios: `status-historico.md`.
+- **EV1** (2026-12-26): exemplos por agente e "virar exemplo" (`tech/35-agentes.md`, migration `0052`).
 - **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
   arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
   `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
-- **Sete pontos da KB0 aceitos** (2026-12-25, em `spec-conhecimento.md`, marcados **(KB0)**):
-  extensão também no `template1`, vigia de memória no PDF, `STORAGE PLAIN`, teto de trechos por
-  consulta, `extraBody` no OpenRouter, `shm_size` e recusa de vetor zero.
+- **Sete pontos da KB0 aceitos** (2026-12-25): em `spec-conhecimento.md`, marcados **(KB0)**.
 - **Depende do proprietário:** confirmar o teto de 100.000 trechos por consulta e a regra de
   corte.
 - **Em aberto:** qualidade em português (roteiro no branch local `proto/kb0`; os vetores pelo
@@ -141,7 +140,7 @@ OAuth 2.1, em módulo opcional e desligado.
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
   sem migration. Aceita como está (2026-12-26): cancelar ou falhar gasta a troca das 24 h, em somente leitura não
   dá para cancelar, e com o modelo antigo desligado o documento novo espera.
-- **Fases:** faltam AG3 (espera a AC5) a AG8 e EV1 a EV3; AG4 e EV1 já podem começar.
+- **Fases:** faltam AG3 (espera a AC5) a AG8, EV2 (espera AG4) e EV3; AG4 já pode começar.
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas
 
