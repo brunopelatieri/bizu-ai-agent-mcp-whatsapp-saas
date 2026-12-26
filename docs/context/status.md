@@ -80,13 +80,12 @@ OAuth 2.1, em módulo opcional e desligado.
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
 - **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
-  atendimento, atrás do interruptor de dados pessoais. O proprietário aceitou a M4 como está (2026-12-26).
+  atendimento, atrás do interruptor de dados pessoais. A M4 foi aceita como está (2026-12-26).
 - **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
   `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
-- **Depende do proprietário (M5):** rodar o roteiro manual do guia no Claude, no ChatGPT e no Grok; o termo da conexão não fala de edição
+- **Depende do proprietário (M5):** rodar o roteiro manual do guia nos três aplicativos; o termo da conexão não fala de edição
   (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
-- **Próxima:** M6 (exclusão com aprovação na tela).
-- **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
+- **Próxima:** M6 (exclusão com aprovação na tela). Fases em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
 
@@ -105,7 +104,7 @@ OAuth 2.1, em módulo opcional e desligado.
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
-- **QC4 respondida (2026-12-26):** a equipe não lê as conversas do portal na primeira versão. A AC8 está liberada.
+- **QC4 (2026-12-26):** a equipe não lê as conversas do portal na primeira versão. AC8 liberada.
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
@@ -120,9 +119,8 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Feito:** revisão de segurança do desenho; KB0 (PA15 revista: imagem própria `postgres:16-alpine`
   com o pgvector compilado); AG0 (P1 a P10 aceitas); AG1, o cadastro (`tech/35-agentes.md`, migration
   `0043`).
-- **AG2** (2026-12-26): execução com pessoa e teste em simulação no editor, registro em "Execuções", cota, tetos, parada
-  e LGPD (`tech/35-agentes.md`, migration `0050`). O agente consulta com as permissões de quem testa e não
-  grava. Relato e desvios: `status-historico.md`.
+- **AG2** (2026-12-26): execução com pessoa, teste em simulação e registro em "Execuções" (`tech/35-agentes.md`,
+  migration `0050`). Consulta com as permissões de quem testa e não grava. Desvios: `status-historico.md`.
 - **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
   arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
   `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).
@@ -141,8 +139,8 @@ OAuth 2.1, em módulo opcional e desligado.
   O chat o usa desde a AC3, com a seção "Fontes", e o agente desde a AG2. **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
-  sem migration. **Decidido pelo proprietário (2026-12-26):** fica como está. Cancelar ou falhar gasta a troca das
-  24 h, em somente leitura não dá para cancelar, e com o modelo antigo desligado o documento novo espera a troca.
+  sem migration. Aceita como está (2026-12-26): cancelar ou falhar gasta a troca das 24 h, em somente leitura não
+  dá para cancelar, e com o modelo antigo desligado o documento novo espera.
 - **Fases:** faltam AG3 (espera AC4 e AC5) a AG8 e EV1 a EV3; AG4 e EV1 já podem começar.
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas
