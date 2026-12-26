@@ -82,7 +82,7 @@ OAuth 2.1, em módulo opcional e desligado.
 - **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
   atendimento, atrás do interruptor de dados pessoais. A M4 foi aceita como está (2026-12-26).
 - **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
-  `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
+  `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final.
 - **Depende do proprietário (M5):** rodar o roteiro manual do guia nos três aplicativos; o termo da conexão não fala de edição
   (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
 - **Próxima:** M6 (exclusão com aprovação na tela). Fases em `spec-plano.md`; a primeira versão é M0 a M7.
@@ -98,18 +98,19 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
   PDF), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
-  a "Atividade" e as "Fontes", sem migration; fases AC6 (`/admin`) e AC8 (portal), sem migration.
+  a "Atividade" e as "Fontes", sem migration; fases AC6 (`/admin`), AC8 (portal) e AC4 (escrita com clique), sem migration.
 - **AC6:** antes de ligar em produção, revisão jurídica do termo da plataforma.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
+- **AC4:** termo e aviso só falam de consultar (texto na entrega).
 - **AC8:** aviso ao cliente aprovado (2026-12-26); falta decidir se termo e política citam o portal.
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** faltam AC4 e AC5 (primeira versão: AC0 a AC8); a AC4 já pode começar (M5 do MCP feita).
+- **Fases:** falta a AC5 (primeira versão), que espera a M6.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2 e KB1 a KB3 feitas)
 
@@ -141,7 +142,7 @@ OAuth 2.1, em módulo opcional e desligado.
 - **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
   sem migration. Aceita como está (2026-12-26): cancelar ou falhar gasta a troca das 24 h, em somente leitura não
   dá para cancelar, e com o modelo antigo desligado o documento novo espera.
-- **Fases:** faltam AG3 (espera AC4 e AC5) a AG8 e EV1 a EV3; AG4 e EV1 já podem começar.
+- **Fases:** faltam AG3 (espera a AC5) a AG8 e EV1 a EV3; AG4 e EV1 já podem começar.
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas
 

@@ -7,7 +7,7 @@ import {
 } from "@/lib/crm/values";
 import { toolError } from "@/lib/tools/errors";
 import { idField } from "@/lib/tools/fields";
-import { pickList, quoted } from "@/lib/tools/outcome";
+import { pickList, quoted, shownText } from "@/lib/tools/outcome";
 import type { Outcome, ToolContext } from "@/lib/tools/types";
 
 /** Os campos adicionais do cadastro na escrita: o modelo manda texto, e o tipo é o da definição. */
@@ -80,12 +80,6 @@ type NewCustomer = {
   etiquetas?: string[];
   campos?: Filled[];
 };
-
-const SHOWN_MAX = 200;
-
-/** O valor entre aspas. Texto que não coube diz o tamanho: a pessoa precisa saber que não viu tudo. */
-export const shownText = (value: string) =>
-  `${quoted(value)}${value.length > SHOWN_MAX ? ` (só o começo de ${value.length} caracteres)` : ""}`;
 
 /** Um cliente novo no cartão do chat, com o nome das etiquetas e dos campos no lugar do id. */
 export async function newCustomerLines(

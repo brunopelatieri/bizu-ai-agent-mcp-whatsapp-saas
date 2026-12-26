@@ -360,7 +360,7 @@ describe("confirmação por clique (chat)", () => {
       },
     });
     expect(clicked?.outcome.kind).toBe("refused");
-    expect(["failed", "unknown"]).toContain(clicked?.status);
+    expect(clicked?.status).toBe("failed");
   });
 
   it("a escrita passou do prazo: desconhecido, e o clique seguinte não repete", async () => {
@@ -395,6 +395,23 @@ describe("confirmação por clique (chat)", () => {
     );
     expect(outcome).toMatchObject({ code: "entrada_invalida" });
     expect(confirmations.rows).toEqual([]);
+  });
+
+  it("sem `preview`, o cartão mostra os argumentos e diz quanto do texto não coube", async () => {
+    const tool = adding({ preview: undefined, input: { nome: freeText("Nome", 500) } });
+    const { outcome } = await world(tool).run({ nome: "a".repeat(300) }, chat);
+    const { titulo, linhas } = contentOf(outcome).resumo as { titulo: string; linhas: string[] };
+    expect(titulo).toBe(tool.title);
+    expect(linhas).toEqual([expect.stringMatching(/^nome: "a+…" \(só o começo de 300 caracteres\)$/)]);
+  });
+
+  it("a rota falhou por dentro: não se sabe, e a tela não diz que não foi feito", async () => {
+    const { click, confirmations } = await asked();
+    const { clicked } = await click({
+      answers: { "GET /api/coisa": { body: { nome: "Antes" } }, "PATCH /api/coisa": { status: 500 } },
+    });
+    expect(clicked).toMatchObject({ status: "unknown", outcome: { code: "desfecho_desconhecido" } });
+    expect(confirmations.rows).toMatchObject([{ status: "executing" }]);
   });
 });
 

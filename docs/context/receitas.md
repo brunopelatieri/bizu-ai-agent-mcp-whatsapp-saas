@@ -132,7 +132,16 @@ própria. O funcionamento está em `docs/context/tech/37-ferramentas.md`.
 4. Testes: uma linha em `WRITES` (`catalog/escrita.test.ts`) e uma em `WRITE_ARGS` (`tests/db/tool-write-helpers.ts`), que a leva à matriz de
    papéis e ao isolamento entre organizações.
 
-No chat e nos agentes a escrita ainda não sai (AC4). Exclusão (`delete`) só a partir da fase M6 do MCP.
+No chat toda escrita vira um cartão que a pessoa confirma com um clique. A de `confirmation: "none"` deve declarar o que o cartão mostra (sem isso saem os argumentos crus, com ids):
+
+   ```ts
+   preview: {
+     routes: { etiquetas: { method: "GET", path: "/api/tags" } }, // só GET
+     describe: async (ctx, args) => ({ title: "Criar um cliente", lines: [`Nome: ${quoted(args.nome)}`] }),
+   },
+   ```
+
+Nos agentes a escrita ainda não sai (AG3). Exclusão (`delete`) só a partir da fase M6 do MCP.
 
 ## Domínio novo: arquivo, rule, skill e linha do índice
 

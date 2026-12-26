@@ -57,6 +57,10 @@ export const quoted = (value: unknown) =>
     cut(visibleText(String(value ?? "")).replace(/\s+/g, " ").trim(), MAX_QUOTED, "…"),
   );
 
+/** O valor entre aspas. Texto que não coube diz o tamanho: a pessoa precisa saber que não viu tudo. */
+export const shownText = (value: string) =>
+  `${quoted(value)}${value.length > MAX_QUOTED ? ` (só o começo de ${value.length} caracteres)` : ""}`;
+
 /** Texto que alguém de fora escreveu só sai neste campo. Em lista, ponha o aviso uma vez, por fora. */
 export const thirdParty = (content: unknown) => ({
   third_party_content: content,

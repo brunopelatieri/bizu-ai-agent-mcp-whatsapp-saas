@@ -11,8 +11,8 @@ Pronto: definição, invariantes, seleção, execução, despachante, erros, `to
 mais a escrita, com confirmação por código: `clientes` (quatro) e `atendimento` (sete). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), cada lado com as do próprio escopo: `tenant`, `platform` (`/admin`) ou `portal`.
 
-Ainda fechado de propósito: a confirmação por clique (AC4 do chat) e o pedido de exclusão (M6). No chat e nos agentes **nenhuma** escrita
-sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, termina em `erro_interno` sem gravar.
+No chat, a escrita sai só pelo clique da pessoa ("Confirmação por clique"). Ainda fechado de propósito: o pedido de exclusão (M6) e toda
+escrita dos agentes, que não aparece na lista e, chamada mesmo assim, termina em `erro_interno` sem gravar (AG3).
 
 | Arquivo | Papel |
 |---|---|
@@ -25,7 +25,7 @@ sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, term
 | `dispatcher.ts` | O único que chama `runAs`: leva o pedido à API, em processo |
 | `outcome.ts`, `errors.ts` | O que o modelo lê |
 | `call-store.ts` | O único que insere em `tool_call` |
-| `confirmation.ts`, `confirmation-store.ts` | O portão da confirmação por código e o único escritor de `tool_confirmation` |
+| `confirmation.ts`, `confirmation-store.ts` | O portão da confirmação (por código no MCP, por clique no chat) e o único escritor de `tool_confirmation` |
 | `testing.ts` | `runForTest`: roda uma ferramenta com a API respondida à mão |
 | `catalog/` | As ferramentas, um arquivo por conjunto |
 
@@ -67,8 +67,27 @@ escrita. Quem só acrescenta (`additive`, ou criar) não pede.
 - **Homônimos:** o resumo identifica cliente e conversa pelo nome, sem telefone. O código está preso ao id certo, mas a pessoa não distingue
   dois "João". O nome do contato pode ser o do perfil do WhatsApp, que ele mesmo escolhe.
 - O estado é conferido na segunda chamada, não na transação da rota: mudança na tela nesse instante pode ser sobrescrita.
-- **AC4:** a confirmação por clique é outro modo de consumir a mesma linha. `requireConfirmation` recusa tudo que não é `mcp` até lá, e os
-  estados `refused` e `expired` já estão no `CHECK`.
+- Fora do MCP o código não existe: `confirmacao` nos argumentos é sempre `confirmacao_invalida`.
+
+### Confirmação por clique (chat)
+
+Com `via: "assistant"`, **toda** `category: "write"` abre um pedido, também as cinco que no MCP gravam direto. É a mesma linha de
+`tool_confirmation`, com o hash de um segredo descartado: nenhum código a consome.
+
+- **Abrir:** volta `confirmacao_pendente` com `resumo` e `confirmacao_id`, sem código. Quem chama `requireConfirmation` usa o próprio resumo;
+  a de `confirmation: "none"` declara `preview: { routes, describe }`, com rotas só `GET`, à parte das de `execute`. Sem `preview`,
+  o cartão mostra o título e os argumentos crus. Resumo acima de `CARD_MAX_BYTES` (6 KB) é `entrada_invalida`: ninguém confirma o que não leu.
+- **Clicar:** `confirmByClick({ confirmationId, tool, args, env })` é o único consumo. Só serve a `assistant`, escopo `tenant` e escrita.
+  Passa a linha a `executing` antes de rodar qualquer coisa, casando id, pessoa, organização, conversa e ferramenta; depois o portão compara o
+  hash dos argumentos e do estado lido. Não bateu: `failed` / `confirmacao_invalida`, e o pedido está gasto.
+- **Desfecho** (`ConfirmationEnd`): `executed`, `failed`, `refused`, `expired` ou `unknown`. `unknown` é a linha em `executing`: a escrita
+  saiu e não se sabe se gravou (prazo, queda, resposta 5xx). Nunca é repetida.
+- **Encerrar sem fazer:** `closeConfirmationIn(tx, …)`, na transação de quem chama. Se a linha já terminou, devolve como terminou.
+- **Um por vez:** o adaptador do AI SDK põe as escritas de um passo em fila; aberto um pedido, as outras voltam `aguardando_decisao` e o laço para.
+- **Limites conhecidos:** `favoritar_mensagem` mostra só o id, porque não há rota que leia uma mensagem; `aplicar_etiqueta_no_cliente` sem
+  `customer:read` é recusada no chat (o cartão precisa do nome), e no MCP segue valendo.
+
+Prova: `confirmation.test.ts`, `catalog/escrita.test.ts` e `tests/db/ai-chat-decisions.test.ts`.
 
 `tool_confirmation` é apagada ao revogar a conexão, na exclusão da pessoa ou da organização e na poda, um dia depois de vencer.
 
@@ -79,8 +98,8 @@ chega pronta em `response.failure`: só devolva. Do corpo do erro passam `error`
 
 | Código | Quando |
 |---|---|
-| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas`, `confirmacao_pendente`, `confirmacao_invalida` | recusa |
-| `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `erro_interno` | erro |
+| `conta_pendente`, `sem_permissao`, `organizacao_bloqueada`, `limite_do_plano`, `limite_de_chamadas`, `confirmacao_pendente`, `confirmacao_invalida`, `aguardando_decisao`, `cancelado_pela_pessoa`, `pedido_vencido` | recusa |
+| `entrada_invalida`, `nao_encontrado`, `conflito` ou o código da API em minúsculas, `tempo_esgotado`, `resposta_grande_demais`, `desfecho_desconhecido`, `erro_interno` | erro |
 
 `ALREADY_ASSIGNED` leva um motivo fixo: o texto da rota traz o nome do atendente. Código da API terminado em `_NOT_IN_PLAN` vira `limite_do_plano`, seja de que módulo for.
 

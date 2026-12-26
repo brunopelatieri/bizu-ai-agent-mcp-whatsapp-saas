@@ -7,14 +7,13 @@ import {
   fieldDefs,
   newCustomerLines,
   patchProblem,
-  shownText,
   TAGS_ROUTE,
 } from "@/lib/tools/catalog/campos";
 import { customerIn, statusLabel, tagsOf } from "@/lib/tools/catalog/clientes";
 import { defineTool } from "@/lib/tools/define-tool";
 import { toolError } from "@/lib/tools/errors";
 import { confirmationField, freeText, idField } from "@/lib/tools/fields";
-import { ok, pickList, quoted, thirdParty } from "@/lib/tools/outcome";
+import { ok, pickList, quoted, shownText, thirdParty } from "@/lib/tools/outcome";
 
 /**
  * Escrita no cadastro de clientes. Não muda telefone (a troca envia link por WhatsApp), e-mail (desfaz o

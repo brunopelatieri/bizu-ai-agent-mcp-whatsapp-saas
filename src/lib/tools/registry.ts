@@ -12,7 +12,7 @@ import { confirmationStore } from "@/lib/tools/confirmation-store";
 import { recordToolCall, type ToolCallRecord } from "@/lib/tools/call-store";
 import { createDispatcher, type Fetch } from "@/lib/tools/dispatcher";
 import { failureOf, toolError } from "@/lib/tools/errors";
-import { cleanOutcome, ok, quoted, refused, visibleText } from "@/lib/tools/outcome";
+import { cleanOutcome, ok, refused, shownText, visibleText } from "@/lib/tools/outcome";
 import { LOCK_OF, type ToolScope } from "@/lib/tools/sets";
 import type { DefinedTool, Outcome, Summary, ToolAccess, ToolContext } from "@/lib/tools/types";
 
@@ -146,7 +146,7 @@ function needsGate(tool: DefinedTool, { principal, access }: ToolEnv) {
 const plainSummary = ({ title }: DefinedTool, args: Record<string, unknown>): Summary => ({
   title,
   lines: Object.entries(args).map(
-    ([name, value]) => `${name}: ${quoted(typeof value === "object" ? JSON.stringify(value) : value)}`,
+    ([name, value]) => `${name}: ${shownText(typeof value === "object" ? JSON.stringify(value) : String(value))}`,
   ),
 });
 

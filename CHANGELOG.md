@@ -10,6 +10,15 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **O assistente cria e edita, com confirmação (fase AC4 de `docs/specs/assistant-chat/`)**.
+  - Na conversa do `/app`, cada alteração vira um cartão com o que vai mudar, **Confirmar** e **Cancelar**. Nada é gravado sem o clique da
+    dona da conversa; escrever outra coisa cancela o pedido. São as onze ferramentas de `clientes` e `atendimento` do MCP.
+  - Nasce desligado: interruptor "Deixar o assistente criar e editar" em `/app/configuracoes/ia`, com a senha. No `/admin` e no portal o
+    assistente continua só consultando.
+  - Rotas `POST /api/ai/threads/:id/confirmations/:confirmationId/{confirm,refuse}`. `AiSettings` ganha `writeEnabled`.
+  - O resultado de uma consulta ao atendimento só volta ao modelo na pergunta em que foi lido: a conversa pode ter mudado de atendente.
+  - **Migração:** nenhuma no banco. Ferramenta de escrita própria com `confirmation: "none"` deve declarar `preview`, senão o
+    cartão mostra os argumentos crus (`docs/context/receitas.md`). No MCP nada muda.
 - **Assistente do cliente no portal (fase AC8 de `docs/specs/assistant-chat/`)**.
   - O cliente ativo conversa em `/portal/assistente` e consulta só o próprio cadastro, com o documento mascarado. Não altera nada, não
     envia anexo e não escolhe o modelo. A equipe não lê estas conversas; o owner vê quantas mensagens foram enviadas.
