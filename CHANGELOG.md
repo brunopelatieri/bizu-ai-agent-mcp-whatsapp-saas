@@ -112,8 +112,8 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Em `/app/configuracoes/ia`, o owner escolhe as áreas (todas nascem desligadas) e libera os dados pessoais, com a senha. "Atividade" mostra o
     que foi consultado, por quem e quando, sem o conteúdo (`GET /api/ai/activity`).
   - Modelo sem a capacidade "Ferramentas" em `/admin/ia` segue só conversando.
-  - **Migração:** nenhuma no banco. O termo e o aviso mudaram de versão (`2026-12.2`): o chat **para de responder** até o owner aceitar o
-    termo de novo, com a senha, e cada pessoa aceita o aviso no próximo uso.
+  - **Migração:** nenhuma. O chat segue ligado e já consulta a área básica (organização, plano, equipe, etiquetas, campos e números).
+    O termo, o aviso e a política de privacidade **ainda não falam** da consulta: revise-os antes de publicar.
 - **Anexos no assistente de chat (fase AC9 de `docs/specs/assistant-chat/`).**
   - Imagem (PNG, JPEG, WebP) e PDF, até 4 por mensagem e 20 páginas de PDF somadas, só em modelo que tem a capacidade
     no catálogo (`/admin/ia`). Botão, arrastar e colar, no painel e na página.

@@ -106,8 +106,8 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-  - a AC3 mudou o termo e o aviso (`2026-12.2`): cada owner aceita de novo para o chat voltar a responder;
-  - a política de privacidade passou a citar a consulta de dados pelo chat: subir `LEGAL_VERSIONS` (novo aceite de todos)?
+  - o termo, o aviso e a política de privacidade não falam da consulta de dados (AC3): adotar a redação proposta (`lgpd.md`)
+    e subir as versões? Subir o termo desliga o chat de cada organização até o owner aceitar de novo;
 - **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 sem chat nem agente)

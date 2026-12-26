@@ -1,25 +1,17 @@
 import type { AiSettingRow } from "@/lib/ai-chat/settings-store";
 import { getEnv } from "@/lib/env";
-import { AI_TOOL_SETS, type AiToolSet } from "@/lib/schemas/ai-chat";
+import { AI_TOOL_SETS } from "@/lib/schemas/ai-chat";
 import { TOOLS } from "@/lib/tools/catalog";
-import { PERSONAL_DATA_SETS } from "@/lib/tools/sets";
+import { offeredSets, setsInCeiling } from "@/lib/tools/ceiling";
 
-/** O teto da organização no chat: quais áreas do núcleo de ferramentas o assistente alcança. */
-
-export const isPersonal = (set: AiToolSet) => PERSONAL_DATA_SETS.includes(set);
-
-/** A área de um módulo opcional só existe com ele ligado no servidor. */
-const moduleOn = (set: AiToolSet) => set !== "conhecimento" || getEnv().KNOWLEDGE_ENABLED;
+/** O teto da organização no chat. A regra é do núcleo (`src/lib/tools/ceiling.ts`), a mesma do MCP. */
 
 /** As que este servidor oferece: com módulo ligado e com alguma ferramenta. */
 export const availableSets = () =>
-  AI_TOOL_SETS.filter((set) => moduleOn(set) && TOOLS.some((tool) => tool.set === set));
+  offeredSets(AI_TOOL_SETS, { conhecimento: getEnv().KNOWLEDGE_ENABLED }).filter((set) =>
+    TOOLS.some((tool) => tool.set === set),
+  );
 
 /** As que valem agora na organização, além do `basico`. */
-export const allowedSets = ({
-  sets,
-  personalDataEnabled,
-}: Pick<AiSettingRow, "sets" | "personalDataEnabled">) =>
-  availableSets().filter(
-    (set) => sets.includes(set) && (personalDataEnabled || !isPersonal(set)),
-  );
+export const allowedSets = (setting: Pick<AiSettingRow, "sets" | "personalDataEnabled">) =>
+  setsInCeiling(availableSets(), setting);

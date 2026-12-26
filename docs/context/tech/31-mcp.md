@@ -25,7 +25,7 @@ do proprietário.
 | Aviso | `notify.ts` | e-mail `assistant-connected` quando a conexão ativa; falha não desfaz |
 | Conexão | `connections.ts` | claims, ativação e releitura a cada pedido (`currentConnection`) |
 | Token | `token.ts` | assinatura EdDSA, emissor, audiência, validade; chaves em cache de 60 s |
-| Teto | `sets.ts` | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido); conjunto de módulo desligado sai em `availableSets` e não é oferecido nem vale |
+| Teto | `sets.ts` (casca de `src/lib/tools/ceiling.ts`) | `withinCeiling` (aceite) e `effectiveAccess` (cada pedido); conjunto de módulo desligado sai em `availableSets` e não é oferecido nem vale |
 | Plataforma | `platform-access.ts`, `platform.ts` | as travas, em um lugar só; aceite, interruptor e termo |
 | Principal | `src/lib/auth/principal.ts` | `runAs`, lido por `requireAuth` |
 | Revogação | `src/lib/auth/mcp-connections.ts` | núcleo: vale com o módulo desligado ou apagado |

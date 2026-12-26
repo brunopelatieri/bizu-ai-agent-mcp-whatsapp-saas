@@ -8,7 +8,7 @@ import { handleTenantError } from "@/api/tenant-errors";
 import { listActivity } from "@/lib/ai-chat/activity";
 import { currentDefault, toOption } from "@/lib/ai-chat/models";
 import { teamGuards } from "@/lib/ai-chat/routes/guards";
-import { availableSets, isPersonal } from "@/lib/ai-chat/sets";
+import { availableSets } from "@/lib/ai-chat/sets";
 import {
   type AiSettingRow,
   assertSelectable,
@@ -40,6 +40,7 @@ import {
   updateAiSettingsSchema,
 } from "@/lib/schemas/ai-chat";
 import { TenantRuleError } from "@/lib/tenant/errors";
+import { isPersonal } from "@/lib/tools/ceiling";
 
 /** `/api/ai/settings` e `/api/ai/usage`: gestão da organização, só de quem tem `ai_chat:manage` (owner). */
 export const settingsRoutes = new Hono<TenantEnv>();
