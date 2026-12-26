@@ -85,7 +85,10 @@ despachante (`37-ferramentas.md`).
   8 KB: os textos longos encurtam e o JSON segue legível.
 - **Acesso perdido depois da consulta:** `buildHistory` só reenvia resultado de ferramenta que a pessoa alcança **neste** turno, e
   `GET threads/:id` não devolve resultado, só o código da recusa e as "Fontes" (estas, com a área e a permissão vigentes).
-  Limite conhecido: o texto que o assistente escreveu com o dado fica na conversa e no histórico.
+  **Limites conhecidos** (revisão da AC3, risco baixo, aceitos sem mudar o código):
+  - A conferência é por ferramenta, não por registro. Quem mantém `inbox:read` mas deixa de ver **uma** conversa do atendimento
+    ainda tem o resultado dela reenviado ao modelo na pergunta seguinte; depois disso ele já sai como omitido.
+  - Os argumentos das chamadas (busca, id) e o texto que o assistente escreveu com o dado ficam na conversa e no histórico.
 - **Contexto de tela:** o corpo leva só `{ kind, id }` (cliente, conversa ou base). Vai junto da pergunta, só se a área estiver ligada,
   e não é gravado. Não dá acesso: a ferramenta confere o id como qualquer outro.
 - **Registro:** uma linha em `tool_call` por chamada, sem argumento nem resultado. `GET /api/ai/activity` a mostra ao owner, sem dizer a conversa.
@@ -148,6 +151,7 @@ repete a condição: uma conversa nunca abre no outro (404), nem para quem é da
   `platform/setting-store.ts`; valor de outro formato é desligado. `PUT settings` liga com 2FA, termo e `confirmIdentity` (5 por
   minuto) e desliga sem nada. `PATCH /api/admin/settings` não a alcança. Auditoria: `ai.terms_accepted` e `ai.platform_setting_updated`.
 - **Termo e aviso próprios** (`platformTerms`, `platformNotice`, versão `plataforma-…`): aceitar o do `/app` não vale aqui.
+  O termo é um modelo: **revisão jurídica pendente antes de ligar em produção**.
 - **Ferramentas:** só o conjunto `plataforma`, que só lê (`37-ferramentas.md`), com `via: "assistant"`, `scope: "platform"`. As
   rotas são os `GET` de `PLATFORM_READABLE`; `requireAuth` e `requirePlatform` recusam o resto. Os clientes dos owners não são lidos.
 - **Custo:** sempre a chave da plataforma, `ai_usage` sem organização (`surface = 'admin'`), sem vaga do mês. Valem o teto do dia e

@@ -99,9 +99,9 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
-  PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
+  PDF), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
   a "Atividade" e as "Fontes", sem migration; fase AC6, o assistente do `/admin`, sem migration.
-- **AC6:** falta revisar o termo da plataforma.
+- **AC6:** antes de ligar em produção, revisão jurídica do termo da plataforma.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
