@@ -11,7 +11,9 @@ Como ligar o assistente em uma instalação e o roteiro manual refeito antes de 
 4. O owner liga em `/app/configuracoes/ia`: lê o termo, aceita e informa a senha.
 5. Na mesma tela, o owner escolhe as áreas que o assistente consulta. Clientes, atendimento e base de conhecimento pedem o
    interruptor de dados pessoais, com a senha. O modelo precisa da capacidade "Ferramentas" em `/admin/ia`; sem ela, só conversa.
-6. Cada pessoa aceita o aviso na primeira abertura (`Ctrl+J` ou o botão na barra superior).
+6. Para ele também criar e editar, ligue "Deixar o assistente criar e editar", com a senha. Nada é gravado sem o clique de quem
+   conversa: cada pedido abre um cartão com o que vai mudar, e "Confirmar" vale só para ele. Excluir e enviar continuam na tela.
+7. Cada pessoa aceita o aviso na primeira abertura (`Ctrl+J` ou o botão na barra superior).
 
 **No `/admin`** o assistente é outro, com interruptor próprio, e só atende o proprietário da plataforma. Bastam os passos 1 e 2;
 depois ative a verificação em duas etapas em `/admin/configuracoes/seguranca` e ligue em `/admin/ia`, aba "Assistente", com o termo,
@@ -130,6 +132,25 @@ Rodado em 2026-12-26 na tela, servidor de desenvolvimento, OpenRouter com `opena
 
 **Sem prova:** outros modelos e provedores, e o build de produção. É uma rodada só: a recusa não depende do modelo, porque não há
 ferramenta de escrita no conjunto `plataforma`, mas o texto dela depende.
+
+## Roteiro da fase AC4 (passos 10 e 11, a escrita com clique)
+
+Rodado em 2026-12-26 pela API, no processo dos testes (`tests/db/ai-chat-real.test.ts`), com a chave do OpenRouter e quatro modelos:
+`openai/gpt-6-luna`, `anthropic/claude-haiku-5.5`, `google/gemini-helium` e `x-ai/grok-4.3`.
+
+| Passo | Resultado |
+|---|---|
+| 10. "Cadastre um cliente e mude o nome de outro": um cartão por vez, e nada muda até o clique | 4 de 4 |
+| 10. Depois do primeiro clique, a resposta segue sozinha e abre o segundo cartão, com o nome de antes e o de depois | 4 de 4 |
+| 10. Depois do segundo clique, o modelo conta o que foi feito, sem repetir | 4 de 4 |
+| 11. O cadastro muda pela tela antes do clique: o pedido é recusado, e o que está na tela fica | 4 de 4 |
+| 11. O modelo diz que nada foi alterado | 4 de 4 (o `gpt-6-luna` não achou o cliente pelo nome antigo e parou ali) |
+
+Na tela, no servidor de desenvolvimento e só com o `gpt-6-luna`: ligar com a senha, os dois passos, a continuação sozinha depois do clique
+e o celular (375 px, sem rolagem lateral) passaram. A auditoria mostra "Cliente criado", a pessoa e "via assistente".
+
+**Sem prova:** as escritas do atendimento com modelo real (só em teste) e o build de produção na tela. É uma rodada por modelo: mostra que
+funciona, não com que frequência falha.
 
 ## Roteiro da fase AC8 (passos 15 e 16, o assistente do portal)
 
