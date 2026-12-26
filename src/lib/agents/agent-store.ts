@@ -780,13 +780,19 @@ export async function listSubagentOptions(tenantId: string, excludeId?: string) 
   );
 }
 
-/** O que o editor oferece: conjuntos (com o que o teto barra), modelos, sub-agentes e os tetos. */
-export async function readOptions(tenantId: string, excludeId?: string): Promise<AgentOptions> {
+/**
+ * O que o editor oferece: conjuntos (com o que o teto barra), modelos, sub-agentes, bases e os tetos. As
+ * bases só para quem pode vê-las (`knowledge:read`): a tela delas pede o mesmo.
+ */
+export async function readOptions(
+  tenantId: string,
+  { excludeId, withBases }: { excludeId?: string; withBases: boolean },
+): Promise<AgentOptions> {
   const [settings, models, subagents, bases] = await Promise.all([
     readAgentSettings(tenantId),
     listCatalog(),
     listSubagentOptions(tenantId, excludeId),
-    readBases(tenantId),
+    withBases ? readBases(tenantId) : new Map<string, never>(),
   ]);
   const catalog = getToolCatalog();
 

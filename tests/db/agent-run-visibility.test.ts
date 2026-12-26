@@ -52,6 +52,7 @@ describe("conteúdo das execuções", () => {
       const run = await detailOf(person, runId);
       expect(run).toMatchObject({ contentHidden: false, output: "Ana Souza existe.", canErase: true });
       expect(JSON.stringify(run.timeline)).toContain("Ana Souza");
+      expect(run.timeline.map(({ toolTitle }) => toolTitle)).toContain("Buscar clientes");
     }
 
     const hidden = await detailOf(manager, runId);

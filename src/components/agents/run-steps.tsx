@@ -17,9 +17,9 @@ function Raw({ label, value }: { label: string; value: string | undefined }) {
   );
 }
 
-function Step({ step, title }: { step: AgentRunStepView; title: string | undefined }) {
+function Step({ step }: { step: AgentRunStepView }) {
   const { content } = step;
-  const name = step.toolName ? (title ?? step.toolName) : STEP_KIND_LABELS[step.kind];
+  const name = step.toolTitle ?? step.toolName ?? STEP_KIND_LABELS[step.kind];
   const figures = [
     step.durationMs === null ? null : formatMs(step.durationMs),
     step.costMicroUsd === null ? null : formatUsd(step.costMicroUsd),
@@ -62,19 +62,13 @@ function Step({ step, title }: { step: AgentRunStepView; title: string | undefin
   );
 }
 
-export function RunSteps({
-  steps,
-  titles = {},
-}: {
-  steps: AgentRunStepView[];
-  titles?: Record<string, string>;
-}) {
+export function RunSteps({ steps }: { steps: AgentRunStepView[] }) {
   if (steps.length === 0) return null;
 
   return (
     <ol className="space-y-1">
       {steps.map((step) => (
-        <Step key={step.seq} step={step} title={titles[step.toolName ?? ""]} />
+        <Step key={step.seq} step={step} />
       ))}
     </ol>
   );

@@ -13,7 +13,7 @@ export const formatNumber = (value: number) => value.toLocaleString("pt-BR");
 export const formatDateTime = (iso: string) => new Date(iso).toLocaleString("pt-BR");
 
 export const STEP_KIND_LABELS: Record<AgentStepKind, string> = {
-  model: "Texto do modelo",
+  model: "Chamada ao modelo",
   tool: "Ferramenta",
   subagent: "Sub-agente",
   decision: "Decisão",

@@ -76,6 +76,7 @@ beforeEach(() => {
       kind: step.kind,
       status: step.status,
       toolName: step.toolName ?? null,
+      toolTitle: null,
       toolCategory: step.toolCategory ?? null,
       errorCode: step.errorCode ?? null,
       durationMs: null,

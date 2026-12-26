@@ -27,7 +27,7 @@ por padrão (`AGENTS_ENABLED=false`).
 
 | `compose.ts` | `composeRun`: o **único** montador, só lê. Do mesmo plano sai "o que vai ao modelo" |
 | `runner.ts` | `startRun`: confere o dinheiro, toma a vaga, roda o laço e grava o desfecho |
-| `recheck.ts` | O que autorizou a execução ainda vale? Relido no começo, antes de cada passo e ferramenta e a cada 2 s |
+| `recheck.ts` | O que autorizou a execução ainda vale (sessão, banimento, 2FA exigido, vínculo, plano, teto)? Relido no começo, antes de cada passo e ferramenta e a cada 2 s |
 | `principal.ts` | Acesso (pessoa ∩ versão ∩ teto ∩ modo) e principal `via: "agent"` |
 | `tree.ts` | Prazo, dinheiro e parada de uma árvore, em memória; a primeira causa vence |
 | `run-store.ts` | **Único** que escreve em `agent_run` e `agent_run_step`; quem vê o quê |
@@ -55,7 +55,7 @@ ligados (403 `AGENTS_DISABLED`) → corpo.
 | `GET /api/agents/settings` | `agent:read` |
 | `PUT /api/agents/settings`, `POST /api/agents/settings/disable` | proprietário; `PUT` que liga ou amplia pede `identity` (403 `IDENTITY_REQUIRED`) |
 | `GET /api/agents`, `GET /:id`, `GET /:id/versions[/:versionId]`, `GET /:id/reach` | `agent:read` (sem `agent:manage`, sem o rascunho) |
-| `GET /usage`, `/options`, criar, editar, rascunho, publicar, restaurar, duplicar, arquivar, excluir | `agent:manage` |
+| `GET /usage`, `/options` (as bases só com `knowledge:read`), criar, editar, rascunho, publicar, restaurar, duplicar, arquivar, excluir | `agent:manage` |
 | `POST /:id/playground/preview`, `POST /:id/playground` | `agent:manage`; a execução, 10 por minuto por pessoa |
 | `GET /runs`, `GET /runs/:runId` | `agent:read`; sem `agent:manage`, só as próprias (404 nas outras) |
 | `POST /runs/:runId/stop` | a pessoa da execução ou `agent:manage` |

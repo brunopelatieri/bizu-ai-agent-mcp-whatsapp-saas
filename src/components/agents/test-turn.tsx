@@ -41,7 +41,7 @@ export function TestTurn({ turn }: { turn: Turn }) {
             {turn.fallback ? " (modelo reserva)" : ""}
           </p>
         ) : null}
-        <RunSteps steps={turn.steps} titles={turn.titles} />
+        <RunSteps steps={turn.steps} />
         <div aria-live="polite" aria-busy={running}>
           {turn.answer ? <Markdown text={turn.answer} /> : null}
         </div>

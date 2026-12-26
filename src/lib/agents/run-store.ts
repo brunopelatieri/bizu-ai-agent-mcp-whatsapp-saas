@@ -6,6 +6,7 @@ import type { RunPlan } from "@/lib/agents/compose";
 import { agentError, type RunFailure } from "@/lib/agents/errors";
 import { AGENT_RUN_LIMITS } from "@/lib/agents/limits";
 import { storable } from "@/lib/agents/run-content";
+import { getToolCatalog } from "@/lib/agents/tool-catalog";
 import { claimRun, type RunClaim } from "@/lib/agents/usage-store";
 import { modelRef } from "@/lib/ai/resolve";
 import { STALE_GRACE_MS } from "@/lib/ai/usage-store";
@@ -429,6 +430,7 @@ const stepView = (step: AgentRunStepRow): AgentRunStepView => ({
   seq: step.seq,
   kind: step.kind,
   toolName: step.toolName,
+  toolTitle: getToolCatalog().tools.find((tool) => tool.name === step.toolName)?.title ?? null,
   toolCategory: step.toolCategory,
   status: step.status,
   errorCode: step.errorCode,

@@ -119,6 +119,8 @@ export type AgentRunStepView = {
   seq: number;
   kind: AgentStepKind;
   toolName: string | null;
+  /** `null`: a ferramenta já não existe; mostra-se o nome. */
+  toolTitle: string | null;
   toolCategory: string | null;
   status: AgentStepStatus;
   errorCode: string | null;

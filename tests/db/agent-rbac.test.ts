@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setAiProvidersForTests } from "@/lib/ai/registry";
+import type { AgentOptions } from "@/lib/schemas/agent";
 import type { AgentPromptPreview } from "@/lib/schemas/agent-runs";
 import { addPerson, jsonAs, publishAgent } from "./agent-helpers";
 import {
@@ -146,6 +147,12 @@ describe("acesso que muda no meio", () => {
     );
   const mode = (value: string) =>
     asPlatform(owner, (tx) => tx`update organization set access_mode = ${value} where id = ${org.tenantId}`);
+  const require2fa = (on: boolean) =>
+    asPlatform(
+      owner,
+      (tx) => tx`update organization set settings = coalesce(settings, '{}'::jsonb) || ${tx.json({ require_2fa: on })}
+        where id = ${org.tenantId}`,
+    );
   const platform = (enabled: boolean) =>
     owner`insert into platform_setting (key, value) values ('agents', ${owner.json({ enabled })})
       on conflict (key) do update set value = excluded.value`;
@@ -154,6 +161,8 @@ describe("acesso que muda no meio", () => {
     ["sessão encerrada", ({ id }) => owner`delete from session where user_id = ${id}`, async () => {}, "AGENT_ACCESS_LOST"],
     ["removida da equipe", ({ id }) => owner`delete from member where user_id = ${id}`, async () => {}, "AGENT_ACCESS_LOST"],
     ["papel rebaixado", ({ id }) => owner`update member set role = 'member' where user_id = ${id}`, async () => {}, "AGENT_ACCESS_LOST"],
+    ["conta banida", ({ id }) => owner`update "user" set banned = true where id = ${id}`, async () => {}, "AGENT_ACCESS_LOST"],
+    ["2FA passou a ser exigido", () => require2fa(true), () => require2fa(false), "AGENT_ACCESS_LOST"],
     ["área fora do teto", () => settings({ personal_data_enabled: false }), () => settings({ personal_data_enabled: true }), "AGENT_ACCESS_LOST"],
     ["agentes desligados", () => settings({ enabled: false }), () => settings({ enabled: true }), "AGENTS_DISABLED"],
     ["somente leitura", () => mode("read_only"), () => mode("full"), "TENANT_READ_ONLY"],
@@ -177,6 +186,21 @@ describe("acesso que muda no meio", () => {
 });
 
 describe("base de conhecimento", () => {
+  it("o editor só lista as bases a quem pode vê-las", async () => {
+    await asPlatform(
+      owner,
+      (tx) => tx`insert into knowledge_base (tenant_id, name, embedding_model_ref)
+        values (${org.tenantId}, 'Base do editor', 'alfa:x')`,
+    );
+    const listed = async (person: TestUser) => {
+      const response = await call("GET", "/api/agents/options", { cookie: person.cookie });
+      return (await jsonAs<AgentOptions>(response)).knowledgeBases.map(({ name }) => name);
+    };
+
+    expect(await listed(await manager("knowledge:read"))).toContain("Base do editor");
+    expect(await listed(await manager())).toEqual([]);
+  });
+
   it("o agente só enxerga as bases da versão dele", async () => {
     const [allowed] = await asPlatform(
       owner,

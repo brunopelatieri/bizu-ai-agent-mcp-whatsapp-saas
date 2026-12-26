@@ -193,7 +193,12 @@ agentRoutes.get("/api/agents/usage", manage, usable, async (c) => {
 agentRoutes.get("/api/agents/options", manage, usableOrReadOnly, async (c) => {
   const exclude = z.uuid().safeParse(c.req.query("agentId"));
 
-  return c.json(await readOptions(c.get("tenant").id, exclude.data));
+  return c.json(
+    await readOptions(c.get("tenant").id, {
+      excludeId: exclude.data,
+      withBases: c.get("permissions").includes("knowledge:read"),
+    }),
+  );
 });
 
 agentRoutes.get("/api/agents", read, usableOrReadOnly, async (c) =>

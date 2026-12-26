@@ -94,6 +94,7 @@ describe("applyEvent", () => {
         seq: 2,
         kind: "tool",
         toolName: "buscar",
+        toolTitle: "Buscar",
         toolCategory: "read",
         status: "ok",
         errorCode: null,

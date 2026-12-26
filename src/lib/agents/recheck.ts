@@ -1,7 +1,7 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { logError } from "@/api/log";
 import { getDb } from "@/db";
-import { session } from "@/db/schema";
+import { session, user } from "@/db/schema";
 import { agentError } from "@/lib/agents/errors";
 import { accessOf, toolsFor } from "@/lib/agents/principal";
 import { runCancelled } from "@/lib/agents/run-store";
@@ -40,6 +40,9 @@ export type LiveAuthority = {
   setting: AgentSettings;
 };
 
+const isBanned = ({ banned, banExpires }: { banned: boolean; banExpires: Date | null }) =>
+  banned && (!banExpires || banExpires > new Date());
+
 export async function readAuthority(authority: RunAuthority): Promise<LiveAuthority> {
   try {
     return await loadAuthority(authority);
@@ -54,8 +57,13 @@ async function loadAuthority({ sessionId, userId, tenantId, permission }: RunAut
   const [platformOn, [alive], member, inPlan, setting] = await Promise.all([
     platformAgentsEnabled(),
     getDb()
-      .select({ id: session.id })
+      .select({
+        twoFactor: user.twoFactorEnabled,
+        banned: user.banned,
+        banExpires: user.banExpires,
+      })
       .from(session)
+      .innerJoin(user, eq(user.id, session.userId))
       .where(
         and(
           eq(session.id, sessionId),
@@ -69,7 +77,9 @@ async function loadAuthority({ sessionId, userId, tenantId, permission }: RunAut
   ]);
 
   if (!platformOn) throw agentError("AGENT_PLATFORM_DISABLED");
-  if (!alive || !member) throw agentError("AGENT_ACCESS_LOST");
+  if (!alive || !member || isBanned(alive)) throw agentError("AGENT_ACCESS_LOST");
+  // As rotas já recusariam: seguir deixaria o modelo responder com o que leu antes.
+  if (member.require2fa && !alive.twoFactor) throw agentError("AGENT_ACCESS_LOST");
   if (member.status !== "active" || member.accessMode === "locked") {
     throw agentError("TENANT_SUSPENDED");
   }
