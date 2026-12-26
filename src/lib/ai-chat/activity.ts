@@ -1,14 +1,18 @@
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, notInArray, sql } from "drizzle-orm";
 import { withTenant } from "@/db/rls";
 import { toolCall, user } from "@/db/schema";
 import { AI_ACTIVITY_PAGE, type AiActivityPage, type AiActivityQuery } from "@/lib/schemas/ai-chat";
 import { TOOLS } from "@/lib/tools/catalog";
 
+/** Pelo nome, e não pela pessoa: excluída a conta do cliente, a linha fica sem dono. */
+const PORTAL_TOOLS = TOOLS.filter(({ scope }) => scope === "portal").map(({ name }) => name);
+
 const titles = new Map(TOOLS.map(({ name, title }) => [name, title]));
 
 /**
  * As ferramentas que o assistente usou na organização, das mais novas para as mais antigas. Diz quem,
- * qual e quando; a conversa é privada, e nem o id dela sai daqui.
+ * qual e quando; a conversa é privada, e nem o id dela sai daqui. As do portal ficam de fora: das
+ * conversas dos clientes, a organização só vê contagens.
  */
 export function listActivity(
   tenantId: string,
@@ -17,6 +21,7 @@ export function listActivity(
   const where = and(
     eq(toolCall.tenantId, tenantId),
     eq(toolCall.via, "assistant"),
+    notInArray(toolCall.tool, PORTAL_TOOLS),
     gte(toolCall.createdAt, sql`now() - make_interval(days => ${Number(period)})`),
   );
 

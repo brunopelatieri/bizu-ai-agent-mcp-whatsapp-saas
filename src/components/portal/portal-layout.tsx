@@ -26,6 +26,7 @@ export function PortalLayout() {
     loading,
     accountError,
     phoneBlocked,
+    assistant,
     refresh,
     signOut,
   } = usePortalAuth();
@@ -92,7 +93,7 @@ export function PortalLayout() {
           </div>
         </div>
         <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 pb-2">
-          {portalNav.map(({ href, label, icon: Icon, end }) => (
+          {portalNav.filter(({ aiChat }) => !aiChat || assistant).map(({ href, label, icon: Icon, end }) => (
             <NavLink
               key={href}
               to={href}

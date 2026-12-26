@@ -158,6 +158,43 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver >
 ]
 `;
 
+exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver > portal 1`] = `
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Contexto do portal",
+    },
+    "description": "Chame primeiro. Diz a organização, o nome e a situação da pessoa que está conversando e o que este assistente pode fazer por ela.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "contexto_do_portal",
+    "title": "Contexto do portal",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler meu cadastro",
+    },
+    "description": "Lê o cadastro da pessoa que está conversando, nesta organização: nome, e-mail, telefone, situação e documento mascarado. Não lê o de mais ninguém e não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object",
+    },
+    "name": "ler_meu_cadastro",
+    "title": "Ler meu cadastro",
+  },
+]
+`;
+
 exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1`] = `
 [
   {

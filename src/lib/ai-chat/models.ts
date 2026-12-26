@@ -1,5 +1,6 @@
 import type { AiModelRow } from "@/db/schema/ai";
 import { modelPreferences } from "@/lib/ai-chat/settings-store";
+import type { AiSurface } from "@/lib/ai/constants";
 import { AiError } from "@/lib/ai/errors";
 import { modelRef, resolveModel } from "@/lib/ai/resolve";
 import type { AiModelOption } from "@/lib/schemas/ai-chat";
@@ -22,10 +23,11 @@ export const toOption = ({
  */
 export async function currentDefault(
   tenantId: string | null,
+  surface: AiSurface = tenantId === null ? "admin" : "app",
 ): Promise<{ defaultModel: AiModelOption | null; keyRefused: boolean }> {
   try {
     const { model, key } = await resolveModel(
-      { tenantId, surface: tenantId === null ? "admin" : "app" },
+      { tenantId, surface },
       { preferences: modelPreferences },
     );
     return {

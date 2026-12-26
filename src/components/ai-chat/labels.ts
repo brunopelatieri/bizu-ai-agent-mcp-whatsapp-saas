@@ -96,7 +96,7 @@ export const labels = {
   useOwnKey: "usar a chave da organização",
 };
 
-/** O que muda entre o assistente do `/app` e o do `/admin`. */
+/** O que muda entre o assistente do `/app`, o do `/admin` e o do portal. */
 export const areaTexts = {
   app: {
     suggestions: [
@@ -116,6 +116,25 @@ export const areaTexts = {
     onlyChats: "Este modelo só conversa: não consulta os dados da plataforma.",
     modelDefault: (label: string | null) => (label ? `Padrão da plataforma (${label})` : "Padrão da plataforma"),
   },
+  portal: {
+    suggestions: [
+      "O que você consegue fazer por mim?",
+      "Quais dados meus vocês têm no cadastro?",
+      "Como falo com a equipe?",
+    ],
+    onlyChats: "Aqui o assistente só conversa: os seus dados estão na página inicial.",
+    modelDefault: (label: string | null) => label ?? "",
+  },
+};
+
+/** Para o cliente, o motivo de dentro da organização (plano, chave, modelo) não aparece. */
+export const portalLabels = {
+  readOnly: "O assistente não recebe mensagens novas agora. As conversas anteriores podem ser lidas.",
+  unavailable: "O assistente não está disponível agora.",
+  limitReached: (limit: number) =>
+    `Você chegou ao limite de ${limit === 1 ? "1 mensagem" : `${limit} mensagens`} de hoje. Volte amanhã.`,
+  remaining: (left: number) =>
+    left === 1 ? "Resta 1 mensagem hoje" : `Restam ${left} mensagens hoje`,
 };
 
 /** Os argumentos das ferramentas, como a pessoa os lê. O que não está aqui aparece com o próprio nome. */
@@ -152,6 +171,8 @@ export const errorLabels: Record<string, string> = {
   PLAN_LIMIT_REACHED: "As mensagens do mês acabaram. Mude de plano para continuar.",
   AI_BUDGET_REACHED: "O assistente volta amanhã.",
   AI_RATE_LIMITED: "Espere um instante.",
+  AI_PORTAL_DAILY_LIMIT: "Você chegou ao limite de mensagens de hoje. Volte amanhã.",
+  AI_PORTAL_UNAVAILABLE: portalLabels.unavailable,
   AI_THREAD_BUSY: "Espere a resposta em andamento terminar.",
   AI_THREAD_FULL: labels.closedThread,
   AI_AGENT_UNAVAILABLE: "O agente desta conversa não está disponível.",

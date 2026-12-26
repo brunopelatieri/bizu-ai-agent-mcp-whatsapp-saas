@@ -13,6 +13,7 @@ alwaysApply: false
 - Rota nova usa `teamGuards`, a permissão, `blockWhileImpersonating` (também na leitura de conversa) e `requireChatOn`. Falha sempre fechada: feature ausente, chat desligado ou termo antigo é `AI_DISABLED`.
 - Exceção de `read_only` só por método e caminho exatos, nunca por prefixo.
 - `/admin` (`routes/admin.ts`, `platform/`): só `mayUseAdminChat` (proprietário, 2FA sempre, sem personificação) e interruptor ligado; dono com `tenantId` nulo, nunca lido no `/app`, nem o contrário. Rota de conversa nos dois lados mora em `mountConversation`; guarda fica com quem monta. Sem vaga do mês, anexo nem agente.
+- `/portal` (`routes/portal.ts`, `portal/`): dono = conta **e** ficha. A equipe só vê contagem. Desligado é 404. Motivo interno da organização não sai (`portal/errors.ts`). Limite do dia sob trava.
 - Token OAuth nunca vale aqui; o corpo nunca decide dono, organização, modelo, histórico, instrução nem ferramenta (`strictObject`).
 
 **Turno**
@@ -26,7 +27,7 @@ alwaysApply: false
 - Conteúdo de conversa nunca vai para log, auditoria ou erro; as instruções do owner também não.
 
 **Ferramentas**
-- O chat não chama rota nem banco para responder ao modelo: `tools.ts` monta principal e acesso, `selectTools` escolhe e o despachante executa. `tool-adapter.ts` não conhece nome de ferramenta nem de conjunto. O escopo é o do principal (`bindTools`): `plataforma` só no `/admin`, e só ela.
+- O chat não chama rota nem banco para responder ao modelo: `tools.ts` monta principal e acesso, `selectTools` escolhe e o despachante executa. `tool-adapter.ts` não conhece nome de ferramenta nem de conjunto. O escopo é o do principal (`bindTools`): `plataforma` só no `/admin`, `portal` só no portal.
 - Escrita e exclusão ficam com a trava fechada em `accessOf` até a AC4 e a AC5.
 - A autoridade é relida antes de cada passo e de cada ferramenta; perder uma ferramenta que o turno tinha o encerra.
 - Dado pessoal: a área pede o interruptor, e ligar o interruptor pede a senha.

@@ -5,7 +5,7 @@ import { QueryState } from "@/components/admin/query-state";
 import { type ChatArea, useChatArea } from "@/components/ai-chat/area";
 import { acceptedTypes } from "@/components/ai-chat/attachments";
 import { Composer } from "@/components/ai-chat/composer";
-import { labels } from "@/components/ai-chat/labels";
+import { labels, portalLabels } from "@/components/ai-chat/labels";
 import { ModelPicker } from "@/components/ai-chat/model-picker";
 import { NoticeGate } from "@/components/ai-chat/notice-gate";
 import { configQuery } from "@/components/ai-chat/queries";
@@ -25,8 +25,19 @@ const suggestionsFor = (config: AiChatConfig, consults: boolean, { text }: ChatA
     ...text.suggestions,
   ].slice(0, 3);
 
+/** No portal, sem os motivos de dentro da organização. */
+function portalClosedReason({ readOnly, defaultModel, usage }: AiChatConfig, chat: AiChatSession) {
+  if (readOnly) return portalLabels.readOnly;
+  if (chat.thread && !chat.thread.writable) return labels.closedThread;
+  if (!defaultModel) return portalLabels.unavailable;
+  // Com resposta em curso, a última mensagem do dia já está contada, e a caixa ainda serve para parar.
+  if (usage && usage.used >= usage.limit && !chat.busy) return portalLabels.limitReached(usage.limit);
+  return null;
+}
+
 /** Por que não dá para escrever agora, ou `null`. */
-function closedReason(config: AiChatConfig, chat: AiChatSession, { settings }: ChatArea) {
+function closedReason(config: AiChatConfig, chat: AiChatSession, { kind, settings }: ChatArea) {
+  if (kind === "portal") return portalClosedReason(config, chat);
   if (config.readOnly) return labels.readOnly;
   if (chat.thread?.status === "archived") return labels.archivedThread;
   if (chat.thread && !chat.thread.writable) return labels.closedThread;
@@ -154,6 +165,9 @@ export function Conversation({
               disabled={chat.busy || config.readOnly}
             />
             {model && !consults ? <span>{area.text.onlyChats}</span> : null}
+            {area.kind === "portal" && config.usage && !closed ? (
+              <span>{portalLabels.remaining(Math.max(0, config.usage.limit - config.usage.used))}</span>
+            ) : null}
           </>
         }
       />

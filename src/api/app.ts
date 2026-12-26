@@ -90,6 +90,9 @@ api.use("/api/*", csrfGuard);
 // Better Auth em /api/auth/* e rotas próprias em /api/auth-ext/* (src/api/auth-ext.ts).
 api.route("/", authRoutes);
 
+// O assistente do cliente. Antes de `portalRoutes`: a mensagem passa dos 16 KB daquele grupo.
+if (aiChatModule) api.route("/", aiChatModule.portalRoutes);
+
 // Better Auth do portal em /api/portal/auth/* e a API do cliente (src/api/portal.ts).
 api.route("/", portalRoutes);
 

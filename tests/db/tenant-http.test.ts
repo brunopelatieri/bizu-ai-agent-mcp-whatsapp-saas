@@ -203,6 +203,16 @@ describe("rotas de equipe sobre o servidor Node", () => {
       }
     });
 
+    it("assistente do portal: DELETE e POST sem corpo passam do limite de corpo e param na sessão", async () => {
+      // O cookie daqui é o da equipe, que não vale no portal.
+      for (const [method, path] of [
+        ["DELETE", `/api/portal/ai/threads/${anyId}`],
+        ["POST", `/api/portal/ai/threads/${anyId}/stop`],
+      ] as const) {
+        expect([path, (await request(method, path)).status]).toEqual([path, 401]);
+      }
+    });
+
     it("DELETE /api/me/sessions/:id sem corpo chega à regra de negócio", async () => {
       expect((await request("DELETE", `/api/me/sessions/${anyId}`)).status).toBe(404);
     });

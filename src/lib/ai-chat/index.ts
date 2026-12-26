@@ -4,8 +4,9 @@ import { adminChatIsOn, mayUseAdminChat, readAdminChat } from "@/lib/ai-chat/pla
 import { adminChatRoutes } from "@/lib/ai-chat/routes/admin";
 import { chatRoutes } from "@/lib/ai-chat/routes/app";
 import { keysRoutes } from "@/lib/ai-chat/routes/keys";
+import { portalChatRoutes } from "@/lib/ai-chat/routes/portal";
 import { settingsRoutes } from "@/lib/ai-chat/routes/settings";
-import { chatIsOn } from "@/lib/ai-chat/settings-store";
+import { chatIsOn, portalSetting } from "@/lib/ai-chat/settings-store";
 
 /**
  * O assistente de chat (`docs/context/tech/34-assistente-chat.md`). Módulo opcional: o núcleo o descobre
@@ -19,6 +20,8 @@ appRoutes.route("/", adminChatRoutes);
 
 const module: AiChatModule = {
   appRoutes,
+  portalRoutes: new Hono().route("/", portalChatRoutes),
+  portalInfo: async (tenantId) => ({ enabled: (await portalSetting(tenantId)) !== null }),
   async meInfo({ tenantId, permissions, impersonating }) {
     return {
       enabled: !impersonating && permissions.includes("ai_chat:use") && (await chatIsOn(tenantId)),

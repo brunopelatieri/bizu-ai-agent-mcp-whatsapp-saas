@@ -114,6 +114,11 @@ export const isInboxWrite = (method: string, path: string) =>
  * a ficha sai sempre da sessão. `/api/portal/me` fica fora: mostra todas as organizações da pessoa.
  */
 export const PORTAL_READABLE: readonly string[] = ["/api/portal/customer"];
+const PORTAL_PATHS = PORTAL_READABLE.map(exact);
+
+/** Como `isPlatformRead`, para o principal de portal (`requirePortalAuth`). */
+export const isPortalRead = (method: string, path: string) =>
+  method === "GET" && PORTAL_PATHS.some((pattern) => pattern.test(path));
 
 const SEGMENT = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 const PATH = new RegExp(`^/api(?:/(?:${SEGMENT}|:[a-z][A-Za-z0-9]*))+$`);

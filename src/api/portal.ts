@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
+import { aiChatModule } from "@/api/ai-chat";
 import {
   createRateLimitByEmail,
   forwardedHeaders,
@@ -18,6 +19,7 @@ import {
   requirePortalAuth,
   requirePortalTenant,
 } from "@/api/portal-auth";
+import { logError } from "@/api/log";
 import { signInRateLimit, throttledSignIn } from "@/api/login-throttle";
 import {
   confirmRateLimit,
@@ -58,6 +60,7 @@ import {
   portalTokenSchema,
   setPasswordSchema,
 } from "@/lib/schemas/portal";
+import { getEnv } from "@/lib/env";
 import { activeTenantSchema, slugSchema } from "@/lib/schemas/tenant";
 import { LEGAL_VERSIONS } from "@/lib/legal/versions";
 import { acceptCurrentVersions, pendingConsents } from "@/lib/lgpd/consent";
@@ -306,6 +309,16 @@ portalRoutes.post(
   },
 );
 
+/** O assistente é opcional: a falha dele tira o item do menu, e o portal abre igual. */
+async function assistantInfo(tenantId: string) {
+  try {
+    return await aiChatModule?.portalInfo(tenantId);
+  } catch (error) {
+    logError("Falha ao ler o assistente do portal", error);
+    return { enabled: false };
+  }
+}
+
 portalRoutes.get("/api/portal/me", authRateLimit, requirePortalAuth, async (c) => {
   const { id, name, email, phone, phoneNormalized } = c.get("portalUser");
   const session = c.get("portalSession");
@@ -346,6 +359,8 @@ portalRoutes.get("/api/portal/me", authRateLimit, requirePortalAuth, async (c) =
       available,
     })),
     active: active && { id: active.id, slug: active.slug, name: active.name },
+    // Só com o módulo do assistente ligado: o menu mostra o item quando a organização o oferece.
+    ...(getEnv().AI_CHAT_ENABLED && active && { ai: await assistantInfo(active.id) }),
     // Só chega `true` com `PHONE_VERIFICATION_REQUIRED=false` (ligada, é 403 antes): o aviso.
     phonePending:
       !phoneVerificationRequired() && !(await portalPhoneGatePasses(id, active?.id ?? null)),

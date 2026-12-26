@@ -12,6 +12,34 @@ export const adminSettingsLabels = {
     "Ainda não há modelo pronto para responder. Confira a chave do provedor e o modelo padrão nas outras abas.",
 };
 
+/** Textos do assistente do portal, em `/app/configuracoes/ia`. */
+export const portalSettingsLabels = {
+  title: "Portal do cliente",
+  hint: "Um assistente para os clientes ativos, no portal. Ele consulta só o cadastro de quem conversa e não altera nada.",
+  privacy: "As conversas são de cada cliente: a equipe não as lê, só vê quantas mensagens foram enviadas.",
+  needsTeam: "Enquanto o assistente da organização estiver desligado, o do portal também fica.",
+  notConfigured:
+    "Ainda não há modelo liberado para o portal pronto para responder. Fale com quem administra a plataforma.",
+  enabled: "Oferecer o assistente aos clientes no portal",
+  quotaWarning:
+    "Pessoas de fora da equipe passam a gastar as mensagens do plano, ou a chave própria da organização. Use os limites abaixo.",
+  confirmTitle: "Ligar o assistente para os clientes?",
+  instructions: "Instruções para o portal",
+  instructionsHint:
+    "O assistente pode repetir este texto a qualquer cliente: não coloque senha, chave, preço interno nem informação sigilosa.",
+  instructionsExample:
+    "Exemplo: atendemos de segunda a sexta, das 9h às 18h. Para trocas, peça que a pessoa fale com a equipe pelo WhatsApp.",
+  model: "Modelo do portal",
+  modelHint: "Só os modelos que a plataforma liberou para clientes.",
+  daily: "Mensagens por cliente, por dia",
+  cap: "Mensagens do portal, por mês",
+  capHint: "Em branco: sem teto próprio, vale o limite do plano.",
+  usage: (used: number, cap: number | null) =>
+    cap === null
+      ? `Portal do cliente: ${used} mensagens no mês, sem teto próprio.`
+      : `Portal do cliente: ${used} de ${cap} mensagens no mês.`,
+};
+
 /** Textos de `/app/configuracoes/ia`. */
 export const settingsLabels = {
   statusTitle: ASSISTANT_NAME,

@@ -18,6 +18,13 @@ export const tooManyTurns = () =>
     "Você já tem outras respostas em andamento. Espere uma terminar.",
   );
 
+export const portalDailyLimit = () =>
+  new TenantRuleError(
+    429,
+    "AI_PORTAL_DAILY_LIMIT",
+    "Você chegou ao limite de mensagens de hoje. Volte amanhã.",
+  );
+
 export const threadFull = () =>
   new TenantRuleError(409, "AI_THREAD_FULL", "Esta conversa não recebe mais mensagens. Comece outra.");
 

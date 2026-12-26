@@ -4,10 +4,10 @@ import { labels } from "@/components/ai-chat/labels";
 import { useScopeReady } from "@/components/ai-chat/root";
 
 /** As únicas exportações que o resto do app usa. O SDK e o markdown só chegam pelos `lazy`. */
-export { AdminChatArea } from "@/components/ai-chat/area";
+export { AdminChatArea, PortalChatArea } from "@/components/ai-chat/area";
 export { ASSISTANT_NAME } from "@/components/ai-chat/labels";
 export { AiChatLauncher } from "@/components/ai-chat/launcher";
-export { AiChatRoot } from "@/components/ai-chat/root";
+export { AiChatRoot, AiChatScope } from "@/components/ai-chat/root";
 
 const Page = lazy(() => import("@/components/ai-chat/page"));
 const Settings = lazy(() => import("@/components/ai-chat/settings/settings-panel"));

@@ -40,6 +40,8 @@ export type PortalMe = {
   consentRequired: Array<"terms" | "privacy">;
   /** A ficha da organização em uso não está confirmada (só com `PHONE_VERIFICATION_REQUIRED=false`). */
   phonePending: boolean;
+  /** Só com o módulo do assistente ligado e uma organização em uso. */
+  ai?: { enabled: boolean };
 };
 
 /** O servidor recusou a sessão pelo telefone (403 `PHONE_UNVERIFIED`, T3). */
@@ -61,6 +63,8 @@ type PortalAuthContextValue = {
   phoneBlocked: boolean;
   /** Telefone pendente com a exigência desligada: a área mostra um aviso. */
   phonePending: boolean;
+  /** A organização em uso oferece o assistente aos clientes. */
+  assistant: boolean;
   /** Nome da sessão: o que a tela de confirmação tem quando `/api/portal/me` é recusado. */
   sessionName: string | null;
   loading: boolean;
@@ -178,6 +182,7 @@ export function PortalAuthProvider({ children }: { children: ReactNode }) {
       consentRequired: me?.consentRequired ?? NO_CONSENT,
       phoneBlocked,
       phonePending: me?.phonePending ?? false,
+      assistant: me?.ai?.enabled ?? false,
       sessionName: data?.user.name ?? null,
       loading: isPending || (Boolean(data) && account.isPending),
       accountError: me ? null : account.error,

@@ -6,10 +6,10 @@
 
 ## Estado atual (fases M2 a M5 e M7)
 
-Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de seis conjuntos:
-`basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis);
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de sete conjuntos:
+`basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2), `plataforma` (seis) e `portal` (duas, AC8);
 mais a escrita, com confirmação por código: `clientes` (quatro) e `atendimento` (sete). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
-Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), este só com as de escopo `tenant`.
+Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), cada lado com as do próprio escopo: `tenant`, `platform` (`/admin`) ou `portal`.
 
 Ainda fechado de propósito: a confirmação por clique (AC4 do chat) e o pedido de exclusão (M6). No chat e nos agentes **nenhuma** escrita
 sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, termina em `erro_interno` sem gravar.
@@ -222,6 +222,21 @@ Só na conexão da plataforma (`31-mcp.md`) e no assistente do `/admin` (`34-ass
 
 - **Fora sempre:** telefone, sessões, 2FA, motivo de banimento, etiquetas e campos da plataforma, id do provedor de pagamento.
 - O e-mail das contas é a exceção à regra do `basico`: a plataforma é a controladora e aceita um termo próprio.
+
+## Conjunto `portal`
+
+Só no assistente do cliente (`34-assistente-chat.md`, "Assistente do portal"): nunca no MCP, nos agentes nem no `/app`. Só consulta.
+
+| Ferramenta | Rota | Devolve |
+|---|---|---|
+| `contexto_do_portal` | `GET /api/portal/customer` | organização, nome e situação da pessoa, o que o assistente pode e não pode |
+| `ler_meu_cadastro` | `GET /api/portal/customer` | nome, e-mail, telefone, situação e documento mascarado, só de quem conversa |
+
+- Nenhuma recebe id. `PORTAL_READABLE` (`routes.ts`) tem essa rota só; rota nova ali passa por `requirePortalTenant` e não escreve.
+  `GET /api/portal/me` fica fora: não passa por ele e traz as outras organizações da pessoa.
+- O principal tem `scope: "portal"`, `userId` nulo e `portal: { portalUserId, customerId }`. `requirePortalAuth` troca só a leitura da
+  sessão: e-mail verificado, telefone e exclusão agendada valem igual. Fora de `GET` e da lista, 403 `ASSISTANT_NOT_ALLOWED`; ficha que
+  não é a da conta, 401. `requireAuth` recusa este principal, e `requirePortalAuth`, os outros.
 - O uso de clientes e os contadores do mês não saem: contá-los lê tabelas dos clientes dos owners. O limite aparece sem uso.
 
 ## `tool_call`

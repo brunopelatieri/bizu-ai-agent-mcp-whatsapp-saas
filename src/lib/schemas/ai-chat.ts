@@ -15,6 +15,9 @@ import type { ToolOutcome, ToolSet } from "@/lib/tools/sets";
 
 export const AI_THREAD_TITLE_MAX = 80;
 export const AI_INSTRUCTIONS_MAX = 2_000;
+export const AI_PORTAL_INSTRUCTIONS_MAX = 4_000;
+export const AI_PORTAL_DAILY_MAX = 200;
+export const AI_PORTAL_CAP_MAX = 1_000_000;
 
 /** Anexos do chat (AC9): o que o servidor aceita e a tela oferece. */
 export const AI_ATTACHMENT_TYPES = [
@@ -98,6 +101,13 @@ export const adminChatRequestSchema = z
   })
   .refine(oneKind, { message: "Pedido inválido." });
 
+/** `POST /api/portal/ai/chat`: só mensagem nova, em texto. */
+export const portalChatRequestSchema = z.strictObject({
+  threadId: z.uuid(),
+  kind: z.literal("message"),
+  message: z.strictObject({ text: messageText }),
+});
+
 export const attachmentParamSchema = z.object({ id: z.uuid(), fileId: z.uuid() });
 
 export const aiNoticeSchema = z.strictObject({ version: z.string().min(1).max(32) });
@@ -130,8 +140,8 @@ export const updateAiThreadSchema = z
   });
 
 /**
- * O que `/app/configuracoes/ia` edita nesta fase. Escrita, exclusão e portal entram com as fases AC4,
- * AC5 e AC8: até lá, mandar um deles é 400.
+ * O que `/app/configuracoes/ia` edita nesta fase. Escrita e exclusão entram com as fases AC4 e AC5: até
+ * lá, mandar um deles é 400.
  */
 export const aiSettingsFieldsSchema = z.strictObject({
   enabled: z.boolean(),
@@ -147,6 +157,25 @@ export const aiSettingsFieldsSchema = z.strictObject({
   }),
   /** Libera as áreas com dado pessoal de terceiros. Passar a ligado pede a senha. */
   personalDataEnabled: z.boolean(),
+  /** O assistente do cliente, no portal. Passar a ligado pede a senha. */
+  portalEnabled: z.boolean(),
+  portalInstructions: z
+    .string()
+    .trim()
+    .max(AI_PORTAL_INSTRUCTIONS_MAX, `Use até ${AI_PORTAL_INSTRUCTIONS_MAX} caracteres.`),
+  portalModelId: z.uuid().nullable(),
+  portalDailyPerCustomer: z
+    .number("Informe um número.")
+    .int("Use um número inteiro.")
+    .min(1, "Use ao menos 1.")
+    .max(AI_PORTAL_DAILY_MAX, `Use até ${AI_PORTAL_DAILY_MAX}.`),
+  /** `null`: sem teto próprio, vale só a cota da organização. */
+  portalMonthlyCap: z
+    .number("Informe um número.")
+    .int("Use um número inteiro.")
+    .min(0, "Use zero ou mais.")
+    .max(AI_PORTAL_CAP_MAX, `Use até ${AI_PORTAL_CAP_MAX.toLocaleString("pt-BR")}.`)
+    .nullable(),
 });
 
 export const updateAiSettingsSchema = aiSettingsFieldsSchema
@@ -169,6 +198,7 @@ export const updateAdminChatSchema = z.strictObject({
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
 export type AdminChatRequest = z.infer<typeof adminChatRequestSchema>;
+export type PortalChatRequest = z.infer<typeof portalChatRequestSchema>;
 export type UpdateAdminChat = z.infer<typeof updateAdminChatSchema>;
 export type AiThreadsQuery = z.infer<typeof aiThreadsQuerySchema>;
 export type UpdateAiThread = z.infer<typeof updateAiThreadSchema>;
@@ -214,7 +244,7 @@ export type AiModelOption = {
 /** Texto versionado (termo do owner ou aviso da pessoa), em parágrafos de texto puro. */
 export type AiLegalText = { version: string; title: string; paragraphs: string[] };
 
-/** `GET /api/ai/config` e `GET /api/admin/ai/config`. */
+/** `GET /api/ai/config`, `GET /api/admin/ai/config` e `GET /api/portal/ai/config`. */
 export type AiChatConfig = {
   notice: AiLegalText & { accepted: boolean };
   models: AiModelOption[];
@@ -225,7 +255,7 @@ export type AiChatConfig = {
   modelChoiceEnabled: boolean;
   /** As áreas que o assistente consulta para esta pessoa, com um modelo que use ferramentas. */
   areas: AiToolSet[];
-  /** `null`: sem cota de mensagens (o `/admin`, que só tem os tetos em dinheiro). */
+  /** Do mês, na organização; do dia, no portal. `null`: o `/admin`, que só tem os tetos em dinheiro. */
   usage: { used: number; limit: number } | null;
   maxInputChars: number;
   /** Organização em somente leitura: o histórico abre, mensagem nova não. */
@@ -287,6 +317,12 @@ export type AiSettings = AiSettingsFields & {
   configured: boolean;
   /** O provedor recusou a chave da organização, e o modelo padrão depende dela. */
   keyRefused: boolean;
+  /** `null`: esta instalação ainda não oferece o assistente do portal. */
+  portal: {
+    /** Os que a plataforma liberou para clientes. */
+    models: AiModelOption[];
+    configured: boolean;
+  } | null;
 };
 
 /** `GET /api/admin/ai/settings`: o interruptor do assistente da administração. */
@@ -311,6 +347,8 @@ export type AiTenantUsage = {
     name: string | null;
     messages: number;
   }>;
+  /** Mensagens dos clientes no portal, com qualquer chave. `null`: sem o assistente do portal. */
+  portal: { used: number; cap: number | null } | null;
 };
 
 /** `POST /api/ai/threads/:id/attachments`. `pages`: só de PDF. */

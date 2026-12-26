@@ -97,7 +97,12 @@ const EXPECTED: Record<ToolSet, Record<"read" | ToolLock, string[]>> = {
     configure: [],
     delete: [],
   },
-  portal: { read: [], write: [], configure: [], delete: [] },
+  portal: {
+    read: ["contexto_do_portal", "ler_meu_cadastro"],
+    write: [],
+    configure: [],
+    delete: [],
+  },
 };
 
 describe("catálogo", () => {
@@ -116,6 +121,7 @@ describe("catálogo", () => {
   it("a lista que o aplicativo recebe não muda sem alguém ver", () => {
     expect(listed(selectTools(TOOLS, everything))).toMatchSnapshot();
     expect(listed(selectTools(TOOLS, everything, "platform"))).toMatchSnapshot("plataforma");
+    expect(listed(selectTools(TOOLS, everything, "portal"))).toMatchSnapshot("portal");
   });
 
   it("cabe no peso", () => {
@@ -123,6 +129,7 @@ describe("catálogo", () => {
       TOOLS.filter((tool) => tool.set === set && (!category || tool.category === category));
     expect(weight(of("basico"))).toBeLessThanOrEqual(2500);
     expect(weight(of("plataforma"))).toBeLessThanOrEqual(2500);
+    expect(weight(of("portal"))).toBeLessThanOrEqual(1000);
     for (const set of TOOL_SETS) {
       expect(weight(of(set, "read")), set).toBeLessThanOrEqual(3000);
       expect(weight(of(set)), set).toBeLessThanOrEqual(5000);

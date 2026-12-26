@@ -98,18 +98,18 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
   PDF), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
-  a "Atividade" e as "Fontes", sem migration; fase AC6, o assistente do `/admin`, sem migration.
+  a "Atividade" e as "Fontes", sem migration; fases AC6 (`/admin`) e AC8 (portal), sem migration.
 - **AC6:** antes de ligar em produção, revisão jurídica do termo da plataforma.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
-- **QC4 (2026-12-26):** a equipe não lê as conversas do portal na primeira versão. AC8 liberada.
+- **AC8 fechada até o proprietário aprovar o aviso ao cliente** (`APPROVED`, `ai-chat/terms.ts`).
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** faltam AC4, AC5 e AC8 (primeira versão: AC0 a AC8); a AC4 já pode começar (M5 do MCP feita).
+- **Fases:** faltam AC4 e AC5 (primeira versão: AC0 a AC8); a AC4 já pode começar (M5 do MCP feita).
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2 e KB1 a KB3 feitas)
 
