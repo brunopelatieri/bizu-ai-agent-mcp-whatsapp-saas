@@ -64,6 +64,9 @@ escrita. Quem só acrescenta (`additive`, ou criar) não pede.
 - Situação: `pending`, `executing`, `executed` ou `failed`. Escrita que passou do prazo fica em `executing`: ninguém sabe se gravou.
 - Texto de gente no resumo sai por `quoted()`, sempre entre aspas; o que não coube diz o tamanho.
 - **O que não garante:** o modelo pode encadear as duas chamadas sem mostrar nada. Por isso exclusão e ação de saída ficam fora dela.
+- **Homônimos:** o resumo identifica cliente e conversa pelo nome, sem telefone. O código está preso ao id certo, mas a pessoa não distingue
+  dois "João". O nome do contato pode ser o do perfil do WhatsApp, que ele mesmo escolhe.
+- O estado é conferido na segunda chamada, não na transação da rota: mudança na tela nesse instante pode ser sobrescrita.
 - **AC4:** a confirmação por clique é outro modo de consumir a mesma linha. `requireConfirmation` recusa tudo que não é `mcp` até lá, e os
   estados `refused` e `expired` já estão no `CHECK`.
 

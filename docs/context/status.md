@@ -57,7 +57,7 @@ texto legal, senha forte, bloqueio de login, importação de clientes, atendimen
   `tests/fixtures/channels/` são simuladas).
 - **Depende do proprietário:** o prazo de retenção de conversas encerradas (`lgpd.md`).
 
-### Programa de IA, item 1: servidor MCP (autorização e telas prontas, sem ferramentas)
+### Programa de IA, item 1: servidor MCP (M0 a M5 e M7 feitas)
 
 `docs/specs/mcp/`, PRD e SPEC aprovados em 2026-12-24: `/api/mcp` para Claude, ChatGPT e Grok, por
 OAuth 2.1, em módulo opcional e desligado.
@@ -75,7 +75,7 @@ OAuth 2.1, em módulo opcional e desligado.
   P6). A M1a os fez só com clientes simulados; se um falhar, a autenticação não é afrouxada
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
 - **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
-  consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b. Destrava M3, M4, AC3, AG2 e KB2.
+  consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b.
 - **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
