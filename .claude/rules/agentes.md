@@ -23,6 +23,6 @@ paths:
 - Só `runner.ts` chama modelo, por `streamModel`, com plano de `composeRun`. Nenhum outro caminho monta execução.
 - Dinheiro antes do modelo: teto do dia, do mês e vaga conferidos em `startRun`. Acesso relido (`recheck.ts`) antes de cada passo e ferramenta; perdeu ou não deu para conferir, para.
 - Só `run-store.ts` escreve em `agent_run*`, e o texto passa por `run-content.ts`. Conteúdo só para a pessoa da execução e o proprietário; rota de execução recusa personificação **também no `GET`**.
-- O teste só simula (`dryRun`) até a AG3. Dado que liga execução a cliente ou conversa entra em `purgeRunContentFor`.
+- O teste só simula (`dryRun`) até a AG3, e `access.autonomous` fica vazio até a AG7. Dado que liga execução a cliente ou conversa entra em `purgeRunContentFor`.
 
 Detalhe e motivo: `docs/context/tech/35-agentes.md`.

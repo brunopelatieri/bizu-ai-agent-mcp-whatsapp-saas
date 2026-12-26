@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useChatArea } from "@/components/ai-chat/area";
 import { labels } from "@/components/ai-chat/labels";
 import { aiKeys } from "@/components/ai-chat/queries";
 import { apiFetch } from "@/lib/api/client";
 import type { AiChatConfig } from "@/lib/schemas/ai-chat";
-import { useAuth } from "@/providers/auth-provider";
 
 /**
  * O modelo da conversa. Só há o que trocar numa conversa que já existe (o envio não aceita modelo);
@@ -20,11 +20,11 @@ export function ModelPicker({
   disabled: boolean;
 }) {
   const queryClient = useQueryClient();
-  const tenantId = useAuth().tenant?.id ?? "";
+  const area = useChatArea();
   const change = useMutation({
     mutationFn: ({ id, modelId }: { id: string; modelId: string | null }) =>
-      apiFetch(`/api/ai/threads/${id}`, { method: "PATCH", body: JSON.stringify({ modelId }) }),
-    onSuccess: (_data, { id }) => queryClient.invalidateQueries({ queryKey: aiKeys.thread(tenantId, id) }),
+      apiFetch(`${area.api}/threads/${id}`, { method: "PATCH", body: JSON.stringify({ modelId }) }),
+    onSuccess: (_data, { id }) => queryClient.invalidateQueries({ queryKey: aiKeys.thread(area.key, id) }),
     onError: (error) => toast.error(error.message),
   });
 
@@ -43,7 +43,7 @@ export function ModelPicker({
         onChange={(event) => change.mutate({ id: thread.id, modelId: event.target.value || null })}
         className="min-h-7 min-w-0 max-w-full rounded-md border border-input bg-background px-1.5"
       >
-        <option value="">{labels.modelDefault(config.defaultModel?.label ?? null)}</option>
+        <option value="">{area.text.modelDefault(config.defaultModel?.label ?? null)}</option>
         {missing ? (
           <option value={thread.modelId ?? ""} disabled>
             {labels.modelMissing}

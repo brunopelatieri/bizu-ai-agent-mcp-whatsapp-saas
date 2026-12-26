@@ -1,6 +1,6 @@
 import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { type Tx, withPlatformScope } from "@/db/rls";
-import { mcpConnection, oauthConsent, oauthRefreshToken } from "@/db/schema";
+import { mcpConnection, oauthConsent, oauthRefreshToken, toolConfirmation } from "@/db/schema";
 import type { AuditActorType } from "@/db/schema/audit";
 import type { McpRevokeReason } from "@/db/schema/mcp";
 import { auditInTransaction } from "@/lib/audit";
@@ -65,6 +65,10 @@ export async function revokeConnectionsInTransaction(
   const ids = revoked.map(({ id }) => id);
   await tx.delete(oauthRefreshToken).where(inArray(oauthRefreshToken.referenceId, ids));
   await tx.delete(oauthConsent).where(inArray(oauthConsent.referenceId, ids));
+  // As confirmações abertas por ela não servem a mais ninguém.
+  await tx
+    .delete(toolConfirmation)
+    .where(and(eq(toolConfirmation.via, "mcp"), inArray(toolConfirmation.viaId, ids)));
 
   for (const { id, tenantId } of revoked) {
     await auditInTransaction(tx, "mcp.connection_revoked", {

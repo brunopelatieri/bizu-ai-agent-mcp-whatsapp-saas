@@ -1,6 +1,6 @@
 {
-  "id": "ae5a940c-c397-4184-857d-85f87bafc93b",
-  "prevId": "aa54fd80-4d05-4d1f-be8c-473d9e823479",
+  "id": "3d1540f2-64ff-4148-9152-6906286b16e4",
+  "prevId": "62c26116-4c1e-489a-9309-e2b26689c6ea",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13782,6 +13782,208 @@
         "tool_call_one_person": {
           "name": "tool_call_one_person",
           "value": "\"tool_call\".\"user_id\" is null or \"tool_call\".\"portal_user_id\" is null"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.tool_confirmation": {
+      "name": "tool_confirmation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via": {
+          "name": "via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "via_id": {
+          "name": "via_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tool": {
+          "name": "tool",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "arguments_hash": {
+          "name": "arguments_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "outcome_code": {
+          "name": "outcome_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tool_confirmation_origin_idx": {
+          "name": "tool_confirmation_origin_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "via_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tool_confirmation_expires_idx": {
+          "name": "tool_confirmation_expires_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tool_confirmation_user_idx": {
+          "name": "tool_confirmation_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tool_confirmation_tenant_id_organization_id_fk": {
+          "name": "tool_confirmation_tenant_id_organization_id_fk",
+          "tableFrom": "tool_confirmation",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "tool_confirmation_user_id_user_id_fk": {
+          "name": "tool_confirmation_user_id_user_id_fk",
+          "tableFrom": "tool_confirmation",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tool_confirmation_token_hash_unique": {
+          "name": "tool_confirmation_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "bizu_app",
+            "bizu_owner"
+          ],
+          "using": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
+          "withCheck": "current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "tool_confirmation_via_known": {
+          "name": "tool_confirmation_via_known",
+          "value": "\"tool_confirmation\".\"via\" in ('mcp', 'assistant', 'agent')"
+        },
+        "tool_confirmation_status_known": {
+          "name": "tool_confirmation_status_known",
+          "value": "\"tool_confirmation\".\"status\" in ('pending', 'executing', 'executed', 'failed', 'refused', 'expired')"
         }
       },
       "isRLSEnabled": true

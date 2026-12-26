@@ -97,6 +97,7 @@ export default [
       route("assinaturas", "routes/admin/subscriptions.tsx"),
       route("webhooks", "routes/admin/webhooks.tsx"),
       route("ia", "routes/admin/ai.tsx"),
+      route("assistente/:threadId?", "routes/admin/assistant.tsx"),
       route("assistentes", "routes/admin/assistants.tsx"), // módulo:mcp
       route("auditoria", "routes/admin/audit.tsx"),
       route("configuracoes", "routes/admin/settings.tsx"),

@@ -4,7 +4,7 @@ import { requireAuth } from "@/api/auth";
 import { authRateLimit, sameOrigin } from "@/api/guards";
 import { requireTenant, type TenantEnv } from "@/api/permissions";
 import { type AiSettingRow, assertChatOn } from "@/lib/ai-chat/settings-store";
-import type { ThreadOwner } from "@/lib/ai-chat/thread-store";
+import type { TeamOwner } from "@/lib/ai-chat/thread-store";
 import { getEnv } from "@/lib/env";
 
 export type ChatEnv = TenantEnv & {
@@ -34,7 +34,7 @@ export const requireChatOn = createMiddleware<ChatEnv>(async (c, next) => {
 });
 
 /** De quem são as conversas desta requisição: sempre da sessão. */
-export const ownerOf = (c: Context<ChatEnv>): ThreadOwner => ({
+export const ownerOf = (c: Context<ChatEnv>): TeamOwner => ({
   tenantId: c.get("tenant").id,
   userId: c.get("user").id,
 });

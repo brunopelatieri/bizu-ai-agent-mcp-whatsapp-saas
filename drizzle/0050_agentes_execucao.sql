@@ -50,7 +50,6 @@ CREATE TABLE "agent_run" (
 );
 --> statement-breakpoint
 ALTER TABLE "agent_run" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "agent_run" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "agent_run_step" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -78,7 +77,6 @@ CREATE TABLE "agent_run_step" (
 );
 --> statement-breakpoint
 ALTER TABLE "agent_run_step" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "agent_run_step" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_purpose_known";--> statement-breakpoint
 ALTER TABLE "agent_run" ADD CONSTRAINT "agent_run_tenant_id_organization_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "agent_run" ADD CONSTRAINT "agent_run_agent_id_agent_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agent"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -97,4 +95,17 @@ CREATE UNIQUE INDEX "agent_run_step_seq_idx" ON "agent_run_step" USING btree ("r
 CREATE INDEX "agent_run_step_tenant_idx" ON "agent_run_step" USING btree ("tenant_id");--> statement-breakpoint
 ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_purpose_known" CHECK ("ai_usage"."purpose" in ('chat', 'embedding', 'agent', 'playground', 'eval'));--> statement-breakpoint
 CREATE POLICY "tenant_isolation" ON "agent_run" AS PERMISSIVE FOR ALL TO "bizu_app", "bizu_owner" USING (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "tenant_isolation" ON "agent_run_step" AS PERMISSIVE FOR ALL TO "bizu_app", "bizu_owner" USING (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+CREATE POLICY "tenant_isolation" ON "agent_run_step" AS PERMISSIVE FOR ALL TO "bizu_app", "bizu_owner" USING (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (current_setting('app.bypass_tenant', true) = 'on' or tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+
+-- =====================================================================================
+-- Daqui para baixo é SQL à mão: o que o Drizzle Kit não gera. Ao regenerar esta migration,
+-- copie este bloco para o fim do arquivo novo.
+-- =====================================================================================
+
+-- Sem FORCE, o dono da tabela (bizu_owner) ignoraria o RLS.
+ALTER TABLE "agent_run" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "agent_run_step" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
+
+-- `ALTER DEFAULT PRIVILEGES` do init.sql já cobre o bizu_app. Explícito aqui para o
+-- Postgres em que o papel foi criado à mão, sem esse trecho.
+GRANT SELECT, INSERT, UPDATE, DELETE ON "agent_run", "agent_run_step" TO bizu_app;

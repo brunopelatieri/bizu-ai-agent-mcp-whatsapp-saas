@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { RefObject } from "react";
 import { Link } from "react-router";
 import { QueryState } from "@/components/admin/query-state";
+import { type ChatArea, useChatArea } from "@/components/ai-chat/area";
 import { acceptedTypes } from "@/components/ai-chat/attachments";
 import { Composer } from "@/components/ai-chat/composer";
 import { labels } from "@/components/ai-chat/labels";
@@ -12,21 +13,20 @@ import { setDraft } from "@/components/ai-chat/store";
 import { ThreadView } from "@/components/ai-chat/thread-view";
 import type { AiChatSession } from "@/components/ai-chat/use-ai-chat";
 import type { AiChatConfig } from "@/lib/schemas/ai-chat";
-import { useAuth } from "@/providers/auth-provider";
 
 /** O mesmo modelo que o servidor escolheria: o da conversa, se ainda é oferecido, ou o padrão. */
 export const modelInUse = (config: AiChatConfig, modelId: string | null | undefined) =>
   config.models.find(({ id }) => id === modelId) ?? config.defaultModel;
 
 /** Três, das áreas ligadas para a pessoa; o que faltar vem das que não pedem dado nenhum. */
-const suggestionsFor = (config: AiChatConfig, consults: boolean) =>
+const suggestionsFor = (config: AiChatConfig, consults: boolean, { text }: ChatArea) =>
   [
     ...(consults ? config.areas.map((area) => labels.areaSuggestions[area]) : []),
-    ...labels.suggestions,
+    ...text.suggestions,
   ].slice(0, 3);
 
 /** Por que não dá para escrever agora, ou `null`. */
-function closedReason(config: AiChatConfig, chat: AiChatSession) {
+function closedReason(config: AiChatConfig, chat: AiChatSession, { settings }: ChatArea) {
   if (config.readOnly) return labels.readOnly;
   if (chat.thread?.status === "archived") return labels.archivedThread;
   if (chat.thread && !chat.thread.writable) return labels.closedThread;
@@ -41,26 +41,26 @@ function closedReason(config: AiChatConfig, chat: AiChatSession) {
     return (
       <p>
         {labels.keyRefused}{" "}
-        {config.canManage ? link("/app/configuracoes/ia", labels.fixKey) : labels.askOwner}
+        {config.canManage ? link(settings, labels.fixKey) : labels.askOwner}
       </p>
     );
   }
   if (!model) {
     return (
       <p>
-        {labels.notConfigured} {config.canManage ? link("/app/configuracoes/ia", labels.configure) : null}
+        {labels.notConfigured} {config.canManage ? link(settings, labels.configure) : null}
       </p>
     );
   }
-  // Com a chave da organização, a cota do plano não vale.
-  if (!model.ownKey && config.usage.used >= config.usage.limit) {
+  // Com a chave da organização, a cota do plano não vale. No `/admin` não há cota.
+  if (!model.ownKey && config.usage && config.usage.used >= config.usage.limit) {
     return (
       <p>
         {labels.limitReached(config.usage.used, config.usage.limit)}{" "}
         {config.canManage ? (
           <>
             {link("/app/assinatura", labels.changePlan)} {labels.or}{" "}
-            {link("/app/configuracoes/ia", labels.useOwnKey)}.
+            {link(settings, labels.useOwnKey)}.
           </>
         ) : null}
       </p>
@@ -79,8 +79,8 @@ export function Conversation({
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onEscape?: () => void;
 }) {
-  const tenantId = useAuth().tenant?.id ?? "";
-  const query = useQuery(configQuery(tenantId));
+  const area = useChatArea();
+  const query = useQuery(configQuery(area));
   const config = query.data;
 
   if (!config) {
@@ -103,7 +103,7 @@ export function Conversation({
     );
   }
 
-  const closed = closedReason(config, chat);
+  const closed = closedReason(config, chat, area);
   const model = modelInUse(config, chat.thread?.modelId);
   const consults = model?.capabilities.includes("tools") ?? false;
 
@@ -117,7 +117,7 @@ export function Conversation({
             <p className="text-base font-medium text-foreground">{labels.emptyTitle}</p>
             {closed
               ? null
-              : suggestionsFor(config, consults).map((suggestion) => (
+              : suggestionsFor(config, consults, area).map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
@@ -139,7 +139,9 @@ export function Conversation({
         ready={chat.ready}
         maxChars={config.maxInputChars}
         closed={closed}
-        accepted={acceptedTypes(config, chat.threadId ? chat.thread : undefined)}
+        accepted={
+          area.kind === "app" ? acceptedTypes(config, chat.threadId ? chat.thread : undefined) : null
+        }
         inputRef={inputRef}
         onSend={chat.send}
         onStop={chat.stop}
@@ -151,7 +153,7 @@ export function Conversation({
               thread={chat.threadId ? chat.thread : undefined}
               disabled={chat.busy || config.readOnly}
             />
-            {model && !consults ? <span>{labels.onlyChats}</span> : null}
+            {model && !consults ? <span>{area.text.onlyChats}</span> : null}
           </>
         }
       />

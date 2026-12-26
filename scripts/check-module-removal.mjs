@@ -99,6 +99,7 @@ OTHER_MODULES.agents = {
     "tests/db/agent-read-only.test.ts",
     "tests/db/agent-run-visibility.test.ts",
     "tests/db/agent-run-helpers.ts",
+    "tests/db/agent-writes.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/agentes.md",
     ".cursor/rules/agentes.mdc",
@@ -177,6 +178,7 @@ OTHER_MODULES.mcp = {
     "tests/db/mcp-limits.test.ts",
     "tests/db/mcp-platform.test.ts",
     "tests/db/mcp-principal.test.ts",
+    "tests/db/tool-confirmation.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/mcp.md",
     ".cursor/rules/mcp.mdc",

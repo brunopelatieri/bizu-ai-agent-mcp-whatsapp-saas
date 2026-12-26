@@ -70,7 +70,8 @@ function buildRequest(
     method: route.method,
     headers: {
       accept: "application/json",
-      ...(body === undefined ? {} : { "content-type": "application/json" }),
+      // Também sem corpo: escrita sem tipo parece formulário para o `csrfGuard`, que a recusa.
+      ...(route.method === "GET" ? {} : { "content-type": "application/json" }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });

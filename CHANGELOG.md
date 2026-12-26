@@ -19,9 +19,26 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Cota `agent_runs_month`, teto do dia, do mês e por execução conferidos antes de chamar o modelo; acesso relido durante a execução.
   - LGPD: exportação `execucoes-de-agentes.json`; conteúdo apagado em 30 dias e registro em 90 (`AGENT_RUN_CONTENT_RETENTION_DAYS`,
     `AGENT_RUN_RETENTION_DAYS`), e junto com o cliente, a conversa, a saída da equipe ou a conta.
-  - **Migração:** `*_agentes_execucao` (tabelas `agent_run` e `agent_run_step`, e colunas e valores novos em `ai_usage`): rode
+  - **Migração:** `0050` (tabelas `agent_run` e `agent_run_step`, e valores novos em `ai_usage`): rode
     `npm run db:migrate`. Fila nova (`agent.sweep`): rode `npm run jobs:install`. Quem ajustou o `docker/caddy/Caddyfile` acrescenta
     `/api/agents/*/playground` à linha `@compressible`, senão a resposta chega de uma vez. Nenhuma ferramenta MCP nova.
+- **Assistente da administração (fase AC6 de `docs/specs/assistant-chat/`)**.
+  - O proprietário da plataforma, com 2FA, conversa em `/admin/assistente` ou no painel (`Ctrl+J`) e consulta o resumo, as
+    organizações, os planos e as contas da equipe. Só consulta; não vê os clientes das organizações.
+  - Nasce desligado: liga-se em `/admin/ia`, aba "Assistente", com termo próprio, senha e código. Rotas em
+    `/api/admin/ai/{settings,config,notice,threads,chat}`; `/api/me` ganha `ai.adminChat`.
+  - Usa a chave da plataforma e os tetos do dia e do turno; não gasta a cota de nenhuma organização.
+  - **Migração:** nenhuma no banco. `AiChatModule` (`src/api/ai-chat.ts`) ganha `adminInfo`, `AiChatConfig.usage` pode ser
+    `null` e `adminNav` recebe um objeto: ajuste se o projeto derivado os usa.
+- **Edição pelos assistentes de terceiros, com confirmação (fase M5 de `docs/specs/mcp/`)**.
+  - Onze ferramentas no `/api/mcp`. Clientes: criar, atualizar, aplicar e remover etiqueta. Atendimento: assumir, atribuir, mudar a
+    situação, favoritar, renomear contato, vincular a cliente e salvar como cliente. Nenhuma envia mensagem nem exclui registro.
+  - O que troca ou tira algo só sai com um código de uso único, preso à conexão, aos argumentos e ao estado lido. Variável nova:
+    `TOOL_CONFIRMATION_TTL_MIN` (5). `MCP_RATE_WRITE_PER_MIN` (20) passa a valer.
+  - Só para a organização e a conexão com "Criar e editar" ligado. **Quem já tinha marcado as duas opções ganha as ferramentas ao
+    atualizar**; para evitar, desligue antes em Configurações → Assistentes.
+  - `listar_etiquetas` devolve o nome da etiqueta dentro de `third_party_content`.
+  - **Migração:** `npm run db:migrate` (`0049`, tabela `tool_confirmation`).
 
 - **Troca do modelo de vetores de uma base de conhecimento (fase KB3 de `docs/specs/agentes/`)**.
   - Cartão "Modelo de vetores" na tela da base: opções com a estimativa de tokens e custo, andamento e cancelamento.

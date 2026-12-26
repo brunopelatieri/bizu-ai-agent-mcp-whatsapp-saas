@@ -1,6 +1,17 @@
 import { ASSISTANT_NAME } from "@/components/ai-chat/labels";
 import type { AiActivityItem, AiActivityPeriod, AiToolSet } from "@/lib/schemas/ai-chat";
 
+/** Textos do interruptor do assistente da administração, em `/admin/ia`. */
+export const adminSettingsLabels = {
+  title: "Assistente da administração",
+  on: "Ligado para os proprietários da plataforma.",
+  hint: "Consulta o resumo da plataforma, as organizações, os planos e as contas da equipe. Só consulta: não suspende, não bane, não troca plano e não vê os clientes das organizações.",
+  needs2fa: "Para ligar e conversar, ative antes a verificação em duas etapas em",
+  security: "Segurança",
+  notConfigured:
+    "Ainda não há modelo pronto para responder. Confira a chave do provedor e o modelo padrão nas outras abas.",
+};
+
 /** Textos de `/app/configuracoes/ia`. */
 export const settingsLabels = {
   statusTitle: ASSISTANT_NAME,

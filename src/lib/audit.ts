@@ -143,6 +143,8 @@ export type AuditAction =
   // assistente de chat (AC2): nomes dos campos mudados, estados e a versão do termo; nunca o texto.
   | "ai.setting_updated"
   | "ai.terms_accepted"
+  // O assistente da administração (AC6): sem `tenant_id`, só o estado.
+  | "ai.platform_setting_updated"
   // Chave própria da organização: `metadata` só com o provedor, nunca a chave nem parte dela.
   | "ai.key_saved"
   | "ai.key_removed"

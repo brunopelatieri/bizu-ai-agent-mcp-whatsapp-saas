@@ -95,6 +95,9 @@ ler o cadastro, arquivar e excluir não exigem a feature nem os agentes ligados 
   **uma** ferramenta encerra, porque o que ela leu já está com o modelo. Não deu para conferir: também para.
 - **Parar** grava `cancel_requested_at` e aborta em memória; outro processo percebe na conferência de 2 s. Fechar a página
   **não** para.
+- **Escritas do catálogo (M5):** o modelo as vê quando o teto da organização e a pessoa permitem, e no teste todas saem
+  `simulated`. `access.autonomous` fica vazio até a AG7: preenchido, escrita sem confirmação sairia sem clique.
+  Prova com as onze: `tests/db/agent-writes.test.ts`; escrita nova entra nela por `WRITE_ARGS`.
 - **Simulação:** o principal leva `dryRun`, sempre; `real: true` é 400 `AGENT_REAL_NOT_AVAILABLE` até a AG3.
 - **Stream:** `application/x-ndjson`, um `AgentRunEvent` por linha (`start`, `text`, `tool`, `step`, `end`). Não é o
   protocolo do AI SDK: a tela dos agentes não depende do módulo do chat. Recusa antes do primeiro pedaço é JSON com o HTTP.

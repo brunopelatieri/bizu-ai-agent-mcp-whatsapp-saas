@@ -9,7 +9,7 @@ import {
   validationError,
   validId,
 } from "@/api/guards";
-import { blockMutationsWhileImpersonating } from "@/api/impersonation";
+import { blockImpersonatedSession, blockMutationsWhileImpersonating } from "@/api/impersonation";
 import { streamInboxEvents } from "@/api/inbox-events";
 import {
   inboxBodyLimit,
@@ -42,6 +42,7 @@ import {
   listRelatedConversations,
   unreadCounts,
 } from "@/lib/inbox/conversations";
+import { currentPrincipal } from "@/lib/auth/principal";
 import { setMessageFavorite } from "@/lib/inbox/favorite";
 import { openMessageMedia, retryMessageMedia } from "@/lib/inbox/media-access";
 import { retryMessage } from "@/lib/inbox/send";
@@ -60,6 +61,7 @@ import {
   transferConversationSchema,
   updateContactSchema,
 } from "@/lib/schemas/inbox";
+import { isInboxWrite } from "@/lib/tools/routes";
 
 /**
  * `/api/inbox/*`: caixa de entrada do tenant (`docs/specs/caixa-de-entrada/spec.md`). A rota
@@ -81,7 +83,12 @@ inboxRoutes.use(
   authRateLimit,
   requireAuth,
   requireTenant,
-  blockMutationsWhileImpersonating,
+  // Assistente só grava o que está em `INBOX_WRITABLE`: no resto a guarda o recusa, como à personificação.
+  createMiddleware((c, next) =>
+    currentPrincipal() && isInboxWrite(c.req.method, c.req.path)
+      ? blockImpersonatedSession(c, next)
+      : blockMutationsWhileImpersonating(c, next),
+  ),
 );
 
 export function inboxActor(c: Context<TenantEnv>): InboxActor {

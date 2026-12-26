@@ -79,6 +79,18 @@ describe("simulação", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("a ferramenta armada para rodar sozinha também só simula", async () => {
+    execute.mockClear();
+    const { outcome, calls } = await runForTest(write, { nome: "Ana" }, {
+      ...simulated,
+      access: { permissions, autonomous: [write.name] },
+    });
+
+    expect(outcome).toMatchObject({ kind: "refused", code: "simulado" });
+    expect(execute).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
   it("simular não abre o que a pessoa não pode, nem aceita entrada errada", async () => {
     const denied = await runForTest(write, { nome: "Ana" }, { ...simulated, access: { permissions: [] } });
     const locked = await runForTest(write, { nome: "Ana" }, {

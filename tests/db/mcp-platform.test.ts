@@ -42,7 +42,7 @@ import { uniquePhone } from "./phone-helpers";
 import { call, cleanUp, connectOwner, createTenant, type TestUser } from "./tenant-helpers";
 
 /**
- * A conexão da plataforma (fase M7): só o proprietário, com 2FA e o interruptor ligado, só consulta, só
+ * A conexão da plataforma (fase M7), e o assistente do `/admin` (AC6) nas mesmas travas de rota: só o proprietário, com 2FA e o interruptor ligado, só consulta, só
  * as rotas nominais, e nunca os clientes das organizações.
  */
 
@@ -426,13 +426,14 @@ describe("o que cada conexão enxerga", () => {
   it("com todas as áreas ligadas, nenhuma ferramenta passa de uma conexão para a outra", async () => {
     // Sem o módulo da base de conhecimento, a área dela não é oferecida: o teste vale do mesmo jeito.
     const sets = availableSets();
-    await enableAssistants(owner, client.tenant.id, { sets, personalData: true });
+    await enableAssistants(owner, client.tenant.id, { sets, personalData: true, write: true });
     // Outro proprietário: autorizar é limitado a 30 por minuto por pessoa, e o arquivo já gasta quase tudo.
     const platform = (await connectPlatform(await newBoss())).tokens.access_token;
     const { access_token: tenant } = (
       await connect(CLAUDE, client.person.cookie, {
         tenantId: client.tenant.id,
         sets,
+        writeEnabled: true,
       })
     ).tokens;
 
@@ -457,7 +458,7 @@ describe("o que cada conexão enxerga", () => {
       }
     }
     await enableAssistants(owner, client.tenant.id);
-  });
+  }, 60_000);
 });
 
 describe("as seis ferramentas", () => {
@@ -640,14 +641,19 @@ const routes = [
   ).values(),
 ];
 
-describe("o principal da plataforma nas rotas da API", () => {
+/** As duas origens que agem pela plataforma: uma conexão MCP e o assistente do `/admin`. */
+const VIAS = ["mcp", "assistant"] as const;
+
+describe.each(VIAS)("o principal da plataforma nas rotas da API, por %s", (via) => {
+  const acting = (changes: Partial<ToolPrincipal> = {}) => principal({ via, ...changes });
+
   it("toda rota com sessão recusa, fora os GET da lista", async () => {
     expect(routes.length).toBeGreaterThan(100);
     const open: string[] = [];
     const passed: string[] = [];
     for (const { method, path } of routes) {
       const target = concrete(path);
-      const response = await as(principal(), method, target);
+      const response = await as(acting(), method, target);
       if (isPlatformRead(method, target)) {
         passed.push(`${method} ${path}`);
         expect([200, 404], path).toContain(response.status);
@@ -693,7 +699,7 @@ describe("o principal da plataforma nas rotas da API", () => {
       for (const path of PLATFORM_READABLE) {
         const target = path.replace(":id", client.tenant.id);
         expect(isPlatformRead(method, target)).toBe(false);
-        const response = await as(principal(), method, target);
+        const response = await as(acting(), method, target);
         expect(response.status, `${method} ${path}`).toBe(403);
       }
     },
@@ -708,7 +714,7 @@ describe("o principal da plataforma nas rotas da API", () => {
       "/api/tags",
       "/api/audit",
     ]) {
-      const response = await as(principal(), "GET", path);
+      const response = await as(acting(), "GET", path);
       expect(response.status, path).toBe(403);
       expect(await codeOf(response)).toBe("ASSISTANT_NOT_ALLOWED");
     }
@@ -732,13 +738,12 @@ describe("o principal da plataforma nas rotas da API", () => {
     ["sem 2FA, também fora de produção", () => setPerson(boss.id, { twoFactor: false }), {}],
     ["sem o papel", () => setPerson(boss.id, { role: "user" }), {}],
     ["suporte", () => setPerson(boss.id, { role: "platform_support" }), {}],
-    ["pelo chat", async () => {}, { via: "assistant" }],
     ["por um agente", async () => {}, { via: "agent" }],
   ])("%s: 403 na própria rota", async (_name, lock, changes) => {
     await lock();
     for (const path of PLATFORM_READABLE) {
       const target = path.replace(":id", client.tenant.id);
-      const response = await as(principal(changes), "GET", target);
+      const response = await as(acting(changes), "GET", target);
       expect(response.status, path).toBe(403);
       expect(await codeOf(response)).toBe("ASSISTANT_NOT_ALLOWED");
     }
@@ -747,7 +752,7 @@ describe("o principal da plataforma nas rotas da API", () => {
   it("o de organização não ganha o /admin, nem agindo pelo proprietário com 2FA", async () => {
     for (const path of PLATFORM_READABLE) {
       const response = await as(
-        principal({ scope: "tenant", tenantId: world.tenant.id }),
+        acting({ scope: "tenant", tenantId: world.tenant.id }),
         "GET",
         path.replace(":id", client.tenant.id),
       );
@@ -756,7 +761,8 @@ describe("o principal da plataforma nas rotas da API", () => {
   });
 });
 
-describe("os clientes dos owners", () => {
+describe.each(VIAS)("os clientes dos owners, por %s", (via) => {
+  const acting = () => principal({ via });
   const CLIENT_TABLES =
     /\b(customers?|customer_\w+|contact\w*|chat_contact\w*|conversation\w*|message|message_\w+|portal_\w+)\b/i;
 
@@ -771,7 +777,7 @@ describe("os clientes dos owners", () => {
 
   it.each([...PLATFORM_READABLE])("GET %s não toca nas tabelas deles", async (path) => {
     const id = path.includes("users") ? client.person.id : client.tenant.id;
-    const { result, sql } = await sqlOf(() => as(principal(), "GET", path.replace(":id", id)));
+    const { result, sql } = await sqlOf(() => as(acting(), "GET", path.replace(":id", id)));
 
     expect(result.status, await result.clone().text()).toBe(200);
     expect(sql.length).toBeGreaterThan(0);
@@ -781,7 +787,7 @@ describe("os clientes dos owners", () => {
 
   it("a lista de usuários do portal não abre", async () => {
     const { result, sql } = await sqlOf(() =>
-      as(principal(), "GET", "/api/admin/users?scope=portal"),
+      as(acting(), "GET", "/api/admin/users?scope=portal"),
     );
     expect(result.status).toBe(403);
     expect(await codeOf(result)).toBe("ASSISTANT_NOT_ALLOWED");

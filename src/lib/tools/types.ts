@@ -63,7 +63,10 @@ export type ToolContext<Route extends string = string> = {
   access: ToolAccess;
   /** Só alcança as rotas que a própria ferramenta declarou. Nunca lança por resposta da API. */
   call(route: Route, request?: CallRequest): Promise<ApiResult>;
-  /** Fase M5. Até lá recusa: a escrita não sai. */
+  /**
+   * `null`: confirmado, siga. Senão, devolva o desfecho. `args` são os da chamada, inteiros; `state` é o que
+   * a ferramenta leu e mostrou: se mudar até a segunda chamada, o código não vale.
+   */
   requireConfirmation(
     args: Record<string, unknown>,
     summary: Summary,

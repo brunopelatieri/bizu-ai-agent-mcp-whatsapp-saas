@@ -57,7 +57,7 @@ texto legal, senha forte, bloqueio de login, importação de clientes, atendimen
   `tests/fixtures/channels/` são simuladas).
 - **Depende do proprietário:** o prazo de retenção de conversas encerradas (`lgpd.md`).
 
-### Programa de IA, item 1: servidor MCP (autorização e telas prontas, sem ferramentas)
+### Programa de IA, item 1: servidor MCP (M0 a M5 e M7 feitas)
 
 `docs/specs/mcp/`, PRD e SPEC aprovados em 2026-12-24: `/api/mcp` para Claude, ChatGPT e Grok, por
 OAuth 2.1, em módulo opcional e desligado.
@@ -75,18 +75,17 @@ OAuth 2.1, em módulo opcional e desligado.
   P6). A M1a os fez só com clientes simulados; se um falhar, a autenticação não é afrouxada
   sem decisão dele. O branch local `proto/m0` fica até esses testes.
 - **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
-  consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b. Destrava M3, M4, AC3, AG2 e KB2.
+  consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b.
 - **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
   com seis ferramentas, 2FA sempre e interruptor desligado por padrão. **Sem prova:** o passo 5b, com o aplicativo real.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
-- **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
-  pessoais) e de `organizacao` (quatro).
-- **M4 feita** (`tech/37-ferramentas.md`, sem migration): quatro consultas de `atendimento`, atrás do interruptor de dados
-  pessoais, com a visibilidade por pessoa das rotas da caixa de entrada. O chat (AC3) passa a oferecer a área.
-- **Decidido pelo proprietário (M4, 2026-12-26):** fica como está. Contato sem nome sai sem identificação (telefone
-  fora), e quem já tinha marcado "Atendimento" ganha as ferramentas sem novo consentimento. `privacidade.md` já cita
-  conversas e mensagens do atendimento (`2027-02`).
-- **Próxima:** M5 (edição com confirmação).
+- **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
+  atendimento, atrás do interruptor de dados pessoais. O proprietário aceitou a M4 como está (2026-12-26).
+- **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
+  `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
+- **Depende do proprietário (M5):** rodar o roteiro manual do guia no Claude, no ChatGPT e no Grok; o termo da conexão não fala de edição
+  (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
+- **Próxima:** M6 (exclusão com aprovação na tela).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
@@ -99,8 +98,9 @@ OAuth 2.1, em módulo opcional e desligado.
   (`tech/33-ia-modelos.md`), com `/admin/ia` e migration `0041`; fase AC2, a conversa em `/app`
   (`tech/34-assistente-chat.md`), com termo, aviso, configuração, LGPD e migration `0042`; fase AC7, a
   chave própria da organização (`tech/33-ia-modelos.md`), migration `0045`; fase AC9, anexos (imagem e
-  PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
-  a "Atividade" e as "Fontes", sem migration.
+  PDF), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
+  a "Atividade" e as "Fontes", sem migration; fase AC6, o assistente do `/admin`, sem migration.
+- **AC6:** antes de ligar em produção, revisão jurídica do termo da plataforma.
 - **Depende do proprietário:**
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
@@ -110,7 +110,7 @@ OAuth 2.1, em módulo opcional e desligado.
   passa de 3 s quando o modelo raciocina.
 - **Em aberto:** o turno real na xAI direta, adiado pelo proprietário; com o chat desligado pelo owner, a
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
-- **Fases:** faltam AC4 a AC6 e AC8 (primeira versão: AC0 a AC8); a AC4 depende da M5 do MCP.
+- **Fases:** faltam AC4, AC5 e AC8 (primeira versão: AC0 a AC8); a AC4 já pode começar (M5 do MCP feita).
 
 ### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, AG2 e KB1 a KB3 feitas)
 
@@ -121,7 +121,7 @@ OAuth 2.1, em módulo opcional e desligado.
   com o pgvector compilado); AG0 (P1 a P10 aceitas); AG1, o cadastro (`tech/35-agentes.md`, migration
   `0043`).
 - **AG2** (2026-12-26): execução com pessoa e teste em simulação no editor, registro em "Execuções", cota, tetos, parada
-  e LGPD (`tech/35-agentes.md`, migration `*_agentes_execucao`). O agente consulta com as permissões de quem testa e não
+  e LGPD (`tech/35-agentes.md`, migration `0050`). O agente consulta com as permissões de quem testa e não
   grava. Relato e desvios: `status-historico.md`.
 - **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
   arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em

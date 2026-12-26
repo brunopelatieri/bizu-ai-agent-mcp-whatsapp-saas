@@ -18,7 +18,7 @@ Procura por nome (função, tabela, variável): Grep em `docs/context/`.
 | Ferramentas dos assistentes (MCP, chat, agentes): definir, executar, registrar, lista negra | `tech/37-ferramentas.md`; passo a passo: `receitas.md` |
 | Camada de modelo de IA: provedor, catálogo, chave, custo, cota, tetos | `tech/33-ia-modelos.md` |
 | Agentes: cadastro, versões, publicação, teto da organização, permissões, limites, teste e execuções | `tech/35-agentes.md` |
-| Assistente de chat: turno, conversa, termo, telas | `tech/34-assistente-chat.md`; spec: `docs/specs/assistant-chat/spec.md` (índice) |
+| Assistente de chat (`/app` e `/admin`): turno, conversa, termo, telas | `tech/34-assistente-chat.md`; spec: `docs/specs/assistant-chat/spec.md` (índice) |
 | Base de conhecimento (RAG): bases, documentos, upload, extração, trechos, dado pessoal | `tech/36-conhecimento.md` |
 | Agentes, base de conhecimento (RAG), ajuste por exemplos (só PRD e SPEC) | `docs/specs/agentes/spec.md` (índice) e a parte tocada |
 | Otimização de contexto: orçamento, medidor, rules do Cursor, formato de rule e skill | `docs/specs/otimizacao-contexto/spec.md` |

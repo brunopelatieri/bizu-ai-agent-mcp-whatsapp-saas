@@ -42,7 +42,45 @@ export const areasOf = (setting: AiSettingRow, permissions: readonly string[]): 
   return allowedSets(setting).filter((area) => tools.some(({ set }) => set === area));
 };
 
-export type TurnTools = Required<Pick<TurnPlan, "tools" | "stopWhen" | "stillAllowed">> & {
+export type BoundTools = Required<Pick<TurnPlan, "tools" | "stopWhen" | "stillAllowed">>;
+
+/**
+ * As ferramentas de um acesso, presas a quem o autoriza: `current` relê tudo antes de cada passo e de
+ * cada chamada. `null`: o que autoriza o turno já não vale.
+ */
+export async function bindTools(
+  principal: ToolPrincipal,
+  current: () => Promise<ToolAccess | null>,
+): Promise<BoundTools | null> {
+  const access = await current();
+  if (!access) return null;
+
+  // O escopo é o do principal: ferramenta da plataforma nunca entra num turno de organização, nem o
+  // contrário.
+  const { scope } = principal;
+  const selected = selectTools(TOOLS, access, scope);
+
+  /** Perder qualquer coisa que o turno já tinha o encerra: o que foi lido está no contexto do modelo. */
+  const recheck = async () => {
+    const now = await current();
+    return now && selectTools(selected, now, scope).length === selected.length ? now : null;
+  };
+
+  return {
+    tools: toAiSdkTools(selected, {
+      maxCalls: MAX_TOOL_CALLS,
+      maxOutputBytes: MAX_TOOL_OUTPUT_BYTES,
+      env: async () => {
+        const now = await recheck();
+        return now && { principal, access: now };
+      },
+    }),
+    stopWhen: toolStops(MAX_TOOL_CALLS),
+    stillAllowed: async () => (await recheck()) !== null,
+  };
+}
+
+export type TurnTools = BoundTools & {
   areas: AiToolSet[];
   areaLabels: string[];
 };
@@ -55,30 +93,17 @@ export async function turnTools(
   const live = await liveAuthority(authority);
   if (!live) return null;
 
-  const principal = principalOf(authority, threadId);
-  // Só as de organização: as da plataforma nunca entram aqui (`selectTools`, escopo `tenant`).
-  const selected = selectTools(TOOLS, accessOf(live), "tenant");
-
-  /** Perder qualquer coisa que o turno já tinha o encerra: o que foi lido está no contexto do modelo. */
-  const current = async () => {
+  const bound = await bindTools(principalOf(authority, threadId), async () => {
     const now = await liveAuthority(authority);
-    const access = now && accessOf(now);
-    return access && selectTools(selected, access).length === selected.length ? access : null;
-  };
+    return now && accessOf(now);
+  });
+  if (!bound) return null;
+
   const areas = areasOf(live.setting, live.permissions);
 
   return {
+    ...bound,
     areas,
     areaLabels: ["Dados gerais da organização", ...areas.map((area) => AI_SET_LABELS[area])],
-    tools: toAiSdkTools(selected, {
-      maxCalls: MAX_TOOL_CALLS,
-      maxOutputBytes: MAX_TOOL_OUTPUT_BYTES,
-      env: async () => {
-        const access = await current();
-        return access && { principal, access };
-      },
-    }),
-    stopWhen: toolStops(MAX_TOOL_CALLS),
-    stillAllowed: async () => (await current()) !== null,
   };
 }

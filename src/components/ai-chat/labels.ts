@@ -32,11 +32,6 @@ export const labels = {
   attachmentRemove: (name: string) => `Remover ${name}`,
   counter: (used: number, max: number) => `${used.toLocaleString("pt-BR")} de ${max.toLocaleString("pt-BR")} caracteres`,
   emptyTitle: "Como posso ajudar?",
-  suggestions: [
-    "Ajude a escrever uma resposta educada a um cliente que reclama de atraso.",
-    "Monte um roteiro curto para retomar contato com um cliente parado.",
-    "Explique, em linguagem simples, como organizar o atendimento da equipe.",
-  ],
   /** Entram no lugar das primeiras quando a área está ligada para a pessoa. */
   areaSuggestions: {
     clientes: "Quantos clientes nós temos?",
@@ -44,7 +39,6 @@ export const labels = {
     organizacao: "Quais são as últimas faturas da nossa assinatura?",
     conhecimento: "O que a nossa base de conhecimento diz sobre trocas e devoluções?",
   } satisfies Record<AiToolSet, string>,
-  onlyChats: "Este modelo só conversa: não consulta os dados da organização.",
   toolRunning: (title: string) => `Consultando… (${title})`,
   toolDone: (title: string) => `Consulta: ${title}`,
   toolFailed: (title: string) => `Consulta sem resultado: ${title}`,
@@ -70,8 +64,6 @@ export const labels = {
   notFound: "Página não encontrada.",
 
   model: "Modelo",
-  modelDefault: (label: string | null) => (label ? `Padrão da organização (${label})` : "Padrão da organização"),
-
   modelMissing: "Modelo indisponível",
 
   search: "Buscar conversas",
@@ -104,6 +96,28 @@ export const labels = {
   useOwnKey: "usar a chave da organização",
 };
 
+/** O que muda entre o assistente do `/app` e o do `/admin`. */
+export const areaTexts = {
+  app: {
+    suggestions: [
+      "Ajude a escrever uma resposta educada a um cliente que reclama de atraso.",
+      "Monte um roteiro curto para retomar contato com um cliente parado.",
+      "Explique, em linguagem simples, como organizar o atendimento da equipe.",
+    ],
+    onlyChats: "Este modelo só conversa: não consulta os dados da organização.",
+    modelDefault: (label: string | null) => (label ? `Padrão da organização (${label})` : "Padrão da organização"),
+  },
+  admin: {
+    suggestions: [
+      "Como está a plataforma hoje?",
+      "Quais organizações estão com pagamento pendente?",
+      "Quais são os planos ativos e os seus preços?",
+    ],
+    onlyChats: "Este modelo só conversa: não consulta os dados da plataforma.",
+    modelDefault: (label: string | null) => (label ? `Padrão da plataforma (${label})` : "Padrão da plataforma"),
+  },
+};
+
 /** Os argumentos das ferramentas, como a pessoa os lê. O que não está aqui aparece com o próprio nome. */
 export const toolArgumentLabels: Record<string, string> = {
   busca: "Busca",
@@ -128,8 +142,9 @@ export const toolErrorLabels: Record<string, string> = {
 
 /** Texto por código de erro. Vale para o erro do turno e para o gravado na mensagem. */
 export const errorLabels: Record<string, string> = {
-  AI_DISABLED: "O assistente não está ligado nesta organização.",
+  AI_DISABLED: "O assistente não está ligado.",
   AI_NOTICE_REQUIRED: "Leia e aceite o aviso antes de conversar.",
+  PLATFORM_2FA_REQUIRED: "Ative a verificação em duas etapas para conversar.",
   AI_NO_MODEL: labels.notConfigured,
   AI_NO_KEY: labels.notConfigured,
   AI_KEY_INVALID: `${labels.keyRefused} ${labels.askOwner}`,

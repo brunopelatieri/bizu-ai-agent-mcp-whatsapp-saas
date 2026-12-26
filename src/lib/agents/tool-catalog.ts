@@ -81,7 +81,7 @@ export function setToolCatalogForTests(next: ToolCatalog | undefined) {
   override = { ...override, catalog: next };
 }
 
-/** Só para testes: troca as ferramentas do núcleo (o catálogo real ainda só consulta). */
+/** Só para testes: troca as ferramentas do núcleo (o catálogo real não tem exclusão). */
 export function setAgentToolsForTests(next: readonly DefinedTool[] | undefined) {
   override = { ...override, tools: next };
 }

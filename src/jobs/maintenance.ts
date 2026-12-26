@@ -21,7 +21,7 @@ import { pruneAgentRuns } from "@/lib/lgpd/agent-data";
 import { pruneAiData } from "@/lib/lgpd/ai-data";
 import { deleteOldExportRecords, pruneExports } from "@/lib/lgpd/export";
 import { pruneConnections } from "@/lib/lgpd/mcp-data";
-import { pruneToolCalls } from "@/lib/lgpd/tool-data";
+import { pruneToolCalls, pruneToolConfirmations } from "@/lib/lgpd/tool-data";
 
 /** Prazos de retenção. A tabela com a base legal de cada um está em `docs/context/lgpd.md`. */
 export const EMAIL_MESSAGE_RETENTION_DAYS = 180;
@@ -53,7 +53,8 @@ const daysAgo = (now: Date, days: number) => new Date(now.getTime() - days * DAY
  *   90 dias, concessões vencidas ou órfãs e aplicativo de registro dinâmico sem conexão em 24 h;
  * - `tool_call` (chamadas de ferramenta, sem conteúdo) com mais de `TOOL_CALL_RETENTION_DAYS` (padrão 90);
  * - execuções de agentes: o conteúdo com mais de `AGENT_RUN_CONTENT_RETENTION_DAYS` (padrão 30) e o
- *   registro com mais de `AGENT_RUN_RETENTION_DAYS` (padrão 90).
+ *   registro com mais de `AGENT_RUN_RETENTION_DAYS` (padrão 90);
+ * - `tool_confirmation` (confirmações de escrita dos assistentes, só hashes) vencida há mais de um dia.
  *
  * Faturas (5 anos) e `consent_log` (prova de consentimento) nunca passam por aqui.
  * Idempotente: rodar duas vezes seguidas não apaga nada a mais.
@@ -153,6 +154,7 @@ export async function pruneOldData(now = new Date()) {
     mcpConnections: await pruneConnections(now),
     toolCalls: await pruneToolCalls(now),
     agentRuns: await pruneAgentRuns(now),
+    toolConfirmations: await pruneToolConfirmations(now),
   };
 }
 

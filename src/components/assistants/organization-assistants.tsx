@@ -124,7 +124,13 @@ function CeilingForm({ view }: { view: AssistantSettingsView }) {
             checked={ceiling.writeEnabled}
             onChange={(event) => change({ writeEnabled: event.target.checked })}
           />
-          Criar e editar registros
+          <span>
+            Criar e editar registros
+            <span className="block text-xs text-muted-foreground">
+              Antes de mudar o que já existe, o assistente mostra um resumo. Confira-o antes de aceitar no
+              aplicativo. Nada é enviado aos seus clientes.
+            </span>
+          </span>
         </label>
         <label className="flex items-start gap-2">
           <input

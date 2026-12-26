@@ -47,10 +47,28 @@ const EXPECTED: Record<ToolSet, Record<"read" | ToolLock, string[]>> = {
     configure: [],
     delete: [],
   },
-  clientes: { read: ["buscar_clientes", "ler_cliente"], write: [], configure: [], delete: [] },
+  clientes: {
+    read: ["buscar_clientes", "ler_cliente"],
+    write: [
+      "criar_cliente",
+      "atualizar_cliente",
+      "aplicar_etiqueta_no_cliente",
+      "remover_etiqueta_do_cliente",
+    ],
+    configure: [],
+    delete: [],
+  },
   atendimento: {
     read: ["listar_conversas", "ler_conversa", "ler_mensagens", "listar_conversas_do_contato"],
-    write: [],
+    write: [
+      "assumir_conversa",
+      "atribuir_conversa",
+      "mudar_situacao_da_conversa",
+      "favoritar_mensagem",
+      "renomear_contato",
+      "vincular_contato_a_cliente",
+      "salvar_contato_como_cliente",
+    ],
     configure: [],
     delete: [],
   },
@@ -392,13 +410,7 @@ describe("runTool", () => {
       expect(calls).toHaveLength(0);
     });
 
-    it("confirmar e pedir aprovação ainda não existem: a falha é fechada", async () => {
-      const tool = confirmed(async (ctx, args) => {
-        const pending = await ctx.requireConfirmation(args, { title: "x", lines: [] });
-        return pending ?? ok({});
-      });
-      const { outcome } = await runForTest(tool, { nome: "a", confirmacao: "x" }, { answers: API });
-      expect(outcome).toMatchObject({ code: "erro_interno" });
+    it("pedir aprovação ainda não existe: a falha é fechada", async () => {
       const id = "44444444-4444-4444-8444-444444444444";
       expect((await runForTest(removing, { id })).outcome).toMatchObject({ code: "erro_interno" });
     });

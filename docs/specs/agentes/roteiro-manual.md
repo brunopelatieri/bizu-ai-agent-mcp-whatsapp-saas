@@ -18,5 +18,5 @@ US$ 0,0013 no total.
 Computador (passos 4 a 7 e 19) e celular, 375 px de largura: editor, teste, "Parar", lista e detalhe,
 sem rolagem lateral.
 
-**Limite do passo 7:** o catálogo só tem ferramentas de leitura, então o papel testado foi sem
-`customer:read`. O caso "lê, mas não edita" depende das ferramentas de escrita (M5) e da AG3.
+**Limite do passo 7:** na data, o catálogo só tinha ferramentas de leitura, então o papel testado foi sem
+`customer:read`. O caso "lê, mas não edita" fica para a AG3. As escritas chegaram com a M5 e, no teste, só simulam (`tests/db/agent-writes.test.ts`).
