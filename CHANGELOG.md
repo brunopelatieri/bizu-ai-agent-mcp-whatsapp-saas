@@ -17,8 +17,10 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
     assistente continua só consultando.
   - Rotas `POST /api/ai/threads/:id/confirmations/:confirmationId/{confirm,refuse}`. `AiSettings` ganha `writeEnabled`.
   - O resultado de uma consulta ao atendimento só volta ao modelo na pergunta em que foi lido: a conversa pode ter mudado de atendente.
-  - **Migração:** nenhuma no banco. Ferramenta de escrita própria com `confirmation: "none"` deve declarar `preview`, senão o
-    cartão mostra os argumentos crus (`docs/context/receitas.md`). No MCP nada muda.
+  - **Migração:** nenhuma no banco. O termo e o aviso do assistente passam a falar da edição (`2026-12.3`): o chat **para de responder** em
+    cada organização até o owner aceitar o termo de novo, com a senha, e cada pessoa aceita o aviso no próximo uso. Ferramenta de
+    escrita própria com `confirmation: "none"` deve declarar `preview`, senão o cartão mostra os argumentos crus
+    (`docs/context/receitas.md`). No MCP, erro 5xx em uma escrita passa a dizer que ela pode ter sido gravada.
 - **Assistente do cliente no portal (fase AC8 de `docs/specs/assistant-chat/`)**.
   - O cliente ativo conversa em `/portal/assistente` e consulta só o próprio cadastro, com o documento mascarado. Não altera nada, não
     envia anexo e não escolhe o modelo. A equipe não lê estas conversas; o owner vê quantas mensagens foram enviadas.

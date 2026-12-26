@@ -343,7 +343,7 @@ describe("quem entra", () => {
     const { notice } = await configOf(novo.cookie);
     expect(notice.accepted).toBe(false);
     expect(JSON.stringify(notice)).toContain("Clínica Teste");
-    const old = await call("POST", `${BASE}/notice`, { cookie: novo.cookie, body: { version: "2026-12.2" } });
+    const old = await call("POST", `${BASE}/notice`, { cookie: novo.cookie, body: { version: "2026-12.3" } });
     expect(await codeOf(old)).toBe("AI_STALE_NOTICE");
     await accept(novo.cookie);
     expect((await configOf(novo.cookie)).notice.accepted).toBe(true);

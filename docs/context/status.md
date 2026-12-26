@@ -104,7 +104,7 @@ OAuth 2.1, em módulo opcional e desligado.
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`).
-- **AC4:** termo e aviso só falam de consultar (texto na entrega).
+- **AC4:** termo e aviso com a edição (`2026-12.3`) aprovados.
 - **AC8:** aviso ao cliente aprovado (2026-12-26); falta decidir se termo e política citam o portal.
 - **Meta de 3 segundos** (medida na AC2, `docs/guides/assistente-ia.md`): primeiro texto em 0,8 s na mediana;
   passa de 3 s quando o modelo raciocina.
