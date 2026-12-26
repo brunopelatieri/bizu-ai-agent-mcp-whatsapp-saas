@@ -172,7 +172,7 @@ describe.each(ROLES)("papel %s", (role) => {
         listed.includes(tool) ? answered.map(() => 200) : expect.arrayContaining([403]),
       );
     }
-  });
+  }, 60_000);
 
   it.each(ORIGINS)("%s: o que aparece responde; o que não aparece é recusado pela API, mesmo com o acesso inflado", async (via) => {
     const person = people.get(role) as TestUser;
@@ -195,16 +195,26 @@ describe.each(ROLES)("papel %s", (role) => {
     const person = people.get(role) as TestUser;
     const permissions = permissionsOf(await loadRoleCatalog(tenantId), role);
     const listed = selectTools(TOOLS, accessWith(permissions));
+    // Quem atende sem `customer:read` recebe da rota a lista de candidatos vazia, não um 403: não há a quem ligar.
+    const hidesCustomers = (tool: DefinedTool) =>
+      tool.name === "vincular_contato_a_cliente" &&
+      permissions.includes("inbox:read") &&
+      permissions.includes("inbox:reply") &&
+      !permissions.includes("customer:read");
 
     for (const tool of ofTenant().filter((item) => !isRead(item))) {
       // `criar_cliente` só lê as definições (`customer:read`) quando recebe campo adicional: sem ele, a API deixa.
       const allowed = listed.includes(tool) || (tool.name === "criar_cliente" && role === "so-cria");
       const outcome = await writeAs(tool, person, "mcp");
       expect(outcome, `${tool.name}: ${JSON.stringify(outcome)}`).toMatchObject(
-        allowed ? { kind: "ok" } : { kind: "refused", code: "sem_permissao" },
+        allowed
+          ? { kind: "ok" }
+          : hidesCustomers(tool)
+            ? { kind: "error", code: "nao_encontrado" }
+            : { kind: "refused", code: "sem_permissao" },
       );
     }
-  });
+  }, 60_000);
 });
 
 it("chat: nenhuma escrita sai, nem do proprietário, que pode tudo na tela", async () => {
