@@ -20,6 +20,7 @@ paths:
 - Erro no `authorize` antes de provar o retorno é 400, nunca redirecionamento.
 - Aplicativo só por `MCP_ALLOWED_CLIENTS` (documento) ou `MCP_DCR_ORIGINS` (registro), origem exata. Não afrouxe para um aplicativo conectar: pare e leve a decisão ao proprietário.
 - `portalAuth` não recebe nada do provedor. `src/lib/mcp/auth.ts` não importa `@/api/auth` nem `auth/server`.
+- Aprovar exclusão: só a pessoa da conexão, com cookie, mesma origem e clique (`approval-routes.ts`). `refusePrincipal` fica em todas, também nas de leitura, e a decisão relê as travas.
 - Revogar é do núcleo (`src/lib/auth/mcp-connections.ts`), com o módulo ligado ou não. Caminho novo que tira acesso de alguém chama `revokeConnections`.
 - Token, código, `state`, assertion e a query do `authorize` nunca vão a log, auditoria ou resposta de erro.
 - Arquivo novo do módulo entra em `OTHER_MODULES.mcp` (`scripts/check-module-removal.mjs`).

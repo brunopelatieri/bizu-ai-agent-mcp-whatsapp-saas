@@ -57,7 +57,7 @@ texto legal, senha forte, bloqueio de login, importação de clientes, atendimen
   `tests/fixtures/channels/` são simuladas).
 - **Depende do proprietário:** o prazo de retenção de conversas encerradas (`lgpd.md`).
 
-### Programa de IA, item 1: servidor MCP (M0 a M5 e M7 feitas)
+### Programa de IA, item 1: servidor MCP (M0 a M7 feitas)
 
 `docs/specs/mcp/`, PRD e SPEC aprovados em 2026-12-24: `/api/mcp` para Claude, ChatGPT e Grok, por
 OAuth 2.1, em módulo opcional e desligado.
@@ -65,15 +65,13 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Feito:** fase M0 (`better-auth` 1.7.32); mudanças A1 a A8 e os quatro ajustes que vieram com
   elas, aceitos em 2026-12-25 e na spec. **Claude real provado** em 2026-12-25: conexão por CIMD,
   renovação e revogação (`m0-inventario.md`, "Resultado no Claude").
-- **M1a feita** (`tech/31-mcp.md`, migration `*_mcp_autorizacao`): provedor OAuth só na instância `auth`,
-  conexão, principal, revogação, limite e `/api/mcp` com `contexto_da_conexao`. A rota do aceite veio da M1b.
+- **M1a feita** (`tech/31-mcp.md`, migration `*_mcp_autorizacao`): provedor OAuth só na instância `auth`, conexão, principal,
+  revogação, limite e `/api/mcp`.
 - **M1b feita:** telas de aceite, de conexões e do admin, rotas de gestão, e-mail, `audit_log.via`,
-  privacidade (`LEGAL_VERSIONS` `2027-01`) e o guia `docs/guides/mcp-conexao.md`.
-- **Depende do proprietário (M1b):** testar com o Claude e o ChatGPT reais; revogar e desligar em
-  organização `read_only` (hoje recusados); o suporte pode revogar conexão? (hoje não).
-- **Sem prova, por decisão do proprietário:** ChatGPT e Grok reais (linhas 4, 5 e 16; a 5 fecha a
-  P6). A M1a os fez só com clientes simulados; se um falhar, a autenticação não é afrouxada
-  sem decisão dele. O branch local `proto/m0` fica até esses testes.
+  privacidade (`LEGAL_VERSIONS` `2027-01`) e o guia.
+- **Depende do proprietário (M1b):** revogar e desligar em organização `read_only` (hoje recusados); o suporte pode revogar? (hoje não).
+- **Sem prova, por decisão do proprietário:** ChatGPT e Grok reais (linhas 4, 5 e 16; a 5 fecha a P6). Se um falhar, a autenticação
+  não é afrouxada sem decisão dele. O branch local `proto/m0` fica até lá.
 - **M2 feita** (`tech/37-ferramentas.md`, migration `*_nucleo_ferramentas`): núcleo de ferramentas, `tool_call`, as seis
   consultas do `basico` no `/api/mcp` e a "Atividade", na tela da M1b.
 - **M7 feita** (`tech/31-mcp.md`, "Conexão da plataforma"; sem migration): o proprietário consulta o `/admin` por um assistente,
@@ -82,10 +80,12 @@ OAuth 2.1, em módulo opcional e desligado.
 - **M3 e M4 feitas** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes`, `organizacao` e `atendimento`; clientes e
   atendimento, atrás do interruptor de dados pessoais. A M4 foi aceita como está (2026-12-26).
 - **M5 feita** (`tech/37-ferramentas.md`, migration `*_confirmacao_ferramentas`): onze ferramentas de escrita (quatro de `clientes`, sete de
-  `atendimento`), confirmação por código (`tool_confirmation`), limite de escritas e o guia final. No chat nada muda até a AC4.
+  `atendimento`), confirmação por código (`tool_confirmation`) e limite de escritas.
 - **Depende do proprietário (M5):** rodar o roteiro manual do guia nos três aplicativos; o termo da conexão não fala de edição
   (redação proposta na entrega da M5); quem já tinha marcado "Criar e editar" ganha as ferramentas sem novo aceite.
-- **Próxima:** M6 (exclusão com aprovação na tela). Fases em `spec-plano.md`; a primeira versão é M0 a M7.
+- **M6 feita** (`tech/37-ferramentas.md`, "Pedido de exclusão"; migration `*_aprovacao_exclusao`): o assistente pede para excluir cliente,
+  etiqueta ou campo; a pessoa decide em "Aprovações". Fecha a primeira versão (M0 a M7). No chat, só na AC5.
+- **Depende do proprietário (M6):** passos 5.3 a 5.7 do guia; o termo da conexão não detalha a exclusão.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
 
@@ -121,7 +121,7 @@ OAuth 2.1, em módulo opcional e desligado.
   `0043`).
 - **AG2** (2026-12-26): execução com pessoa, teste em simulação e registro em "Execuções" (`tech/35-agentes.md`,
   migration `0050`). Consulta com as permissões de quem testa e não grava. Desvios: `status-historico.md`.
-- **EV1** (2026-12-26): exemplos por agente e "virar exemplo" (`tech/35-agentes.md`, migration `0051`).
+- **EV1** (2026-12-26): exemplos por agente e "virar exemplo" (`tech/35-agentes.md`, migration `0052`).
 - **Decidir (AG1):** organização que perde a feature ou desliga os agentes, fora de `read_only`, não
   arquiva nem exclui os que tem (em `read_only` vê, arquiva e exclui); números do plano em
   `SEED_AGENT_LIMITS` (proposta); texto do termo (modelo).

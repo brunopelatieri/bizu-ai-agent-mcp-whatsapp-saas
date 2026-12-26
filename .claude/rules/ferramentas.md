@@ -15,10 +15,11 @@ paths:
 - Resposta por lista branca de campos, montada à mão: nunca repasse o objeto da API. Sem e-mail, telefone ou credencial (exceção: o e-mail das contas, em `plataforma`).
 - Texto escrito por terceiros sai só em `thirdParty()`; no resumo da confirmação, só por `quoted()`.
 - Escrita que troca ou tira algo tem `confirmation: "token"`, com o `args` inteiro e, em `state`, tudo o que o resumo mostra. `additive` é só para o que acrescenta.
-- No chat e nos agentes nenhuma escrita sai até a confirmação por clique (AC4): `requireConfirmation` falha fechada fora do `mcp`.
+- No chat e nos agentes nenhuma escrita sai até AC4 e AC5: `requireConfirmation` e `requestApproval` falham fechadas fora do `mcp`.
+- Exclusão só pede (`ctx.requestApproval`). `decideApproval` e `asPerson` só em rota de clique, com a sessão da pessoa e sem principal; o `DELETE` nunca entra em `routes`.
 - Na caixa de entrada, assistente só grava o que está em `INBOX_WRITABLE` (`routes.ts`). Enviar nunca entra.
 - Falha vem de `response.failure`; não invente mensagem com corpo de erro, e não engula o erro.
-- Nada de argumento ou resultado em `tool_call`, log ou auditoria. Só `call-store.ts` insere em `tool_call`, e só `confirmation-store.ts` abre e consome `tool_confirmation`.
+- Nada de argumento ou resultado em `tool_call`, log ou auditoria. Só `call-store.ts` insere em `tool_call`, só `confirmation-store.ts` abre e consome `tool_confirmation`, e só `approval-store.ts`, `tool_approval`.
 - O núcleo não importa `src/lib/{mcp,ai,ai-chat,agents,knowledge}/` nem lê variável deles.
 - Lista negra (`routes.ts`) e listas de teste são escritas à mão. Rota nova que grava reprova `blocked-routes.test.ts` até alguém a classificar; tirar linha pede spec.
 - Ferramenta nova entra em `EXPECTED` (`registry.test.ts`), com o snapshot e o peso conferidos.

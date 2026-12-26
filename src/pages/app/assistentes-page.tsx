@@ -1,6 +1,7 @@
 import { Navigate } from "react-router";
 import { PageTitle } from "@/components/admin/query-state";
 import { SettingsNav } from "@/components/app/settings-nav";
+import { Approvals } from "@/components/assistants/approvals";
 import { MyConnections } from "@/components/assistants/my-connections";
 import { OrganizationAssistants } from "@/components/assistants/organization-assistants";
 import { useCan } from "@/components/auth/can";
@@ -21,6 +22,7 @@ export function AssistantsSettingsPage() {
     <div className="max-w-2xl space-y-6">
       <PageTitle title="Configurações" />
       <SettingsNav />
+      {connect ? <Approvals /> : null}
       {connect ? <MyConnections /> : null}
       {manage ? <OrganizationAssistants /> : null}
       {connect || manage ? null : (

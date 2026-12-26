@@ -17,7 +17,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
   - Rotas `/api/agents/:id/examples…` e `POST /api/agents/runs/:runId/promote`, com `agent:manage`; o suporte personificado
     não lê. Nenhuma ferramenta MCP nova.
   - Módulo `agent_tuning`, desligado por padrão: `AGENT_TUNING_ENABLED` (exige `AGENTS_ENABLED=true`).
-  - **Migração:** `npm run db:migrate` (`0051`, tabela `agent_example`).
+  - **Migração:** `npm run db:migrate` (`0052`, tabela `agent_example`).
+- **Exclusão pedida pelo assistente e aprovada na tela (fase M6 de `docs/specs/mcp/`)**.
+  - Pelo MCP, o assistente pede para excluir um cliente, uma etiqueta ou um campo adicional (`excluir_cliente`, `excluir_etiqueta`,
+    `excluir_campo_adicional`). Ele nunca exclui: a pessoa da conexão decide em Configurações → Assistentes → "Aprovações", com o registro
+    e o impacto lidos na hora. O menu mostra quantos pedidos esperam.
+  - Só com "Pedir exclusão" ligado na organização e na conexão; as duas travas nascem desligadas. A auditoria mostra a exclusão "via
+    assistente" e a decisão (`tool.approval_decided`).
+  - Rotas `/api/me/assistants/approvals`, `…/count` e `…/:id/{approve,refuse}`. Variável `TOOL_APPROVAL_TTL_MIN` (15).
+  - **Migração:** `0051` (tabela `tool_approval`): rode `npm run db:migrate`. Quem já tinha ligado "Pedir exclusão" nas duas travas passa a
+    ver as ferramentas sem novo aceite. Ferramenta própria de exclusão muda `approval` para `{ action, route, target }` e chama
+    `ctx.requestApproval(id)`.
 - **Assistente do cliente no portal (fase AC8 de `docs/specs/assistant-chat/`)**.
   - O cliente ativo conversa em `/portal/assistente` e consulta só o próprio cadastro, com o documento mascarado. Não altera nada, não
     envia anexo e não escolhe o modelo. A equipe não lê estas conversas; o owner vê quantas mensagens foram enviadas.

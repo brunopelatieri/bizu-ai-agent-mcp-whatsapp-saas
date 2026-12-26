@@ -344,6 +344,8 @@ export const envSchema = z
     TOOL_CALL_RETENTION_DAYS: boundedInteger(90, 1, 3650),
     // Minutos que o código de confirmação de uma escrita vale.
     TOOL_CONFIRMATION_TTL_MIN: boundedInteger(5, 1, 60),
+    // Minutos que um pedido de exclusão espera o clique da pessoa.
+    TOOL_APPROVAL_TTL_MIN: boundedInteger(15, 5, 120),
 
     // Assistentes de terceiros pelo MCP (`docs/context/tech/31-mcp.md`). Mesma regra: só o texto `true` liga.
     MCP_ENABLED: z.preprocess(

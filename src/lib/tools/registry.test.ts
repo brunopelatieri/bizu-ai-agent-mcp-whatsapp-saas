@@ -56,7 +56,7 @@ const EXPECTED: Record<ToolSet, Record<"read" | ToolLock, string[]>> = {
       "remover_etiqueta_do_cliente",
     ],
     configure: [],
-    delete: [],
+    delete: ["excluir_cliente", "excluir_etiqueta", "excluir_campo_adicional"],
   },
   atendimento: {
     read: ["listar_conversas", "ler_conversa", "ler_mensagens", "listar_conversas_do_contato"],
@@ -178,8 +178,12 @@ const removing = make({
   name: "excluir_coisa",
   category: "delete",
   input: { id: idField("Id") },
-  approval: { route: { method: "DELETE", path: "/api/tags/:id", params: { id: "uuid" } } },
-  execute: async (ctx) => ctx.requestApproval({ type: "coisa", id: "1" }, { title: "x", lines: [] }),
+  approval: {
+    action: "Excluir a coisa",
+    route: { method: "DELETE", path: "/api/tags/:id", params: { id: "uuid" } },
+    target: { type: "tag", route: "coisa", read: () => null },
+  },
+  execute: async (ctx) => ctx.requestApproval("33333333-3333-4333-8333-333333333333"),
 });
 
 const API = { "GET /api/coisa": { body: { a: 1 } }, "POST /api/coisa": { status: 201, body: { id: 1 } } };

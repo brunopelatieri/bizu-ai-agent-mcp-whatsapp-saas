@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { NavLink } from "react-router";
+import { ApprovalsBadge } from "@/components/assistants/approvals-badge"; // módulo:mcp
 import { useInboxUnread } from "@/components/inbox/inbox-api";
 import {
   appBottomNav,
@@ -31,6 +33,9 @@ function NavItem({
   const unread = useInboxUnread(item.badge === "inbox", item.href.startsWith("/admin") ? "platform" : "tenant");
   // Ponto: há conversa com mensagem nova na fila ou nas minhas (por polling até a C4).
   const hasUnread = item.badge === "inbox" && (unread.data?.queue ?? 0) + (unread.data?.mine ?? 0) > 0;
+  // Selos de módulos, cada um em uma linha marcada.
+  const badges: ReactNode[] = [];
+  if (item.href === "/app/configuracoes") badges.push(<ApprovalsBadge key="approvals" collapsed={collapsed} />); // módulo:mcp
 
   return (
     <NavLink
@@ -51,6 +56,7 @@ function NavItem({
         {hasUnread && collapsed ? (
           <span className="absolute -top-1 -right-1 size-2 rounded-full bg-primary" aria-hidden />
         ) : null}
+        {collapsed ? badges : null}
       </span>
       {!collapsed ? <span className="truncate">{item.label}</span> : null}
       {hasUnread ? (
@@ -59,6 +65,7 @@ function NavItem({
           <span className="sr-only">, há mensagens não lidas</span>
         </>
       ) : null}
+      {collapsed ? null : badges}
     </NavLink>
   );
 }

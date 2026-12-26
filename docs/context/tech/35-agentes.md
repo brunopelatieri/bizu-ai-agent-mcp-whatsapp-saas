@@ -2,7 +2,7 @@
 
 - **Escopo:** cadastro, versões, validação, alcance, teto da organização, permissões, limites do plano, execução com pessoa, teste (playground) em simulação, registro das execuções, exemplos aprovados e dados pessoais. Decisões, sub-agente rodando, chat, gatilhos e avaliação são de outras fases.
 - **Specs relacionadas:** `docs/specs/agentes/spec.md` (índice); `spec-agente.md`, `spec-execucao.md`, `spec-ajuste.md`, `spec-seguranca.md`, `spec-interface.md`, `spec-plano.md`
-- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/api/agent-{guards,runs}.ts`, `src/jobs/agents.ts`, `src/lib/constants/agent-runs.ts`, `src/lib/schemas/agent-runs.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0043_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`; exemplos: `src/lib/agent-tuning/`, `src/api/agent-tuning.ts`, `src/components/agent-tuning/`, `src/lib/schemas/agent-tuning.ts`, `drizzle/0051_agentes_exemplos.sql`
+- **Paths do código:** `src/lib/agents/`, `src/api/agents.ts`, `src/api/agent-{guards,runs}.ts`, `src/jobs/agents.ts`, `src/lib/constants/agent-runs.ts`, `src/lib/schemas/agent-runs.ts`, `src/db/schema/agents.ts`, `src/lib/schemas/agent.ts`, `src/lib/lgpd/agent-data.ts`, `src/components/agents/`, `src/pages/app/agentes-*.tsx`, `src/routes/app.agents*.tsx`, `src/routes/app.settings.agents.tsx`, `drizzle/0043_agentes_cadastro.sql`, `tests/db/agent-*.test.ts`; exemplos: `src/lib/agent-tuning/`, `src/api/agent-tuning.ts`, `src/components/agent-tuning/`, `src/lib/schemas/agent-tuning.ts`, `drizzle/0052_agentes_exemplos.sql`
 
 ## Estado
 
@@ -111,7 +111,7 @@ ler o cadastro, arquivar e excluir não exigem a feature nem os agentes ligados 
 
 ## Exemplos (módulo `agent_tuning`)
 
-Pedido e resposta ideal que entram nas instruções. Tabela `agent_example` (migration `0051`, RLS forçado, sai com o
+Pedido e resposta ideal que entram nas instruções. Tabela `agent_example` (migration `0052`, RLS forçado, sai com o
 agente). Desligado por padrão (`AGENT_TUNING_ENABLED`, exige `AGENTS_ENABLED`).
 
 | Arquivo de `src/lib/agent-tuning/` | Faz |

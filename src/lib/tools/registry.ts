@@ -2,6 +2,8 @@ import { logError } from "@/api/log";
 import { createLimiter } from "@/api/rate-limit";
 import { audit, countAuditRows } from "@/lib/audit";
 import type { ToolPrincipal } from "@/lib/auth/principal";
+import { type ApprovalStore, requestApproval } from "@/lib/tools/approval";
+import { approvalStore } from "@/lib/tools/approval-store";
 import { type ConfirmationStore, createConfirmationGate } from "@/lib/tools/confirmation";
 import { confirmationStore } from "@/lib/tools/confirmation-store";
 import { recordToolCall, type ToolCallRecord } from "@/lib/tools/call-store";
@@ -54,9 +56,15 @@ export type ToolDeps = {
   record: (call: ToolCallRecord) => Promise<void>;
   audit: typeof audit;
   confirmations: ConfirmationStore;
+  approvals: ApprovalStore;
 };
 
-const defaultDeps: ToolDeps = { record: recordToolCall, audit, confirmations: confirmationStore };
+const defaultDeps: ToolDeps = {
+  record: recordToolCall,
+  audit,
+  confirmations: confirmationStore,
+  approvals: approvalStore,
+};
 
 const MAX_ELEMENTS = 5000;
 const MAX_ARGUMENT_DEPTH = 10;
@@ -181,8 +189,12 @@ async function execute(
       if (pending === null) gateClosed = false;
       return pending;
     },
-    // Fase M6. Até lá a falha é fechada.
-    requestApproval: async () => violate("a aprovação ainda não existe (fase M6)"),
+    requestApproval: async (id) => {
+      if (tool.confirmation !== "human") violate("requestApproval sem confirmation human");
+      // No chat e nos agentes o cartão que decide ainda não existe (fase AC5 do chat): falha fechada.
+      if (principal.via !== "mcp") violate("a aprovação fora do MCP ainda não existe");
+      return requestApproval(tool, id, principal, ctx.call, deps.approvals);
+    },
     skipConfirmation: () => {
       if (!tool.conditionalConfirmation) violate("skipConfirmation sem conditionalConfirmation");
       if (principal.via === "mcp") gateClosed = false;

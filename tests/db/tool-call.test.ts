@@ -81,6 +81,8 @@ const NEEDS_ID = ["ler_cliente", "ler_conversa", "ler_mensagens", "listar_conver
 const NOTHING: WriteTarget = {
   customerId: randomUUID(),
   tagId: randomUUID(),
+  fieldId: randomUUID(),
+  fieldKey: "campo",
   conversationId: randomUUID(),
   contactId: randomUUID(),
   messageId: randomUUID(),
