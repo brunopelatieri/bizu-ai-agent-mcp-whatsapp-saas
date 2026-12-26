@@ -392,7 +392,11 @@ describe("/api/admin/ai", () => {
     expect((await me()).limits.ai_messages_month).toBe(100);
     await tenantWithLimit(owner, id, 100, { status: "expired" });
     expect((await me()).limits.ai_messages_month).toBe(0);
-    expect((await me(support)).ai).toEqual({ admin: true });
+    // O suporte não tem o assistente do `/admin`, ligado ou não.
+    expect((await me(support)).ai).toEqual({
+      admin: true,
+      adminChat: { enabled: false, manage: false },
+    });
 
     const restore = overrideEnv({ AI_CHAT_ENABLED: false });
     try {
