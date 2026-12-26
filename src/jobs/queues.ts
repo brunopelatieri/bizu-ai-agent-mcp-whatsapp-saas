@@ -43,6 +43,8 @@ export const QUEUE = {
   knowledgeSweepDead: "knowledge.sweep.dead",
   knowledgeReindex: "knowledge.reindex",
   knowledgeReindexDead: "knowledge.reindex.dead",
+  agentSweep: "agent.sweep",
+  agentSweepDead: "agent.sweep.dead",
 } as const;
 
 /** Payload de `knowledge.ingest`: só os ids. O documento nunca passa pela fila. */
@@ -137,6 +139,7 @@ export const queueDefinitions: QueueDefinition[] = [
   { name: QUEUE.knowledgeIngestDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.knowledgeSweepDead, options: DEAD_LETTER_OPTIONS },
   { name: QUEUE.knowledgeReindexDead, options: DEAD_LETTER_OPTIONS },
+  { name: QUEUE.agentSweepDead, options: DEAD_LETTER_OPTIONS },
   {
     name: QUEUE.emailSend,
     options: {
@@ -323,6 +326,16 @@ export const queueDefinitions: QueueDefinition[] = [
       deadLetter: QUEUE.knowledgeSweepDead,
     },
   },
+  {
+    name: QUEUE.agentSweep,
+    options: {
+      retryLimit: 1,
+      retryDelay: 60,
+      expireInSeconds: 120,
+      deleteAfterSeconds: 24 * 3600,
+      deadLetter: QUEUE.agentSweepDead,
+    },
+  },
 ];
 
 export type ScheduleDefinition = { queue: string; cron: string; singletonKey?: string };
@@ -342,4 +355,5 @@ export const scheduleDefinitions: ScheduleDefinition[] = [
   { queue: QUEUE.inboxSweep, cron: "*/5 * * * *" },
   { queue: QUEUE.inboxRetention, cron: "45 4 * * *", singletonKey: INBOX_RETENTION_SINGLETON },
   { queue: QUEUE.knowledgeSweep, cron: "20 * * * *" }, // módulo:knowledge
+  { queue: QUEUE.agentSweep, cron: "*/5 * * * *" }, // módulo:agents
 ];

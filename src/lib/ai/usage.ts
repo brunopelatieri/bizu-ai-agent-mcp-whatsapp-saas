@@ -89,7 +89,12 @@ export function readTokens(usage: LanguageModelUsage): TokenUsage | null {
 /** Caracteres por token usados na estimativa. Baixo de propósito: erra para mais custo. */
 const BYTES_PER_TOKEN = 3.5;
 
-export const tokensFromBytes = (bytes: number) => Math.ceil(bytes / BYTES_PER_TOKEN);
+export const tokensFromBytes = (bytes: number, bytesPerToken = BYTES_PER_TOKEN) =>
+  Math.ceil(bytes / bytesPerToken);
+
+/** Os modelos da Anthropic gastam mais tokens para o mesmo texto em português (medido na AG0, P7). */
+export const bytesPerToken = ({ provider, modelId }: { provider: string; modelId: string }) =>
+  provider === "anthropic" || modelId.startsWith("anthropic/") ? 2.3 : BYTES_PER_TOKEN;
 
 export const byteLength = (value: unknown) =>
   Buffer.byteLength(typeof value === "string" ? value : (JSON.stringify(value) ?? ""), "utf8");

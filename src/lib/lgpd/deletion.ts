@@ -37,7 +37,7 @@ import type {
   DeletionSubjectType,
 } from "@/db/schema/lgpd";
 import { type AuditAction, auditInTransaction } from "@/lib/audit";
-import { detachUserFromAgents, purgeTenantAgents } from "@/lib/lgpd/agent-data";
+import { detachUserFromAgents, purgeRunContentFor, purgeTenantAgents } from "@/lib/lgpd/agent-data";
 import {
   deletePortalClaimsOf,
   deleteVerificationsOf,
@@ -798,7 +798,8 @@ async function anonymizeUser(tx: Tx, id: string): Promise<Anonymized> {
   // Conversas com o assistente e o aceite do aviso, em todas as organizações e no `/admin`; o uso de
   // IA fica como contagem, sem a pessoa.
   const aiFileKeys = await eraseAiData(tx, { userId: id });
-  // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela.
+  // Agentes: o que a pessoa criou e publicou continua, sem apontar para ela; o que ela rodou fica
+  // como contagem, sem o conteúdo.
   await detachUserFromAgents(tx, id);
   await detachUserFromKnowledge(tx, id);
   // Assistentes conectados: as conexões caem, em todas as organizações.
@@ -871,6 +872,12 @@ async function anonymizePortalUser(tx: Tx, id: string): Promise<Anonymized> {
   const aiFileKeys = await eraseAiData(tx, { portalUserId: id });
   for (const row of customers) aiFileKeys.push(...(await eraseAiData(tx, { customerId: row.id })));
   await forgetToolCallActor(tx, { portalUserId: id });
+  // O que os agentes guardaram ao trabalhar com esses cadastros.
+  await purgeRunContentFor(
+    tx,
+    "customer",
+    customers.map((row) => row.id),
+  );
   // O `claim` aberto da pessoa (autocadastro com o número de outra ficha) guarda nome e e-mail dela.
   await deletePortalClaimsOf(tx, [id]);
 

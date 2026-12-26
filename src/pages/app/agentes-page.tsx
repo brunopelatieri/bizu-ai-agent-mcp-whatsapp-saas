@@ -90,11 +90,12 @@ function AgentList() {
 
   return (
     <QueryState {...list}>
-      {canCreate ? (
-        <div className="flex justify-end">
-          <Button onClick={() => setCreating(true)}>Novo agente</Button>
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Link to="/app/agentes/execucoes" className="text-sm text-primary hover:underline">
+          Execuções
+        </Link>
+        {canCreate ? <Button onClick={() => setCreating(true)}>Novo agente</Button> : null}
+      </div>
       {blocked ? <p className="text-sm text-muted-foreground">{blocked}</p> : null}
 
       {list.data?.agents.length ? (

@@ -454,9 +454,15 @@ Tenant, RLS. `run_id` com `ON DELETE CASCADE`.
 nos dois `GET`** de execução. As de streaming entram em `@compressible not path` do Caddyfile,
 como as do chat.
 
+**(AG2)** O stream é `application/x-ndjson`: um evento do Bizu por linha (`start`, `text`, `tool`, `step`,
+`end`), e não o protocolo do AI SDK, que levaria o resultado da ferramenta antes do corte e prenderia a tela ao
+módulo do chat. Todas as rotas de execução pedem ao menos `agent:read`. Até a AG3, `real: true` responde 400
+`AGENT_REAL_NOT_AVAILABLE`.
+
 | Rota | Permissão | O que faz |
 |---|---|---|
 | `POST /api/agents/:id/playground` | `agent:manage` | Roda rascunho ou versão. Corpo: `version`, `input`, `history`, `overrides`, `real` |
+| `POST /api/agents/:id/playground/preview` **(AG2)** | `agent:manage` | "O que vai ao modelo": o mesmo `composeRun`, sem chamar modelo nem gravar. Corpo: `version`, `overrides` |
 | `POST /api/agents/run` | `agent:run` | Ação na tela |
 | `POST /api/agents/runs/:runId/continue` | dono da execução | Continua depois de uma decisão |
 | `POST /api/agents/runs/:runId/stop` | dono, ou `agent:manage` | Para a árvore. Aberta em `read_only` |
@@ -464,7 +470,7 @@ como as do chat.
 | `POST /api/agents/runs/:runId/approvals/:approvalId/approve`, `…/refuse` | idem | O clique da exclusão. `refuse` aberta nos mesmos casos |
 | `DELETE /api/agents/runs/:runId/content` | dono, ou `requireOwner` | Apaga já o conteúdo da execução e das filhas (`input`, `output`, `content`), sem esperar a poda. Recusada com pendência aberta. Aberta em `read_only` |
 | `GET /api/agents/runs?agentId&mode&status&mine&cursor` | `agent:read` | Sem `agent:manage`, só as próprias. Nunca traz conteúdo |
-| `GET /api/agents/runs/:runId` | `agent:read` | Execução, passos e árvore. 404 para o que a pessoa não pode ver. `input`, `output` e `content` só vêm para a pessoa da execução e para o owner (A41); para os demais, os campos vêm nulos, com `content_hidden: true` |
+| `GET /api/agents/runs/:runId` | `agent:read` | Execução, passos e árvore. 404 para o que a pessoa não pode ver. `input`, `output` e `content` só vêm para a pessoa da execução e para o owner (A41); para os demais, os campos vêm nulos, com `contentHidden: true` |
 
 ## Erros
 
@@ -484,3 +490,8 @@ Códigos estáveis, além dos `AI_*` da camada de modelo e de `PLAN_LIMIT_REACHE
 | `AGENT_DECISION_EXPIRED` | 409 | Decisão fora do prazo |
 | `AGENT_AUTOMATION_DISABLED`, `AGENT_RESPONSIBLE_INVALID`, `AGENT_TRIGGER_NOT_ARMED` | 409 | `spec-automacao.md` |
 | `AGENT_PLATFORM_DISABLED` | 503 | O interruptor da plataforma está desligado |
+| `AGENTS_DISABLED`, `AGENT_ACCESS_LOST` **(AG2)** | 403, ou no registro | Agentes desligados na organização; sessão, vínculo, permissão ou área perdidos |
+| `AGENT_CHECK_FAILED` **(AG2)** | 503, ou no registro | Não deu para conferir o acesso: a execução para |
+| `AGENT_MONTHLY_BUDGET_REACHED` **(AG2)** | 429, ou no registro | Teto mensal da organização |
+| `AGENT_STOPPED`, `AGENT_EMPTY_ANSWER`, `AGENT_RECORD_FAILED` **(AG2)** | no registro | Parada pedida; modelo sem resposta; passo que não gravou |
+| `AGENT_RUN_OPEN` **(AG2)** | 409 | Apagar o conteúdo de execução em andamento |

@@ -187,6 +187,7 @@ describe("exportação de dados da equipe", () => {
         "consentimentos.json",
         "conexoes-de-assistentes.json",
         "conversas-com-o-assistente.json",
+        "execucoes-de-agentes.json",
         `clientes-${tenant.slug}.json`,
         "organizacoes-e-papeis.json",
         "perfil.json",

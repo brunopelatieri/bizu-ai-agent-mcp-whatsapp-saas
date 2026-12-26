@@ -328,6 +328,9 @@ export const envSchema = z
     AGENT_MAX_DEPTH: boundedInteger(2, 0, 5),
     AGENT_RUN_TIMEOUT_S: boundedInteger(300, 10, 3600),
     AGENT_RUN_BUDGET_USD: usdAmount(1, 0.01),
+    // Dias do registro de execução e, menor ou igual, do conteúdo dela (entrada, resposta e passos).
+    AGENT_RUN_RETENTION_DAYS: boundedInteger(90, 1, 3650),
+    AGENT_RUN_CONTENT_RETENTION_DAYS: boundedInteger(30, 1, 3650),
 
     // Ferramentas dos assistentes (`docs/context/tech/37-ferramentas.md`): dias de `tool_call`, sem conteúdo.
     TOOL_CALL_RETENTION_DAYS: boundedInteger(90, 1, 3650),
@@ -377,6 +380,14 @@ export const envSchema = z
     SENTRY_DSN: optionalString,
   })
   .superRefine((env, ctx) => {
+    if (env.AGENT_RUN_CONTENT_RETENTION_DAYS > env.AGENT_RUN_RETENTION_DAYS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AGENT_RUN_CONTENT_RETENTION_DAYS"],
+        message: "não pode ser maior que AGENT_RUN_RETENTION_DAYS",
+      });
+    }
+
     const requireWhen = (
       condition: boolean,
       keys: Array<keyof typeof env>,

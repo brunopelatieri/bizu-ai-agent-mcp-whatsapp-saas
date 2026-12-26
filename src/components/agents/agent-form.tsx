@@ -251,6 +251,51 @@ export function ToolsBlock({
   );
 }
 
+/** Bases de conhecimento: some quando o módulo não tem o que oferecer e nada foi escolhido. */
+export function KnowledgeBlock({
+  definition,
+  change,
+  disabled,
+  options,
+}: BlockProps & { options: AgentOptions }) {
+  const chosen = definition.knowledgeBaseIds;
+  if (options.knowledgeBases.length === 0 && chosen.length === 0) return null;
+
+  const known = new Set(options.knowledgeBases.map((base) => base.id));
+  const full = chosen.length >= AGENT_LIMITS.knowledgeBases;
+  const toggle = (id: string, on: boolean) =>
+    change({ knowledgeBaseIds: on ? [...chosen, id] : chosen.filter((item) => item !== id) });
+
+  return (
+    <Block title="Conhecimento" disabled={disabled}>
+      <p className="text-muted-foreground">
+        Bases que o agente consulta, até {AGENT_LIMITS.knowledgeBases}.
+      </p>
+      {options.knowledgeBases.map((base) => (
+        <Check
+          key={base.id}
+          checked={chosen.includes(base.id)}
+          disabled={full && !chosen.includes(base.id)}
+          onChange={(on) => toggle(base.id, on)}
+        >
+          {base.name}
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            · {base.audience === "external" ? "responde clientes" : "interna"}
+          </span>
+        </Check>
+      ))}
+      {chosen
+        .filter((id) => !known.has(id))
+        .map((id) => (
+          <Check key={id} checked onChange={(on) => toggle(id, on)}>
+            Base indisponível
+          </Check>
+        ))}
+    </Block>
+  );
+}
+
 /** Apelido sugerido a partir do nome: minúsculas, números e `_`, começando por letra. */
 function aliasOf(name: string) {
   const base = name

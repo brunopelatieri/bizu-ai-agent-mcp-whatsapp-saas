@@ -1,9 +1,18 @@
 import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
 import { isUniqueViolation } from "@/db/errors";
 import { type Tx, withTenant } from "@/db/rls";
-import { agent, type AgentRow, agentVersion, type AgentVersionRow, user } from "@/db/schema";
+import {
+  agent,
+  type AgentRow,
+  agentVersion,
+  type AgentVersionRow,
+  knowledgeBase,
+  user,
+} from "@/db/schema";
 import { changedFields, definitionHash, emptyDefinition } from "@/lib/agents/definition";
 import { AGENT_LIMITS } from "@/lib/agents/limits";
+import { agentError } from "@/lib/agents/errors";
+import { resolveAgentModel } from "@/lib/agents/model";
 import { type AgentGraph, computeReach } from "@/lib/agents/reach";
 import { readAgentSettings } from "@/lib/agents/settings-store";
 import { getToolCatalog } from "@/lib/agents/tool-catalog";
@@ -12,7 +21,7 @@ import { type AgentIssue, type ValidationContext, validateDefinition } from "@/l
 import { listCatalog } from "@/lib/ai/catalog";
 import { AiError } from "@/lib/ai/errors";
 import { findAiProvider } from "@/lib/ai/registry";
-import { modelRef, resolveModel } from "@/lib/ai/resolve";
+import { modelRef } from "@/lib/ai/resolve";
 import { hasPrice, usdToMicro } from "@/lib/ai/usage";
 import { auditInTransaction } from "@/lib/audit";
 import { getEnv } from "@/lib/env";
@@ -130,7 +139,7 @@ async function loadGraph(tx: Tx, tenantId: string): Promise<AgentGraph> {
 
 /* Contexto da validação: lido antes da transação, para não abrir outra conexão dentro dela. */
 
-function platformCeilings(): ValidationContext["platform"] {
+export function platformCeilings(): ValidationContext["platform"] {
   const env = getEnv();
 
   return {
@@ -161,7 +170,7 @@ async function checkModel(
   }
 
   try {
-    const { model } = await resolveModel({ tenantId, surface: "app" });
+    const { model } = await resolveAgentModel(tenantId, null);
 
     return { usable: true, capabilities: model.capabilities };
   } catch (error) {
@@ -170,18 +179,37 @@ async function checkModel(
   }
 }
 
-type Prepared = Pick<ValidationContext, "platform" | "ceiling" | "model" | "catalog">;
+/**
+ * As bases da organização, pela tabela: o cadastro não importa o módulo da base de conhecimento, que sai
+ * apagando a pasta. Com ele desligado, nenhuma existe.
+ */
+async function readBases(tenantId: string): Promise<ValidationContext["bases"]> {
+  if (!getEnv().KNOWLEDGE_ENABLED) return new Map();
+  const rows = await withTenant(tenantId, (tx) =>
+    tx
+      .select({ id: knowledgeBase.id, name: knowledgeBase.name, audience: knowledgeBase.audience })
+      .from(knowledgeBase)
+      .where(eq(knowledgeBase.tenantId, tenantId))
+      .orderBy(asc(knowledgeBase.name)),
+  );
+
+  return new Map(rows.map(({ id, ...base }) => [id, base]));
+}
+
+type Prepared = Pick<ValidationContext, "platform" | "ceiling" | "model" | "catalog" | "bases">;
 
 async function prepare(tenantId: string, definition: AgentDefinition): Promise<Prepared> {
-  const [settings, model] = await Promise.all([
+  const [settings, model, bases] = await Promise.all([
     readAgentSettings(tenantId),
     checkModel(tenantId, definition.model),
+    readBases(tenantId),
   ]);
 
   return {
     platform: platformCeilings(),
     ceiling: settings,
     model,
+    bases,
     catalog: getToolCatalog(),
   };
 }
@@ -367,6 +395,50 @@ export async function readReach(
     if (!source) return [];
 
     return reachOf(readDefinition(source), await loadGraph(tx, tenantId), row.id);
+  });
+}
+
+export type AgentTarget = {
+  agentId: string;
+  version: "draft" | "active" | { id: string };
+};
+
+/** O que uma execução precisa saber do agente. `versionId` nulo: rascunho. */
+export type RunnableAgent = {
+  id: string;
+  name: string;
+  definition: AgentDefinition;
+  definitionHash: string;
+  versionId: string | null;
+  versionNumber: number | null;
+};
+
+/** O agente e a definição a rodar. Quem pode rodar o rascunho é `composeRun` que decide. */
+export async function loadRunnable(
+  tenantId: string,
+  { agentId, version }: AgentTarget,
+): Promise<RunnableAgent> {
+  return withTenant(tenantId, async (tx) => {
+    const row = await findAgent(tx, tenantId, agentId);
+    if (row.status === "archived") throw agentError("AGENT_SURFACE_NOT_ALLOWED");
+
+    const found =
+      version === "draft"
+        ? null
+        : version === "active"
+          ? await activeVersion(tx, tenantId, row)
+          : await findVersion(tx, tenantId, row.id, version.id);
+    if (version !== "draft" && !found) throw agentError("AGENT_NOT_PUBLISHED");
+    const definition = readDefinition(found?.definition ?? row.draft);
+
+    return {
+      id: row.id,
+      name: row.name,
+      definition,
+      definitionHash: found?.definitionHash ?? definitionHash(definition),
+      versionId: found?.id ?? null,
+      versionNumber: found?.number ?? null,
+    };
   });
 }
 
@@ -708,12 +780,19 @@ export async function listSubagentOptions(tenantId: string, excludeId?: string) 
   );
 }
 
-/** O que o editor oferece: conjuntos (com o que o teto barra), modelos, sub-agentes e os tetos. */
-export async function readOptions(tenantId: string, excludeId?: string): Promise<AgentOptions> {
-  const [settings, models, subagents] = await Promise.all([
+/**
+ * O que o editor oferece: conjuntos (com o que o teto barra), modelos, sub-agentes, bases e os tetos. As
+ * bases só para quem pode vê-las (`knowledge:read`): a tela delas pede o mesmo.
+ */
+export async function readOptions(
+  tenantId: string,
+  { excludeId, withBases }: { excludeId?: string; withBases: boolean },
+): Promise<AgentOptions> {
+  const [settings, models, subagents, bases] = await Promise.all([
     readAgentSettings(tenantId),
     listCatalog(),
     listSubagentOptions(tenantId, excludeId),
+    withBases ? readBases(tenantId) : new Map<string, never>(),
   ]);
   const catalog = getToolCatalog();
 
@@ -737,6 +816,7 @@ export async function readOptions(tenantId: string, excludeId?: string): Promise
         reasoning: model.capabilities.includes("reasoning"),
       })),
     subagents,
+    knowledgeBases: [...bases].map(([id, base]) => ({ id, ...base })),
     ceilings: platformCeilings(),
   };
 }

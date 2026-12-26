@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNotNull, or, type SQL, sql } from "drizz
 import type { Tx } from "@/db/rls";
 import { chatContact, conversation, file, message, organization } from "@/db/schema";
 import { notifyInbox } from "@/lib/inbox/notify";
+import { purgeRunContentFor } from "@/lib/lgpd/agent-data";
 
 /**
  * LGPD da caixa de entrada (SPEC, "Segurança", item LGPD; C7). Só este módulo apaga e exporta
@@ -38,11 +39,17 @@ async function purgeContacts(
   if (locked.length === 0) return NONE;
 
   const contactIds = tx.select({ id: chatContact.id }).from(chatContact).where(where);
-  await tx
+  const leaving = await tx
     .select({ id: conversation.id })
     .from(conversation)
     .where(inArray(conversation.contactId, contactIds))
     .for("update");
+  // O que os agentes guardaram ao trabalhar com estas conversas.
+  await purgeRunContentFor(
+    tx,
+    "conversation",
+    leaving.map(({ id }) => id),
+  );
 
   const conversationIds = tx
     .select({ id: conversation.id })

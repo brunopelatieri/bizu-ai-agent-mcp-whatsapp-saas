@@ -13,7 +13,7 @@ const openai: AiProviderModule = {
   // O `dimensions` vai em cada chamada. Modelo que não aceita reduzir o tamanho recusa o pedido.
   createEmbeddingModel: ({ apiKey, modelId }) =>
     createOpenAI({ apiKey, baseURL: BASE_URL }).embeddingModel(modelId),
-  requestOptions: ({ model }) => ({
+  requestOptions: ({ model, reasoning = "low" }) => ({
     openai: {
       // O padrão do pacote pede que o provedor guarde a resposta.
       store: false,
@@ -21,7 +21,7 @@ const openai: AiProviderModule = {
       // decide é a capacidade do catálogo.
       ...(model.capabilities.includes("reasoning") && {
         forceReasoning: true,
-        reasoningEffort: "low",
+        reasoningEffort: reasoning === "off" ? "none" : reasoning,
         // O padrão do pacote pede o resumo do raciocínio, que não é guardado nem mostrado.
         reasoningSummary: null,
       }),

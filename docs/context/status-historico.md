@@ -368,6 +368,19 @@ dia e estão na spec, marcadas **(AG0)**; a P6 também entrou na spec do chat. A
 proprietário. Fases AG0 a AG8, KB0 a KB3 e EV1 a EV3 em `docs/specs/agentes/spec-plano.md`; dependem da camada
 de modelo (AC1) e do núcleo de ferramentas (M2 em diante).
 
+### 2026-12-26: AG2 (execução com pessoa e teste em simulação)
+
+O que ficou está em `tech/35-agentes.md`. Diferenças para a spec, já anotadas nela com **(AG2)**:
+
+| Spec | Entregue | Motivo |
+|---|---|---|
+| Stream sem formato definido | NDJSON próprio (`AgentRunEvent`) | O protocolo do AI SDK levaria argumento e resultado da ferramenta antes do corte, e prenderia a tela ao módulo do chat |
+| `content_hidden` | `contentHidden` | O resto da API é em camelCase |
+| "O que vai ao modelo" sem rota | `POST /api/agents/:id/playground/preview` | Precisa do mesmo `composeRun`, no servidor, sem gastar |
+| `real` no corpo | Aceito e recusado, 400 `AGENT_REAL_NOT_AVAILABLE` | O modo real depende da confirmação por clique (AG3) |
+| Lista de erros | Mais `AGENTS_DISABLED`, `AGENT_ACCESS_LOST`, `AGENT_CHECK_FAILED`, `AGENT_MONTHLY_BUDGET_REACHED`, `AGENT_STOPPED`, `AGENT_EMPTY_ANSWER`, `AGENT_RECORD_FAILED` e `AGENT_RUN_OPEN` | Cada parada com a causa que a pessoa entende |
+| `stop` e `DELETE …/content` só com ser dono da execução | Também pedem `agent:read` | Toda rota do módulo tem uma permissão mínima |
+
 ## Programa de IA, item 4: otimização de contexto
 
 Spec: `docs/specs/otimizacao-contexto/`. Medições: `contexto-medicoes.md`.

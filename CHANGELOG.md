@@ -10,6 +10,18 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Teste de agentes em simulação e registro das execuções (fase AG2 de `docs/specs/agentes/`)**.
+  - No editor de `/app/agentes`, o agente roda como quem testa: consulta com as permissões da pessoa e **não grava nada**. Mostra
+    passos, tokens e custo, compara duas configurações e abre "o que vai ao modelo". "Execuções" lista o que rodou.
+  - `POST /api/agents/:id/playground` (resposta em NDJSON) e `…/playground/preview`, com `agent:manage`; `GET /api/agents/runs[/:runId]`,
+    `POST …/stop` e `DELETE …/content`. O conteúdo só aparece para a pessoa da execução e para o proprietário; o suporte personificado
+    não lê nada.
+  - Cota `agent_runs_month`, teto do dia, do mês e por execução conferidos antes de chamar o modelo; acesso relido durante a execução.
+  - LGPD: exportação `execucoes-de-agentes.json`; conteúdo apagado em 30 dias e registro em 90 (`AGENT_RUN_CONTENT_RETENTION_DAYS`,
+    `AGENT_RUN_RETENTION_DAYS`), e junto com o cliente, a conversa, a saída da equipe ou a conta.
+  - **Migração:** `0050` (tabelas `agent_run` e `agent_run_step`, e valores novos em `ai_usage`): rode
+    `npm run db:migrate`. Fila nova (`agent.sweep`): rode `npm run jobs:install`. Quem ajustou o `docker/caddy/Caddyfile` acrescenta
+    `/api/agents/*/playground` à linha `@compressible`, senão a resposta chega de uma vez. Nenhuma ferramenta MCP nova.
 - **Assistente da administração (fase AC6 de `docs/specs/assistant-chat/`)**.
   - O proprietário da plataforma, com 2FA, conversa em `/admin/assistente` ou no painel (`Ctrl+J`) e consulta o resumo, as
     organizações, os planos e as contas da equipe. Só consulta; não vê os clientes das organizações.

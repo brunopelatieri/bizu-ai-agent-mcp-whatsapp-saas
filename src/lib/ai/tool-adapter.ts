@@ -20,8 +20,20 @@ export type AdapterOptions = {
   env: () => Promise<ToolEnv | null>;
   /** Chamadas aceitas nesta lista. As de um passo rodam juntas, e a parada só age entre passos. */
   maxCalls: number;
+  /** Destas, quantas podem não ser consulta. Ausente: só o teto acima. */
+  maxWrites?: number;
   /** Bytes devolvidos ao modelo, somados. O resultado que não couber vira erro, e o turno segue. */
   maxOutputBytes: number;
+  /** Aguardado depois de cada chamada, com o texto que foi ao modelo. Quem chama trata a própria falha. */
+  onCall?(call: AdapterCall): Promise<void>;
+};
+
+export type AdapterCall = {
+  tool: DefinedTool;
+  args: unknown;
+  outcome: Outcome;
+  text: string;
+  durationMs: number;
 };
 
 /** O código de confirmação nunca vale fora do MCP: o modelo nem vê o campo. */
@@ -33,16 +45,18 @@ function withoutConfirmation(schema: JsonSchema): JsonSchema {
 
 export function toAiSdkTools(
   selected: readonly DefinedTool[],
-  { env, maxCalls, maxOutputBytes }: AdapterOptions,
+  { env, maxCalls, maxWrites = maxCalls, maxOutputBytes, onCall }: AdapterOptions,
 ): ToolSet {
   let calls = 0;
+  let writes = 0;
   let bytes = 0;
 
   async function answer(tool: DefinedTool, args: unknown, signal?: AbortSignal): Promise<Outcome> {
     calls += 1;
-    if (calls > maxCalls) {
+    if (tool.category !== "read") writes += 1;
+    if (calls > maxCalls || (tool.category !== "read" && writes > maxWrites)) {
       return toolError("limite_de_chamadas", {
-        motivo: "Esta mensagem já usou todas as consultas que podia.",
+        motivo: "Esta mensagem já usou todas as chamadas que podia.",
         dica: "Responda com o que já tem e diga o que faltou.",
       });
     }
@@ -64,21 +78,29 @@ export function toAiSdkTools(
         inputSchema: jsonSchema(withoutConfirmation(tool.jsonSchema)),
         // Nunca lança: o texto de um erro solto iria ao modelo.
         execute: async (args: unknown, { abortSignal }: { abortSignal?: AbortSignal }) => {
-          const outcome = await answer(tool, args, abortSignal).catch((error: unknown) => {
+          const startedAt = performance.now();
+          let outcome = await answer(tool, args, abortSignal).catch((error: unknown) => {
             logError(`Falha ao preparar a ferramenta ${tool.name}`, error);
             return toolError("erro_interno");
           });
-          const text = textForModel(outcome);
+          let text = textForModel(outcome);
           const size = Buffer.byteLength(text);
           if (bytes + size > maxOutputBytes) {
-            return textForModel(
-              toolError("resposta_grande_demais", {
-                motivo: "O resultado não cabe no que esta mensagem ainda pode ler.",
-                dica: "Peça menos itens ou responda com o que já tem.",
-              }),
-            );
+            outcome = toolError("resposta_grande_demais", {
+              motivo: "O resultado não cabe no que esta mensagem ainda pode ler.",
+              dica: "Peça menos itens ou responda com o que já tem.",
+            });
+            text = textForModel(outcome);
+          } else {
+            bytes += size;
           }
-          bytes += size;
+          await onCall?.({
+            tool,
+            args,
+            outcome,
+            text,
+            durationMs: Math.round(performance.now() - startedAt),
+          });
           return text;
         },
       },
@@ -87,7 +109,10 @@ export function toAiSdkTools(
 }
 
 /** As paradas de um turno com ferramentas: passos e chamadas. */
-export const toolStops = (maxCalls: number): NonNullable<StreamModelInput["stopWhen"]> => [
-  isStepCount(getEnv().AI_MAX_STEPS),
+export const toolStops = (
+  maxCalls: number,
+  maxSteps = getEnv().AI_MAX_STEPS,
+): NonNullable<StreamModelInput["stopWhen"]> => [
+  isStepCount(maxSteps),
   ({ steps }) => steps.reduce((total, step) => total + step.toolCalls.length, 0) >= maxCalls,
 ];

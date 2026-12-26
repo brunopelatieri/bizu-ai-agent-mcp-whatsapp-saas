@@ -10,10 +10,12 @@ const anthropic: AiProviderModule = {
   label: "Anthropic",
   envKey: "AI_ANTHROPIC_API_KEY",
   createModel: ({ apiKey, modelId }) => createAnthropic({ apiKey, baseURL: BASE_URL })(modelId),
-  requestOptions: ({ model }) => ({
-    anthropic: model.capabilities.includes("reasoning")
-      ? { thinking: { type: "adaptive" }, effort: "low" }
-      : {},
+  requestOptions: ({ model, reasoning = "low" }) => ({
+    anthropic: !model.capabilities.includes("reasoning")
+      ? {}
+      : reasoning === "off"
+        ? { thinking: { type: "disabled" } }
+        : { thinking: { type: "adaptive" }, effort: reasoning },
   }),
   // A lista de ferramentas vem antes das instruções no pedido: esta marca cobre as duas.
   cacheMark: { anthropic: { cacheControl: { type: "ephemeral" } } },

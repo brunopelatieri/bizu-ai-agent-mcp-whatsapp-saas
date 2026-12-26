@@ -135,7 +135,14 @@ describe("arquitetura da camada de IA", () => {
   });
 
   it("testing.ts é só dos testes", () => {
-    expect(where(({ text }) => importsOf(text).some((name) => /lib\/ai\/testing$/.test(name)))).toEqual([]);
+    // Um apoio de teste usa outro; código de produção, nenhum.
+    expect(
+      where(
+        ({ file, text }) =>
+          !file.endsWith("/testing.ts") &&
+          importsOf(text).some((name) => /lib\/(ai|agents)\/testing$/.test(name)),
+      ),
+    ).toEqual([]);
   });
 
   it("ninguém fora do dono toca as tabelas de IA", () => {
@@ -147,7 +154,8 @@ describe("arquitetura da camada de IA", () => {
       // A conversa é privada da pessoa, e a RLS só separa organizações: o dono vai em cada consulta.
       aiThread: ["lib/ai-chat/thread-store.ts", "lib/ai-chat/turn-lock.ts", "lib/lgpd/ai-data.ts"],
       aiMessage: ["lib/ai-chat/thread-store.ts", "lib/lgpd/ai-data.ts"],
-      aiTenantSetting: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
+      // `agents/model.ts` só lê: o modelo padrão da organização vale também para os agentes.
+      aiTenantSetting: ["lib/agents/model.ts", "lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
       aiNoticeAcceptance: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
     };
 

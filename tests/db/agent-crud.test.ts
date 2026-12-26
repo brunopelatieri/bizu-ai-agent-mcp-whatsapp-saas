@@ -193,11 +193,11 @@ describe("cadastro de agentes", () => {
       const id = await createAgent(admin);
       expect(await bodyOf(await publish(admin, id))).toMatchObject({ code: "AGENT_INVALID" });
 
-      await saveDraft(admin, id, { instructions: "Oi", model, toolSets: ["clientes"] });
+      await saveDraft(admin, id, { instructions: "Oi", model, tools: ["ler_marcianos"] });
       const preview = await previewOf(admin, id);
 
       expect(preview.issues).toContainEqual(
-        expect.objectContaining({ code: "AGENT_TOOL_SET_UNKNOWN", level: "refuse" }),
+        expect.objectContaining({ code: "AGENT_TOOL_UNKNOWN", level: "refuse" }),
       );
       expect((await publish(admin, id)).status).toBe(400);
     });

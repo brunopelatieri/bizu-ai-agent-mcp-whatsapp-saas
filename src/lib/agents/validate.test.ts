@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyDefinition } from "@/lib/agents/definition";
 import { type AgentNode, computeReach } from "@/lib/agents/reach";
 import type { ToolCatalog } from "@/lib/agents/tool-catalog";
@@ -6,7 +6,9 @@ import { getToolCatalog } from "@/lib/agents/tool-catalog";
 import { type AgentIssue, validateDefinition, type ValidationContext } from "@/lib/agents/validate";
 import type { AgentDefinition } from "@/lib/schemas/agent";
 
-/** Um registro de mentira: o de verdade chega com a M2 do MCP. */
+vi.mock("@/lib/env", () => ({ getEnv: () => ({ KNOWLEDGE_ENABLED: true }) }));
+
+/** Um registro de mentira, com as escritas que o de verdade ainda não tem. */
 const catalog: ToolCatalog = {
   sets: getToolCatalog().sets,
   tools: [
@@ -15,11 +17,12 @@ const catalog: ToolCatalog = {
     { name: "criar_cliente", set: "clientes", category: "write", title: "Criar cliente" },
     { name: "excluir_cliente", set: "clientes", category: "delete", title: "Excluir cliente" },
     { name: "ler_auditoria", set: "organizacao", category: "read", title: "Ler auditoria" },
+    { name: "buscar_na_base", set: "conhecimento", category: "read", title: "Buscar na base" },
   ],
 };
 
 const openCeiling = {
-  toolSets: ["basico", "clientes", "atendimento", "organizacao"],
+  toolSets: ["basico", "clientes", "atendimento", "organizacao", "conhecimento"],
   writeEnabled: true,
   deleteEnabled: true,
   personalDataEnabled: true,
@@ -55,6 +58,7 @@ function check(
       maxOutputTokens: 4_096,
     },
     catalog,
+    bases: new Map(),
     ceiling: openCeiling,
     model: { usable: true, capabilities: ["tools"] },
     agents: new Map(agents.map((agent) => [agent.id, agent])),
@@ -123,10 +127,15 @@ describe("validação", () => {
       expect(codes(check(subject, { stage: "save" }), "warn")).toEqual(found);
     });
 
-    it("sem o registro, nenhum conjunto publica", () => {
-      expect(codes(check(definition({ toolSets: ["clientes"] }), { catalog: getToolCatalog() }))).toEqual([
+    it("o registro de verdade publica o que é de organização, sem nada de configurar", () => {
+      const real = getToolCatalog();
+
+      expect(codes(check(definition({ toolSets: ["clientes"] }), { catalog: real }))).toEqual([]);
+      expect(codes(check(definition({ toolSets: ["plataforma"] }), { catalog: real }))).toEqual([
         "AGENT_TOOL_SET_UNKNOWN",
       ]);
+      expect(real.tools.length).toBeGreaterThan(10);
+      expect(new Set(real.tools.map((tool) => tool.category))).not.toContain("configure");
     });
 
     it.each([
@@ -141,11 +150,31 @@ describe("validação", () => {
       expect(codes(issues, "warn")).toContain("AGENT_ABOVE_CEILING");
     });
 
-    it("base de conhecimento ainda não existe: não publica", () => {
-      const subject = definition({ knowledgeBaseIds: [crypto.randomUUID()] });
+    describe("bases de conhecimento", () => {
+      const base = crypto.randomUUID();
+      const bases = new Map([[base, { name: "Regras", audience: "internal" as const }]]);
+      const subject = (patch: Partial<AgentDefinition> = {}) =>
+        definition({ knowledgeBaseIds: [base], tools: ["buscar_na_base"], ...patch });
 
-      expect(codes(check(subject))).toEqual(["AGENT_KNOWLEDGE_UNAVAILABLE"]);
-      expect(codes(check(subject, { stage: "save" }), "warn")).toEqual(["AGENT_KNOWLEDGE_UNAVAILABLE"]);
+      it("de fora da organização, ou com o módulo desligado: não publica", () => {
+        expect(codes(check(subject()))).toEqual(["AGENT_KNOWLEDGE_UNAVAILABLE"]);
+        expect(codes(check(subject(), { stage: "save" }), "warn")).toEqual(["AGENT_KNOWLEDGE_UNAVAILABLE"]);
+      });
+
+      it("da organização: publica", () => {
+        expect(check(subject(), { bases })).toEqual([]);
+      });
+
+      it("interna em agente que fala com clientes: recusa, também ao salvar", () => {
+        for (const stage of ["save", "publish"] as const) {
+          expect(codes(check(subject({ audience: "external" }), { bases, stage }))).toContain("AGENT_EXTERNAL_RULE");
+        }
+      });
+
+      it("base sem ferramenta e ferramenta sem base só avisam", () => {
+        expect(codes(check(subject({ tools: [] }), { bases }), "warn")).toEqual(["AGENT_KNOWLEDGE_UNUSED"]);
+        expect(codes(check(subject({ knowledgeBaseIds: [] }), { bases }), "warn")).toEqual(["AGENT_KNOWLEDGE_EMPTY"]);
+      });
     });
 
     it("gatilho com exclusão na árvore avisa", () => {

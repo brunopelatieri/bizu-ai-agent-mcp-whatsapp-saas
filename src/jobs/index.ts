@@ -8,6 +8,7 @@ import {
   handleBillingTrial,
 } from "@/jobs/billing";
 import { handleChannelHealth, handleChannelInbound } from "@/jobs/channels";
+import { handleAgentSweep } from "@/jobs/agents"; // módulo:agents
 import { handleEmailSend } from "@/jobs/email";
 import { handleInboxMedia, handleInboxRetention, handleInboxSweep } from "@/jobs/inbox";
 import { handleKnowledgeIngest, handleKnowledgeSweep } from "@/jobs/knowledge"; // módulo:knowledge
@@ -63,6 +64,7 @@ export async function registerWorkers(
   await boss.offWork(QUEUE.knowledgeIngest);
   await boss.offWork(QUEUE.knowledgeSweep);
   await boss.offWork(QUEUE.knowledgeReindex);
+  await boss.offWork(QUEUE.agentSweep);
   await boss.work(
     QUEUE.emailSend,
     { includeMetadata: true, batchSize: 1, localConcurrency: 4, ...options },
@@ -106,6 +108,7 @@ export async function registerWorkers(
   await boss.work(QUEUE.knowledgeIngest, { includeMetadata: true, batchSize: 1, ...options }, handleKnowledgeIngest); // módulo:knowledge
   await boss.work(QUEUE.knowledgeSweep, options, handleKnowledgeSweep); // módulo:knowledge
   await boss.work(QUEUE.knowledgeReindex, { includeMetadata: true, batchSize: 1, ...options }, handleKnowledgeReindex); // módulo:knowledge
+  await boss.work(QUEUE.agentSweep, options, handleAgentSweep); // módulo:agents
 }
 
 /**

@@ -66,6 +66,8 @@ autenticação, tenants, planos, e-mail, LGPD e deploy toda vez.
   carência, retenção), módulo de arquivos, logs JSON e Sentry opcional.
 - Base de conhecimento (módulo `knowledge`, desligado): documentos do tenant preparados para os agentes de IA,
   com pgvector ([`tech/36-conhecimento.md`](docs/context/tech/36-conhecimento.md)).
+- Agentes de IA (módulo `agents`, desligado): cadastro com versões, teste em simulação e registro das execuções, sempre com
+  as permissões de quem usa ([`tech/35-agentes.md`](docs/context/tech/35-agentes.md)).
 - Assistentes por MCP (módulo `mcp`, desligado, `MCP_ENABLED`): Claude, ChatGPT e Grok ligados a uma organização por
   OAuth 2.1, com tela de autorização e revogação
   ([guia de conexão](docs/guides/mcp-conexao.md), [`tech/31-mcp.md`](docs/context/tech/31-mcp.md)).
@@ -465,7 +467,7 @@ Variáveis, topologia e riscos: [`docs/context/infra-deploy.md`](docs/context/in
 | `RATE_LIMIT_STORE` | `memory` em dev; `postgres` é obrigatório em produção |
 | `LOGIN_LOCKOUT_SCOPE`, `LOGIN_MAX_ATTEMPTS`, `LOGIN_ATTEMPT_WINDOW_MINUTES`, `LOGIN_LOCKOUT_MINUTES` | Bloqueio de login por tentativas: escopo (`email`, `email_ip` ou `off`), falhas até bloquear, janela e duração em minutos |
 | `AI_CHAT_ENABLED`, `AI_PROVIDERS`, `AI_*_API_KEY` | Opcional: assistente de IA em `/app` e a tela `/admin/ia`; desligado por padrão, e cada organização o liga em `/app/configuracoes/ia`. Tetos de gasto em `.env.example` |
-| `AGENTS_ENABLED`, `AGENT_*` | Opcional: cadastro de agentes (`/app/agentes`); desligado por padrão. Publicar exige um modelo no catálogo |
+| `AGENTS_ENABLED`, `AGENT_*` | Opcional: agentes de IA (`/app/agentes`), com teste em simulação; desligado por padrão. Publicar exige um modelo no catálogo |
 | `KNOWLEDGE_ENABLED`, `KNOWLEDGE_MAX_*` | Opcional: base de conhecimento; desligada por padrão. Ligada, exige o pgvector |
 | `PHONE_VERIFICATION_REQUIRED` | `true` (padrão): a conta com WhatsApp pendente só vê "Confirme seu WhatsApp" (403 `PHONE_UNVERIFIED` na API); `false`: entra com um aviso |
 | `PHONE_VERIFICATION_TTL_MINUTES` | Validade, em minutos, do link de verificação de telefone (padrão 30) |

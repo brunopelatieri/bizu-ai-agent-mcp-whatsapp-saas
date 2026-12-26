@@ -37,7 +37,7 @@ sai: não aparece na lista (as travas são `false`) e, chamada mesmo assim, term
    sem gastar limite e sem linha em `tool_call`.
 2. **Limite.** O da origem (`budget`, do adaptador), o de escritas (`writeBudget`, em tudo que não é consulta) e o `hourlyLimit` da ferramenta.
 3. **Acesso, de novo.** Conjunto, trava, permissão, `only` e `audience`: chamar pelo nome o que não foi listado é recusa.
-4. **Simulação.** Com `principal.run.dryRun`, escrita responde `simulado` e não chama nada.
+4. **Simulação.** Com `principal.dryRun`, escrita responde `simulado` e não chama nada.
 5. **Execução.** `ctx.call("rota", { params, query, body })` só alcança rota declarada e passa por **toda** a cadeia da
    API (`requireAuth`, tenant, permissão, plano, `read_only`). A permissão da ferramenta só decide se ela aparece.
 6. **Registro.** Escrita em que nenhuma rota auditou grava `tool.write_executed`; toda chamada grava uma linha em `tool_call`.

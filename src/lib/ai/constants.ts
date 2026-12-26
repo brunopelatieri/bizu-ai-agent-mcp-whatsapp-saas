@@ -19,9 +19,18 @@ export const AI_CAPABILITY_LABELS: Record<AiCapability, string> = {
   prompt_cache: "Cache de prompt",
 };
 
-/** `agent`, `playground` e `eval` entram com a spec dos agentes (AG2). */
-export const aiPurposes = ["chat", "embedding"] as const;
+/** `agent`: execução de agente; `playground`: o teste dele; `eval`: avaliação em lote. */
+export const aiPurposes = ["chat", "embedding", "agent", "playground", "eval"] as const;
 export type AiPurpose = (typeof aiPurposes)[number];
+
+/** Os que contam no teto mensal da organização com agentes. */
+export const agentPurposes = ["agent", "playground", "eval"] as const satisfies readonly AiPurpose[];
+export const isAgentPurpose = (purpose: AiPurpose) =>
+  (agentPurposes as readonly AiPurpose[]).includes(purpose);
+
+/** Esforço de raciocínio que quem chama pode pedir. Sem pedido, a casa usa `low`. */
+export const reasoningLevels = ["off", "low", "medium", "high"] as const;
+export type ReasoningLevel = (typeof reasoningLevels)[number];
 
 /** `job`: chamada sem tela, como os vetores de um documento em preparação. */
 export const aiSurfaces = ["app", "admin", "portal", "job"] as const;

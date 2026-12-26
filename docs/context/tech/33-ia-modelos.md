@@ -39,6 +39,13 @@ chama o AI SDK, só `keys.ts` cita as variáveis de chave.
 `streamModel` devolve `{ usageId, model, stream, done }`. `done` resolve em todo desfecho, depois de fechar
 a linha de uso, e nunca rejeita. `generateModel` é o mesmo turno sem streaming.
 
+**Execução de agente** (`35-agentes.md`) usa os campos opcionais, que o chat não passa: `params` (temperatura, saída e
+raciocínio), `limits` (teto e prazo próprios; com eles, o pedido maior que a janela do modelo é recusado antes de sair),
+`toolCallConcurrency`, `beforeStep` (antes de cada chamada; pode pedir só a resposta) e `onCallEnd` (chamada paga, antes das
+ferramentas dela). `purpose` é `agent`, `playground` ou `eval`: a linha aberta há muito tempo é medida pelo prazo e pelo
+teto da execução, não pelos do chat, e `agentSpendThisMonth` soma só eles. O Google não desliga o raciocínio: `off` vira
+o mínimo.
+
 ## Chave própria da organização
 
 Tabela `ai_provider_key`: uma por organização e provedor. Rotas e tela em `tech/34-assistente-chat.md`.

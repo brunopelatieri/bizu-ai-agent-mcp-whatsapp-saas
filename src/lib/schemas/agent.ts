@@ -284,6 +284,8 @@ export type AgentOptions = {
   }>;
   models: Array<{ ref: string; label: string; isDefault: boolean; reasoning: boolean }>;
   subagents: Array<{ id: string; name: string }>;
+  /** Vazio com a base de conhecimento desligada. */
+  knowledgeBases: Array<{ id: string; name: string; audience: AgentAudience }>;
   ceilings: {
     maxSteps: number;
     maxDepth: number;

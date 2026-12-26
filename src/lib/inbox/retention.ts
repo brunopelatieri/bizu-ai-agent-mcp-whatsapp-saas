@@ -29,6 +29,7 @@ import { auditInTransaction } from "@/lib/audit";
 import type { ChannelType } from "@/lib/channels/types";
 import { getEnv } from "@/lib/env";
 import { notifyInbox } from "@/lib/inbox/notify";
+import { purgeRunContentFor } from "@/lib/lgpd/agent-data";
 import {
   emptyRunResult,
   planRetention,
@@ -466,6 +467,9 @@ async function purgeInScope(
         ),
       );
   }
+
+  // A execução de um agente pode ter guardado as mensagens que acabaram de sair.
+  await purgeRunContentFor(tx, "conversation", touchedIds);
 
   // Aviso só com ids: a tela relê a conversa (lista, detalhe e mensagens) pela API. O dono vai
   // junto (lido na trava ou, para a conversa só com favorita rebaixada, numa consulta só).

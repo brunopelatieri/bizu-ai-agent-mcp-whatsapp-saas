@@ -34,6 +34,7 @@ Abra este índice e só a parte que a tarefa toca.
 | `spec-interface.md` | Telas de `/app` e `/admin`, estados, componentes | todas com tela |
 | `spec-seguranca.md` | Ameaças e controles, o que nunca vira ferramenta, LGPD | todas |
 | `spec-plano.md` | Fases, dependências, o que o inventário precisa provar, testes, roteiro manual, modelo recomendado | todas |
+| `roteiro-manual.md` | O que se viu na tela em cada passo do roteiro, por fase | AG2 em diante |
 | `ag0-inventario.md` | Resultado da AG0: veredictos com evidência, versões, custo e peso medidos, propostas P1 a P10 | AG0 a AG8 |
 | `spec-referencias.md` | O que foi estudado (AI SDK, Mastra, assistant-ui, CopilotKit, NexWei, ZAP CRM BR), licenças e a situação dos provedores | AG0, KB0 |
 

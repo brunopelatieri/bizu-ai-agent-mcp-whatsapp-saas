@@ -185,6 +185,13 @@ describe("rotas de equipe sobre o servidor Node", () => {
         const { code } = (await response.json()) as { code: string };
         expect(["FEATURE_NOT_IN_PLAN", "AGENTS_DISABLED"]).toContain(code);
       }
+      // Parar e apagar o conteúdo não dependem de plano: chegam à execução, que não existe.
+      for (const [method, path] of [
+        ["POST", `/api/agents/runs/${anyId}/stop`],
+        ["DELETE", `/api/agents/runs/${anyId}/content`],
+      ] as const) {
+        expect([path, (await request(method, path)).status]).toEqual([path, 404]);
+      }
     });
 
     it("assistente do /admin: DELETE e POST sem corpo passam do limite de corpo e param no papel", async () => {

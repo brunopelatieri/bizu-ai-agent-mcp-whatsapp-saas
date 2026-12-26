@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
+import { getDb } from "@/db";
 import { type Tx, withTenant } from "@/db/rls";
-import { agentTenantSetting } from "@/db/schema";
+import { agentTenantSetting, platformSetting } from "@/db/schema";
 import { AGENT_TERMS_VERSION } from "@/lib/agents/terms";
 import { BASE_TOOL_SET, getToolCatalog } from "@/lib/agents/tool-catalog";
 import { auditInTransaction } from "@/lib/audit";
@@ -11,8 +12,8 @@ import { TenantRuleError } from "@/lib/tenant/errors";
 
 /**
  * Único leitor e escritor de `agent_tenant_setting`: o **teto** da organização (A36). Só o owner
- * escreve. Tudo o que liga ou alarga pede a senha; desligar e apertar não pedem. A chave `agents` de
- * `platform_setting` (interruptor da plataforma e agentes em código) entra com a AG6.
+ * escreve. Tudo o que liga ou alarga pede a senha; desligar e apertar não pedem. Lê também a chave
+ * `agents` de `platform_setting`; a tela que a escreve entra com a AG6.
  */
 
 export type SettingsActor = { userId: string; ip: string | null };
@@ -77,6 +78,23 @@ export async function readAgentSettings(tenantId: string): Promise<AgentSettings
 /** A organização ligou os agentes? Sem linha, não. */
 export async function agentsEnabledFor(tenantId: string): Promise<boolean> {
   return (await readAgentSettings(tenantId)).enabled;
+}
+
+const PLATFORM_KEY = "agents";
+
+/**
+ * O freio de emergência da plataforma (`{ enabled }`). Ligado por padrão: sem linha ou sem o campo, o que
+ * vale é `AGENTS_ENABLED`. Valor malformado desliga: quem mexeu ali queria parar.
+ */
+export async function platformAgentsEnabled(): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ value: platformSetting.value })
+    .from(platformSetting)
+    .where(eq(platformSetting.key, PLATFORM_KEY));
+  if (!row) return true;
+  if (typeof row.value !== "object" || row.value === null) return false;
+
+  return !("enabled" in row.value) || row.value.enabled === true;
 }
 
 /** O que a mudança liga ou alarga. Vazio: só aperta, e não pede a senha. */

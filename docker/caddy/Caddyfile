@@ -3,7 +3,7 @@
 {$SITE_ADDRESS:localhost} {
 	# O SSE do atendimento e a resposta do assistente (text/event-stream) passam sem compressão: o compressor seguraria os
 	# eventos e o batimento. O reverse_proxy já descarrega text/event-stream na hora.
-	@compressible not path /api/inbox/events /api/admin/inbox/events /api/ai/chat /api/admin/ai/chat /api/portal/ai/chat
+	@compressible not path /api/inbox/events /api/admin/inbox/events /api/ai/chat /api/admin/ai/chat /api/portal/ai/chat /api/agents/*/playground
 	encode @compressible zstd gzip
 
 	header {

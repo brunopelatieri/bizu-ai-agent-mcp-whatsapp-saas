@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type Scope, withPlatformScope } from "@/db/rls";
-import { conversation, file, message, messageRetentionState, retentionPolicy } from "@/db/schema";
+import { agentRun, conversation, file, message, messageRetentionState, retentionPolicy } from "@/db/schema";
 import { QUEUE, queueDefinitions, scheduleDefinitions } from "@/jobs/queues";
 import {
   processChannelEvent,
@@ -280,6 +280,31 @@ describe("limpeza de mensagens (R2)", () => {
   // ---------------------------------------------------------------------------
 
   describe("as três fases", () => {
+    it("a execução de agente ligada à conversa que perdeu mensagens perde o conteúdo; a de outra, não", async () => {
+      const [t, quiet] = [await thread(tenantScope(tenantA)), await thread(tenantScope(tenantA))];
+      await msg(tenantScope(tenantA), t, 40 * DAY);
+      await msg(tenantScope(tenantA), quiet, 10 * DAY);
+      const runFor = async (conversationId: string) => {
+        const id = randomUUID();
+        await read((tx) =>
+          tx.insert(agentRun).values({
+            id, rootRunId: id, tenantId: tenantA, agentName: "Agente", definitionHash: "0".repeat(64),
+            mode: "action", dryRun: true, attended: true, audience: "internal", modelRef: "alfa:x",
+            status: "succeeded", subjectType: "conversation", subjectId: conversationId, input: "resuma",
+          }),
+        );
+        return id;
+      };
+      const [touched, untouched] = [await runFor(t.conversationId), await runFor(quiet.conversationId)];
+      await setPolicy(tenantA, "whatsapp_cloud", { retentionDays: 30 });
+      await runRetention(targetA(), { config: config() });
+
+      const rows = await read((tx) =>
+        tx.select({ id: agentRun.id, input: agentRun.input }).from(agentRun).where(inArray(agentRun.id, [touched, untouched])),
+      );
+      expect(new Map(rows.map(({ id, input }) => [id, input]))).toEqual(new Map([[touched, null], [untouched, "resuma"]]));
+    });
+
     it("idade: leva as não favoritas mais velhas que o prazo; a favorita sobrevive", async () => {
       const t = await thread(tenantScope(tenantA));
       const old = await msg(tenantScope(tenantA), t, 40 * DAY);
