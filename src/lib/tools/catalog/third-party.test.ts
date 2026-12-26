@@ -366,6 +366,19 @@ describe("o que sai para o modelo", () => {
     });
   });
 
+  it("anexo sem legenda: o nome do arquivo gravado como texto não sai", async () => {
+    const { outcome } = await runForTest(toolNamed("ler_mensagens"), { id: ID }, {
+      answers: {
+        [`GET /api/inbox/conversations/${ID}/messages`]: {
+          body: { items: [{ ...message, text: message.media.name }], nextCursor: null },
+        },
+      },
+      access: { permissions: ["inbox:read"] },
+    });
+    expect(outcome.kind).toBe("ok");
+    expect(textForModel(outcome)).not.toContain("comprovante");
+  });
+
   it("atendimento: filtros, cursor e tamanho da página vão para a rota", async () => {
     const list = await run("listar_conversas", {
       aba: "todas",

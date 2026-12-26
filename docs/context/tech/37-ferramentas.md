@@ -113,6 +113,8 @@ Só consulta, atrás do interruptor de dados pessoais. As quatro pedem `inbox:re
 - **Nunca saem** telefone, arquivo, endereço, nome, tipo MIME ou tamanho de anexo, o motivo de falha do provedor, o
   cadastro vinculado (e-mail, telefone, campos) nem os candidatos a vínculo. `cliente_id` só com o nome que a rota
   mostrou (quem tem `customer:read`).
+- **Limite:** na Cloud API, anexo sem legenda grava o nome do arquivo como texto (`whatsapp_cloud/normalize.ts`).
+  `ler_mensagens` o tira de `texto`, mas a prévia da conversa e o trecho citado ainda o trazem, como na tela.
 - Contato sem nome salvo nem de perfil sai com `nome: null`: a tela mostra o telefone, o assistente não.
 - O texto da mensagem vai como está: telefone ou documento que alguém escreveu nela sai junto.
 - Página por cursor (`tem_mais`, `proximo_cursor`), não por número. As mensagens de uma resposta têm teto de 120.000

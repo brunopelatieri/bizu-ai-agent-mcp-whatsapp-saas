@@ -102,6 +102,9 @@ function conversationOf(item: Row) {
 
 function messageOf(item: Row) {
   const reply = item.replyTo as Row | null;
+  // Anexo da Cloud API sem legenda chega com o nome do arquivo no lugar do texto: o nome não sai.
+  const fileName = (item.media as Row | null)?.name;
+  const text = fileName && item.text === fileName ? null : (item.text ?? null);
   return {
     id: item.id,
     direcao: direction(item.direction),
@@ -113,7 +116,7 @@ function messageOf(item: Row) {
       : {}),
     favorita: item.isFavorite,
     third_party_content: {
-      texto: item.text ?? null,
+      texto: text,
       autor: (item.sender as Row | null)?.name ?? null,
       modelo: (item.template as Row | null)?.name ?? null,
       em_resposta_a: reply ? { id: reply.id, trecho: reply.preview } : null,
