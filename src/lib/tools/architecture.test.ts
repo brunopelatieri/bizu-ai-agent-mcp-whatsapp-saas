@@ -84,8 +84,10 @@ describe("arquitetura do núcleo de ferramentas", () => {
     const users = (name: string) =>
       files(({ file, text }) => file !== "lib/tools/approval.ts" && new RegExp(`\\b${name}\\b`).test(text));
     // Uma origem nova (o chat, na fase AC5) entra aqui de propósito, com a revisão dela.
-    expect(users("decideApproval")).toEqual(["lib/mcp/approvals.ts"]);
-    expect(users("asPerson").filter((file) => file !== "lib/tools/as-person.ts")).toEqual(["lib/mcp/approval-routes.ts"]);
+    // Nenhum a mais: sem o módulo MCP, não sobra usuário nenhum.
+    const beyond = (name: string, allowed: string[]) => users(name).filter((file) => !allowed.includes(file));
+    expect(beyond("decideApproval", ["lib/mcp/approvals.ts"])).toEqual([]);
+    expect(beyond("asPerson", ["lib/tools/as-person.ts", "lib/mcp/approval-routes.ts"])).toEqual([]);
     expect(users("withAuditOrigin")).toEqual(["lib/audit.ts"]);
   });
 });
