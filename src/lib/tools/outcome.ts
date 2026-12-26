@@ -57,6 +57,23 @@ export const quoted = (value: unknown) =>
     cut(visibleText(String(value ?? "")).replace(/\s+/g, " ").trim(), MAX_QUOTED, "…"),
   );
 
+/** O valor entre aspas. Texto que não coube diz o tamanho: a pessoa precisa saber que não viu tudo. */
+export const shownText = (value: string) =>
+  `${quoted(value)}${value.length > MAX_QUOTED ? ` (só o começo de ${value.length} caracteres)` : ""}`;
+
+const PIECE = 800;
+
+/** Um valor que vai ser gravado, inteiro, para o resumo: ninguém confirma o que não leu. Longo, sai em partes. */
+export function fullText(label: string, value: string): string[] {
+  const text = [...visibleText(value).replace(/\s+/g, " ").trim()];
+  if (text.length <= MAX_QUOTED) return [`${label}: ${quoted(value)}`];
+  const total = Math.ceil(text.length / PIECE);
+  return Array.from({ length: total }, (_, index) => {
+    const piece = JSON.stringify(text.slice(index * PIECE, (index + 1) * PIECE).join(""));
+    return `${label}${total > 1 ? ` (parte ${index + 1} de ${total})` : ""}: ${piece}`;
+  });
+}
+
 /** Texto que alguém de fora escreveu só sai neste campo. Em lista, ponha o aviso uma vez, por fora. */
 export const thirdParty = (content: unknown) => ({
   third_party_content: content,
@@ -84,6 +101,23 @@ export const cleanOutcome = (outcome: Outcome): Outcome =>
     : { ...outcome, content: clean(outcome.content, 0) as Record<string, unknown> };
 
 /** O texto que o modelo lê: os dados, ou o código com a mensagem e a dica. */
+/** Os desfechos que param a resposta: quem age agora é a pessoa. */
+const WAITS_FOR_PERSON: ReadonlySet<unknown> = new Set(["confirmacao_pendente", "aprovacao_pendente"]);
+
+/** O texto que foi ao modelo, lido de volta. `{}`: não é o objeto de um desfecho. */
+export function readOutcomeText(output: unknown): Record<string, unknown> {
+  try {
+    const value: unknown = typeof output === "string" ? JSON.parse(output) : null;
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export const waitsForPerson = (output: unknown) => WAITS_FOR_PERSON.has(readOutcomeText(output).codigo);
+
 export function textForModel(outcome: Outcome) {
   const safe = cleanOutcome(outcome);
   return JSON.stringify(safe.kind === "ok" ? safe.data : { codigo: safe.code, ...safe.content });

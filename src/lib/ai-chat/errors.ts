@@ -5,6 +5,8 @@ import { TenantRuleError } from "@/lib/tenant/errors";
 
 export const THREAD_NOT_FOUND = "Conversa não encontrada.";
 
+export const REQUEST_NOT_FOUND = "Pedido não encontrado.";
+
 export const noticeRequired = () =>
   new TenantRuleError(403, "AI_NOTICE_REQUIRED", "Leia e aceite o aviso antes de conversar.");
 

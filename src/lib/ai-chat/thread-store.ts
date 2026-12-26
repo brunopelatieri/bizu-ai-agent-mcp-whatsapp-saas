@@ -3,7 +3,16 @@ import { type Scope, type Tx, withScope } from "@/db/rls";
 import { aiMessage, aiThread } from "@/db/schema";
 import { claimAttachments } from "@/lib/ai-chat/attachment-store";
 import type { AiMessageRow, AiThreadRow } from "@/db/schema/ai";
-import { THREAD_NOT_FOUND } from "@/lib/ai-chat/errors";
+import {
+  decidedPart,
+  decisionOf,
+  partWith,
+  replacePart,
+  requestOf,
+  type ToolPart,
+  toolNameOf,
+} from "@/lib/ai-chat/decision-parts";
+import { REQUEST_NOT_FOUND, THREAD_NOT_FOUND, threadBusy, threadFull } from "@/lib/ai-chat/errors";
 import {
   HISTORY_MAX_MESSAGES,
   MESSAGES_PAGE,
@@ -25,6 +34,10 @@ import type {
   UpdateAiThread,
 } from "@/lib/schemas/ai-chat";
 import { notFound } from "@/lib/tenant/errors";
+import { TOOLS } from "@/lib/tools/catalog";
+import type { ClickMatch } from "@/lib/tools/confirmation";
+import { closeConfirmationIn, confirmationEndIn } from "@/lib/tools/confirmation-store";
+import { outcomeOfEnd } from "@/lib/tools/registry";
 
 /**
  * Leitura e escrita de `ai_thread` e `ai_message`. Com `turn-lock.ts` (o turno) e
@@ -281,6 +294,7 @@ export async function addQuestion(
       .where(heldBy(turn))
       .returning({ id: aiThread.id });
     if (!thread) throw notFound(THREAD_NOT_FOUND);
+    if (isTeam(turn)) await dropRequest(tx, turn, turn.threadId);
 
     const [last] = await tx
       .select({ seq: sql<number>`coalesce(max(${aiMessage.seq}), 0)::int` })
@@ -309,6 +323,140 @@ export async function addQuestion(
     return answer.id;
   });
 }
+
+/** O registro de um pedido desta conversa. Todos os campos entram no `where` de quem o consome. */
+export const confirmationOf = (
+  { tenantId, userId, threadId, confirmationId }: TeamOwner & { threadId: string; confirmationId: string },
+  part: ToolPart,
+): ClickMatch => ({
+  id: confirmationId,
+  tenantId,
+  userId,
+  via: "assistant",
+  viaId: threadId,
+  tool: toolNameOf(part),
+});
+
+/** Só a última mensagem pode ter pedido pendente: mensagem nova cancela o anterior. */
+async function lastAnswer(tx: Tx, threadId: string) {
+  const [last] = await tx
+    .select({ id: aiMessage.id, role: aiMessage.role, parts: aiMessage.parts })
+    .from(aiMessage)
+    .where(eq(aiMessage.threadId, threadId))
+    .orderBy(desc(aiMessage.seq))
+    .limit(1);
+  return last?.role === "assistant" ? last : null;
+}
+
+const saveParts = (tx: Tx, messageId: string, parts: unknown[]) =>
+  tx.update(aiMessage).set({ parts }).where(eq(aiMessage.id, messageId));
+
+/** Encerra o pedido sem executar. O que entra na mensagem é o que o registro diz, nunca uma suposição. */
+async function closeRequest(tx: Tx, owner: TeamOwner, threadId: string, part: ToolPart) {
+  const confirmationId = requestOf(part)?.id as string;
+  const end = await closeConfirmationIn(tx, confirmationOf({ ...owner, threadId, confirmationId }, part));
+  return decidedPart(part, { ...end, outcome: outcomeOfEnd(end) }, setOf(part));
+}
+
+/**
+ * A conversa foi solta por prazo com um pedido na tela: um clique pode ter ficado no meio. O cartão passa a
+ * dizer o que o registro diz; sem isto ele venceria na tela como "nada foi alterado". O que ninguém clicou
+ * segue pendente.
+ */
+export async function repairRequest(tx: Tx, owner: TeamOwner, threadId: string) {
+  const last = await lastAnswer(tx, threadId);
+  const part = last?.parts.find((item) => requestOf(item)) as ToolPart | undefined;
+  if (!last || !part) return;
+
+  const confirmationId = requestOf(part)?.id as string;
+  const match = confirmationOf({ ...owner, threadId, confirmationId }, part);
+  const end = await confirmationEndIn(tx, match, "unknown");
+  if (end === "pending") return;
+  const next = decidedPart(part, { ...end, outcome: outcomeOfEnd(end) }, setOf(part));
+  await saveParts(tx, last.id, replacePart(last.parts, confirmationId, next));
+}
+
+const setOf = (part: ToolPart) => TOOLS.find(({ name }) => name === toolNameOf(part))?.set;
+
+/** A pessoa escreveu em vez de clicar: o que esperava por ela é cancelado, na transação da pergunta. */
+async function dropRequest(tx: Tx, owner: TeamOwner, threadId: string) {
+  const last = await lastAnswer(tx, threadId);
+  if (!last) return;
+  let { parts } = last;
+  for (const part of last.parts) {
+    const request = requestOf(part);
+    if (!request) continue;
+    parts = replacePart(parts, request.id, await closeRequest(tx, owner, threadId, part as ToolPart));
+  }
+  if (parts !== last.parts) await saveParts(tx, last.id, parts);
+}
+
+/** A conversa do dono, travada, e o pedido na última mensagem. Com turno em curso, recusa. */
+async function lockRequest(tx: Tx, owner: TeamOwner, threadId: string, confirmationId: string) {
+  const [thread] = await tx
+    .select({ status: aiThread.status, turnId: aiThread.activeTurnId, stale: staleTurn() })
+    .from(aiThread)
+    .where(ownedBy(owner, threadId))
+    .for("update");
+  if (!thread) throw notFound(THREAD_NOT_FOUND);
+  if (thread.turnId && !thread.stale) throw threadBusy();
+
+  const message = await lastAnswer(tx, threadId);
+  const part = message && partWith(message.parts, confirmationId);
+  if (!part) throw notFound(REQUEST_NOT_FOUND);
+  return { thread, message, part, decided: decisionOf(part) !== null };
+}
+
+/** Toma a conversa para o clique, como um turno. `decided`: já houve decisão, e nada foi tomado. */
+export const takeDecision = (turn: TurnRef & TeamOwner, confirmationId: string) =>
+  withOwner(turn, async (tx) => {
+    const { threadId } = turn;
+    const { thread, message, part, decided } = await lockRequest(tx, turn, threadId, confirmationId);
+    if (decided) return { decided, messageId: message.id, part };
+    if (thread.status === "archived") throw threadFull();
+
+    if (thread.turnId) await interruptAnswers(tx, threadId);
+    await tx
+      .update(aiThread)
+      .set({ ...FREE, activeTurnId: turn.turnId, activeTurnAt: sql`now()` })
+      .where(ownedBy(turn, threadId));
+    return { decided, messageId: message.id, part };
+  });
+
+/**
+ * Grava o desfecho, solta a conversa e libera uma continuação. Perdeu a conversa no meio: nada muda aqui, e
+ * o registro conta o que houve na próxima vez.
+ */
+export const finishDecision = (
+  turn: TurnRef,
+  messageId: string,
+  confirmationId: string,
+  part: ToolPart,
+) =>
+  withOwner(turn, async (tx) => {
+    const [held] = await tx
+      .update(aiThread)
+      .set({ ...FREE, pendingContinue: true })
+      .where(heldBy(turn))
+      .returning({ id: aiThread.id });
+    if (!held) return;
+
+    const [message] = await tx
+      .select({ parts: aiMessage.parts })
+      .from(aiMessage)
+      .where(and(eq(aiMessage.id, messageId), eq(aiMessage.threadId, turn.threadId)));
+    if (message) await saveParts(tx, messageId, replacePart(message.parts, confirmationId, part));
+  });
+
+export const refuseRequest = (owner: TeamOwner, threadId: string, confirmationId: string) =>
+  withOwner(owner, async (tx) => {
+    const { message, part, decided } = await lockRequest(tx, owner, threadId, confirmationId);
+    if (decided) return part;
+
+    const next = await closeRequest(tx, owner, threadId, part);
+    await saveParts(tx, message.id, replacePart(message.parts, confirmationId, next));
+    return next;
+  });
 
 /** Na continuação não nasce mensagem: a resposta segue na última do assistente, com o mesmo id. */
 export async function reopenAnswer(turn: TurnRef, model: string) {

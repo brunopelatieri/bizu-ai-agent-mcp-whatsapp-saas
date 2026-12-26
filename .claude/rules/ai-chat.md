@@ -23,16 +23,16 @@ paths:
 - Toda gravação do turno exige `active_turn_id` igual ao dele. A conversa é solta uma vez, em todo desfecho.
 - O motor é um só (`startTurn`): cada lado traz o próprio plano, sempre com `stillAllowed`.
 - `acquireTurn` trava pessoa, vínculo (no `/admin`, a conta) e conversa, nesta ordem; a remoção de membro segue a mesma. Não inverta.
-- O turno não depende do navegador; parar é outro pedido. Entre passos e a cada 2 s, `stillAllowed` relê o que autorizou; não conseguiu conferir: para.
+- O turno não depende do navegador; parar é outro pedido. Entre passos e a cada 2 s, `stillAllowed` relê o que autorizou; sem conferir, para.
 - Nada do provedor sai: a lista de `ui-stream.ts` é do que **passa**. Raciocínio nunca é gravado nem exibido.
 - Conteúdo de conversa nunca vai para log, auditoria ou erro; as instruções do owner também não.
 
 **Ferramentas**
 - O chat não chama rota nem banco para responder ao modelo: `tools.ts` monta principal e acesso, `selectTools` escolhe e o despachante executa. `tool-adapter.ts` não conhece nome de ferramenta nem de conjunto. O escopo é o do principal (`bindTools`): `plataforma` só no `/admin`, `portal` só no portal.
-- Escrita e exclusão ficam com a trava fechada em `accessOf` até a AC4 e a AC5.
+- Escrita, só no clique (`decisions.ts`): dados da parte gravada, acesso de agora. Exclusão: AC5.
 - A autoridade é relida antes de cada passo e de cada ferramenta; perder uma ferramenta que o turno tinha o encerra.
 - Dado pessoal: a área pede o interruptor, e ligar o interruptor pede a senha.
-- Resultado guardado só volta ao modelo se a ferramenta ainda está no turno (`buildHistory`, `tools`), e só sai na API por `visibleParts`.
+- Resultado guardado só volta ao modelo se a ferramenta está no turno (`buildHistory`), e só sai na API por `visibleParts`.
 - O resultado nunca aparece na tela (só "Fontes", montada de ids conferidos). O contexto de tela é `{ kind, id }`: sem texto e sem gravar.
 
 **Anexos**

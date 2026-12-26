@@ -61,9 +61,9 @@ export const settingsLabels = {
   readOnly: "A organização está em somente leitura: só é possível desligar.",
   limit: (limit: number) => `Limite do plano: ${limit} mensagens por mês.`,
 
-  reachTitle: "O que o assistente consulta",
+  reachTitle: "O que o assistente alcança",
   reachHint:
-    "Cada pessoa só consulta o que já pode ver no sistema. O assistente não altera nem exclui nada.",
+    "Cada pessoa só alcança o que já pode ver e fazer no sistema. O assistente não exclui nada e não envia mensagem.",
   reachBasic: "Sempre ligado: plano e uso, equipe, etiquetas, campos e números de WhatsApp.",
   personalData: "Liberar dados pessoais de clientes",
   personalDataHint:
@@ -75,11 +75,15 @@ export const settingsLabels = {
     organizacao: "Dados da organização, assinatura, faturas e auditoria.",
     conhecimento: "Trechos dos documentos das bases de conhecimento.",
   } satisfies Record<AiToolSet, string>,
+  writes: "Deixar o assistente criar e editar",
+  writesHint:
+    "Nas áreas marcadas. Cada alteração aparece em um cartão na conversa e só é feita quando a pessoa confirma com um clique.",
+  writesTitle: "Deixar o assistente criar e editar?",
   releaseTitle: "Liberar dados pessoais de clientes?",
   release: "Liberar",
 
   activityTitle: "Atividade do assistente",
-  activityHint: "As consultas que o assistente fez. O que foi perguntado e respondido não aparece aqui.",
+  activityHint: "O que o assistente consultou e alterou. O pedido que esperou um clique aparece como “Recusada” até a pessoa confirmar. O que foi perguntado e respondido não aparece aqui.",
   period: "Período",
   periods: {
     "7": "Últimos 7 dias",
@@ -87,7 +91,7 @@ export const settingsLabels = {
     "90": "Últimos 90 dias",
   } satisfies Record<AiActivityPeriod, string>,
   when: "Quando",
-  tool: "Consulta",
+  tool: "Ação",
   outcome: "Resultado",
   outcomes: {
     ok: "Concluída",
@@ -95,7 +99,7 @@ export const settingsLabels = {
     error: "Com erro",
     simulated: "Simulada",
   } satisfies Record<AiActivityItem["outcome"], string>,
-  noActivity: "Nenhuma consulta neste período.",
+  noActivity: "Nada neste período.",
 
   modelTitle: "Modelo e instruções",
   defaultModel: "Modelo padrão",

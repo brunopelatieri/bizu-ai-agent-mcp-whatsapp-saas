@@ -1,7 +1,14 @@
 import { z } from "zod";
 import type { ConversationStatus } from "@/lib/inbox/constants";
 import { conversationId, objectIn, type Row, STATUS, STATUS_LABELS } from "@/lib/tools/catalog/atendimento";
-import { customFieldsInput, customFieldsPatch, FIELDS_ROUTE, fieldDefs } from "@/lib/tools/catalog/campos";
+import {
+  customFieldsInput,
+  customFieldsPatch,
+  FIELDS_ROUTE,
+  fieldDefs,
+  newCustomerLines,
+  TAGS_ROUTE,
+} from "@/lib/tools/catalog/campos";
 import { createdCustomer } from "@/lib/tools/catalog/clientes-escrita";
 import { defineTool } from "@/lib/tools/define-tool";
 import { toolError } from "@/lib/tools/errors";
@@ -23,7 +30,7 @@ const nameOr = (name: unknown, fallback: string) => (name ? quoted(name) : fallb
 type Found = { failure: Outcome } | { conversation: Row; contact: Row; link: Row; label: string };
 
 /** A conversa e o contato dela agora. `label` identifica a conversa no resumo, sem telefone. */
-async function readConversation(ctx: ToolContext<"conversa">, id: string): Promise<Found> {
+async function readConversation(ctx: Pick<ToolContext<"conversa">, "call">, id: string): Promise<Found> {
   const response = await ctx.call("conversa", { params: { id } });
   if (!response.ok) return { failure: response.failure };
   const conversation = objectIn(response.data, "conversation");
@@ -49,6 +56,14 @@ export const assumirConversa = defineTool({
   input: { id: conversationId() },
   routes: {
     assumir: { method: "POST", path: "/api/inbox/conversations/:id/claim", params: ID },
+  },
+  preview: {
+    routes: { conversa: CONVERSATION },
+    async describe(ctx, args) {
+      const found = await readConversation(ctx, args.id);
+      if ("failure" in found) return found.failure;
+      return { title: `Assumir ${found.label}`, lines: ["Atendente: você"] };
+    },
   },
   async execute(ctx, args) {
     const response = await ctx.call("assumir", { params: { id: args.id } });
@@ -173,6 +188,14 @@ export const favoritarMensagem = defineTool({
   input: { id: idField("Id de ler_mensagens") },
   routes: {
     favoritar: { method: "PUT", path: "/api/inbox/messages/:id/favorite", params: ID },
+  },
+  preview: {
+    // Não há rota que leia uma mensagem só: o cartão diz o que muda, e não de qual mensagem.
+    routes: {},
+    describe: async (_ctx, args) => ({
+      title: "Marcar uma mensagem do atendimento com estrela",
+      lines: [`Mensagem: ${args.id}`, "A limpeza automática não apaga mensagem com estrela, e ela só sai pela tela."],
+    }),
   },
   async execute(ctx, args) {
     const response = await ctx.call("favoritar", { params: { id: args.id }, body: { favorite: true } });
@@ -335,6 +358,20 @@ export const salvarContatoComoCliente = defineTool({
     conversa: CONVERSATION,
     campos: FIELDS_ROUTE,
     salvar: { method: "POST", path: "/api/inbox/contacts/:id/customer", params: ID },
+  },
+  preview: {
+    routes: { conversa: CONVERSATION, campos: FIELDS_ROUTE, etiquetas: TAGS_ROUTE },
+    async describe(ctx, args) {
+      const found = await readConversation(ctx, args.conversa_id);
+      if ("failure" in found) return found.failure;
+      const lines = await newCustomerLines(ctx, args);
+      return Array.isArray(lines)
+        ? {
+            title: `Criar um cliente com o contato d${found.label}`,
+            lines: [...lines, "Telefone: o do WhatsApp do contato"],
+          }
+        : lines;
+    },
   },
   async execute(ctx, args) {
     const found = await readConversation(ctx, args.conversa_id);

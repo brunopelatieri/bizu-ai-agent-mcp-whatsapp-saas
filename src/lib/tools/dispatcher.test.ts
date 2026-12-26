@@ -277,4 +277,10 @@ describe("tempo e escrita", () => {
     await call("criar", { body: {} });
     expect(onWritten).not.toHaveBeenCalled();
   });
+
+  it("escrita que falhou por dentro pode ter gravado: conta como feita", async () => {
+    const { call, onWritten } = setup(() => json({}, 500));
+    await call("criar", { body: {} });
+    expect(onWritten).toHaveBeenCalledTimes(1);
+  });
 });

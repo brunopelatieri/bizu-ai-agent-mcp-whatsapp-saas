@@ -15,7 +15,7 @@ paths:
 - Resposta por lista branca de campos, montada à mão: nunca repasse o objeto da API. Sem e-mail, telefone ou credencial (exceção: o e-mail das contas, em `plataforma`).
 - Texto escrito por terceiros sai só em `thirdParty()`; no resumo da confirmação, só por `quoted()`.
 - Escrita que troca ou tira algo tem `confirmation: "token"`, com o `args` inteiro e, em `state`, tudo o que o resumo mostra. `additive` é só para o que acrescenta.
-- No chat e nos agentes nenhuma escrita sai até AC4 e AC5: `requireConfirmation` e `requestApproval` falham fechadas fora do `mcp`.
+- No chat toda escrita espera o clique: só `confirmByClick` consome, e código nunca vale fora do `mcp`. Nos agentes falha fechada (AG3), e `requestApproval`, fora do `mcp` (AC5).
 - Exclusão só pede (`ctx.requestApproval`). `decideApproval` e `asPerson` só em rota de clique, com a sessão da pessoa e sem principal; o `DELETE` nunca entra em `routes`.
 - Na caixa de entrada, assistente só grava o que está em `INBOX_WRITABLE` (`routes.ts`). Enviar nunca entra.
 - Falha vem de `response.failure`; não invente mensagem com corpo de erro, e não engula o erro.

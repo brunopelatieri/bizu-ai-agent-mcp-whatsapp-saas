@@ -144,7 +144,7 @@ export type SettingsChanges = Omit<UpdateAiSettings, "identity" | "acceptTerms">
 
 /**
  * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade;
- * `identified`: só a identidade. Sem eles, `enabled`, `personalDataEnabled` e `portalEnabled` só passam
+ * `identified`: só a identidade. Sem eles, `enabled`, `personalDataEnabled`, `writeEnabled` e `portalEnabled` só passam
  * se **ainda** estão ligados, conferidos com a linha travada: outra sessão pode tê-los desligado depois da leitura
  * da rota.
  */
@@ -157,7 +157,9 @@ export async function saveSettings(
   return withTenant(tenantId, async (tx) => {
     await tx.insert(aiTenantSetting).values({ tenantId }).onConflictDoNothing();
     const enabling = changes.enabled && !termsAccepted;
-    const releasing = !identified && (changes.personalDataEnabled || changes.portalEnabled);
+    const releasing =
+      !identified &&
+      (changes.personalDataEnabled || changes.writeEnabled || changes.portalEnabled);
     if (enabling || releasing) {
       const [current] = await tx
         .select()
@@ -167,6 +169,7 @@ export async function saveSettings(
       if (enabling && !(current && isOn(current))) throw termsRequired();
       const stillOn =
         (!changes.personalDataEnabled || current?.personalDataEnabled) &&
+        (!changes.writeEnabled || current?.writeEnabled) &&
         (!changes.portalEnabled || current?.portalEnabled);
       if (releasing && !stillOn) throw identityRequired();
     }
@@ -209,6 +212,7 @@ const summary = (changes: SettingsChanges, after: AiSettingRow): AuditEntry["met
   defaultModelId: after.defaultModelId,
   sets: after.sets.join(","),
   personalData: after.personalDataEnabled,
+  writeEnabled: after.writeEnabled,
   portalEnabled: after.portalEnabled,
   portalModelId: after.portalModelId,
   portalDailyPerCustomer: after.portalDailyPerCustomer,

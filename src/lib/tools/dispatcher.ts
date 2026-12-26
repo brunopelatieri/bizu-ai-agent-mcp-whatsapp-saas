@@ -127,7 +127,7 @@ type DispatchOptions = {
   principal: ToolPrincipal;
   /** Lança se a rota de escrita ainda não pode sair. Conferido antes de montar o pedido. */
   beforeWrite: () => void;
-  /** Uma rota de escrita respondeu bem, ou passou do prazo e pode ter gravado. */
+  /** Uma rota de escrita respondeu bem, ou falhou por dentro ou passou do prazo e pode ter gravado. */
   onWritten: () => void;
   /** Os três a seguir, só em teste. */
   fetch?: Fetch;
@@ -165,8 +165,9 @@ export function createDispatcher({
     });
     const work = runAs(principal, async () => {
       const response = await send(outgoing);
-      // Antes de ler o corpo: a rota já gravou, mesmo que a leitura falhe.
-      if (writes && response.ok) onWritten();
+      // Antes de ler o corpo: a rota já gravou, mesmo que a leitura falhe. Com 5xx ela pode ter gravado e
+      // falhado depois: sem saber, conta como gravado.
+      if (writes && (response.ok || response.status >= 500)) onWritten();
       return answer(response);
     });
 

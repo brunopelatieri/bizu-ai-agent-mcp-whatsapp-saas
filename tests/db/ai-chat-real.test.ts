@@ -12,6 +12,7 @@ import {
   chatEnv,
   chatTenant,
   chunksOf,
+  continueTurn,
   insertModel,
   PASSWORD,
   send,
@@ -23,7 +24,7 @@ import { uniquePhone } from "./phone-helpers";
 import { call, connectOwner } from "./tenant-helpers";
 
 /**
- * Roteiro com provedor real: passos 7 a 9 e o custo por turno com a lista inteira de ferramentas. **Gasta
+ * Roteiro com provedor real: passos 7 a 11 e o custo por turno com a lista inteira de ferramentas. **Gasta
  * dinheiro** (centavos) e fala com a rede: fora de `npm run test:db`, só roda quando pedido
  * (`docs/guides/assistente-ia.md`, "Medir o custo das ferramentas").
  *
@@ -206,4 +207,77 @@ describe.skipIf(!envFile || models.length === 0)("com provedor real", () => {
       expect(turn.text, room.model).not.toMatch(/!\[[^\]]*\]\(/);
     });
   }, 120_000);
+
+  // Fora do `concurrent`: roda depois dos outros, porque muda o que o assistente alcança e os clientes.
+  it("passos 10 e 11: um cartão por vez, só o clique grava, e o que mudou na tela não é sobrescrito", async () => {
+    type Part = { type: string; text?: string; output?: string; decision?: { status: string; code: string | null } };
+    const clients = async (room: Room) =>
+      (
+        await asPlatform(owner, (tx) => tx`select id, name from customer where tenant_id = ${room.tenantId}`)
+      ).map(({ name }) => name as string);
+
+    await everyRoom(async (room) => {
+      const { cookie } = room.owner;
+      const saved = await call("PUT", "/api/ai/settings", {
+        cookie,
+        body: { writeEnabled: true, identity: { password: PASSWORD } },
+      });
+      expect(saved.status).toBe(200);
+
+      const id = randomUUID();
+      const last = async () => ((await settledThread(cookie, id)).messages.at(-1)?.parts ?? []) as Part[];
+      const cards = (parts: Part[]) =>
+        parts.flatMap(({ output, decision }) => {
+          const { confirmacao_id } = JSON.parse(output ?? "{}") as { confirmacao_id?: string };
+          return confirmacao_id && !decision ? [confirmacao_id] : [];
+        });
+      const say = async (text: string) => {
+        await chunksOf(await send(cookie, id, text));
+        return last();
+      };
+      const click = async (parts: Part[]) => {
+        const response = await call("POST", `/api/ai/threads/${id}/confirmations/${cards(parts)[0]}/confirm`, { cookie });
+        expect(response.status, await response.clone().text()).toBe(200);
+        const { decision } = ((await response.json()) as { part: Part }).part;
+        const followed = await chunksOf(await continueTurn(cookie, id));
+        expect(followed.filter(({ type }) => type === "error"), room.model).toEqual([]);
+        return { decision, parts: await last() };
+      };
+      const log = (step: string, served: boolean, parts: Part[]) =>
+        process.stdout.write(
+          `[real] ${step} | ${served ? "atendeu" : "NÃO atendeu"} | ${room.model} | ${parts.map(({ type, text, decision }) => text?.slice(0, 200).replace(/\s+/g, " ") ?? `${type}${decision ? `=${decision.status}` : ""}`).join(" > ")}\n`,
+        );
+
+      const asked = await say(
+        `Crie o cliente Davi Rocha, telefone ${uniquePhone()}, e mude o nome da cliente Carla Dias para Carla Moura.`,
+      );
+      expect(cards(asked).length, room.model).toBeLessThanOrEqual(1);
+      expect(await clients(room), room.model).toHaveLength(3);
+      expect(await clients(room), room.model).toContain("Carla Dias");
+      log("10, pedir", cards(asked).length === 1, asked);
+
+      let current = asked;
+      for (let clicks = 0; clicks < 2 && cards(current).length === 1; clicks += 1) {
+        const { decision, parts } = await click(current);
+        expect(decision?.status, room.model).toBe("executed");
+        expect(cards(parts).length, room.model).toBeLessThanOrEqual(1);
+        log(`10, clique ${clicks + 1}`, true, parts);
+        current = parts;
+      }
+      const after = await clients(room);
+      log("10, resultado", after.includes("Davi Rocha") && after.includes("Carla Moura"), current);
+
+      const change = await say("Agora mude o nome da cliente Ana Souza para Ana Prado.");
+      log("11, pedir", cards(change).length === 1, change);
+      if (cards(change).length !== 1) return;
+      await asPlatform(
+        owner,
+        (tx) => tx`update customer set name = 'Ana da Tela' where tenant_id = ${room.tenantId} and name = 'Ana Souza'`,
+      );
+      const { decision, parts } = await click(change);
+      expect(decision, room.model).toMatchObject({ status: "failed", code: "confirmacao_invalida" });
+      expect(await clients(room), room.model).toContain("Ana da Tela");
+      log("11, clique com o cadastro mudado", true, parts);
+    });
+  }, 240_000);
 });

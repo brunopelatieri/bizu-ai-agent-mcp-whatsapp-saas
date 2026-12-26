@@ -1,3 +1,4 @@
+import { decisionOf, hasDecision, isToolPart, type ToolPart, toolNameOf } from "@/lib/ai-chat/decision-parts";
 import {
   ATTACHMENT_IMAGE_TOKENS,
   ATTACHMENT_PDF_PAGE_TOKENS,
@@ -20,7 +21,7 @@ export type StoredMessage = {
   status: AiMessageStatus;
 };
 
-type Part = Record<string, unknown> & { type: string };
+type Part = ToolPart;
 
 const OMITTED = {
   resultado_omitido: true,
@@ -35,9 +36,28 @@ const NO_LONGER_ALLOWED = {
 
 const NO_OUTCOME = "A chamada foi interrompida antes de terminar. Não se sabe o resultado.";
 
-const isTool = ({ type }: Part) => type === "dynamic-tool" || type.startsWith("tool-");
+const isTool = isToolPart;
 
 const SETTLED: ReadonlySet<unknown> = new Set(["output-available", "output-error", "output-denied"]);
+
+/** O registro é de quem o vê agora: uma conversa muda de atendente entre uma pergunta e outra. */
+const MAY_HAVE_CHANGED = {
+  resultado_omitido: true,
+  motivo: "o atendimento pode ter mudado desde então",
+  dica: "chame a ferramenta de novo se precisar",
+} as const;
+
+/** O que a pessoa decidiu não envelhece nem se repete: fica o que aconteceu, sem o que a ferramenta leu. */
+function decided(part: Part, output: object | null): Part {
+  const decision = decisionOf(part);
+  if (!decision || !output) return part;
+  const feito = { executed: "sim", unknown: "não se sabe" }[decision.status as string] ?? "não";
+  return withResult(part, {
+    alteracao_feita: feito,
+    ...(decision.code && { codigo: decision.code }),
+    aviso: "a pessoa já decidiu este pedido: não o repita sem ela pedir",
+  });
+}
 
 /** Os provedores recusam chamada sem resposta: a que ficou sem desfecho recebe um, de erro. */
 function settled(part: Part): Part {
@@ -49,9 +69,6 @@ function settled(part: Part): Part {
 
 const withResult = (part: Part, output: object): Part =>
   isTool(part) && part.state === "output-available" ? { ...part, output } : part;
-
-const nameOf = (part: Part) =>
-  part.type === "dynamic-tool" ? String(part.toolName) : part.type.slice("tool-".length);
 
 export const attachmentTokens = ({ mediaType, pages }: AiFilePart) =>
   mediaType === "application/pdf"
@@ -82,6 +99,9 @@ const withoutFiles = (parts: unknown[]) =>
  * permissão, a área ou o interruptor de dados pessoais pode ter caído depois da consulta. O texto que o
  * assistente escreveu com ele fica.
  *
+ * O do atendimento (`mayChange`) só vale na pergunta em que foi lido: a conversa pode ter passado para outra
+ * pessoa, e quem confere isso é a rota, na chamada nova.
+ *
  * Os anexos ficam como referência (`loadAttachments` busca os bytes) no turno atual e no anterior, se o
  * modelo os recebe; no resto viram marcador. Os do turno atual saem da janela do modelo antes do
  * histórico; os do anterior só vão se couberem, para não empurrarem a conversa para fora.
@@ -92,21 +112,39 @@ export function buildHistory(
     contextTokens,
     capabilities = ["tools"],
     tools = [],
-  }: { contextTokens: number; capabilities?: readonly string[]; tools?: readonly string[] },
+    mayChange = [],
+  }: {
+    contextTokens: number;
+    capabilities?: readonly string[];
+    tools?: readonly string[];
+    mayChange?: readonly string[];
+  },
 ): HistoryMessage[] {
-  const usable = rows.filter(({ status, text }) => !(status === "error" && !text.trim()));
+  // Resposta que falhou depois de uma decisão fica: sem ela, o modelo não saberia o que já foi feito.
+  const usable = rows.filter(
+    ({ status, text, parts }) => !(status === "error" && !text.trim() && !hasDecision(parts)),
+  );
   const questions = usable.flatMap(({ role }, index) => (role === "user" ? [index] : []));
   const lastQuestion = questions.at(-1) ?? 0;
   // Só os resultados do turno atual e do anterior vão inteiros.
   const previousQuestion = questions.at(-2) ?? 0;
+  const omission = (name: string, index: number) => {
+    if (!tools.includes(name)) return NO_LONGER_ALLOWED;
+    if (index < previousQuestion) return OMITTED;
+    return index < lastQuestion && mayChange.includes(name) ? MAY_HAVE_CHANGED : null;
+  };
   const messages = usable.map(({ role, parts }, index): HistoryMessage => {
     // Modelo sem ferramentas: há provedor que recusa a conversa com chamadas e sem a lista delas.
     const kept = (storableParts(parts) as Part[])
       .filter((part) => !isTool(part) || capabilities.includes("tools"))
       .map(settled)
       .map((part) => {
-        if (isTool(part) && !tools.includes(nameOf(part))) return withResult(part, NO_LONGER_ALLOWED);
-        return index < previousQuestion ? withResult(part, OMITTED) : part;
+        if (!isTool(part)) return part;
+        const omitted = omission(toolNameOf(part), index);
+        // Sem o acesso, nem os argumentos: os de uma escrita são o cadastro inteiro de alguém.
+        const sent = omitted === NO_LONGER_ALLOWED && "input" in part ? { ...part, input: {} } : part;
+        if (decisionOf(sent)) return decided(sent, omitted);
+        return omitted ? withResult(sent, omitted) : sent;
       });
     const files = (role === "user" ? parts.filter(isFilePart) : []).map((part) =>
       index >= previousQuestion && capabilities.includes(attachmentCapability(part.mediaType))

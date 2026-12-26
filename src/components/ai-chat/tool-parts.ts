@@ -1,10 +1,24 @@
 import { labels, toolArgumentLabels, toolErrorLabels } from "@/components/ai-chat/labels";
 import type { ToolCardProps } from "@/components/ai/tool-card";
+import type { AiDecision } from "@/lib/schemas/ai-chat";
 
-/** As partes de uma resposta, na ordem em que aconteceram: texto e ferramentas. */
+/** Um pedido de alteração. Tudo aqui é texto puro: pode ter vindo de terceiros. */
+export type DecisionView = {
+  id: string;
+  title: string;
+  lines: string[];
+  state: "pending" | AiDecision["status"];
+  /** O desfecho. Vazio: ainda espera a pessoa. */
+  note: string | null;
+  link: { href: string; label: string } | null;
+  expiresAt: number | null;
+};
+
+/** As partes de uma resposta, na ordem em que aconteceram: texto, ferramentas e pedidos. */
 export type ViewBlock =
   | { type: "text"; key: string; text: string }
-  | { type: "tool"; key: string; card: ToolCardProps };
+  | { type: "tool"; key: string; card: ToolCardProps }
+  | { type: "decision"; key: string; card: DecisionView };
 
 type Part = {
   type?: string;
@@ -13,6 +27,7 @@ type Part = {
   state?: string;
   input?: unknown;
   output?: unknown;
+  decision?: AiDecision;
 };
 
 const VALUE_MAX = 200;
@@ -106,6 +121,62 @@ function failureCode(output: unknown): string | null {
   }
 }
 
+const RECORD_PAGES = { customer: "/app/clientes/", conversation: "/app/atendimento/" };
+
+function linkOf(record: AiDecision["record"]): DecisionView["link"] {
+  if (!record || !UUID.test(record.id)) return null;
+  return { href: `${RECORD_PAGES[record.kind]}${record.id}`, label: labels.decisionRecord[record.kind] };
+}
+
+const DECISION_NOTES: Record<AiDecision["status"], (code: string | null) => string> = {
+  executed: () => labels.decisionDone,
+  refused: () => labels.decisionRefused,
+  expired: () => labels.decisionExpired,
+  unknown: () => labels.decisionUnknown,
+  failed: (code) =>
+    code === "confirmacao_invalida"
+      ? labels.decisionChanged
+      : labels.decisionFailed(toolErrorLabels[code ?? ""] ?? labels.decisionError),
+};
+
+/** O pedido desta parte, decidido ou esperando. Só "feito" com o registro executado. */
+function decisionOf({ state, output, decision }: Part): DecisionView | null {
+  if (decision) {
+    const { id, title, lines, status, code, record } = decision;
+    return {
+      id,
+      title: title || labels.decisionHidden,
+      lines,
+      state: status,
+      note: DECISION_NOTES[status](code),
+      link: linkOf(record),
+      expiresAt: null,
+    };
+  }
+  if (state !== "output-available" || typeof output !== "string") return null;
+  try {
+    const { codigo, confirmacao_id, resumo, vence_em } = JSON.parse(output) as {
+      codigo?: unknown;
+      confirmacao_id?: unknown;
+      resumo?: { titulo?: unknown; linhas?: unknown };
+      vence_em?: unknown;
+    };
+    if (codigo !== "confirmacao_pendente" || typeof confirmacao_id !== "string") return null;
+    const expiresAt = Date.parse(String(vence_em));
+    return {
+      id: confirmacao_id,
+      title: String(resumo?.titulo ?? labels.decisionHidden),
+      lines: Array.isArray(resumo?.linhas) ? resumo.linhas.map(String) : [],
+      state: "pending",
+      note: null,
+      link: null,
+      expiresAt: Number.isNaN(expiresAt) ? null : expiresAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function cardOf(part: Part, answering: boolean): ToolCardProps {
   const name = typeof part.title === "string" && part.title ? part.title : labels.toolUnknown;
   const base = { details: detailsOf(part.input), detailsLabel: labels.toolDetails };
@@ -132,5 +203,9 @@ export const blocksOf = (parts: unknown[], answering: boolean): ViewBlock[] =>
   (parts as Part[]).flatMap((part, index): ViewBlock[] => {
     const key = String(index);
     if (part.type === "text" && part.text?.trim()) return [{ type: "text", key, text: part.text }];
-    return isTool(part) ? [{ type: "tool", key, card: cardOf(part, answering) }] : [];
+    if (!isTool(part)) return [];
+    const decision = decisionOf(part);
+    return decision
+      ? [{ type: "decision", key, card: decision }]
+      : [{ type: "tool", key, card: cardOf(part, answering) }];
   });

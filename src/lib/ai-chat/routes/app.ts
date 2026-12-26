@@ -1,6 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
-import { Hono, type MiddlewareHandler } from "hono";
+import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
 import { Readable } from "node:stream";
 import { jsonBodyLimit, jsonBodyLimitOf, MINUTE, validationError, validId } from "@/api/guards";
 import { blockWhileImpersonating } from "@/api/impersonation";
@@ -8,7 +9,11 @@ import { requirePermission } from "@/api/permissions";
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import { ownAttachment, storeAttachment } from "@/lib/ai-chat/attachments";
-import { ATTACHMENT_UPLOADS_PER_WINDOW, CHAT_BODY_MAX_BYTES } from "@/lib/ai-chat/limits";
+import {
+  ATTACHMENT_UPLOADS_PER_WINDOW,
+  CHAT_BODY_MAX_BYTES,
+  DECISIONS_PER_MINUTE,
+} from "@/lib/ai-chat/limits";
 import { currentDefault, toOption } from "@/lib/ai-chat/models";
 import {
   assertMessageLength,
@@ -19,8 +24,11 @@ import {
 import { type ChatEnv, ownerOf, requireChatOn, teamGuards } from "@/lib/ai-chat/routes/guards";
 import { assertSelectable, noticeAccepted, selectableModels } from "@/lib/ai-chat/settings-store";
 import { personNotice } from "@/lib/ai-chat/terms";
-import { areasOf } from "@/lib/ai-chat/tools";
+import { confirmRequest, refuseDecision } from "@/lib/ai-chat/decisions";
+import { areasOf, cardTools } from "@/lib/ai-chat/tools";
 import { runTurn } from "@/lib/ai-chat/turn";
+import { visibleParts } from "@/lib/ai-chat/visible-parts";
+import { ASSISTANT_NOT_ALLOWED, currentPrincipal } from "@/lib/auth/principal";
 import { monthlyMessageLimit, monthlyMessagesUsed } from "@/lib/ai/usage-store";
 import { getEnv } from "@/lib/env";
 import { openFile } from "@/lib/files";
@@ -28,8 +36,10 @@ import { attachmentHeader } from "@/lib/files/types";
 import {
   type AiChatConfig,
   type AiAttachment,
+  type AiDecisionResult,
   attachmentParamSchema,
   chatRequestSchema,
+  confirmationParamSchema,
 } from "@/lib/schemas/ai-chat";
 import { TenantRuleError } from "@/lib/tenant/errors";
 
@@ -94,10 +104,15 @@ chatRoutes.get("/api/ai/config", async (c) => {
   });
 });
 
+const showsSources = (c: Context<ChatEnv>) =>
+  areasOf(c.get("aiSetting"), c.get("permissions")).includes("conhecimento");
+const cardsOf = (c: Context<ChatEnv>) => cardTools(c.get("aiSetting"), c.get("permissions"));
+
 mountConversation(chatRoutes, {
   base: "/api/ai",
   ownerOf,
-  showsSources: (c) => areasOf(c.get("aiSetting"), c.get("permissions")).includes("conhecimento"),
+  showsSources,
+  cardsOf,
   assertModel: async (c, modelId) => {
     if (!c.get("aiSetting").modelChoiceEnabled) {
       throw new TenantRuleError(
@@ -108,6 +123,46 @@ mountConversation(chatRoutes, {
     }
     await assertSelectable(c.get("tenant").id, modelId);
   },
+});
+
+// --- Confirmação por clique (AC4) ---------------------------------------------------------------
+
+const decisionRateLimit = rateLimit({
+  name: "ai-decision",
+  limit: DECISIONS_PER_MINUTE,
+  windowMs: MINUTE,
+  key: (c) => c.get("user").id,
+});
+
+/** Só a pessoa clica. `requireAuth` aceita um assistente em outras rotas; nestas, ninguém age por ela. */
+const personOnly = createMiddleware(async (c, next) => {
+  if (currentPrincipal()) return c.json(ASSISTANT_NOT_ALLOWED, 403);
+  await next();
+});
+
+const DECISION = "/api/ai/threads/:id/confirmations/:confirmationId";
+const decisionParams = zValidator("param", confirmationParamSchema, validationError);
+
+const shownPart = (c: Context<ChatEnv>, part: unknown, continues = false): AiDecisionResult => ({
+  continues,
+  part: visibleParts([part], { sources: showsSources(c), cards: cardsOf(c) })[0],
+});
+
+chatRoutes.post(`${DECISION}/confirm`, personOnly, decisionRateLimit, decisionParams, async (c) => {
+  const { id, confirmationId } = c.req.valid("param");
+  const { part, continues } = await confirmRequest({
+    ...ownerOf(c),
+    sessionId: c.get("session").id,
+    threadId: id,
+    confirmationId,
+  });
+  return c.json(shownPart(c, part, continues));
+});
+
+/** Só reduz: fica aberta com a organização em somente leitura (`EXACT_WHEN_READ_ONLY`). */
+chatRoutes.post(`${DECISION}/refuse`, personOnly, decisionRateLimit, decisionParams, async (c) => {
+  const { id, confirmationId } = c.req.valid("param");
+  return c.json(shownPart(c, await refuseDecision({ ...ownerOf(c), threadId: id, confirmationId })));
 });
 
 // --- Anexos (AC9) -------------------------------------------------------------------------------

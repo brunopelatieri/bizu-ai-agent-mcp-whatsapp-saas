@@ -3,7 +3,7 @@ import { toAiSdkTools, toolStops } from "@/lib/ai/tool-adapter";
 import { TOOLS } from "@/lib/tools/catalog";
 import { defineTool } from "@/lib/tools/define-tool";
 import { confirmationField, idField } from "@/lib/tools/fields";
-import { ok, refused } from "@/lib/tools/outcome";
+import { ok, refused, textForModel } from "@/lib/tools/outcome";
 import { runTool, type ToolEnv } from "@/lib/tools/registry";
 import { testAccess, testPrincipal } from "@/lib/tools/testing";
 
@@ -153,6 +153,44 @@ describe("quem conduz a execução", () => {
   });
 });
 
+describe("um pedido por mensagem", () => {
+  const reading = TOOLS.find(({ name }) => name === "listar_equipe") as (typeof TOOLS)[number];
+  const writing = { ...reading, name: "criar_algo", category: "write" as const };
+  const pending = refused("confirmacao_pendente", { confirmacao_id: "1", resumo: { titulo: "x".repeat(900) } });
+  const bound = (maxOutputBytes = 10_000) =>
+    toAiSdkTools([reading, writing], { env: allowed, maxCalls: 16, maxOutputBytes });
+
+  it("aberto o primeiro, os outros do mesmo passo nem chegam ao núcleo; a consulta segue", async () => {
+    const tools = bound();
+    run.mockImplementation(async (tool) => (tool.name === "criar_algo" ? pending : ok({ total: 3 })));
+    const [first, second, third, read] = await Promise.all([
+      call(tools, "criar_algo"),
+      call(tools, "criar_algo"),
+      call(tools, "criar_algo"),
+      call(tools, "listar_equipe"),
+    ]);
+
+    expect(first).toContain("confirmacao_pendente");
+    expect(second).toContain("aguardando_decisao");
+    expect(third).toContain("aguardando_decisao");
+    expect(read).toBe('{"total":3}');
+    expect(run.mock.calls.filter(([tool]) => tool.name === "criar_algo")).toHaveLength(1);
+  });
+
+  it("a escrita que não abriu pedido não segura a próxima", async () => {
+    const tools = bound();
+    run.mockResolvedValueOnce(refused("entrada_invalida")).mockResolvedValueOnce(pending);
+    const answers = await Promise.all([call(tools, "criar_algo"), call(tools, "criar_algo")]);
+
+    expect(answers[1]).toContain("confirmacao_pendente");
+  });
+
+  it("o pedido já gravado não vira erro de tamanho: ficaria sem cartão", async () => {
+    run.mockResolvedValue(pending);
+    expect(await call(bound(100), "criar_algo")).toContain("confirmacao_id");
+  });
+});
+
 describe("tamanho do que volta ao modelo", () => {
   it("soma o turno inteiro; o que não cabe vira erro, e o que ainda cabe passa", async () => {
     const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 1_000 });
@@ -170,9 +208,12 @@ describe("tamanho do que volta ao modelo", () => {
 });
 
 describe("paradas do laço", () => {
-  const stopped = async (steps: number[]) => {
+  const stopped = async (steps: number[], output: unknown = '{"total":3}') => {
     const input = {
-      steps: steps.map((calls) => ({ toolCalls: Array.from({ length: calls }, () => ({})) })),
+      steps: steps.map((calls) => ({
+        toolCalls: Array.from({ length: calls }, () => ({})),
+        toolResults: Array.from({ length: calls }, () => ({ output })),
+      })),
     };
     const verdicts = await Promise.all(
       toolStops(16).map((stop) => stop(input as unknown as Parameters<typeof stop>[0])),
@@ -187,6 +228,11 @@ describe("paradas do laço", () => {
     expect(await stopped(oneEach(MAX_STEPS))).toBe(true);
     expect(await stopped([8, 7])).toBe(false);
     expect(await stopped([8, 8])).toBe(true);
+  });
+
+  it("para com um pedido esperando a pessoa", async () => {
+    expect(await stopped([1], textForModel(refused("confirmacao_pendente")))).toBe(true);
+    expect(await stopped([1], textForModel(refused("sem_permissao")))).toBe(false);
   });
 });
 

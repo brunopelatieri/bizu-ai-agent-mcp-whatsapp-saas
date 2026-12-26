@@ -21,7 +21,13 @@ export type DraftFile = {
   error?: string;
 };
 /** O turno enviado e ainda não conferido com o servidor. */
-export type SentTurn = { text: string; before: number; files: DraftFile[] };
+export type SentTurn = {
+  text: string;
+  before: number;
+  files: DraftFile[];
+  /** Continuação depois de um clique: quantas partes a resposta já tinha. Não há mensagem nova. */
+  continued?: number;
+};
 
 type State = {
   scope: string | null;
