@@ -6,6 +6,7 @@ import {
   failureFrom,
   failureOf,
   type RunFailure,
+  stopCauseOf,
 } from "@/lib/agents/errors";
 import { AGENT_RUN_LIMITS } from "@/lib/agents/limits";
 import { principalOf } from "@/lib/agents/principal";
@@ -89,7 +90,8 @@ class Execution {
     costMicroUsd: 0n,
   };
   private seq = 0;
-  private lastText = "";
+  /** O texto do passo em curso; no fim, a resposta (ou o que deu para escrever antes do corte). */
+  private answer = "";
   private firstTokenMs: number | null = null;
   /** Ferramenta em curso: o desfecho espera o registro dela. */
   private toolRunning: Promise<unknown> = Promise.resolve();
@@ -212,8 +214,9 @@ class Execution {
         platformPays: this.platformPays,
       });
     } catch (error) {
-      const { code } = failureFrom(error);
-      tree.stop(code as AgentErrorCode);
+      const cause = stopCauseOf(error);
+      if (cause === "AGENT_CHECK_FAILED") logError("Falha ao conferir a execução do agente", error);
+      tree.stop(cause);
       return null;
     }
   }
@@ -247,7 +250,6 @@ class Execution {
   // --- Registro ----------------------------------------------------------------------------------
 
   private async onModel({ text, tokens, costMicroUsd, totals }: ModelCall) {
-    this.lastText = text;
     this.totals.steps = totals.steps;
     this.totals.inputTokens = totals.tokens.input;
     this.totals.outputTokens = totals.tokens.output;
@@ -300,7 +302,10 @@ class Execution {
     const titles = new Map(this.plan.tools.map(({ name, title }) => [name, title]));
     try {
       for await (const part of running.stream) {
-        if (part.type === "text-delta" && part.text) {
+        if (part.type === "start-step") {
+          this.answer = "";
+        } else if (part.type === "text-delta" && part.text) {
+          this.answer += part.text;
           this.firstTokenMs ??= Date.now() - this.startedAt;
           this.emit({ type: "text", delta: part.text });
         } else if (part.type === "tool-call") {
@@ -341,7 +346,7 @@ class Execution {
     }
     if (code) return failureFrom(new AiError(code as AiError["aiCode"]));
 
-    return this.lastText.trim() ? null : failureOf("AGENT_EMPTY_ANSWER");
+    return this.answer.trim() ? null : failureOf("AGENT_EMPTY_ANSWER");
   }
 
   private async finish(failure: RunFailure | null, ran?: string): Promise<AgentRunSummary> {
@@ -351,7 +356,7 @@ class Execution {
     try {
       await finishRun(this.ref, {
         failure,
-        output: this.lastText,
+        output: this.answer,
         totals: this.totals,
         modelRef: ran,
       });

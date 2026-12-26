@@ -135,7 +135,14 @@ describe("arquitetura da camada de IA", () => {
   });
 
   it("testing.ts é só dos testes", () => {
-    expect(where(({ text }) => importsOf(text).some((name) => /lib\/ai\/testing$/.test(name)))).toEqual([]);
+    // Um apoio de teste usa outro; código de produção, nenhum.
+    expect(
+      where(
+        ({ file, text }) =>
+          !file.endsWith("/testing.ts") &&
+          importsOf(text).some((name) => /lib\/(ai|agents)\/testing$/.test(name)),
+      ),
+    ).toEqual([]);
   });
 
   it("ninguém fora do dono toca as tabelas de IA", () => {

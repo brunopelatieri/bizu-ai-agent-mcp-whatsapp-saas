@@ -116,6 +116,43 @@ describe("do núcleo para o AI SDK", () => {
   });
 });
 
+describe("quem conduz a execução", () => {
+  it("vê cada chamada, com o que foi ao modelo, também a recusada", async () => {
+    const seen: Array<[string, unknown, string, string]> = [];
+    const tools = toAiSdkTools(TOOLS, {
+      env: allowed,
+      maxCalls: 1,
+      maxOutputBytes: 10_000,
+      onCall: async ({ tool, args, outcome, text }) => {
+        seen.push([tool.name, args, outcome.kind === "ok" ? "ok" : outcome.code, text]);
+      },
+    });
+    const first = await call(tools, "listar_equipe", { pagina: 1 });
+    const second = await call(tools, "listar_equipe");
+
+    expect(seen).toEqual([
+      ["listar_equipe", { pagina: 1 }, "ok", first],
+      ["listar_equipe", {}, "limite_de_chamadas", second],
+    ]);
+  });
+
+  it("o teto de escritas não gasta as consultas", async () => {
+    const reading = TOOLS.find(({ name }) => name === "listar_equipe");
+    if (!reading) throw new Error("ferramenta de teste sumiu");
+    const writing = { ...reading, name: "criar_algo", category: "write" as const };
+    const tools = toAiSdkTools([reading, writing], {
+      env: allowed,
+      maxCalls: 10,
+      maxWrites: 1,
+      maxOutputBytes: 10_000,
+    });
+
+    expect(await call(tools, "criar_algo")).not.toContain("limite_de_chamadas");
+    expect(await call(tools, "criar_algo")).toContain("limite_de_chamadas");
+    expect(await call(tools, "listar_equipe")).not.toContain("limite_de_chamadas");
+  });
+});
+
 describe("tamanho do que volta ao modelo", () => {
   it("soma o turno inteiro; o que não cabe vira erro, e o que ainda cabe passa", async () => {
     const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 1_000 });

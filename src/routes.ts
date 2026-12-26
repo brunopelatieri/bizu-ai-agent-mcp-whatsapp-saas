@@ -56,6 +56,8 @@ export default [
       route("assistente/:threadId?", "routes/app.assistant.tsx"),
       route("equipe", "routes/app.team.tsx"),
       route("agentes", "routes/app.agents.tsx"),
+      route("agentes/execucoes", "routes/app.agents.executions.tsx"),
+      route("agentes/execucoes/:runId", "routes/app.agents.executions.$runId.tsx"),
       route("agentes/:id", "routes/app.agents.$id.tsx"),
       // Perfil da própria conta (bloco F): o mesmo componente de `/admin/perfil`.
       route("perfil", "routes/app.profile.tsx"),

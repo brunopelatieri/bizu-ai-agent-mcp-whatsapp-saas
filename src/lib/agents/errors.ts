@@ -35,6 +35,12 @@ export type AgentErrorCode = keyof typeof ERRORS;
 export const agentError = (code: AgentErrorCode) =>
   new TenantRuleError(ERRORS[code][0], code, ERRORS[code][2]);
 
+/** A causa que para a árvore. O que não é código daqui não prova acesso nenhum: falha fechada. */
+export const stopCauseOf = (error: unknown): AgentErrorCode =>
+  error instanceof TenantRuleError && Object.hasOwn(ERRORS, error.code)
+    ? (error.code as AgentErrorCode)
+    : "AGENT_CHECK_FAILED";
+
 export type RunFailure = { status: AgentRunStatus; code: string; message: string };
 
 export const failureOf = (code: AgentErrorCode): RunFailure => ({
@@ -46,7 +52,7 @@ export const failureOf = (code: AgentErrorCode): RunFailure => ({
 /** De um erro da camada de modelo, ou de qualquer outro, ao que o registro guarda. */
 export function failureFrom(error: unknown): RunFailure {
   if (!(error instanceof TenantRuleError)) return failureFrom(new AiError("AI_ERROR"));
-  if (error.code in ERRORS) return failureOf(error.code as AgentErrorCode);
+  if (Object.hasOwn(ERRORS, error.code)) return failureOf(error.code as AgentErrorCode);
   if (error.code === "AI_TIMEOUT") return failureOf("AGENT_TIMEOUT");
 
   return {

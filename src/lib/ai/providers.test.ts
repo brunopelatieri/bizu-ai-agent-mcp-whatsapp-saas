@@ -33,6 +33,8 @@ type Expected = {
   probe: string;
   /** O corpo de um pedido com raciocínio e ferramentas. */
   body: object;
+  /** O mesmo trecho do corpo, com o raciocínio alto e desligado. */
+  effort: { high: object; off: object };
   /** Status e corpo de uma chave recusada por este provedor. */
   refused: [number, string];
   /** Só em quem tem vetores: para onde o pedido vai, o que leva e o que o provedor responde. */
@@ -52,6 +54,7 @@ const EXPECTED: Record<string, Expected> = {
       reasoning: { effort: "low" },
       user: expect.stringMatching(/^[0-9a-f]{32}$/),
     },
+    effort: { high: { reasoning: { effort: "high" } }, off: { reasoning: { effort: "none" } } },
     refused: [401, '{"error":{"message":"User not found.","code":401}}'],
     vectors: {
       url: "https://openrouter.ai/api/v1/embeddings",
@@ -74,6 +77,10 @@ const EXPECTED: Record<string, Expected> = {
     keyHeader: "x-api-key",
     probe: "https://api.anthropic.com/v1/models?limit=1",
     body: { thinking: { type: "adaptive" }, output_config: { effort: "low" } },
+    effort: {
+      high: { thinking: { type: "adaptive" }, output_config: { effort: "high" } },
+      off: { thinking: { type: "disabled" } },
+    },
     refused: [401, '{"type":"error","error":{"type":"authentication_error","message":"x"}}'],
   },
   openai: {
@@ -81,6 +88,7 @@ const EXPECTED: Record<string, Expected> = {
     keyHeader: "authorization",
     probe: "https://api.openai.com/v1/models",
     body: { store: false, reasoning: { effort: "low" } },
+    effort: { high: { reasoning: { effort: "high" } }, off: { reasoning: { effort: "none" } } },
     refused: [401, '{"error":{"message":"Incorrect API key","code":"invalid_api_key"}}'],
     vectors: {
       url: "https://api.openai.com/v1/embeddings",
@@ -102,6 +110,7 @@ const EXPECTED: Record<string, Expected> = {
     keyHeader: "authorization",
     probe: "https://api.x.ai/v1/api-key",
     body: { store: false },
+    effort: { high: { reasoning: { effort: "high" } }, off: { reasoning: { effort: "none" } } },
     refused: [400, '{"code":"invalid-argument","error":"Incorrect API key"}'],
   },
   google: {
@@ -109,6 +118,10 @@ const EXPECTED: Record<string, Expected> = {
     keyHeader: "x-goog-api-key",
     probe: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
     body: { generationConfig: { thinkingConfig: { thinkingLevel: "low" } } },
+    effort: {
+      high: { generationConfig: { thinkingConfig: { thinkingLevel: "high" } } },
+      off: { generationConfig: { thinkingConfig: { thinkingLevel: "minimal" } } },
+    },
     refused: [400, '{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}'],
     vectors: {
       url: "https://generativelanguage.googleapis.com/v1beta/models/modelo/x:batchEmbedContents",
@@ -140,7 +153,7 @@ const usageDeps: RunDeps = {
   markKeyInvalid: async () => {},
 };
 
-function run(module: AiProviderModule) {
+function run(module: AiProviderModule, reasoning?: "off" | "high") {
   return createStreamModel(usageDeps)({
     purpose: "chat",
     actor: { userId: "u" },
@@ -156,6 +169,7 @@ function run(module: AiProviderModule) {
       tenantId: TENANT,
     },
     instructions: "regras",
+    params: { reasoning },
     messages: [{ role: "user", content: "olá" }],
     tools: { listar: tool({ inputSchema: jsonSchema<object>({ type: "object", properties: {} }) }) },
     abortSignal: new AbortController().signal,
@@ -210,6 +224,12 @@ describe.each(modules.filter(({ folder }) => EXPECTED[folder]))("$folder", ({ fo
     expect(JSON.stringify(call?.body)).not.toContain(TENANT);
     expect(JSON.stringify(call?.body)).not.toContain("summary");
     for (const { url } of requests) expect(url.startsWith(expected.base)).toBe(true);
+  });
+
+  it.each(["high", "off"] as const)("raciocínio %s chega ao pedido", async (level) => {
+    await expect(run(module, level)).rejects.toBeDefined();
+
+    expect(requests.find(({ body }) => body !== null)?.body).toMatchObject(expected.effort[level]);
   });
 
   it("chave recusada: suspeita pelo sinal do provedor e confirma pelo teste", async () => {

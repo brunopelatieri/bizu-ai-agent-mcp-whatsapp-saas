@@ -54,7 +54,7 @@ export function toAiSdkTools(
   async function answer(tool: DefinedTool, args: unknown, signal?: AbortSignal): Promise<Outcome> {
     calls += 1;
     if (tool.category !== "read") writes += 1;
-    if (calls > maxCalls || writes > maxWrites) {
+    if (calls > maxCalls || (tool.category !== "read" && writes > maxWrites)) {
       return toolError("limite_de_chamadas", {
         motivo: "Esta mensagem já usou todas as chamadas que podia.",
         dica: "Responda com o que já tem e diga o que faltou.",

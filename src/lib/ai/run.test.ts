@@ -726,3 +726,162 @@ describe("arquivos na entrada", () => {
     expect(spare.calls).toHaveLength(0);
   });
 });
+
+describe("ajustes de quem conduz uma execução", () => {
+  const listing = { tools: [{ name: "listar" }] };
+  const limits = { budgetMicroUsd: 1_000_000n, timeoutS: 5 };
+
+  it("temperatura e saída vão ao pedido; a saída não passa do teto do modelo", async () => {
+    const provider = fakeProvider([{ text: "a" }, { text: "b" }]);
+    const { stream } = setup();
+    await collect(await stream(inputFor(provider, { params: { temperature: 0.3, maxOutputTokens: 50 } })));
+    await collect(await stream(inputFor(provider, { params: { maxOutputTokens: 900_000 } })));
+
+    expect(provider.calls[0]?.options).toMatchObject({ temperature: 0.3, maxOutputTokens: 50 });
+    expect(provider.calls[1]?.options.maxOutputTokens).toBe(4_096);
+    expect(provider.calls[1]?.options.temperature).toBeUndefined();
+  });
+
+  it("beforeStep roda antes de cada chamada, e `finalAnswer` proíbe ferramenta naquele passo", async () => {
+    const provider = fakeProvider([listing, { text: "fim" }]);
+    const { stream } = setup();
+    const seen: Array<[number, number]> = [];
+    await collect(
+      await stream(
+        inputFor(provider, {
+          tools,
+          beforeStep: async ({ number }) => {
+            seen.push([number, provider.calls.length]);
+            return { finalAnswer: number === 1 };
+          },
+        }),
+      ),
+    );
+
+    expect(seen).toEqual([[0, 0], [1, 1]]);
+    expect(provider.calls.map(({ options }) => options.toolChoice?.type)).toEqual(["auto", "none"]);
+  });
+
+  it("beforeStep que lança, ou que para o sinal, não deixa a chamada sair", async () => {
+    const provider = fakeProvider([{ text: "não" }]);
+    const { stream } = setup();
+    await expect(
+      stream(
+        inputFor(provider, {
+          beforeStep: async () => {
+            throw new Error("banco fora");
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "AI_ERROR" });
+
+    const own = new AbortController();
+    const run = await stream(
+      inputFor(provider, {
+        abortSignal: own.signal,
+        beforeStep: async () => {
+          own.abort();
+          return { finalAnswer: false };
+        },
+      }),
+    );
+    expect(await run.done).toMatchObject({ outcome: "stopped" });
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it("onCallEnd recebe a chamada antes das ferramentas dela, com a soma do turno", async () => {
+    const provider = fakeProvider([{ text: "olho", ...listing }, { text: "fim" }]);
+    const { stream } = setup();
+    const calls: unknown[] = [];
+    executed.mockClear();
+    await collect(
+      await stream(
+        inputFor(provider, {
+          tools,
+          onCallEnd: async ({ text, costMicroUsd, totals }) => {
+            calls.push([text, executed.mock.calls.length, costMicroUsd, totals.costMicroUsd]);
+          },
+        }),
+      ),
+    );
+
+    expect(calls).toEqual([
+      ["olho", 0, 200n, 200n],
+      ["fim", 1, 200n, 400n],
+    ]);
+  });
+
+  it("onCallEnd que lança encerra o turno", async () => {
+    const provider = fakeProvider([{ text: "olho", ...listing }, { text: "não" }]);
+    const { stream } = setup();
+    const run = await stream(
+      inputFor(provider, {
+        tools,
+        onCallEnd: async () => {
+          throw new Error("banco fora");
+        },
+      }),
+    );
+    await collect(run);
+
+    expect(await run.done).toMatchObject({ outcome: "error", errorCode: "AI_ERROR" });
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("o teto da execução vale no lugar do teto do turno, e só na chave da plataforma", async () => {
+    const spend = async (origin: "platform" | "tenant") => {
+      const provider = fakeProvider([listing, { text: "fim" }]);
+      const { stream } = setup();
+      const run = await stream(
+        inputFor(provider, {
+          tools,
+          resolved: fakeResolved(provider, { key: fakeKey(origin) }),
+          limits: { ...limits, budgetMicroUsd: 200n },
+        }),
+      );
+      await collect(run);
+      return (await run.done).errorCode;
+    };
+
+    expect(await spend("platform")).toBe("AI_BUDGET_REACHED");
+    expect(await spend("tenant")).toBeNull();
+  });
+
+  it("com `limits`, o pedido que não cabe na janela é recusado; sem, segue como antes", async () => {
+    const provider = fakeProvider([{ text: "ok" }]);
+    const { stream } = setup();
+    const messages = [{ role: "user" as const, content: "x".repeat(200_000) }];
+
+    await expect(stream(inputFor(provider, { messages, limits }))).rejects.toMatchObject({
+      code: "AI_CONTEXT_TOO_LONG",
+    });
+    expect(provider.calls).toHaveLength(0);
+    await collect(await stream(inputFor(provider, { messages })));
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("ferramentas em fila quando pedido", async () => {
+    let running = 0;
+    let peak = 0;
+    const slow = {
+      listar: tool({
+        inputSchema: jsonSchema<object>({ type: "object", properties: {} }),
+        execute: async () => {
+          peak = Math.max(peak, ++running);
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          running -= 1;
+          return "feito";
+        },
+      }),
+    };
+    const three = { tools: Array.from({ length: 3 }, () => ({ name: "listar" })) };
+    const { stream } = setup();
+    await collect(
+      await stream(
+        inputFor(fakeProvider([three, { text: "fim" }]), { tools: slow, toolCallConcurrency: 1 }),
+      ),
+    );
+
+    expect(peak).toBe(1);
+  });
+});

@@ -72,6 +72,7 @@ export const appTitles: Record<string, string> = {
   "/app/atendimento": "Atendimento",
   "/app/clientes": "Clientes",
   "/app/agentes": "Agentes",
+  "/app/agentes/execucoes": "Execuções",
   "/app/equipe": "Equipe",
   "/app/conhecimento": "Conhecimento", // módulo:knowledge
   "/app/assinatura": "Assinatura",
@@ -95,6 +96,8 @@ export const appTitles: Record<string, string> = {
 export function appTitleFromPath(pathname: string): string {
   if (pathname.startsWith("/app/clientes/")) return "Cliente";
   if (pathname.startsWith("/app/atendimento/")) return "Atendimento";
+  if (pathname.startsWith("/app/agentes/execucoes/")) return "Execução";
+  if (pathname === "/app/agentes/execucoes") return "Execuções";
   if (pathname.startsWith("/app/agentes/")) return "Agente";
 
   if (pathname.startsWith("/app/assistente/")) return ASSISTANT_NAME;
