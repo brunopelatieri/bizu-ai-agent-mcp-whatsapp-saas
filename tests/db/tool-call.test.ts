@@ -74,13 +74,16 @@ const toolNamed = (name: string) => TOOLS.find((tool) => tool.name === name) as 
 const run = (name: string, principal: ToolPrincipal, access = accessOf(), args = {}) =>
   runTool(toolNamed(name), args, { principal, access });
 
+/** As que pedem `id`: sem um, a entrada é recusada antes de a API decidir. */
+const NEEDS_ID = ["ler_cliente", "ler_conversa", "ler_mensagens", "listar_conversas_do_contato"];
+
 /** Toda ferramenta da organização, com o acesso todo aberto: quem recusa é a API. */
 const refusedBy = (name: string, principal: ToolPrincipal) =>
   run(
     name,
     principal,
     accessOf({ sets: TOOL_SETS, permissions: allPermissions }),
-    name === "ler_cliente" ? { id: randomUUID() } : {},
+    NEEDS_ID.includes(name) ? { id: randomUUID() } : {},
   );
 const ofTenant = () => NUCLEO.filter(({ scope }) => scope === "tenant");
 
