@@ -10,6 +10,8 @@ import { TOOLS } from "@/lib/tools/catalog";
 import { runTool, selectTools } from "@/lib/tools/registry";
 import { TOOL_SETS } from "@/lib/tools/sets";
 import type { DefinedTool, ToolAccess } from "@/lib/tools/types";
+import { seedCloudChannel, tenantScope } from "./channels-helpers";
+import { seedConversation } from "./inbox-helpers";
 import { uniquePhone } from "./phone-helpers";
 import {
   addMember,
@@ -34,17 +36,23 @@ const CUSTOM_ROLES: Record<string, string[]> = {
   "so-auditoria": ["audit:read"],
   "so-numeros": ["channel:read"],
   "so-arquivos": ["file:read"],
+  "so-atendimento": ["inbox:read"],
 };
 const ROLES = [...STATIC_ROLES, ...Object.keys(CUSTOM_ROLES)];
 
 /** Argumentos que cada ferramenta com campo obrigatório precisa. */
-const ARGS: Record<string, (ids: { customer: string }) => Record<string, unknown>> = {
+const ARGS: Record<string, (ids: { customer: string; conversation: string }) => Record<string, unknown>> = {
   ler_cliente: ({ customer }) => ({ id: customer }),
+  ler_conversa: ({ conversation }) => ({ id: conversation }),
+  ler_mensagens: ({ conversation }) => ({ id: conversation }),
+  listar_conversas_do_contato: ({ conversation }) => ({ id: conversation }),
 };
 
 let owner: postgres.Sql;
 let tenantId: string;
 let customerId: string;
+/** Na fila, sem atendente: visível a todo papel com `inbox:read`. */
+let conversationId: string;
 const people = new Map<string, TestUser>();
 
 beforeAll(async () => {
@@ -67,6 +75,8 @@ beforeAll(async () => {
   });
   expect(created.status).toBe(201);
   customerId = ((await created.json()) as { customer: { id: string } }).customer.id;
+  const scope = tenantScope(tenantId);
+  conversationId = (await seedConversation(scope, (await seedCloudChannel(scope)).id)).id;
 });
 
 afterAll(async () => {
@@ -95,7 +105,8 @@ const accessWith = (permissions: readonly string[]): ToolAccess => ({
 const ofTenant = () =>
   TOOLS.filter(({ scope, set }) => scope === "tenant" && set !== "conhecimento");
 
-const argsOf = (tool: DefinedTool) => ARGS[tool.name]?.({ customer: customerId }) ?? {};
+const argsOf = (tool: DefinedTool) =>
+  ARGS[tool.name]?.({ customer: customerId, conversation: conversationId }) ?? {};
 
 /** O status de cada rota declarada, chamada pela pessoa como a tela chama. */
 async function statuses(tool: DefinedTool, person: TestUser) {
@@ -103,7 +114,8 @@ async function statuses(tool: DefinedTool, person: TestUser) {
   for (const { method, path } of Object.values(tool.routes)) {
     // Toda ferramenta de hoje é consulta: a primeira de escrita ensina este teste a chamá-la.
     expect(method, tool.name).toBe("GET");
-    const response = await call("GET", path.replace(":id", customerId), { cookie: person.cookie });
+    const id = tool.set === "atendimento" ? conversationId : customerId;
+    const response = await call("GET", path.replace(":id", id), { cookie: person.cookie });
     results.push(response.status);
   }
   return results;

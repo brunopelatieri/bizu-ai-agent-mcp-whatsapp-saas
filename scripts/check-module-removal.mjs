@@ -147,6 +147,7 @@ OTHER_MODULES.mcp = {
     "src/routes/admin/assistants.tsx",
     "tests/db/mcp-helpers.ts",
     "tests/db/mcp-isolation.test.ts",
+    "tests/db/mcp-atendimento.test.ts",
     "tests/db/mcp-audit.test.ts",
     "tests/db/mcp-email.test.ts",
     "tests/db/mcp-management.test.ts",

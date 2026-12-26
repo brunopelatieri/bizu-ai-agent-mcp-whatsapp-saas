@@ -364,6 +364,159 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
       "destructiveHint": false,
       "openWorldHint": false,
       "readOnlyHint": true,
+      "title": "Listar conversas",
+    },
+    "description": "Lista conversas do WhatsApp que a pessoa vê, da mais recente para a mais antiga: nome do contato, situação, número e prévia. Sem aba, traz a fila (sem atendente e não encerradas). Não traz telefone e não marca como lida.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "aba": {
+          "description": "Padrão fila. 'todas' exige permissão de supervisão.",
+          "enum": [
+            "fila",
+            "minhas",
+            "todas",
+          ],
+          "type": "string",
+        },
+        "busca": {
+          "description": "Trecho do nome ou telefone do contato (até 100 caracteres)",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "cursor": {
+          "description": "proximo_cursor da resposta anterior (até 200 caracteres).",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "limite": {
+          "description": "Itens por página, de 1 a 50.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "nao_lidas": {
+          "description": "true: só com mensagem não lida.",
+          "type": "boolean",
+        },
+        "numero_id": {
+          "description": "Id de listar_numeros_de_whatsapp",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "situacao": {
+          "description": "Só nesta situação.",
+          "enum": [
+            "aberta",
+            "pendente",
+            "encerrada",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "listar_conversas",
+    "title": "Listar conversas",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler conversa",
+    },
+    "description": "Lê uma conversa: situação, número, atendente, nomes do contato, vínculo com cliente ou equipe e a janela de 24 horas. Não traz telefone nem mensagens (use ler_mensagens) e não marca como lida.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "ler_conversa",
+    "title": "Ler conversa",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Ler mensagens",
+    },
+    "description": "Lê as mensagens de uma conversa, da mais nova para a mais antiga, 20 por vez (até 50) e 2.000 caracteres cada (página muito grande vem com menos). De anexo traz só o tipo e a legenda, nunca o arquivo. Não marca como lida.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "description": "proximo_cursor da resposta anterior (até 200 caracteres).",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+        "limite": {
+          "description": "Itens por página, de 1 a 50.",
+          "maximum": 50,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "ler_mensagens",
+    "title": "Ler mensagens",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Outras conversas do contato",
+    },
+    "description": "Lista as outras conversas do mesmo contato, em outros números, só as que a pessoa vê: situação, número e datas. A conversa informada não entra. Não altera nada.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Id de listar_conversas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "id",
+      ],
+      "type": "object",
+    },
+    "name": "listar_conversas_do_contato",
+    "title": "Outras conversas do contato",
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
       "title": "Ler organização",
     },
     "description": "Mostra a organização: nome, identificador no portal, situação, modo de acesso e se exige verificação em duas etapas. Não altera nada.",

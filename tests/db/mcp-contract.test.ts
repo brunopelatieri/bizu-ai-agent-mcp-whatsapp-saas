@@ -261,7 +261,7 @@ describe("recusas", () => {
     expect((await newForm("tools/list", {}, tokens.access_token)).status).toBe(401);
   });
 
-  it("área liberada sem ferramenta ainda não inventa nenhuma", async () => {
+  it("escrita e exclusão liberadas não inventam ferramenta que ainda não existe", async () => {
     const wide = await assistantWorld(owner);
     await enableAssistants(owner, wide.tenant.id, {
       write: true,
@@ -278,6 +278,12 @@ describe("recusas", () => {
     const { tools } = await rpc<{ tools: { name: string }[] }>(
       await newForm("tools/list", {}, tokens.access_token),
     );
-    expect(tools.map(({ name }) => name)).toEqual(NAMES);
+    expect(tools.map(({ name }) => name)).toEqual([
+      ...NAMES,
+      "listar_conversas",
+      "ler_conversa",
+      "ler_mensagens",
+      "listar_conversas_do_contato",
+    ]);
   });
 });
