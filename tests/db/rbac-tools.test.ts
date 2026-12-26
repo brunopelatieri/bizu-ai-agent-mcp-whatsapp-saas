@@ -238,6 +238,9 @@ it("chat: nenhuma escrita sai da chamada do modelo, nem do proprietário, que po
     expect((await runTool(tool, { ...args, confirmacao: id }, env)).kind, tool.name).not.toBe("ok");
   }
   expect(outcomes).toEqual(
-    Object.fromEntries(Object.keys(WRITE_ARGS).map((name) => [name, "confirmacao_pendente"])),
+    Object.fromEntries(
+      // O pedido de exclusão no chat é da fase AC5: até lá falha fechado, sem cartão.
+      Object.keys(WRITE_ARGS).map((name) => [name, name.startsWith("excluir_") ? "erro_interno" : "confirmacao_pendente"]),
+    ),
   );
 });
