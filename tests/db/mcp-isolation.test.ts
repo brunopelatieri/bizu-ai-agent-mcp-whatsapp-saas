@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setEmailProviderForTests } from "@/lib/email/send";
 import { createMemoryProvider } from "@/lib/email/providers/memory";
 import { TOOLS } from "@/lib/tools/catalog";
+import { seedCloudChannel, tenantScope } from "./channels-helpers";
+import { seedConversation, seedMessage } from "./inbox-helpers";
 import {
   assistantWorld,
   CLAUDE,
@@ -24,7 +26,13 @@ import { addMember, call, cleanUp, connectOwner } from "./tenant-helpers";
 /** Marca tudo o que é da organização B: não pode aparecer em resposta nenhuma dada à A. */
 const FOREIGN = "Zeta-Alheia";
 
-type Org = World & { customerId: string; tagId: string; token: string };
+type Org = World & {
+  customerId: string;
+  tagId: string;
+  channelId: string;
+  conversationId: string;
+  token: string;
+};
 
 let owner: postgres.Sql;
 let a: Org;
@@ -37,7 +45,7 @@ async function post<T>(path: string, cookie: string, body: unknown) {
 }
 
 const ceiling = (personalData = true) => ({
-  sets: personalData ? ["clientes", "organizacao"] : ["organizacao"],
+  sets: personalData ? ["clientes", "atendimento", "organizacao"] : ["organizacao"],
   personalData,
 });
 
@@ -55,11 +63,22 @@ async function organization(name: string, label: string): Promise<Org> {
     notes: `${label}-observacao`,
     tagIds: [tag.id],
   });
+  const scope = tenantScope(world.tenant.id);
+  const channelId = (await seedCloudChannel(scope, { name: `${label}-numero` })).id;
+  const conversation = await seedConversation(scope, channelId, { waName: `${label}-perfil` });
+  await seedMessage(scope, { conversationId: conversation.id, channelId }, { text: `${label}-mensagem` });
   const { tokens } = await connect(CLAUDE, cookie, {
     tenantId: world.tenant.id,
-    sets: ["clientes", "organizacao"],
+    sets: ["clientes", "atendimento", "organizacao"],
   });
-  return { ...world, customerId: customer.id, tagId: tag.id, token: tokens.access_token };
+  return {
+    ...world,
+    customerId: customer.id,
+    tagId: tag.id,
+    channelId,
+    conversationId: conversation.id,
+    token: tokens.access_token,
+  };
 }
 
 beforeAll(async () => {
@@ -113,6 +132,13 @@ const takesId = () =>
 const CROSSED: Record<string, { args: () => Record<string, unknown>; expected: RegExp }> = {
   buscar_clientes: { args: () => ({ etiquetas: [b.tagId] }), expected: /"total":0/ },
   ler_cliente: { args: () => ({ id: b.customerId }), expected: /"codigo":"nao_encontrado"/ },
+  listar_conversas: { args: () => ({ numero_id: b.channelId }), expected: /"itens":\[\]/ },
+  ler_conversa: { args: () => ({ id: b.conversationId }), expected: /"codigo":"nao_encontrado"/ },
+  ler_mensagens: { args: () => ({ id: b.conversationId }), expected: /"codigo":"nao_encontrado"/ },
+  listar_conversas_do_contato: {
+    args: () => ({ id: b.conversationId }),
+    expected: /"codigo":"nao_encontrado"/,
+  },
 };
 
 describe("isolamento entre organizações", () => {
@@ -134,6 +160,11 @@ describe("isolamento entre organizações", () => {
     expect((await callTool(a.token, "buscar_clientes", { etiquetas: [a.tagId] })).text).toContain(
       "Alfa-cliente",
     );
+    const messages = await callTool(a.token, "ler_mensagens", { id: a.conversationId });
+    expect(messages.text).toContain("Alfa-mensagem");
+    expect((await callTool(a.token, "listar_conversas", { numero_id: a.channelId })).text).toContain(
+      "Alfa-perfil",
+    );
   });
 
   it("nenhuma ferramenta sem id traz algo da outra organização", async () => {
@@ -141,10 +172,10 @@ describe("isolamento entre organizações", () => {
     expect(names).toEqual(
       expect.arrayContaining(["ler_organizacao", "ler_assinatura", "listar_faturas", "listar_auditoria"]),
     );
-    for (const name of [...names, "buscar_clientes"]) {
+    for (const name of [...names, "buscar_clientes", "listar_conversas"]) {
       const result = await callTool(a.token, name);
       expect(result.isError, `${name}: ${result.text}`).toBe(false);
-      for (const value of [FOREIGN, b.tenant.id, b.customerId, b.tagId]) {
+      for (const value of [FOREIGN, b.tenant.id, b.customerId, b.tagId, b.channelId, b.conversationId]) {
         expect(result.text, name).not.toContain(value);
       }
     }
@@ -171,12 +202,19 @@ describe("isolamento entre organizações", () => {
 });
 
 describe("interruptor de dados pessoais", () => {
-  const CUSTOMER_TOOLS = ["buscar_clientes", "ler_cliente"];
+  const CUSTOMER_TOOLS = [
+    "buscar_clientes",
+    "ler_cliente",
+    "listar_conversas",
+    "ler_conversa",
+    "ler_mensagens",
+    "listar_conversas_do_contato",
+  ];
 
-  it("desligado, o conjunto clientes some no pedido seguinte; ligado de novo, volta", async () => {
+  it("desligado, clientes e atendimento somem no pedido seguinte; ligado de novo, voltam", async () => {
     expect(await listed(a.token)).toEqual(expect.arrayContaining(CUSTOMER_TOOLS));
 
-    await enableAssistants(owner, a.tenant.id, { sets: ["clientes", "organizacao"], personalData: false });
+    await enableAssistants(owner, a.tenant.id, { sets: ["clientes", "atendimento", "organizacao"], personalData: false });
     const without = await listed(a.token);
     for (const name of CUSTOMER_TOOLS) expect(without).not.toContain(name);
     // `organizacao` não depende do interruptor.

@@ -81,7 +81,12 @@ OAuth 2.1, em módulo opcional e desligado.
 - **Depende do proprietário (M7):** papel perdido e 2FA desligado recusam sem revogar (basta?); o uso de clientes não sai.
 - **M3 feita** (`tech/37-ferramentas.md`, sem migration): consultas de `clientes` (duas, atrás do interruptor de dados
   pessoais) e de `organizacao` (quatro).
-- **Próxima:** M4 (consultas do atendimento).
+- **M4 feita** (`tech/37-ferramentas.md`, sem migration): quatro consultas de `atendimento`, atrás do interruptor de dados
+  pessoais, com a visibilidade por pessoa das rotas da caixa de entrada. O chat (AC3) passa a oferecer a área.
+- **Depende do proprietário (M4):** contato sem nome sai sem identificação (telefone fora); quem já tinha marcado
+  "Atendimento" ganha as ferramentas sem novo consentimento. `privacidade.md` já cita conversas e mensagens do
+  atendimento (`2027-02`).
+- **Próxima:** M5 (edição com confirmação).
 - **Fases:** M1 a M8 em `spec-plano.md`; a primeira versão é M0 a M7.
 
 ### Item 2: assistente de chat nativo (conversa em `/app` com ferramentas de consulta)
@@ -97,8 +102,6 @@ OAuth 2.1, em módulo opcional e desligado.
   PDF, até 20 páginas por mensagem), sem migration; fase AC3, as ferramentas de consulta no chat, com o teto por área,
   a "Atividade" e as "Fontes", sem migration.
 - **Depende do proprietário:**
-  - com a M4, o chat passa a consultar as conversas de atendimento: citar em `privacidade.md` antes de publicar cabe no mesmo
-    aceite (`2027-02`);
   - QC1, nome na interface (recomendado: o chat é "Assistente" e a tela do MCP passa de
     "Assistentes" a "Aplicativos de IA");
   - QC3, mensagens por plano (o seed traz a proposta: 100, 1.000 e 5.000, em `SEED_AI_MESSAGES`);

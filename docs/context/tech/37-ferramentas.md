@@ -4,10 +4,10 @@
 - **Specs relacionadas:** `docs/specs/mcp/spec-ferramentas.md` (contrato), `spec-seguranca.md`; `docs/specs/assistant-chat/spec.md` e `docs/specs/agentes/spec.md` ("Impacto no MCP")
 - **Paths do código:** `src/lib/tools/`, `src/db/schema/tools.ts`, `src/lib/lgpd/tool-data.ts`
 
-## Estado atual (fases M2, M3 e M7)
+## Estado atual (fases M2, M3, M4 e M7)
 
-Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de cinco conjuntos:
-`basico` (seis), `clientes` (duas), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
+Pronto: definição, invariantes, seleção, execução, despachante, erros, `tool_call` e as consultas de seis conjuntos:
+`basico` (seis), `clientes` (duas), `atendimento` (quatro), `organizacao` (quatro), `conhecimento` (duas, KB2) e `plataforma` (seis). É do **núcleo**: não lê variável de módulo nem importa `src/lib/mcp/`, e segue de pé com ele apagado.
 Usam-no o `/api/mcp` e o chat da equipe (`34-assistente-chat.md`, "Ferramentas"), este só com as de escopo `tenant`.
 
 Ainda fechado de propósito: confirmação por código e por clique (M5) e pedido de exclusão (M6). Uma ferramenta que dependa disso responde `erro_interno` e **não escreve**.
@@ -97,6 +97,32 @@ conexão, relidos a cada pedido.
   `listar_etiquetas` (`basico`) ainda o devolve solto.
 - Observações e campos adicionais são texto livre e vão como estão: o que a equipe escrever ali sai, inclusive um
   documento ou telefone.
+
+## Conjunto `atendimento`
+
+Só consulta, atrás do interruptor de dados pessoais. As quatro pedem `inbox:read`, e **quem vê qual conversa é da rota**
+(`visibleConversation`, `30-caixa-de-entrada.md`): a ferramenta não repete a regra, e o que a pessoa não vê é
+`nao_encontrado`. A relida é a cada chamada: conversa que muda de dono some no pedido seguinte.
+
+| Ferramenta | Rota (`/api/inbox/…`) | Devolve |
+|---|---|---|
+| `listar_conversas` | `conversations` | 20 por vez (até 50), por cursor: situação, número, sinais e, como texto de terceiros, nome do contato, prévia, atendente e etiquetas |
+| `ler_conversa` | `conversations/:id` | o mesmo, com o nome dado pela equipe e o do WhatsApp, o vínculo (cliente, equipe ou nenhum) e a janela de 24 h |
+| `ler_mensagens` | `conversations/:id/messages` | da mais nova para a mais antiga, 20 por vez (até 50), 2.000 caracteres cada: direção, autor, tipo, situação e, como texto de terceiros, texto ou legenda, nome do autor, modelo e trecho citado |
+| `listar_conversas_do_contato` | `conversations/:id/related` | as outras conversas visíveis do contato: situação, número e datas |
+
+- **Nunca saem** telefone, arquivo, endereço, nome, tipo MIME ou tamanho de anexo, o motivo de falha do provedor, o
+  cadastro vinculado (e-mail, telefone, campos) nem os candidatos a vínculo. `cliente_id` só com o nome que a rota
+  mostrou (quem tem `customer:read`).
+- **Limite:** na Cloud API, anexo sem legenda grava o nome do arquivo como texto (`whatsapp_cloud/normalize.ts`).
+  `ler_mensagens` o tira de `texto`, mas a prévia da conversa e o trecho citado ainda o trazem, como na tela.
+- Contato sem nome salvo nem de perfil sai com `nome: null`: a tela mostra o telefone, o assistente não.
+- O texto da mensagem vai como está: telefone ou documento que alguém escreveu nela sai junto.
+- Página por cursor (`tem_mais`, `proximo_cursor`), não por número. As mensagens de uma resposta têm teto de 120.000
+  caracteres: acima disso a ferramenta pede à rota uma página menor, e o cursor continua certo.
+- Ler não marca como lida: `…/read` não é ferramenta.
+- No chat da equipe a mensagem tem teto de 128 KB somando as consultas (`34-assistente-chat.md`): uma página muito
+  grande de `ler_mensagens` volta como `resposta_grande_demais`, e o modelo pede menos itens.
 
 ## Conjunto `organizacao`
 

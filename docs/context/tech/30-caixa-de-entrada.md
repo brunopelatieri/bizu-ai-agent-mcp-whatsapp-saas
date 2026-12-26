@@ -217,7 +217,8 @@ Assumir, transferir, situação, lida, vínculo e nome: 60 por minuto por pessoa
 igual a id inexistente. Sem `inbox:read`, `false`. Com `supervise`, o tenant inteiro; senão, sem dono
 ou com o próprio ator como dono. Na plataforma (C6), o escopo `tenant_id IS NULL` (ver "Atendimento da plataforma (C6)"). Mensagem e mídia
 são alcançadas pelo `JOIN` com a conversa (`findVisibleMessage`, `openMessageMedia`); o contato, pelas
-conversas dele que o ator vê (`requireVisibleContact`). `readsCustomers(actor)` (`customer:read`)
+conversas dele que o ator vê (`requireVisibleContact`). Os assistentes leem por estas mesmas rotas, como a pessoa
+(`37-ferramentas.md`, "Conjunto `atendimento`"): campo novo na resposta não chega ao modelo sozinho. `readsCustomers(actor)` (`customer:read`)
 decide se o nome do cliente vinculado, as etiquetas e o cadastro aparecem na lista e no painel.
 
 ### Fila (`assignment.ts`)

@@ -60,7 +60,7 @@ Rodado em 2026-12-25 pela API, no processo dos testes, com a chave do OpenRouter
 Na tela, no servidor de desenvolvimento e só com o `gpt-6-luna`: ligar com o termo, liberar clientes com a senha, os passos 7 a 9, a
 releitura da conversa, a "Atividade" e o celular passaram.
 
-**Sem prova:** o passo 9 com mensagem de WhatsApp (as ferramentas do atendimento são da M4; a instrução foi posta na ficha do cliente),
+**Sem prova:** o passo 9 com mensagem de WhatsApp (as ferramentas do atendimento chegaram na M4, e o roteiro não foi repetido com elas; na AC3 a instrução foi posta na ficha do cliente),
 as "Fontes" com modelo real (só em teste) e a xAI direta. É uma rodada por modelo: mostra que funciona, não com que frequência falha.
 
 ### Medir o custo das ferramentas
