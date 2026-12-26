@@ -10,7 +10,7 @@ import {
   agentPurposes,
 } from "@/lib/ai/constants";
 import { AiError, type AiErrorCode } from "@/lib/ai/errors";
-import { type UsageTotals, usdToMicro } from "@/lib/ai/usage";
+import { emptyTotals, type UsageTotals, usdToMicro } from "@/lib/ai/usage";
 import { loadEffectivePlan } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 
@@ -51,15 +51,21 @@ const scopeOf = (tenantId: string | null): Scope =>
   tenantId ? { kind: "tenant", tenantId } : { kind: "platform" };
 
 /** Abre a linha antes da primeira chamada ao provedor. Falhou: o turno não roda. */
-export async function openUsage(input: OpenUsageInput): Promise<string> {
+export const openUsage = (input: OpenUsageInput): Promise<string> =>
+  withScope(scopeOf(input.tenantId), (tx) => openUsageIn(tx, input));
+
+/** O mesmo, na transação de quem conta as linhas antes de abrir a sua (`acquireTurn`, no portal). */
+export async function openUsageIn(tx: Tx, input: OpenUsageInput): Promise<string> {
   const { actor, tenantId, ...values } = input;
-  const scope = scopeOf(tenantId);
-  const [row] = await withScope(scope, (tx) =>
-    tx
-      .insert(aiUsage)
-      .values({ ...values, ...actor, tenantId: scopeTenantId(scope), costMicroUsd: 0n })
-      .returning({ id: aiUsage.id }),
-  );
+  const [row] = await tx
+    .insert(aiUsage)
+    .values({
+      ...values,
+      ...actor,
+      tenantId: scopeTenantId(scopeOf(tenantId)),
+      costMicroUsd: 0n,
+    })
+    .returning({ id: aiUsage.id });
   if (!row) throw new Error("ai_usage não foi aberta");
 
   return row.id;
@@ -92,6 +98,22 @@ export async function saveUsageProgress(
     tx.update(aiUsage).set(progressValues(progress)).where(openRow(id)),
   );
 }
+
+/** A linha aberta por um turno que falhou antes de falar com o modelo: sem custo, e fora das contagens. */
+export const abandonUsage = (
+  tenantId: string | null,
+  id: string,
+  { provider, modelId, errorCode }: { provider: string; modelId: string; errorCode: AiErrorCode },
+) =>
+  closeUsage(tenantId, id, {
+    provider,
+    modelId,
+    totals: emptyTotals(),
+    outcome: "error",
+    errorCode,
+    durationMs: 0,
+    firstTokenMs: null,
+  });
 
 export async function closeUsage(tenantId: string | null, id: string, close: UsageClose) {
   await withScope(scopeOf(tenantId), (tx) =>
@@ -155,9 +177,15 @@ export async function claimMessage(tenantId: string, now = new Date()): Promise<
   return claim(tenantId, "messages", await monthlyMessageLimit(tenantId), now);
 }
 
-/** O teto mensal que o owner deu ao portal. Vale também com a chave da organização. */
-export async function claimPortalMessage(tenantId: string, cap: number, now = new Date()) {
-  return claim(tenantId, "portalMessages", Math.max(0, Math.trunc(cap)), now);
+/** O maior `integer` do Postgres: sem teto próprio, o portal só conta. */
+const NO_CAP = 2_147_483_647;
+
+/**
+ * O teto mensal que o owner deu ao portal. Vale também com a chave da organização. `null`: sem teto, e
+ * conta do mesmo jeito, para o teto criado no meio do mês valer sobre o mês inteiro.
+ */
+export async function claimPortalMessage(tenantId: string, cap: number | null, now = new Date()) {
+  return claim(tenantId, "portalMessages", Math.max(0, Math.trunc(cap ?? NO_CAP)), now);
 }
 
 /** Devolve a vaga. Quem decide se devolve é `releasesMessage` (`errors.ts`). */
@@ -172,13 +200,48 @@ export async function releaseMessage({ tenantId, period, counter }: MessageClaim
   );
 }
 
-export async function monthlyMessagesUsed(tenantId: string, now = new Date()): Promise<number> {
+async function monthlyUsed(tenantId: string, counter: Counter, now: Date): Promise<number> {
   const [row] = await withTenant(tenantId, (tx) =>
     tx
-      .select({ used: aiUsageMonth.messages })
+      .select({ used: aiUsageMonth[counter] })
       .from(aiUsageMonth)
       .where(and(eq(aiUsageMonth.tenantId, tenantId), eq(aiUsageMonth.period, periodOf(now)))),
   );
+
+  return row?.used ?? 0;
+}
+
+export const monthlyMessagesUsed = (tenantId: string, now = new Date()) =>
+  monthlyUsed(tenantId, "messages", now);
+
+/** As do portal, com qualquer chave. Com a da plataforma, também estão em `monthlyMessagesUsed`. */
+export const monthlyPortalMessagesUsed = (tenantId: string, now = new Date()) =>
+  monthlyUsed(tenantId, "portalMessages", now);
+
+/** A mensagem que conta: a falha antes do primeiro pedaço foi devolvida (`releasesMessage`). */
+const counted = () =>
+  and(
+    eq(aiUsage.purpose, "chat"),
+    eq(aiUsage.kind, "message"),
+    sql`not (${aiUsage.outcome} = 'error' and ${aiUsage.firstTokenMs} is null and ${aiUsage.errorCode} is distinct from 'AI_INTERRUPTED')`,
+  );
+
+/**
+ * As mensagens de hoje (dia UTC) de uma ficha no portal, com a que está em curso. Para decidir, só sob a
+ * trava da pessoa e abrindo a linha na mesma transação (`acquireTurn`).
+ */
+export async function customerMessagesToday(tx: Tx, customerId: string, now = new Date()) {
+  const [row] = await tx
+    .select({ used: sql<number>`count(*)::int` })
+    .from(aiUsage)
+    .where(
+      and(
+        eq(aiUsage.customerId, customerId),
+        eq(aiUsage.surface, "portal"),
+        gte(aiUsage.createdAt, instant(utcDayStart(now))),
+        counted(),
+      ),
+    );
 
   return row?.used ?? 0;
 }
@@ -202,11 +265,9 @@ export async function monthlyMessagesByPerson(tenantId: string, now = new Date()
       .where(
         and(
           eq(aiUsage.tenantId, tenantId),
-          eq(aiUsage.purpose, "chat"),
-          eq(aiUsage.kind, "message"),
           eq(aiUsage.surface, "app"),
           gte(aiUsage.createdAt, instant(new Date(`${periodOf(now)}-01T00:00:00Z`))),
-          sql`not (${aiUsage.outcome} = 'error' and ${aiUsage.firstTokenMs} is null and ${aiUsage.errorCode} is distinct from 'AI_INTERRUPTED')`,
+          counted(),
         ),
       )
       .groupBy(member.userId)

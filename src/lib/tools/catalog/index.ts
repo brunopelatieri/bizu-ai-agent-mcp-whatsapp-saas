@@ -6,6 +6,7 @@ import { CLIENTES_ESCRITA } from "@/lib/tools/catalog/clientes-escrita";
 import { CONHECIMENTO } from "@/lib/tools/catalog/conhecimento";
 import { ORGANIZACAO } from "@/lib/tools/catalog/organizacao";
 import { PLATAFORMA } from "@/lib/tools/catalog/plataforma";
+import { PORTAL } from "@/lib/tools/catalog/portal";
 import { buildCatalog } from "@/lib/tools/define-tool";
 
 /** Todas as ferramentas, na ordem em que os modelos as leem. Conjunto novo: uma linha. */
@@ -18,4 +19,5 @@ export const TOOLS = buildCatalog(
   ORGANIZACAO,
   CONHECIMENTO,
   PLATAFORMA,
+  PORTAL,
 );

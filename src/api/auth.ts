@@ -131,7 +131,8 @@ export const defaultPhoneGate: PhoneGate = async (user, activeOrganizationId) =>
  * recusas são as mesmas. `Authorization: Bearer` nunca abre rota nenhuma daqui.
  *
  * O da plataforma para já aqui, fora das leituras de `PLATFORM_READABLE`: assim nenhuma rota abre para
- * ele por não ter `requireTenant` nem `requirePlatform`.
+ * ele por não ter `requireTenant` nem `requirePlatform`. O de portal não abre nenhuma: a dele é
+ * `requirePortalAuth`.
  */
 export function createRequireAuth(
   resolve: ResolveSession,

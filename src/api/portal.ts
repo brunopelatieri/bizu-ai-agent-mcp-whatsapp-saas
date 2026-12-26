@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
+import { aiChatModule } from "@/api/ai-chat";
 import {
   createRateLimitByEmail,
   forwardedHeaders,
@@ -31,6 +32,7 @@ import { handleTenantError } from "@/api/tenant-errors";
 import { INVALID_LINK_MESSAGE } from "@/api/verification-guard";
 import { runInBackground } from "@/lib/auth/background";
 import { PORTAL_AUTH_BASE_PATH } from "@/lib/auth/constants";
+import { getEnv } from "@/lib/env";
 import { getPortalAuth } from "@/lib/auth/portal";
 import { readVerificationClaims } from "@/lib/auth/verification-issue";
 import {
@@ -346,6 +348,9 @@ portalRoutes.get("/api/portal/me", authRateLimit, requirePortalAuth, async (c) =
       available,
     })),
     active: active && { id: active.id, slug: active.slug, name: active.name },
+    // Só com o módulo do assistente ligado: o menu mostra o item quando a organização o oferece.
+    ...(getEnv().AI_CHAT_ENABLED &&
+      active && { ai: await aiChatModule?.portalInfo(active.id) }),
     // Só chega `true` com `PHONE_VERIFICATION_REQUIRED=false` (ligada, é 403 antes): o aviso.
     phonePending:
       !phoneVerificationRequired() && !(await portalPhoneGatePasses(id, active?.id ?? null)),

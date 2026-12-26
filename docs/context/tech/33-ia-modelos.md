@@ -99,10 +99,13 @@ costMicroUsd }`, na ordem dos textos. Quem usa hoje é a base de conhecimento (`
 | Teto do dia | `AI_DAILY_BUDGET_USD`, soma de todas as organizações e do `/admin`, dia em UTC | `AI_BUDGET_REACHED` 429; `0` desliga a chave da plataforma |
 | Fatia da organização | `AI_TENANT_DAILY_SHARE_PCT` do teto | o mesmo, só para ela |
 | Teto do turno | `AI_TURN_BUDGET_USD`, conferido entre passos | o turno termina em `error` |
-| Portal | `claimPortalMessage`, contador próprio | AC8 |
+| Portal, por mês | `portal_monthly_cap`; `claimPortalMessage` sobre `portal_messages`, em uma instrução SQL. Sem teto, só conta | `AI_PORTAL_UNAVAILABLE` 503. Vale também com chave própria |
+| Portal, por cliente e dia | `portal_daily_per_customer`; `customerMessagesToday` sobre `ai_usage`, dia em UTC | `AI_PORTAL_DAILY_LIMIT` 429. Vale também com chave própria |
 
 - Os três tetos em dinheiro valem só com a chave da plataforma. O teto do turno é conferido **entre** passos:
   o passo em curso termina, então o gasto pode passar do teto por um passo.
+- No portal, a linha de `ai_usage` nasce na transação que tomou a conversa (`openUsageIn`) e chega a `streamModel` por `usageId`: é ela
+  que conta no limite do dia. Turno que nem chamou o modelo a encerra com `abandonUsage`, e ela não conta.
 - A linha de `ai_usage` abre antes da chamada (não abriu: não roda) e é atualizada a cada passo. Processo caiu:
   conta o pior caso (`AI_TURN_BUDGET_USD`) até o `maintenance.prune` fechá-la com `AI_INTERRUPTED`.
 - Custo informado pelo provedor (OpenRouter) vale quando é maior que zero; senão, tokens × preço do catálogo.

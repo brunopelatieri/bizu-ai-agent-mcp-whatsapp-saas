@@ -2,8 +2,14 @@ import { and, eq, isNull } from "drizzle-orm";
 import { type Tx, withTenant } from "@/db/rls";
 import { aiNoticeAcceptance, aiTenantSetting } from "@/db/schema";
 import type { AiTenantSettingRow } from "@/db/schema/ai";
-import { NOTICE_VERSION, PLATFORM_NOTICE_VERSION, TERMS_VERSION } from "@/lib/ai-chat/terms";
-import { scopeOf, type ThreadOwner, withOwner } from "@/lib/ai-chat/thread-store";
+import {
+  NOTICE_VERSION,
+  PLATFORM_NOTICE_VERSION,
+  PORTAL_NOTICE_VERSION,
+  portalNoticeApproved,
+  TERMS_VERSION,
+} from "@/lib/ai-chat/terms";
+import { isPortal, kindOf, personOf, type ThreadOwner, withOwner } from "@/lib/ai-chat/thread-store";
 import { listCatalog } from "@/lib/ai/catalog";
 import { AiError } from "@/lib/ai/errors";
 import { listTenantKeys, platformKey } from "@/lib/ai/keys";
@@ -71,6 +77,21 @@ export async function chatIsOn(tenantId: string): Promise<boolean> {
   return (await hasFeature(tenantId, AI_CHAT_FEATURE)) && isOn(await readSettings(tenantId));
 }
 
+/**
+ * O assistente do portal: o da organização ligado, mais o interruptor próprio e o aviso ao cliente
+ * aprovado (`terms.ts`). Falha fechada em qualquer um deles.
+ */
+export const isPortalOn = (setting: AiSettingRow) =>
+  isOn(setting) && setting.portalEnabled && portalNoticeApproved();
+
+/** A configuração, se o cliente pode conversar agora; `null`: para ele, o recurso não existe. */
+export async function portalSetting(tenantId: string): Promise<AiSettingRow | null> {
+  if (!(await hasFeature(tenantId, AI_CHAT_FEATURE))) return null;
+
+  const setting = await readSettings(tenantId);
+  return isPortalOn(setting) ? setting : null;
+}
+
 export async function modelPreferences(tenantId: string): Promise<TenantModelPreferences> {
   const { defaultModelId, portalModelId, modelChoiceEnabled } = await readSettings(tenantId);
 
@@ -100,8 +121,13 @@ export async function selectableModels(tenantId: string | null) {
   });
 }
 
-export async function assertSelectable(tenantId: string | null, modelId: string) {
-  if (!(await selectableModels(tenantId)).some(({ id }) => id === modelId)) {
+export async function assertSelectable(
+  tenantId: string | null,
+  modelId: string,
+  { portal = false } = {},
+) {
+  const models = await selectableModels(tenantId);
+  if (!models.some(({ id, portalAllowed }) => id === modelId && (!portal || portalAllowed))) {
     throw new TenantRuleError(400, "AI_MODEL_UNAVAILABLE", "Este modelo não está disponível.");
   }
 }
@@ -118,8 +144,8 @@ export type SettingsChanges = Omit<UpdateAiSettings, "identity" | "acceptTerms">
 
 /**
  * Grava só os campos recebidos. `termsAccepted`: a rota já conferiu o termo vigente e a identidade;
- * `identified`: só a identidade. Sem eles, `enabled` e `personalDataEnabled` só passam se **ainda**
- * estão ligados, conferidos com a linha travada: outra sessão pode tê-los desligado depois da leitura
+ * `identified`: só a identidade. Sem eles, `enabled`, `personalDataEnabled` e `portalEnabled` só passam
+ * se **ainda** estão ligados, conferidos com a linha travada: outra sessão pode tê-los desligado depois da leitura
  * da rota.
  */
 export async function saveSettings(
@@ -131,7 +157,7 @@ export async function saveSettings(
   return withTenant(tenantId, async (tx) => {
     await tx.insert(aiTenantSetting).values({ tenantId }).onConflictDoNothing();
     const enabling = changes.enabled && !termsAccepted;
-    const releasing = changes.personalDataEnabled && !identified;
+    const releasing = !identified && (changes.personalDataEnabled || changes.portalEnabled);
     if (enabling || releasing) {
       const [current] = await tx
         .select()
@@ -139,7 +165,10 @@ export async function saveSettings(
         .where(eq(aiTenantSetting.tenantId, tenantId))
         .for("update");
       if (enabling && !(current && isOn(current))) throw termsRequired();
-      if (releasing && !current?.personalDataEnabled) throw identityRequired();
+      const stillOn =
+        (!changes.personalDataEnabled || current?.personalDataEnabled) &&
+        (!changes.portalEnabled || current?.portalEnabled);
+      if (releasing && !stillOn) throw identityRequired();
     }
     await tx
       .update(aiTenantSetting)
@@ -180,6 +209,10 @@ const summary = (changes: SettingsChanges, after: AiSettingRow): AuditEntry["met
   defaultModelId: after.defaultModelId,
   sets: after.sets.join(","),
   personalData: after.personalDataEnabled,
+  portalEnabled: after.portalEnabled,
+  portalModelId: after.portalModelId,
+  portalDailyPerCustomer: after.portalDailyPerCustomer,
+  portalMonthlyCap: after.portalMonthlyCap,
 });
 
 /** Desligar não pede senha nem plano em dia. Desligar o desligado não muda nada nem audita. */
@@ -202,17 +235,27 @@ export async function disableChat(tenantId: string, { actor, ip }: Actor) {
   });
 }
 
-/** O aviso vigente é um na equipe e outro no `/admin`. */
-export const noticeVersionOf = ({ tenantId }: ThreadOwner) =>
-  tenantId === null ? PLATFORM_NOTICE_VERSION : NOTICE_VERSION;
+const NOTICES = {
+  tenant: NOTICE_VERSION,
+  platform: PLATFORM_NOTICE_VERSION,
+  portal: PORTAL_NOTICE_VERSION,
+};
+
+/** O aviso vigente: um na equipe, um no `/admin` e um no portal. */
+export const noticeVersionOf = (owner: ThreadOwner) => NOTICES[kindOf(owner)];
+
+const samePerson = (owner: ThreadOwner) =>
+  isPortal(owner)
+    ? eq(aiNoticeAcceptance.portalUserId, owner.portalUserId)
+    : eq(aiNoticeAcceptance.userId, owner.userId);
 
 const currentNotice = (owner: ThreadOwner) =>
   and(
-    eq(aiNoticeAcceptance.scope, scopeOf(owner).kind),
+    eq(aiNoticeAcceptance.scope, kindOf(owner)),
     owner.tenantId === null
       ? isNull(aiNoticeAcceptance.tenantId)
       : eq(aiNoticeAcceptance.tenantId, owner.tenantId),
-    eq(aiNoticeAcceptance.userId, owner.userId),
+    samePerson(owner),
     eq(aiNoticeAcceptance.version, noticeVersionOf(owner)),
   );
 
@@ -229,7 +272,7 @@ export async function noticeAccepted(owner: ThreadOwner): Promise<boolean> {
 }
 
 /**
- * Aceite por pessoa, escopo **e** organização (C33): o de uma não vale na outra, nem no `/admin`. Aceitar
+ * Aceite por pessoa, escopo **e** organização (C33): o de uma não vale na outra, no `/admin` nem no portal. Aceitar
  * de novo não muda nada.
  */
 export async function acceptNotice(owner: ThreadOwner, ip: string | undefined) {
@@ -237,9 +280,9 @@ export async function acceptNotice(owner: ThreadOwner, ip: string | undefined) {
     tx
       .insert(aiNoticeAcceptance)
       .values({
-        scope: scopeOf(owner).kind,
+        scope: kindOf(owner),
         tenantId: owner.tenantId,
-        userId: owner.userId,
+        ...personOf(owner),
         version: noticeVersionOf(owner),
         ipHash: ip && ip !== "unknown" ? hashIp(ip) : null,
       })

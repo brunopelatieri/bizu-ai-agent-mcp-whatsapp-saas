@@ -12,9 +12,9 @@ import { ATTACHMENT_UPLOADS_PER_WINDOW, CHAT_BODY_MAX_BYTES } from "@/lib/ai-cha
 import { currentDefault, toOption } from "@/lib/ai-chat/models";
 import {
   assertMessageLength,
-  messageRateLimit,
   mountConversation,
   requireNotice,
+  staffRateLimit,
 } from "@/lib/ai-chat/routes/conversation";
 import { type ChatEnv, ownerOf, requireChatOn, teamGuards } from "@/lib/ai-chat/routes/guards";
 import { assertSelectable, noticeAccepted, selectableModels } from "@/lib/ai-chat/settings-store";
@@ -159,7 +159,7 @@ chatRoutes.get(
 chatRoutes.post(
   "/api/ai/chat",
   requireNotice(ownerOf),
-  messageRateLimit,
+  staffRateLimit,
   zValidator("json", chatRequestSchema, validationError),
   async (c) => {
     const request = c.req.valid("json");

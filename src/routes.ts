@@ -125,6 +125,7 @@ export default [
       index("routes/portal/home.tsx"),
       route("conta", "routes/portal/account.tsx"),
       route("faturas", "routes/portal/invoices.tsx"),
+      route("assistente/:threadId?", "routes/portal/assistant.tsx"),
     ]),
   ]),
 ] satisfies RouteConfig;

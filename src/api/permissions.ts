@@ -42,6 +42,9 @@ const EXACT_WHEN_READ_ONLY: ReadonlyArray<readonly [method: string, path: RegExp
   ["DELETE", /^\/api\/ai\/threads\/[^/]+$/],
   ["POST", /^\/api\/ai\/threads\/[^/]+\/stop$/],
   ["POST", /^\/api\/ai\/settings\/disable$/],
+  // O mesmo para o cliente, no assistente do portal.
+  ["DELETE", new RegExp(`^/api/portal/ai/threads/${ID}$`, "i")],
+  ["POST", new RegExp(`^/api/portal/ai/threads/${ID}/stop$`, "i")],
   // Agentes: a organização inadimplente não usa agente, mas arquiva, exclui e desliga o que é dela.
   ["POST", /^\/api\/agents\/settings\/disable$/],
   ["POST", new RegExp(`^/api/agents/${ID}/archive$`, "i")],

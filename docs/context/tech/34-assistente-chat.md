@@ -1,14 +1,15 @@
 # Assistente de chat
 
-- **Escopo:** conversa da equipe com a IA em `/app` e do proprietário da plataforma em `/admin`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
+- **Escopo:** conversa com a IA da equipe em `/app`, do proprietário da plataforma em `/admin` e do cliente em `/portal`: turno, gravação, configuração da organização, LGPD e telas. A chamada ao modelo, a cota e os tetos estão em `tech/33-ia-modelos.md`.
 - **Specs relacionadas:** `docs/specs/assistant-chat/spec.md` (índice), `spec-conversa.md`, `spec-seguranca.md`, `spec-interface.md`
-- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/lib/ai/tool-adapter.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `src/routes/admin/assistant.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
+- **Paths do código:** `src/lib/ai-chat/`, `src/lib/ai/ui-stream.ts`, `src/lib/ai/tool-adapter.ts`, `src/api/ai-chat.ts`, `src/lib/schemas/ai-chat.ts`, `src/lib/lgpd/ai-data.ts`, `src/components/ai-chat/`, `src/components/ai/`, `src/routes/app.assistant.tsx`, `src/routes/app.settings.ai.tsx`, `src/routes/admin/assistant.tsx`, `src/routes/portal/assistant.tsx`, `src/pages/portal/assistant-page.tsx`, `drizzle/0042_assistente_chat.sql`, `tests/db/ai-chat-*.test.ts`, `tests/db/ai-keys.test.ts`
 
 ## Estado
 
-Fases AC2, AC3 (ferramentas de consulta), AC6 (assistente do `/admin`), AC7 (chave própria) e AC9 (anexos) feitas. O
+Fases AC2, AC3 (ferramentas de consulta), AC6 (assistente do `/admin`), AC7 (chave própria), AC8 (portal do cliente) e AC9 (anexos) feitas. O
 assistente **consulta** os dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita
-(AC4), exclusão (AC5) e portal (AC8). O que segue descreve o `/app`; o que muda no `/admin` está em "Assistente da administração".
+(AC4) e exclusão (AC5). O que segue descreve o `/app`; o que muda está em "Assistente da administração" e "Assistente do portal".
+**O do portal está pronto e fechado:** ninguém o liga até o proprietário aprovar o texto do aviso ao cliente (`APPROVED`, `terms.ts`).
 
 ## O que precisa estar ligado para conversar
 
@@ -24,9 +25,10 @@ Com a chave própria da organização, o teto do dia e a vaga não se aplicam.
 |---|---|
 | `routes/app.ts`, `routes/settings.ts`, `routes/keys.ts` | `/api/ai/*` da equipe, da gestão e da chave própria |
 | `routes/admin.ts`, `platform/` | `/api/admin/ai/*` do assistente da administração: guardas, interruptor, autoridade e plano do turno |
-| `routes/conversation.ts` | As rotas de conversa que `/app` e `/admin` montam (`mountConversation`); as guardas são de quem monta |
+| `routes/portal.ts`, `portal/` | `/api/portal/ai/*` do cliente: guardas, plano do turno e o erro que ele pode ver |
+| `routes/conversation.ts` | As rotas de conversa que `/app`, `/admin` e `/portal` montam (`mountConversation`); as guardas são de quem monta |
 | `turn.ts` | Motor do turno: do pedido autorizado ao stream e à gravação. `runTurn` é o da equipe; `startTurn`, o comum |
-| `turn-lock.ts` | Turno único por conversa, dois por pessoa, parada, turno vencido |
+| `turn-lock.ts` | Turno único por conversa, dois por pessoa (um, no portal), o limite do dia do cliente, parada, turno vencido |
 | `thread-store.ts` | Lê e escreve `ai_thread` e `ai_message`, sempre com o dono (`tenantId` nulo: o `/admin`) |
 | `authority.ts` | Relê sessão, vínculo, permissão, plano, interruptor e áreas enquanto o turno roda |
 | `sets.ts`, `tools.ts` | As áreas que existem e as ligadas; o principal e as ferramentas do turno |
@@ -164,6 +166,33 @@ repete a condição: uma conversa nunca abre no outro (404), nem para quem é da
 - **Telas:** `area.tsx` diz à interface em que lado ela está (API, cache, textos). `/admin/assistente`, o painel (`Ctrl+J`) e a aba
   "Assistente" de `/admin/ia`. Prova: `tests/db/ai-chat-admin.test.ts` e `mcp-platform.test.ts`.
 
+## Assistente do portal (`/portal`)
+
+As mesmas tabelas, motor e telas, com `scope = 'portal'`: o dono é a **conta do portal mais a ficha**, naquela organização. Outro
+cliente, a mesma conta em outra organização e a equipe recebem 404. A equipe não lê estas conversas (QC4); o owner vê contagens.
+
+- **Quem:** cliente `active` que passa por `requirePortalAuth` e `requirePortalTenant`, com o assistente da organização ligado **e**
+  `portal_enabled`. Faltou qualquer um: 404 em tudo, e `GET /api/portal/me` traz `ai: { enabled: false }`, o que tira o menu.
+- **Aviso:** `portalNotice` diz que é IA, o provedor fora do Brasil, o que ele lê e que a equipe não lê. É uma **proposta**: com
+  `APPROVED = false`, `settings.portal` vem `null` (o cartão do owner não aparece), ligar é 409 `AI_PORTAL_UNAVAILABLE` e o que
+  já estivesse ligado não abre. Aprovado o texto, troque para `true`. O aceite do `/app` não vale aqui.
+- **Ferramentas:** só o conjunto `portal` (`37-ferramentas.md`), sobre `GET /api/portal/customer`. O principal leva a conta e a
+  ficha; a rota acha a ficha pela conta e recusa se não for a mesma (401). O documento sai mascarado antes de ir ao modelo e ao banco.
+- **Owner:** cartão "Portal do cliente" em `/app/configuracoes/ia`: interruptor (ligar pede a senha), instruções (4.000), modelo (só
+  `portal_allowed`), mensagens por cliente por dia (1 a 200, padrão 20) e teto do mês. As instruções podem ser repetidas ao cliente.
+- **Limites**, também com chave própria: um turno por vez e `AI_RATE_PER_MIN` por conta; o do dia (UTC) é contado em `ai_usage`
+  **sob a trava do turno**, que já abre a linha (`openUsageIn`), então dois pedidos juntos não passam; o teto do mês sai de
+  `claimPortalMessage`. Com a chave da plataforma, gasta também a vaga do plano. Apagar a conversa não devolve mensagem.
+- **Erros:** o que é da organização com a plataforma (chave, crédito, cota, teto) vira `AI_PORTAL_UNAVAILABLE`, no pedido, no stream e
+  na conversa relida (`portal/errors.ts`). O motivo fica em `ai_usage`.
+- **Autoridade:** a cada passo e ferramenta relê sessão, e-mail verificado, telefone, exclusão agendada, ficha, organização e
+  interruptores (`stillCustomer`). Bloqueado no meio, o turno para.
+- **Não há** anexo, troca de modelo, renomear, arquivar, painel nem contexto de tela. O corpo é estrito, e o que sobra é 400.
+- **Em `read_only`:** lê, para e apaga; não pergunta nem aceita o aviso. Com o portal desligado, o cliente não apaga conversa pela
+  tela; a exclusão da conta, a da ficha e a poda seguem.
+- **Montagem:** `portalRoutes` do módulo entra em `src/api/app.ts` **antes** de `src/api/portal.ts`, cujo limite de corpo é menor.
+- **Prova:** `tests/db/ai-chat-portal.test.ts`. Spec: `spec-conversa.md`, "Portal (AC8)".
+
 ## LGPD
 
 `src/lib/lgpd/ai-data.ts`, no **núcleo**: poda, exporta e apaga também com o módulo desligado ou sem a pasta. A conta é
@@ -180,5 +209,5 @@ Valem também para as do `/admin`; quem aceitou o termo dele sai do registro com
 
 ## Remover
 
-Apague `src/lib/ai-chat/` (`npm run check:module-removal -- ai_chat`). As rotas somem e `/api/me` deixa de trazer `ai.chat` e `ai.adminChat`,
+Apague `src/lib/ai-chat/` (`npm run check:module-removal -- ai_chat`). As rotas somem e `/api/me` deixa de trazer `ai.chat` e `ai.adminChat` (e `/api/portal/me`, `ai`),
 o que tira o botão e os menus. Tabelas e LGPD ficam, de propósito: há dado pessoal nelas.

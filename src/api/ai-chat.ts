@@ -15,10 +15,14 @@ export type MeContext = {
 export type AiChatModule = {
   /** Montadas depois do `csrfGuard`. */
   appRoutes: Hono;
+  /** As do cliente. Montadas antes de `portalRoutes`, cujo limite de corpo é menor que o do chat. */
+  portalRoutes: Hono;
   /** O que `/api/me` publica para a tela decidir se mostra o botão. */
   meInfo(context: MeContext): Promise<AiChatInfo>;
   /** O mesmo, para o assistente da administração. */
   adminInfo(user: AuthUser): Promise<AiChatInfo>;
+  /** O que `/api/portal/me` publica para o menu do cliente. */
+  portalInfo(tenantId: string): Promise<{ enabled: boolean }>;
 };
 
 type ModuleFile = { default: AiChatModule };

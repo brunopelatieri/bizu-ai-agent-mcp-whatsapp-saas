@@ -38,22 +38,47 @@ import { notFound } from "@/lib/tenant/errors";
 export type TeamOwner = { tenantId: string; userId: string };
 
 /** `tenantId` nulo: a mesma pessoa no assistente da administração (`/admin`). Uma nunca lê a outra. */
-export type ThreadOwner = { tenantId: string | null; userId: string };
+export type StaffOwner = { tenantId: string | null; userId: string };
 
-export const isTeam = (owner: ThreadOwner): owner is TeamOwner => owner.tenantId !== null;
+/**
+ * O cliente no portal de uma organização: a conta **e** a ficha. Com a ficha refeita, ou religada a outra
+ * conta, a conversa antiga não abre para ninguém.
+ */
+export type PortalOwner = { tenantId: string; portalUserId: string; customerId: string };
 
-export const scopeOf = ({ tenantId }: ThreadOwner): Scope =>
+export type ThreadOwner = StaffOwner | PortalOwner;
+
+export const isPortal = (owner: ThreadOwner): owner is PortalOwner => "portalUserId" in owner;
+
+export const isTeam = (owner: ThreadOwner): owner is TeamOwner =>
+  !isPortal(owner) && owner.tenantId !== null;
+
+/** O `scope` da conversa e do aceite. */
+export const kindOf = (owner: ThreadOwner) =>
+  isPortal(owner) ? "portal" : owner.tenantId === null ? "platform" : "tenant";
+
+/** As colunas de dono, em `ai_thread` e em `ai_notice_acceptance`. */
+export const personOf = (owner: ThreadOwner) =>
+  isPortal(owner) ? { portalUserId: owner.portalUserId } : { userId: owner.userId };
+
+/** O escopo do banco. O portal é da organização: quem o separa da equipe é `ownedBy`. */
+const scopeOf = ({ tenantId }: ThreadOwner): Scope =>
   tenantId === null ? { kind: "platform" } : { kind: "tenant", tenantId };
 
 /** As linhas do escopo do dono. O banco também separa os dois: o da plataforma não enxerga organização. */
 export const withOwner = <T>(owner: ThreadOwner, fn: (tx: Tx) => Promise<T>) =>
   withScope(scopeOf(owner), fn);
 
-export function ownedBy({ tenantId, userId }: ThreadOwner, threadId?: string): SQL {
+export function ownedBy(owner: ThreadOwner, threadId?: string): SQL {
+  const { tenantId } = owner;
+  const person = isPortal(owner)
+    ? [eq(aiThread.portalUserId, owner.portalUserId), eq(aiThread.customerId, owner.customerId)]
+    : [eq(aiThread.userId, owner.userId)];
+
   return and(
-    eq(aiThread.scope, tenantId === null ? "platform" : "tenant"),
+    eq(aiThread.scope, kindOf(owner)),
     tenantId === null ? isNull(aiThread.tenantId) : eq(aiThread.tenantId, tenantId),
-    eq(aiThread.userId, userId),
+    ...person,
     threadId ? eq(aiThread.id, threadId) : undefined,
   ) as SQL;
 }
@@ -175,14 +200,14 @@ const threadAndMessages = async (tx: Tx, threadId: string) => [
  * Os donos que um anexo desta conversa pode ter: ela mesma (enviado, ainda sem mensagem) e as mensagens
  * dela. Conversa de outra pessoa é 404; a que ainda não nasceu tem só ela mesma.
  */
-export async function attachmentOwners(owner: ThreadOwner, threadId: string): Promise<string[]> {
+export async function attachmentOwners(owner: TeamOwner, threadId: string): Promise<string[]> {
   return withOwner(owner, async (tx) => {
     const [found] = await tx
       .select({ scope: aiThread.scope, userId: aiThread.userId })
       .from(aiThread)
       .where(eq(aiThread.id, threadId));
     if (!found) return [threadId];
-    if (found.scope !== scopeOf(owner).kind || found.userId !== owner.userId) {
+    if (found.scope !== kindOf(owner) || found.userId !== owner.userId) {
       throw notFound(THREAD_NOT_FOUND);
     }
 

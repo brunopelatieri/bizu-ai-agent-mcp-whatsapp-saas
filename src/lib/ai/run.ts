@@ -67,6 +67,8 @@ export type StreamModelInput = {
   actor: AiActor;
   threadId?: string | null;
   runId?: string | null;
+  /** A linha de uso que quem chama já abriu. Se `streamModel` lançar antes de usá-la, quem fecha é ele. */
+  usageId?: string;
   /** De `resolveModel`: traz também a superfície e a organização. */
   resolved: ResolvedModel;
   instructions: string;
@@ -279,7 +281,7 @@ class Turn {
 
     try {
       // Antes de qualquer chamada: turno sem linha aberta é custo sem medida.
-      this.usageId = await this.deps.openUsage({
+      this.usageId = input.usageId ?? await this.deps.openUsage({
         tenantId: this.tenantId,
         actor: input.actor,
         purpose: input.purpose,

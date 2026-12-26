@@ -25,9 +25,9 @@ import {
 import { runAdminTurn } from "@/lib/ai-chat/platform/turn";
 import {
   assertMessageLength,
-  messageRateLimit,
   mountConversation,
   requireNotice,
+  staffRateLimit,
 } from "@/lib/ai-chat/routes/conversation";
 import { moduleEnabled } from "@/lib/ai-chat/routes/guards";
 import { assertSelectable, noticeAccepted, selectableModels } from "@/lib/ai-chat/settings-store";
@@ -170,7 +170,7 @@ mountConversation(adminChatRoutes, {
 adminChatRoutes.post(
   "/api/admin/ai/chat",
   requireNotice(ownerOf),
-  messageRateLimit,
+  staffRateLimit,
   zValidator("json", adminChatRequestSchema, validationError),
   async (c) => {
     const request = c.req.valid("json");

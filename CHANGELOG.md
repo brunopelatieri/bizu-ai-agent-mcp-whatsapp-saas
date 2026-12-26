@@ -10,6 +10,17 @@ incompatível: leia sempre a seção **Migração** antes de atualizar um projet
 
 ### Adicionado
 
+- **Assistente do cliente no portal (fase AC8 de `docs/specs/assistant-chat/`), ainda fechado**.
+  - O cliente ativo conversa em `/portal/assistente` e consulta só o próprio cadastro, com o documento mascarado. Não altera nada, não
+    envia anexo e não escolhe o modelo. A equipe não lê estas conversas; o owner vê quantas mensagens foram enviadas.
+  - O owner configura em `/app/configuracoes/ia`, "Portal do cliente": interruptor (com a senha), instruções, modelo, mensagens por
+    cliente por dia e teto do mês. As mensagens gastam a cota do plano, ou a chave própria.
+  - **Ninguém consegue ligar** até o texto do aviso ao cliente ser aprovado: leia `portalNotice` em `src/lib/ai-chat/terms.ts` e troque
+    `APPROVED` para `true`.
+  - Rotas `/api/portal/ai/{config,notice,threads,chat}`; `/api/portal/me` ganha `ai` com o módulo ligado. Ferramentas novas
+    `contexto_do_portal` e `ler_meu_cadastro`, só aqui: nada muda no MCP.
+  - **Migração:** nenhuma no banco. `AiChatModule` (`src/api/ai-chat.ts`) ganha `portalRoutes` e `portalInfo`, e `AiSettings` e
+    `AiTenantUsage` ganham `portal`: ajuste se o projeto derivado os usa.
 - **Teste de agentes em simulação e registro das execuções (fase AG2 de `docs/specs/agentes/`)**.
   - No editor de `/app/agentes`, o agente roda como quem testa: consulta com as permissões da pessoa e **não grava nada**. Mostra
     passos, tokens e custo, compara duas configurações e abre "o que vai ao modelo". "Execuções" lista o que rodou.

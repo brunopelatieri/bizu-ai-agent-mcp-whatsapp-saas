@@ -11,6 +11,7 @@ import { ActivityCard } from "@/components/ai-chat/settings/activity-card";
 import { EnableDialog } from "@/components/ai-chat/settings/enable-dialog";
 import { KeysCard, RefusedKeyNotice } from "@/components/ai-chat/settings/keys-card";
 import { settingsLabels as text } from "@/components/ai-chat/settings/labels";
+import { PortalCard } from "@/components/ai-chat/settings/portal-card";
 import { ReachCard } from "@/components/ai-chat/settings/reach-card";
 import { UsageCard } from "@/components/ai-chat/settings/usage-card";
 import { Button } from "@/components/ui/button";
@@ -26,10 +27,10 @@ import {
 } from "@/lib/schemas/ai-chat";
 import { useAuth } from "@/providers/auth-provider";
 
-const formSchema = aiSettingsFieldsSchema.omit({
-  enabled: true,
-  sets: true,
-  personalDataEnabled: true,
+const formSchema = aiSettingsFieldsSchema.pick({
+  modelChoiceEnabled: true,
+  defaultModelId: true,
+  instructions: true,
 });
 type FormValues = Pick<AiSettings, "modelChoiceEnabled" | "defaultModelId" | "instructions">;
 
@@ -215,6 +216,18 @@ export default function SettingsPanel() {
             onSave={save.mutate}
           />
           <PreferencesForm settings={settings} readOnly={readOnly} pending={save.isPending} onSave={save.mutate} />
+          {settings.portal ? (
+            <PortalCard
+              // Recomeça do que o servidor gravou, com a confirmação fechada.
+              key={`portal:${settings.portalEnabled}`}
+              settings={settings}
+              portal={settings.portal}
+              readOnly={readOnly}
+              needsTotp={Boolean(user?.twoFactorEnabled)}
+              pending={save.isPending}
+              onSave={save.mutate}
+            />
+          ) : null}
           <KeysCard readOnly={readOnly} featureInPlan={settings.featureInPlan} />
           <UsageCard />
           <ActivityCard />

@@ -4,6 +4,8 @@
 export const CHAT_BODY_MAX_BYTES = 64 * 1024;
 
 export const MAX_TURNS_PER_PERSON = 2;
+/** O cliente, no portal. */
+export const MAX_TURNS_PER_PORTAL_USER = 1;
 
 export const THREAD_MAX_MESSAGES = 500;
 

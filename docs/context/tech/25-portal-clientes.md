@@ -171,6 +171,13 @@ de confirmação continua sendo reenviado.
 5. Rota do Better Auth só entra em `PORTAL_AUTH_PATHS` se não consumir token em GET nem
    revelar se um e-mail existe.
 
+## Assistente de IA no portal
+
+`/portal/assistente` e `/api/portal/ai/*` são do módulo do chat (`tech/34-assistente-chat.md`, "Assistente do portal"). Aqui ficam só
+dois pontos: `GET /api/portal/me` traz `ai: { enabled }` com o módulo ligado e uma organização em uso, e `requirePortalAuth` aceita o
+**principal de portal**, criado em processo, para o assistente ler `GET /api/portal/customer` como a pessoa, com as mesmas barreiras
+do cookie. Nenhum cabeçalho o cria.
+
 ## `/app/clientes` (CRUD do owner)
 
 Conferido na SPEC `admin-crud`: o CRUD já é completo, com todos os campos de `customer`.

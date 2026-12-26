@@ -20,12 +20,13 @@ import {
   selectableModels,
   termsRequired,
 } from "@/lib/ai-chat/settings-store";
-import { ownerTerms, TERMS_VERSION } from "@/lib/ai-chat/terms";
+import { ownerTerms, portalNoticeApproved, TERMS_VERSION } from "@/lib/ai-chat/terms";
 import { AiError } from "@/lib/ai/errors";
 import {
   monthlyMessageLimit,
   monthlyMessagesByPerson,
   monthlyMessagesUsed,
+  monthlyPortalMessagesUsed,
   periodOf,
 } from "@/lib/ai/usage-store";
 import { AI_CHAT_FEATURE } from "@/lib/billing/constants";
@@ -54,12 +55,14 @@ settingsRoutes.use("/api/ai/usage", ...teamGuards, mayManage);
 settingsRoutes.use("/api/ai/activity", ...teamGuards, mayManage);
 
 async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings> {
-  const [featureInPlan, monthlyLimit, models, { defaultModel, keyRefused }] = await Promise.all([
-    hasFeature(tenantId, AI_CHAT_FEATURE),
-    monthlyMessageLimit(tenantId),
-    selectableModels(tenantId),
-    currentDefault(tenantId),
-  ]);
+  const [featureInPlan, monthlyLimit, models, { defaultModel, keyRefused }, portal] =
+    await Promise.all([
+      hasFeature(tenantId, AI_CHAT_FEATURE),
+      monthlyMessageLimit(tenantId),
+      selectableModels(tenantId),
+      currentDefault(tenantId),
+      portalNoticeApproved() ? currentDefault(tenantId, "portal") : null,
+    ]);
 
   return {
     enabled: isOn(setting),
@@ -68,6 +71,11 @@ async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings
     instructions: setting.instructions,
     sets: AI_TOOL_SETS.filter((set) => setting.sets.includes(set)),
     personalDataEnabled: setting.personalDataEnabled,
+    portalEnabled: setting.portalEnabled,
+    portalInstructions: setting.portalInstructions,
+    portalModelId: setting.portalModelId,
+    portalDailyPerCustomer: setting.portalDailyPerCustomer,
+    portalMonthlyCap: setting.portalMonthlyCap,
     areas: availableSets().map((id) => ({ id, personalData: isPersonal(id) })),
     featureInPlan,
     monthlyLimit,
@@ -79,6 +87,10 @@ async function view(tenantId: string, setting: AiSettingRow): Promise<AiSettings
     models: models.map(toOption),
     configured: defaultModel !== null,
     keyRefused,
+    portal: portal && {
+      models: models.filter(({ portalAllowed }) => portalAllowed).map(toOption),
+      configured: portal.defaultModel !== null,
+    },
   };
 }
 
@@ -124,12 +136,23 @@ settingsRoutes.put(
       changes.sets = AI_TOOL_SETS.filter((set) => current.sets.includes(set) && !isPersonal(set));
     }
 
-    const identified = turningOn || (personalData && !current.personalDataEnabled);
+    const openingPortal = changes.portalEnabled === true && !current.portalEnabled;
+    if (openingPortal && !portalNoticeApproved()) {
+      throw new TenantRuleError(
+        409,
+        "AI_PORTAL_UNAVAILABLE",
+        "O assistente do portal ainda não está disponível nesta instalação.",
+      );
+    }
+
+    const identified =
+      turningOn || openingPortal || (personalData && !current.personalDataEnabled);
     if (identified) {
       if (!identity) throw identityRequired();
       await confirmIdentity(c.get("user"), identity);
     }
     if (changes.defaultModelId) await assertSelectable(id, changes.defaultModelId);
+    if (changes.portalModelId) await assertSelectable(id, changes.portalModelId, { portal: true });
 
     const saved = await saveSettings(id, changes, actorOf(c), {
       termsAccepted: turningOn,
@@ -151,13 +174,21 @@ settingsRoutes.post(
 
 settingsRoutes.get("/api/ai/usage", async (c) => {
   const { id } = c.get("tenant");
-  const [used, limit, byPerson] = await Promise.all([
+  const [used, limit, byPerson, portalUsed, { portalMonthlyCap }] = await Promise.all([
     monthlyMessagesUsed(id),
     monthlyMessageLimit(id),
     monthlyMessagesByPerson(id),
+    monthlyPortalMessagesUsed(id),
+    readSettings(id),
   ]);
 
-  return c.json<AiTenantUsage>({ period: periodOf(), used, limit, byPerson });
+  return c.json<AiTenantUsage>({
+    period: periodOf(),
+    used,
+    limit,
+    byPerson,
+    portal: portalNoticeApproved() ? { used: portalUsed, cap: portalMonthlyCap } : null,
+  });
 });
 
 settingsRoutes.get(

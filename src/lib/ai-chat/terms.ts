@@ -81,3 +81,25 @@ export const platformNotice = (): AiLegalText => ({
     "A resposta é gerada por IA e pode conter erros. Confira antes de usar.",
   ],
 });
+
+/**
+ * O aviso do cliente no portal, com o nome da organização. **Proposta, sem aprovação do proprietário da
+ * plataforma**: enquanto `APPROVED` for `false`, ninguém liga o assistente do portal e as rotas dele são
+ * 404. Aprovou o texto? Troque para `true`. A versão tem nome próprio: o aceite de outro aviso não vale.
+ */
+const APPROVED = false;
+export const portalNoticeApproved = (): boolean => APPROVED;
+
+export const PORTAL_NOTICE_VERSION = "portal-2026-12";
+
+export const portalNotice = (tenantName: string): AiLegalText => ({
+  version: PORTAL_NOTICE_VERSION,
+  title: `Antes de conversar com o assistente de ${tenantName}`,
+  paragraphs: [
+    `Quem responde aqui é um programa de inteligência artificial, e não uma pessoa da equipe de ${tenantName}, que oferece este assistente e responde pelo uso dos seus dados.`,
+    `O que você escrever é enviado a um provedor de inteligência artificial (${PROVIDERS}), fora do Brasil, para gerar a resposta. Evite dados pessoais que não sejam necessários.`,
+    `Para responder, o assistente pode consultar o seu cadastro em ${tenantName} (nome, e-mail, telefone e situação; do documento, só os dois últimos caracteres), e o que ele lê vai ao mesmo provedor. Ele não vê o cadastro de mais ninguém e não altera nada.`,
+    `A conversa fica guardada, com os dados consultados, ${retention()}. A equipe de ${tenantName} não a lê: vê só quantas mensagens foram enviadas. Você pode apagá-la quando quiser.`,
+    `A resposta é gerada por IA e pode conter erros. Confirme com ${tenantName} antes de tomar uma decisão.`,
+  ],
+});

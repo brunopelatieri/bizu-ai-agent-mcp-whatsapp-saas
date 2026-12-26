@@ -81,6 +81,8 @@ export function ThreadList({
   const queryClient = useQueryClient();
   const area = useChatArea();
   const readOnly = useQuery(configQuery(area)).data?.readOnly ?? false;
+  // No portal só se apaga: não há `PATCH`, e por isso nem conversa arquivada.
+  const editable = area.kind !== "portal";
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -131,19 +133,21 @@ export function ThreadList({
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      <div className="flex gap-1">
-        {(["active", "archived"] as const).map((value) => (
-          <Button
-            key={value}
-            variant={status === value ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={status === value}
-            onClick={() => setStatus(value)}
-          >
-            {labels[value]}
-          </Button>
-        ))}
-      </div>
+      {editable ? (
+        <div className="flex gap-1">
+          {(["active", "archived"] as const).map((value) => (
+            <Button
+              key={value}
+              variant={status === value ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+            >
+              {labels[value]}
+            </Button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <QueryState {...query}>
@@ -174,7 +178,7 @@ export function ThreadList({
                     }
                   />
                   <DropdownMenuContent align="end">
-                    {readOnly ? null : (
+                    {readOnly || !editable ? null : (
                       <>
                         <DropdownMenuItem onClick={() => setRenaming(thread)}>{labels.rename}</DropdownMenuItem>
                         <DropdownMenuItem

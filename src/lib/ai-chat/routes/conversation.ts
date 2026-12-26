@@ -1,7 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
-import type { Context, Hono } from "hono";
+import type { Context, Env, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
-import type { AuthEnv } from "@/api/auth";
 import { MINUTE, validationError, validId } from "@/api/guards";
 import { clientKey, rateLimit } from "@/api/rate-limit";
 import type { AiMessageRow } from "@/db/schema/ai";
@@ -33,38 +32,40 @@ import {
 import { TenantRuleError } from "@/lib/tenant/errors";
 
 /**
- * As rotas de conversa, iguais na equipe (`app.ts`) e no `/admin` (`admin.ts`). **As guardas são de quem
- * monta** e vêm antes: aqui só entra o que depende do dono da conversa, que cada um tira da sessão.
+ * As rotas de conversa, iguais na equipe (`app.ts`), no `/admin` (`admin.ts`) e no portal (`portal.ts`).
+ * **As guardas são de quem monta** e vêm antes: aqui só entra o que depende do dono da conversa, que cada um tira da sessão.
  */
-export type ConversationShell<E extends AuthEnv> = {
-  base: "/api/ai" | "/api/admin/ai";
+export type ConversationShell<E extends Env> = {
+  base: "/api/ai" | "/api/admin/ai" | "/api/portal/ai";
   ownerOf(c: Context<E>): ThreadOwner;
   /** A pessoa alcança a base de conhecimento agora: é o que deixa "Fontes" sair. */
   showsSources(c: Context<E>): boolean;
-  /** Lança se a pessoa não pode escolher este modelo. */
-  assertModel(c: Context<E>, modelId: string): Promise<void>;
+  /** Lança se a pessoa não pode escolher este modelo. Sem ela, a conversa não se altera: não há `PATCH`. */
+  assertModel?(c: Context<E>, modelId: string): Promise<void>;
+  /** O código de erro da mensagem, como sai na API. Padrão: o gravado. */
+  shownCode?(code: string | null): string | null;
 };
 
 const toMessage = (
   row: AiMessageRow,
   labels: Map<string, string>,
-  sources: boolean,
+  { sources, errorCode }: { sources: boolean; errorCode: string | null },
 ): AiMessageItem => ({
   id: row.id,
   seq: row.seq,
   role: row.role,
   parts: visibleParts(row.parts, { sources }),
   status: row.status,
-  errorCode: row.errorCode,
+  errorCode,
   modelLabel: row.model ? (labels.get(row.model) ?? null) : null,
   createdAt: row.createdAt.toISOString(),
 });
 
-export function mountConversation<E extends AuthEnv>(
+export function mountConversation<E extends Env>(
   routes: Hono<E>,
   shell: ConversationShell<E>,
 ) {
-  const { base } = shell;
+  const { base, assertModel, shownCode = (code) => code } = shell;
   // O Hono não prova que o contexto de uma rota com validador ainda é o de `E`; ele é o mesmo objeto.
   const own = (c: unknown) => c as Context<E>;
   const ownerOf = (c: unknown) => shell.ownerOf(own(c));
@@ -117,26 +118,30 @@ export function mountConversation<E extends AuthEnv>(
             !found.full &&
             (found.agentId === null || turnComposer() !== null),
         },
-        messages: found.messages.map((row) => toMessage(row, labels, sources)),
+        messages: found.messages.map((row) =>
+          toMessage(row, labels, { sources, errorCode: shownCode(row.errorCode) }),
+        ),
         nextBefore: found.nextBefore,
         activeTurn: found.thread.activeTurn,
       });
     },
   );
 
-  routes.patch(
-    `${base}/threads/:id`,
-    validId,
-    zValidator("json", updateAiThreadSchema, validationError),
-    async (c) => {
-      const changes = c.req.valid("json");
-      if (changes.modelId) await shell.assertModel(own(c), changes.modelId);
+  if (assertModel) {
+    routes.patch(
+      `${base}/threads/:id`,
+      validId,
+      zValidator("json", updateAiThreadSchema, validationError),
+      async (c) => {
+        const changes = c.req.valid("json");
+        if (changes.modelId) await assertModel(own(c), changes.modelId);
 
-      return c.json<{ thread: AiThreadItem }>({
-        thread: await updateThread(ownerOf(c), c.req.valid("param").id, changes),
-      });
-    },
-  );
+        return c.json<{ thread: AiThreadItem }>({
+          thread: await updateThread(ownerOf(c), c.req.valid("param").id, changes),
+        });
+      },
+    );
+  }
 
   routes.delete(`${base}/threads/:id`, validId, async (c) => {
     abortTurn(await deleteThread(ownerOf(c), c.req.valid("param").id));
@@ -150,24 +155,28 @@ export function mountConversation<E extends AuthEnv>(
 }
 
 /** Nada da pessoa é gravado nem enviado antes de ela ler o que acontece com o que escreve. */
-export const requireNotice = <E extends AuthEnv>(ownerOf: (c: Context<E>) => ThreadOwner) =>
+export const requireNotice = <E extends Env>(ownerOf: (c: Context<E>) => ThreadOwner) =>
   createMiddleware<E>(async (c, next) => {
     if (!(await noticeAccepted(ownerOf(c)))) throw noticeRequired();
     await next();
   });
 
 /**
- * Por pessoa, não por IP, e um só para a equipe e o `/admin`. A falha 5xx **também** conta: os erros
- * previstos antes do stream já chamaram o provedor.
+ * Por pessoa, não por IP. A falha 5xx **também** conta: os erros previstos antes do stream já chamaram o
+ * provedor.
  */
-export const messageRateLimit = rateLimit({
-  name: "ai-chat",
-  limit: () => getEnv().AI_RATE_PER_MIN,
-  windowMs: MINUTE,
-  key: (c) => c.get("user").id,
-  refundOnError: false,
-  refusal: { error: "Espere um instante.", code: "AI_RATE_LIMITED" },
-});
+export const messageRateLimit = (name: string, key: (c: Context) => string) =>
+  rateLimit({
+    name,
+    limit: () => getEnv().AI_RATE_PER_MIN,
+    windowMs: MINUTE,
+    key,
+    refundOnError: false,
+    refusal: { error: "Espere um instante.", code: "AI_RATE_LIMITED" },
+  });
+
+/** Um só para a equipe e o `/admin`: é a mesma pessoa. */
+export const staffRateLimit = messageRateLimit("ai-chat", (c) => c.get("user").id);
 
 export function assertMessageLength(text: string | undefined) {
   const max = getEnv().AI_MAX_INPUT_CHARS;
