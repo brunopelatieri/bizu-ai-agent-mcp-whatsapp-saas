@@ -9,7 +9,7 @@
 Fases AC2, AC3 (ferramentas de consulta), AC6 (assistente do `/admin`), AC7 (chave própria), AC8 (portal do cliente) e AC9 (anexos) feitas. O
 assistente **consulta** os dados da organização nas áreas que o owner liga; não altera nada. Faltam confirmação de escrita
 (AC4) e exclusão (AC5). O que segue descreve o `/app`; o que muda está em "Assistente da administração" e "Assistente do portal".
-**O do portal está pronto e fechado:** ninguém o liga até o proprietário aprovar o texto do aviso ao cliente (`APPROVED`, `terms.ts`).
+**O do portal** nasce desligado em cada organização: o aviso ao cliente foi aprovado em 2026-12-26 (`APPROVED`, `terms.ts`).
 
 ## O que precisa estar ligado para conversar
 
@@ -173,9 +173,9 @@ cliente, a mesma conta em outra organização e a equipe recebem 404. A equipe n
 
 - **Quem:** cliente `active` que passa por `requirePortalAuth` e `requirePortalTenant`, com o assistente da organização ligado **e**
   `portal_enabled`. Faltou qualquer um: 404 em tudo, e `GET /api/portal/me` traz `ai: { enabled: false }`, o que tira o menu.
-- **Aviso:** `portalNotice` diz que é IA, o provedor fora do Brasil, o que ele lê e que a equipe não lê. É uma **proposta**: com
-  `APPROVED = false`, `settings.portal` vem `null` (o cartão do owner não aparece), ligar é 409 `AI_PORTAL_UNAVAILABLE` e o que
-  já estivesse ligado não abre. Aprovado o texto, troque para `true`. O aceite do `/app` não vale aqui.
+- **Aviso:** `portalNotice` diz que é IA, o provedor fora do Brasil, o que ele lê e que a equipe não lê. Aprovado em 2026-12-26
+  (`APPROVED = true`). Com `false`, `settings.portal` vem `null` (o cartão do owner não aparece), ligar é 409
+  `AI_PORTAL_UNAVAILABLE` e o que já estivesse ligado não abre: use ao trocar o texto, até aprovar o novo. O aceite do `/app` não vale aqui.
 - **Ferramentas:** só o conjunto `portal` (`37-ferramentas.md`), sobre `GET /api/portal/customer`. O principal leva a conta e a
   ficha; a rota acha a ficha pela conta e recusa se não for a mesma (401). O documento sai mascarado antes de ir ao modelo e ao banco.
 - **Owner:** cartão "Portal do cliente" em `/app/configuracoes/ia`: interruptor (ligar pede a senha), instruções (4.000), modelo (só

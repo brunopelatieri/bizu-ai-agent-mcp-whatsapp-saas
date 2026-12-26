@@ -83,11 +83,11 @@ export const platformNotice = (): AiLegalText => ({
 });
 
 /**
- * O aviso do cliente no portal, com o nome da organização. **Proposta, sem aprovação do proprietário da
- * plataforma**: enquanto `APPROVED` for `false`, ninguém liga o assistente do portal e as rotas dele são
- * 404. Aprovou o texto? Troque para `true`. A versão tem nome próprio: o aceite de outro aviso não vale.
+ * O aviso do cliente no portal, com o nome da organização. Aprovado pelo proprietário da plataforma em
+ * 2026-12-26. Mudou o texto? Ponha `APPROVED` em `false` até aprovar o novo: com ele, ninguém liga o
+ * assistente do portal e as rotas dele são 404. A versão tem nome próprio: o aceite de outro aviso não vale.
  */
-const APPROVED = false;
+const APPROVED = true;
 export const portalNoticeApproved = (): boolean => APPROVED;
 
 export const PORTAL_NOTICE_VERSION = "portal-2026-12";

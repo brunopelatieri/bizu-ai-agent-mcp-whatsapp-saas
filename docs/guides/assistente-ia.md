@@ -17,8 +17,8 @@ Como ligar o assistente em uma instalação e o roteiro manual refeito antes de 
 depois ative a verificação em duas etapas em `/admin/configuracoes/seguranca` e ligue em `/admin/ia`, aba "Assistente", com o termo,
 a senha e o código. Ele só consulta, e o custo sai da chave da plataforma.
 
-**No `/portal`** o cliente da organização conversa sobre o próprio cadastro. Vem fechado: leia `portalNotice` em
-`src/lib/ai-chat/terms.ts` e, aprovado o texto, troque `APPROVED` para `true`. Em `/admin/ia`, marque o modelo como liberado para o
+**No `/portal`** o cliente da organização conversa sobre o próprio cadastro. O aviso ao cliente (`portalNotice` em
+`src/lib/ai-chat/terms.ts`) está aprovado; se mudar o texto, ponha `APPROVED` em `false` até aprovar o novo. Em `/admin/ia`, marque o modelo como liberado para o
 portal. Depois o owner liga em `/app/configuracoes/ia`, "Portal do cliente", com a senha, e define as instruções, o limite por
 cliente por dia (padrão 20, dia de Brasília) e, se quiser, o teto do mês. Sem teto, os clientes podem gastar toda a cota do plano.
 
@@ -133,8 +133,7 @@ ferramenta de escrita no conjunto `plataforma`, mas o texto dela depende.
 
 ## Roteiro da fase AC8 (passos 15 e 16, o assistente do portal)
 
-Rodado em 2026-12-26 na tela, servidor de desenvolvimento, OpenRouter com `openai/gpt-6-luna`, dados do seed, com `APPROVED = true` só
-na cópia local e limite de 3 mensagens por dia.
+Rodado em 2026-12-26 na tela, servidor de desenvolvimento, OpenRouter com `openai/gpt-6-luna`, dados do seed, com `APPROVED = true` e limite de 3 mensagens por dia.
 
 | Passo | Resultado |
 |---|---|
