@@ -50,6 +50,8 @@ export const textDocumentSchema = z.strictObject({
   text: z.string().min(1, "Escreva o texto."),
 });
 
+export const reindexSchema = z.strictObject({ modelRef: z.string().min(3).max(200) });
+
 export const findSchema = z.strictObject({
   text: z.string().trim().min(3, "Procure por pelo menos 3 caracteres.").max(200),
 });
@@ -163,4 +165,22 @@ export const KNOWLEDGE_PII_LABELS: Record<KnowledgePiiFlag, string> = {
 export const KNOWLEDGE_AUDIENCE_LABELS: Record<KnowledgeAudience, string> = {
   internal: "Só a equipe",
   external: "Responde a clientes",
+};
+
+/** A troca do modelo de vetores de uma base: o que dá para escolher e como anda a que está em curso. */
+export type KnowledgeReindexView = {
+  status: KnowledgeBaseStatus;
+  currentModel: { ref: string; label: string };
+  nextModel: { ref: string; label: string } | null;
+  /** Trechos da base e quantos já têm o vetor do modelo novo. */
+  chunks: number;
+  done: number;
+  /** Estimativa pelo tamanho do texto. */
+  tokens: number;
+  /** Os outros modelos. `costUsd` nulo: modelo sem preço no catálogo. */
+  options: Array<{ ref: string; label: string; costUsd: number | null }>;
+  /** Uma troca por base a cada 24 horas; nulo quando já dá para começar. */
+  availableAt: string | null;
+  /** Como terminou a última troca. `reason` é o código da falha. */
+  lastRun: { outcome: "done" | "cancelled" | "failed"; reason: string | null; at: string } | null;
 };

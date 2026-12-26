@@ -43,12 +43,14 @@ import {
   retryDocument,
 } from "@/lib/knowledge/document-store";
 import { knowledgeLimits, requireKnowledgeLimits } from "@/lib/knowledge/limits";
+import { cancelReindex, reindexOverview, startReindex } from "@/lib/knowledge/reindex";
 import { searchKnowledge } from "@/lib/knowledge/search";
 import { confirmIdentity } from "@/lib/lgpd/identity";
 import {
   createBaseSchema,
   findSchema,
   pageQuerySchema,
+  reindexSchema,
   searchQuerySchema,
   textDocumentSchema,
   titleSchema,
@@ -288,6 +290,33 @@ knowledgeRoutes.delete("/api/knowledge/bases/:id", ...write, validId, async (c) 
   await deleteBase(c.get("tenant").id, c.req.valid("param").id, actorOf(c));
 
   return c.json({ ok: true });
+});
+
+knowledgeRoutes.get("/api/knowledge/bases/:id/reindex", ...manage, validId, async (c) =>
+  c.json(await reindexOverview(c.get("tenant").id, c.req.valid("param").id)),
+);
+
+knowledgeRoutes.post(
+  "/api/knowledge/bases/:id/reindex",
+  jsonBodyLimit,
+  ...write,
+  validId,
+  zValidator("json", reindexSchema, validationError),
+  async (c) => {
+    const tenantId = c.get("tenant").id;
+    const { id } = c.req.valid("param");
+    await startReindex(tenantId, id, c.req.valid("json").modelRef, actorOf(c));
+
+    return c.json(await reindexOverview(tenantId, id), 202);
+  },
+);
+
+knowledgeRoutes.post("/api/knowledge/bases/:id/reindex/cancel", ...write, validId, async (c) => {
+  const tenantId = c.get("tenant").id;
+  const { id } = c.req.valid("param");
+  await cancelReindex(tenantId, id, actorOf(c));
+
+  return c.json(await reindexOverview(tenantId, id));
 });
 
 knowledgeRoutes.get(

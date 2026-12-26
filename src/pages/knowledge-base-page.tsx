@@ -8,6 +8,7 @@ import { AddDocument } from "@/components/knowledge/add-document";
 import { BaseSettings } from "@/components/knowledge/base-settings";
 import { DocumentStatus, needsConfirmation } from "@/components/knowledge/document-status";
 import { FindCard } from "@/components/knowledge/find-card";
+import { ReindexCard } from "@/components/knowledge/reindex-card";
 import { SearchCard } from "@/components/knowledge/search-card";
 import {
   useBase,
@@ -130,6 +131,7 @@ export function KnowledgeBasePage() {
 
             <Can resource="knowledge" action="manage">
               <FindCard baseId={baseId} />
+              <ReindexCard key={`modelo-${baseId}`} baseId={baseId} />
               <BaseSettings key={detail.data.base.id} {...detail.data} />
             </Can>
           </>

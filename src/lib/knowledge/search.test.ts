@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { logError } from "@/api/log";
 import { AiError } from "@/lib/ai/errors";
 import { SEARCH_MAX_CHARS, SEARCH_MAX_CHUNKS, SEARCH_MAX_DISTANCE } from "@/lib/knowledge/limits";
-import { createSearch, type SearchDeps } from "@/lib/knowledge/search";
+import { createSearch, ModelSwitched, type SearchDeps } from "@/lib/knowledge/search";
 import { SEARCH_DEFAULT_RESULTS } from "@/lib/schemas/knowledge";
 import { TenantRuleError } from "@/lib/tenant/errors";
 
@@ -332,5 +332,33 @@ describe("teto de trechos por consulta", () => {
 
     expect(result).toEqual({ matches: [], skippedBases: [{ id: "enorme", name: "Base enorme" }] });
     expect(deps.embedQuery).not.toHaveBeenCalled();
+  });
+});
+
+describe("troca de modelo no meio", () => {
+  it("refaz a busca uma vez, com o modelo de agora", async () => {
+    let switched = false;
+    const { deps, search } = scenario({
+      listBases: async () => [base("a", 10, 0, switched ? "alfa:v2" : "alfa:v1")],
+      nearest: async () => {
+        if (switched) return [match(0)];
+        switched = true;
+        throw new ModelSwitched();
+      },
+    });
+
+    expect((await search(input)).matches).toHaveLength(1);
+    expect(deps.embedQuery.mock.calls.map((call) => call[0].modelRef)).toEqual(["alfa:v1", "alfa:v2"]);
+  });
+
+  it("virando de novo, é falha e não lista vazia", async () => {
+    const { deps, search } = scenario({
+      nearest: async () => {
+        throw new ModelSwitched();
+      },
+    });
+
+    expect((await failure(search(input))).code).toBe("KNOWLEDGE_SEARCH_FAILED");
+    expect(deps.nearest).toHaveBeenCalledTimes(2);
   });
 });

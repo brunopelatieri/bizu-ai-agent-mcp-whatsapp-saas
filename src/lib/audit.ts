@@ -180,6 +180,10 @@ export type AuditAction =
   | "knowledge.document_deleted"
   | "knowledge.document_retried"
   | "knowledge.pii_confirmed"
+  | "knowledge.reindex_started"
+  | "knowledge.reindex_cancelled"
+  | "knowledge.reindex_failed"
+  | "knowledge.reindexed"
   // Assistentes pelo MCP. O alvo é a conexão; `metadata` só com ids e enums, nunca token nem nome.
   | "mcp.setting_updated"
   | "mcp.platform_setting_updated"

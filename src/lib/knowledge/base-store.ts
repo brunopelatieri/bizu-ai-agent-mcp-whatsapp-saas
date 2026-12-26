@@ -91,6 +91,16 @@ export function searchableBases(
   );
 }
 
+/** O modelo de vetores que cada base usa agora. */
+export async function embeddingModelsOf(tx: Tx, ids: string[]) {
+  const rows = await tx
+    .select({ id: knowledgeBase.id, modelRef: knowledgeBase.embeddingModelRef })
+    .from(knowledgeBase)
+    .where(inArray(knowledgeBase.id, ids));
+
+  return new Map(rows.map((row) => [row.id, row.modelRef]));
+}
+
 export function getBase(tenantId: string, id: string) {
   return withTenant(tenantId, async (tx) => {
     const base = await requireBase(tx, id);

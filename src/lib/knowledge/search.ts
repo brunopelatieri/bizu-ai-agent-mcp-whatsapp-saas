@@ -5,7 +5,7 @@ import type { KnowledgeAudience } from "@/db/schema/knowledge";
 import { KNOWLEDGE_DIMENSIONS } from "@/lib/ai/constants";
 import { AiError } from "@/lib/ai/errors";
 import { type EmbedModelInput, embedModel } from "@/lib/ai/run";
-import { searchableBases } from "@/lib/knowledge/base-store";
+import { embeddingModelsOf, searchableBases } from "@/lib/knowledge/base-store";
 import { type NearestChunk, nearestChunks } from "@/lib/knowledge/chunk-store";
 import { documentTitles } from "@/lib/knowledge/document-store";
 import { SEARCH_MAX_CHARS, SEARCH_MAX_CHUNKS, SEARCH_MAX_DISTANCE } from "@/lib/knowledge/limits";
@@ -60,12 +60,26 @@ export type SearchDeps = {
   ): Promise<Array<Omit<Found, "meta"> & { page?: number }>>;
 };
 
+/** A troca de modelo de uma base virou entre o vetor da pergunta e a consulta: refaz a busca. */
+export class ModelSwitched extends Error {
+  override name = "ModelSwitched";
+}
+
 /** Uma transação que só consulta: os vetores já estão prontos quando ela abre. */
 const nearest: SearchDeps["nearest"] = (tenantId, { queries, audience, limit }) =>
   withTenant(tenantId, async (tx) => {
     const found: NearestChunk[] = [];
     for (const query of queries) {
       found.push(...(await nearestChunks(tx, { ...query, audience, limit })));
+    }
+    // Conferido **depois** da consulta: se o modelo ainda é o mesmo, ela não cruzou a virada, que
+    // esvaziaria o resultado sem erro ("falha não é vazio").
+    const models = await embeddingModelsOf(
+      tx,
+      queries.flatMap((query) => query.baseIds),
+    );
+    for (const { modelRef, baseIds } of queries) {
+      if (baseIds.some((id) => (models.get(id) ?? modelRef) !== modelRef)) throw new ModelSwitched();
     }
     const closest = found.sort((a, b) => a.distance - b.distance).slice(0, limit);
     const titles = await documentTitles(tx, [...new Set(closest.map((item) => item.documentId))]);
@@ -211,29 +225,35 @@ function shape(found: Awaited<ReturnType<SearchDeps["nearest"]>>, bases: Searcha
   return matches;
 }
 
-export const createSearch =
-  (deps: SearchDeps) =>
-  async (request: KnowledgeSearchInput): Promise<KnowledgeSearchResult> => {
-    const input = closed(request);
-    const limit = Math.min(input.limit ?? SEARCH_DEFAULT_RESULTS, SEARCH_MAX_RESULTS);
-    const bases = await deps.listBases(input.tenantId, wantedBases(input), input.audience);
-    const { used, skipped } = withinCeiling(bases);
-    const skippedBases = skipped.map(({ id, name }) => ({ id, name }));
-    if (used.length === 0) return { matches: [], skippedBases };
+async function search(
+  deps: SearchDeps,
+  input: KnowledgeSearchInput,
+  retry: boolean,
+): Promise<KnowledgeSearchResult> {
+  const limit = Math.min(input.limit ?? SEARCH_DEFAULT_RESULTS, SEARCH_MAX_RESULTS);
+  const bases = await deps.listBases(input.tenantId, wantedBases(input), input.audience);
+  const { used, skipped } = withinCeiling(bases);
+  const skippedBases = skipped.map(({ id, name }) => ({ id, name }));
+  if (used.length === 0) return { matches: [], skippedBases };
 
-    try {
-      const queries = await queryVectors(deps, input, used);
-      const found = await deps.nearest(input.tenantId, {
-        queries,
-        audience: input.audience,
-        limit,
-      });
+  try {
+    const queries = await queryVectors(deps, input, used);
+    const found = await deps.nearest(input.tenantId, {
+      queries,
+      audience: input.audience,
+      limit,
+    });
 
-      return { matches: shape(found, used), skippedBases };
-    } catch (error) {
-      throw searchFailed(error);
-    }
-  };
+    return { matches: shape(found, used), skippedBases };
+  } catch (error) {
+    // Uma vez: a troca é de sentido único, e só há uma por dia em cada base.
+    if (error instanceof ModelSwitched && retry) return search(deps, input, false);
+    throw searchFailed(error);
+  }
+}
+
+export const createSearch = (deps: SearchDeps) => async (request: KnowledgeSearchInput) =>
+  search(deps, closed(request), true);
 
 /** **Nunca chame dentro de uma transação**: o vetor vem do provedor. */
 export const searchKnowledge = createSearch({

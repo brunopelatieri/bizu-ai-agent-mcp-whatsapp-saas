@@ -115,6 +115,7 @@ OTHER_MODULES.knowledge = {
     "tests/db/knowledge-ingest.test.ts",
     "tests/db/knowledge-lgpd.test.ts",
     "tests/db/knowledge-isolation.test.ts",
+    "tests/db/knowledge-reindex.test.ts",
     // A rule aponta para os arquivos acima: fica órfã sem eles.
     ".claude/rules/conhecimento.md",
     ".cursor/rules/conhecimento.mdc",

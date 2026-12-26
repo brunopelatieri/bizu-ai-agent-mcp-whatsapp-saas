@@ -7,6 +7,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   or,
   sql,
 } from "drizzle-orm";
@@ -30,6 +31,8 @@ export async function replaceChunks(
   chunks: Chunk[],
   vectors: number[][],
   modelRef: string,
+  /** Só na troca de modelo (KB3): os vetores do modelo de destino. */
+  nextVectors: number[][] | null = null,
 ) {
   await tx.delete(knowledgeChunk).where(eq(knowledgeChunk.documentId, document.id));
 
@@ -42,11 +45,71 @@ export async function replaceChunks(
         seq: start + index,
         content: chunk.content,
         embedding: vectors[start + index] as number[],
+        embeddingNext: nextVectors?.[start + index] ?? null,
         modelRef,
         meta: chunk.meta,
       })),
     );
   }
+}
+
+// --- Troca do modelo de vetores (KB3). Quem chama trava a base antes de escrever. ------------
+
+const inBase = (baseId: string) => eq(knowledgeChunk.baseId, baseId);
+const withoutNext = (baseId: string) => and(inBase(baseId), isNull(knowledgeChunk.embeddingNext));
+
+/** Trechos da base, quantos já têm o vetor novo e o tamanho do texto, para a estimativa. */
+export async function reindexCounts(tx: Tx, baseId: string) {
+  const [row] = await tx
+    .select({
+      total: count(),
+      done: count(knowledgeChunk.embeddingNext),
+      bytes: sql<number>`coalesce(sum(octet_length(${knowledgeChunk.content})), 0)`.mapWith(Number),
+    })
+    .from(knowledgeChunk)
+    .where(inBase(baseId));
+
+  return { total: row?.total ?? 0, done: row?.done ?? 0, bytes: row?.bytes ?? 0 };
+}
+
+export function chunksWithoutNext(tx: Tx, baseId: string, limit: number) {
+  return tx
+    .select({ id: knowledgeChunk.id, content: knowledgeChunk.content })
+    .from(knowledgeChunk)
+    .where(withoutNext(baseId))
+    .orderBy(asc(knowledgeChunk.id))
+    .limit(limit);
+}
+
+export async function countWithoutNext(tx: Tx, baseId: string) {
+  const [row] = await tx.select({ total: count() }).from(knowledgeChunk).where(withoutNext(baseId));
+
+  return row?.total ?? 0;
+}
+
+/** Trecho apagado no meio não está mais lá: o `update` não grava nada, e nada sobra. */
+export async function setNextVectors(tx: Tx, rows: Array<{ id: string; vector: number[] }>) {
+  for (const { id, vector } of rows) {
+    await tx
+      .update(knowledgeChunk)
+      .set({ embeddingNext: vector })
+      .where(eq(knowledgeChunk.id, id));
+  }
+}
+
+/** A virada: o vetor novo passa a ser o da busca, numa instrução só. */
+export async function promoteNextVectors(tx: Tx, baseId: string, modelRef: string) {
+  await tx
+    .update(knowledgeChunk)
+    .set({ embedding: sql`${knowledgeChunk.embeddingNext}`, modelRef, embeddingNext: null })
+    .where(inBase(baseId));
+}
+
+export async function clearNextVectors(tx: Tx, baseId: string) {
+  await tx
+    .update(knowledgeChunk)
+    .set({ embeddingNext: null })
+    .where(and(inBase(baseId), isNotNull(knowledgeChunk.embeddingNext)));
 }
 
 export type NearestChunk = {

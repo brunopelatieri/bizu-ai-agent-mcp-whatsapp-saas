@@ -241,6 +241,8 @@ export type FakeEmbeddingScript = {
   /** Erro da chamada de número `call` (a primeira é 1); `undefined` responde. */
   throws?: (call: number) => unknown;
   delayMs?: number;
+  /** Roda antes de a chamada responder: o que acontece "no meio" sem depender de tempo. */
+  onCall?: (values: string[]) => unknown;
 };
 
 export type FakeEmbeddingCall = {
@@ -281,6 +283,7 @@ export function fakeEmbeddingProvider(script: FakeEmbeddingScript = {}, id = "fa
 
         try {
           await new Promise((resolve) => setTimeout(resolve, script.delayMs ?? 1));
+          await script.onCall?.(values);
           const failure = script.throws?.(call);
           if (failure) throw failure;
 

@@ -107,7 +107,7 @@ OAuth 2.1, em módulo opcional e desligado.
   pessoa não abre nem apaga as próprias conversas (a poda e a exclusão da conta seguem).
 - **Fases:** falta AC3 a AC6 e AC8 (primeira versão: AC0 a AC8); da AC3 em diante depende das fases M do MCP.
 
-### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1 e KB1 feitas, KB2 sem chat nem agente)
+### Item 3: agentes, base de conhecimento e ajuste por exemplos (AG1, KB1 e KB3 feitas, KB2 sem chat nem agente)
 
 `docs/specs/agentes/`, PRD e SPEC aprovados em 2026-12-24: módulos `agents`, `knowledge` e
 `agent_tuning`, opcionais e desligados. Decisões PA1 a PA17 fechadas.
@@ -134,7 +134,10 @@ OAuth 2.1, em módulo opcional e desligado.
   `conhecimento` (listar bases e buscar, com a citação numerada), sem migration; hoje só o `/api/mcp` o usa.
   **Falta:** o uso no chat com a seção "Fontes" (AC3) e no agente (AG2 e AG8). **Proprietário confirma:** limiar
   de corte 0,69 (medido, só corta o muito distante).
-- **Fases:** faltam AG2 a AG8, o resto da KB2 (chat e agente), KB3 e EV1 a EV3; dependem do núcleo de ferramentas
+- **KB3** (2026-12-25): troca do modelo de vetores (`reindex.ts`, job `knowledge.reindex`, cartão na tela da base),
+  sem migration. **Proprietário decide:** cancelar ou falhar gasta a troca das 24 h; em somente leitura não dá
+  para cancelar.
+- **Fases:** faltam AG2 a AG8, o resto da KB2 (chat e agente) e EV1 a EV3; dependem do núcleo de ferramentas
   (M2 em diante).
 
 ### Item 4: otimização de contexto, CT0 a CT6 feitas
