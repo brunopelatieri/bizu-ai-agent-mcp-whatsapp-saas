@@ -101,6 +101,18 @@ describe("histórico do modelo", () => {
     expect(JSON.stringify(results)).toContain("interrompida");
   });
 
+  it("modelo que não chama ferramentas não recebe as chamadas antigas", () => {
+    const rows = [
+      message("user", "1"),
+      message("assistant", "", { parts: [{ type: "step-start" }, tool()] }),
+      message("user", "2"),
+      message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] }),
+      message("user", "3"),
+    ];
+
+    expect(texts(rows, { ...big, capabilities: [] } as typeof big)).toEqual(["1", "2", "achei", "3"]);
+  });
+
   it("raciocínio e metadados do provedor nunca voltam ao modelo", () => {
     const history = buildHistory(
       [

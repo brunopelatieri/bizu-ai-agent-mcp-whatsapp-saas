@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StreamPart } from "@/lib/ai/run";
-import { storableParts, textOf, uiStreamResponse } from "@/lib/ai/ui-stream";
+import {
+  STORED_OUTPUT_MAX_BYTES,
+  storableParts,
+  textOf,
+  uiStreamResponse,
+} from "@/lib/ai/ui-stream";
 
 /** O que sai para o navegador e o que volta para o banco. */
 
@@ -85,6 +90,19 @@ describe("stream do chat", () => {
     }).text();
 
     expect(textOf(saved)).toBe("Antes.\n\nOlá");
+  });
+
+  it("desfecho de ferramenta é gravado até 8 KB, com a marca do corte", () => {
+    const part = (output: unknown) => ({ type: "tool-x", toolCallId: "c", state: "output-available", output });
+    const outputOf = (output: unknown) =>
+      (storableParts([part(output)])[0] as { output: unknown }).output;
+
+    expect(outputOf('{"total":3}')).toBe('{"total":3}');
+    const cut = outputOf("é".repeat(STORED_OUTPUT_MAX_BYTES)) as string;
+    expect(Buffer.byteLength(cut)).toBeLessThanOrEqual(STORED_OUTPUT_MAX_BYTES);
+    expect(cut).toContain("resultado cortado");
+    expect(cut).not.toContain("\uFFFD");
+    expect(outputOf({ lista: "x".repeat(STORED_OUTPUT_MAX_BYTES) })).toContain("resultado cortado");
   });
 
   it("partes gravadas: lista branca, texto fechado e sem caractere nulo", () => {

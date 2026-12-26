@@ -49,9 +49,9 @@ export async function insertModel(values: Partial<typeof aiModel.$inferInsert> =
 }
 
 /** O modelo de teste vira o padrão; `clearAi(antes)` devolve a marca. */
-export async function defaultTestModel() {
+export async function defaultTestModel(values: Partial<typeof aiModel.$inferInsert> = {}) {
   await withPlatformScope("teste", (tx) => tx.update(aiModel).set({ isDefault: false }));
-  return insertModel({ isDefault: true, label: "Modelo padrão" });
+  return insertModel({ isDefault: true, label: "Modelo padrão", ...values });
 }
 
 export const settingsOf = async (cookie: string) =>
