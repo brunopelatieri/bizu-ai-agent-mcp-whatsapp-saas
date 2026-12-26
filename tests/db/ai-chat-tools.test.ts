@@ -287,6 +287,39 @@ describe("um turno com ferramentas", () => {
   });
 });
 
+describe("o acesso cai entre um turno e outro", () => {
+  it.each([
+    ["o owner desliga os dados pessoais", () => reset({ sets: ["basico"], personal_data_enabled: false })],
+    ["o papel perde a permissão", () => owner`update member set role = 'so-chat' where user_id = ${team.member.id}`],
+  ])("%s: o que foi lido não volta ao modelo nem à tela", async (_case, revoke) => {
+    await owner`insert into organization_role (id, organization_id, role, permission)
+      values (${randomUUID()}, ${team.tenantId}, 'so-chat', ${JSON.stringify({ ai_chat: ["use"] })})
+      on conflict do nothing`;
+    await openCustomers();
+    const provider = script([
+      { tools: [{ name: "ler_cliente", input: { id: customerId } }] },
+      { text: "Pronto." },
+      { text: "Não alcanço mais." },
+    ]);
+    const id = randomUUID();
+    try {
+      await chunksOf(await send(team.member.cookie, id, "leia a ficha"));
+      const before = await settledThread(team.member.cookie, id);
+      expect(prompt(provider, 1)).toContain("Ana Souza");
+      expect(JSON.stringify(before.messages)).not.toContain("Ana Souza");
+
+      await revoke();
+      await chunksOf(await send(team.member.cookie, id, "repita a ficha"));
+
+      expect(offered(provider, 2)).not.toContain("ler_cliente");
+      expect(prompt(provider, 2)).toContain("não tem mais acesso");
+      expect(prompt(provider, 2)).not.toContain("Ana Souza");
+    } finally {
+      await owner`update member set role = 'member' where user_id = ${team.member.id}`;
+    }
+  });
+});
+
 describe("o acesso cai no meio do turno", () => {
   /** O modelo fala, espera e só então chama a ferramenta: dá tempo de tirar o acesso. */
   async function during(revoke: () => Promise<unknown>) {

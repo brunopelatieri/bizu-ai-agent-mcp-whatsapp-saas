@@ -35,7 +35,7 @@ const schemaOf = (tool: unknown) =>
 
 describe("do núcleo para o AI SDK", () => {
   it("toda ferramenta do catálogo vira uma do modelo, na mesma ordem", () => {
-    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16 });
+    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 10_000 });
 
     expect(Object.keys(tools)).toEqual(TOOLS.map(({ name }) => name));
     for (const tool of TOOLS) {
@@ -59,13 +59,13 @@ describe("do núcleo para o AI SDK", () => {
     } as Parameters<typeof defineTool>[0]);
     expect(JSON.stringify(tool.jsonSchema)).toContain("confirmacao");
 
-    const schema = schemaOf(toAiSdkTools([tool], { env: allowed, maxCalls: 1 }).mudar_algo);
+    const schema = schemaOf(toAiSdkTools([tool], { env: allowed, maxCalls: 1, maxOutputBytes: 10_000 }).mudar_algo);
     expect(JSON.stringify(schema)).not.toContain("confirmacao");
     expect(Object.keys(schema.properties as object)).toEqual(["id"]);
   });
 
   it("executa pelo núcleo, com o acesso relido, e devolve o texto do desfecho", async () => {
-    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16 });
+    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 10_000 });
     run.mockResolvedValueOnce(ok({ total: 3 }));
     run.mockResolvedValueOnce(refused("sem_permissao", { mensagem: "Não pode." }));
 
@@ -82,10 +82,10 @@ describe("do núcleo para o AI SDK", () => {
   });
 
   it("acesso caído ou turno parado: a ferramenta não roda", async () => {
-    const lost = toAiSdkTools(TOOLS, { env: async () => null, maxCalls: 16 });
+    const lost = toAiSdkTools(TOOLS, { env: async () => null, maxCalls: 16, maxOutputBytes: 10_000 });
     expect(await call(lost, "buscar_clientes")).toContain("sem_permissao");
 
-    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16 });
+    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 10_000 });
     const abortSignal = AbortSignal.abort();
     expect(await call(tools, "buscar_clientes", {}, { abortSignal })).toContain("sem_permissao");
     expect(run).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("do núcleo para o AI SDK", () => {
       env: async () => {
         throw new Error("SEGREDO do banco");
       },
-      maxCalls: 16,
+      maxCalls: 16, maxOutputBytes: 10_000,
     });
     const text = await call(tools, "buscar_clientes");
 
@@ -106,13 +106,29 @@ describe("do núcleo para o AI SDK", () => {
   });
 
   it("o teto vale também para chamadas do mesmo passo, que rodam juntas", async () => {
-    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 3 });
+    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 3, maxOutputBytes: 10_000 });
     const answers = await Promise.all(
       Array.from({ length: 5 }, () => call(tools, "listar_equipe")),
     );
 
     expect(run).toHaveBeenCalledTimes(3);
     expect(answers.filter((text) => text?.includes("limite_de_chamadas"))).toHaveLength(2);
+  });
+});
+
+describe("tamanho do que volta ao modelo", () => {
+  it("soma o turno inteiro; o que não cabe vira erro, e o que ainda cabe passa", async () => {
+    const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 16, maxOutputBytes: 1_000 });
+    const answer = async (length: number) => {
+      run.mockResolvedValue(ok({ nome: "x".repeat(length) }));
+      return (await call(tools, "listar_equipe")) ?? "";
+    };
+
+    expect(await answer(700)).toContain("xxx");
+    const refusedAnswer = await answer(700);
+    expect(refusedAnswer).toContain("resposta_grande_demais");
+    expect(refusedAnswer).not.toContain("xxx");
+    expect(await answer(100)).toContain("xxx");
   });
 });
 
@@ -140,7 +156,7 @@ describe("paradas do laço", () => {
 // O schema que chega ao provedor é o portátil do núcleo; aqui só se confere que ele não virou outro.
 it("o schema enviado é o do núcleo", () => {
   const tool = TOOLS.find(({ name }) => name === "buscar_clientes");
-  const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 1 });
+  const tools = toAiSdkTools(TOOLS, { env: allowed, maxCalls: 1, maxOutputBytes: 10_000 });
 
   expect(schemaOf(tools.buscar_clientes)).toEqual(tool?.jsonSchema);
 });

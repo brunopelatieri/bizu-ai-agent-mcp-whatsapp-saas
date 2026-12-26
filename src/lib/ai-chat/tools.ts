@@ -1,6 +1,6 @@
 import { liveAuthority, type LiveAuthority, type TurnAuthority } from "@/lib/ai-chat/authority";
 import type { TurnPlan } from "@/lib/ai-chat/composer";
-import { MAX_TOOL_CALLS } from "@/lib/ai-chat/limits";
+import { MAX_TOOL_CALLS, MAX_TOOL_OUTPUT_BYTES } from "@/lib/ai-chat/limits";
 import { allowedSets } from "@/lib/ai-chat/sets";
 import type { AiSettingRow } from "@/lib/ai-chat/settings-store";
 import { toAiSdkTools, toolStops } from "@/lib/ai/tool-adapter";
@@ -72,6 +72,7 @@ export async function turnTools(
     areaLabels: ["Dados gerais da organização", ...areas.map((area) => AI_SET_LABELS[area])],
     tools: toAiSdkTools(selected, {
       maxCalls: MAX_TOOL_CALLS,
+      maxOutputBytes: MAX_TOOL_OUTPUT_BYTES,
       env: async () => {
         const access = await current();
         return access && { principal, access };

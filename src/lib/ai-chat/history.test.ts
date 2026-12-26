@@ -18,8 +18,8 @@ const tool = (values: object = {}) => ({
   ...values,
 });
 
-const big = { contextTokens: 200_000 };
-const texts = (rows: StoredMessage[], options = big) =>
+const big = { contextTokens: 200_000, tools: ["listar_clientes"] };
+const texts = (rows: StoredMessage[], options: Parameters<typeof buildHistory>[1] = big) =>
   buildHistory(rows, options).map(({ parts }) => (parts[0] as { text: string }).text);
 
 describe("histórico do modelo", () => {
@@ -83,6 +83,19 @@ describe("histórico do modelo", () => {
       expect.objectContaining({ resultado_omitido: true }),
       { nomes: ["Ana"] },
     ]);
+  });
+
+  it("ferramenta que a pessoa perdeu: nem o resultado do turno anterior volta ao modelo", () => {
+    const rows = [
+      message("user", "1"),
+      message("assistant", "achei", { parts: [tool(), { type: "text", text: "achei" }] }),
+      message("user", "2"),
+    ];
+    for (const tools of [["listar_equipe"], [], undefined]) {
+      const sent = JSON.stringify(buildHistory(rows, { contextTokens: 200_000, tools }));
+      expect(sent).not.toContain("Ana");
+      expect(sent).toContain("não tem mais acesso");
+    }
   });
 
   it("chamada sem desfecho recebe um de erro, e o provedor aceita a conversa", async () => {

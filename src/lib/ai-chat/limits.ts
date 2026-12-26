@@ -12,6 +12,11 @@ export const MAX_CONTINUES = 5;
 
 /** Chamadas de ferramenta por mensagem da pessoa. Os passos têm teto próprio (`AI_MAX_STEPS`). */
 export const MAX_TOOL_CALLS = 16;
+/**
+ * O que as ferramentas de uma mensagem devolvem ao modelo, somado (cerca de 37 mil tokens). Tudo é reenviado
+ * a cada passo, e o teto de gasto do turno só age entre um passo e outro.
+ */
+export const MAX_TOOL_OUTPUT_BYTES = 128 * 1024;
 
 export const HISTORY_MAX_MESSAGES = 40;
 export const HISTORY_MAX_TOKENS = 48_000;

@@ -27,6 +27,12 @@ const OMITTED = {
   dica: "chame a ferramenta de novo se precisar",
 } as const;
 
+/** Sem a dica de chamar de novo: a ferramenta não existe mais neste turno. */
+const NO_LONGER_ALLOWED = {
+  resultado_omitido: true,
+  motivo: "a pessoa não tem mais acesso a esta consulta",
+} as const;
+
 const NO_OUTCOME = "A chamada foi interrompida antes de terminar. Não se sabe o resultado.";
 
 const isTool = ({ type }: Part) => type === "dynamic-tool" || type.startsWith("tool-");
@@ -41,8 +47,11 @@ function settled(part: Part): Part {
   return { ...call, input: part.input ?? {}, state: "output-error", errorText: NO_OUTCOME };
 }
 
-const withoutOldResult = (part: Part): Part =>
-  isTool(part) && part.state === "output-available" ? { ...part, output: OMITTED } : part;
+const withResult = (part: Part, output: object): Part =>
+  isTool(part) && part.state === "output-available" ? { ...part, output } : part;
+
+const nameOf = (part: Part) =>
+  part.type === "dynamic-tool" ? String(part.toolName) : part.type.slice("tool-".length);
 
 export const attachmentTokens = ({ mediaType, pages }: AiFilePart) =>
   mediaType === "application/pdf"
@@ -69,13 +78,21 @@ const withoutFiles = (parts: unknown[]) =>
  * para a frente. O histórico é reenviado a cada passo: sem o teto fixo, um modelo de janela grande
  * deixaria um turno custar várias vezes o teto do dia. O último turno entra sempre, inteiro.
  *
+ * O resultado de uma ferramenta que a pessoa não alcança **neste** turno (`tools`) não vai de novo: a
+ * permissão, a área ou o interruptor de dados pessoais pode ter caído depois da consulta. O texto que o
+ * assistente escreveu com ele fica.
+ *
  * Os anexos ficam como referência (`loadAttachments` busca os bytes) no turno atual e no anterior, se o
  * modelo os recebe; no resto viram marcador. Os do turno atual saem da janela do modelo antes do
  * histórico; os do anterior só vão se couberem, para não empurrarem a conversa para fora.
  */
 export function buildHistory(
   rows: readonly StoredMessage[],
-  { contextTokens, capabilities = ["tools"] }: { contextTokens: number; capabilities?: readonly string[] },
+  {
+    contextTokens,
+    capabilities = ["tools"],
+    tools = [],
+  }: { contextTokens: number; capabilities?: readonly string[]; tools?: readonly string[] },
 ): HistoryMessage[] {
   const usable = rows.filter(({ status, text }) => !(status === "error" && !text.trim()));
   const questions = usable.flatMap(({ role }, index) => (role === "user" ? [index] : []));
@@ -86,7 +103,11 @@ export function buildHistory(
     // Modelo sem ferramentas: há provedor que recusa a conversa com chamadas e sem a lista delas.
     const kept = (storableParts(parts) as Part[])
       .filter((part) => !isTool(part) || capabilities.includes("tools"))
-      .map(settled);
+      .map(settled)
+      .map((part) => {
+        if (isTool(part) && !tools.includes(nameOf(part))) return withResult(part, NO_LONGER_ALLOWED);
+        return index < previousQuestion ? withResult(part, OMITTED) : part;
+      });
     const files = (role === "user" ? parts.filter(isFilePart) : []).map((part) =>
       index >= previousQuestion && capabilities.includes(attachmentCapability(part.mediaType))
         ? part
@@ -94,7 +115,7 @@ export function buildHistory(
     );
     return {
       role,
-      parts: [...files, ...(index < previousQuestion ? kept.map(withoutOldResult) : kept)],
+      parts: [...files, ...kept],
     };
   });
 

@@ -200,7 +200,7 @@ class RunningTurn {
       const history = await loadAttachments(
         input.owner,
         turn.threadId,
-        buildHistory(rows, { contextTokens, capabilities }),
+        buildHistory(rows, { contextTokens, capabilities, tools: Object.keys(plan.tools ?? {}) }),
       );
       const running = await streamModel({
         purpose: "chat",
