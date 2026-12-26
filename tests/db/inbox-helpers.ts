@@ -82,6 +82,7 @@ type MessageSeed = {
   providerMediaId?: string | null;
   senderUserId?: string | null;
   errorCode?: string | null;
+  replyToMessageId?: string | null;
 };
 
 export async function seedMessage(
@@ -107,6 +108,7 @@ export async function seedMessage(
         mediaStatus: seed.mediaStatus ?? null,
         providerMediaId: seed.providerMediaId ?? null,
         errorCode: seed.errorCode ?? null,
+        replyToMessageId: seed.replyToMessageId ?? null,
         createdAt: seed.createdAt,
       })
       .returning();
