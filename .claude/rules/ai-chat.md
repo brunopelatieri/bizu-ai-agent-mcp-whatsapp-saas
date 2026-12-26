@@ -14,7 +14,7 @@ paths:
 - Rota nova usa `teamGuards`, a permissão, `blockWhileImpersonating` (também na leitura de conversa) e `requireChatOn`. Falha sempre fechada: feature ausente, chat desligado ou termo antigo é `AI_DISABLED`.
 - Exceção de `read_only` só por método e caminho exatos, nunca por prefixo.
 - `/admin` (`routes/admin.ts`, `platform/`): só `mayUseAdminChat` (proprietário, 2FA sempre, sem personificação) e interruptor ligado; dono com `tenantId` nulo, nunca lido no `/app`, nem o contrário. Rota de conversa nos dois lados mora em `mountConversation`; guarda fica com quem monta. Sem vaga do mês, anexo nem agente.
-- `/portal` (`routes/portal.ts`, `portal/`): dono = conta **e** ficha. A equipe só vê contagem. Desligado é 404. Motivo interno da organização não sai (`portal/errors.ts`). Limite do dia: sob a trava.
+- `/portal` (`routes/portal.ts`, `portal/`): dono = conta **e** ficha. A equipe só vê contagem. Desligado é 404. Motivo interno da organização não sai (`portal/errors.ts`). Limite do dia sob trava.
 - Token OAuth nunca vale aqui; o corpo nunca decide dono, organização, modelo, histórico, instrução nem ferramenta (`strictObject`).
 
 **Turno**
