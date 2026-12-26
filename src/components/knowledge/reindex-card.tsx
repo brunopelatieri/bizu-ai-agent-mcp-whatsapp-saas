@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Field } from "@/components/admin/field";
 import { QueryState } from "@/components/admin/query-state";
+import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { SELECT_CLASS } from "@/components/knowledge/create-base-dialog";
 import { useKnowledgeMutation, useReindex } from "@/components/knowledge/knowledge-api";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ const FAILURES: Record<string, string> = {
   AI_NO_MODEL: "o modelo novo não está disponível",
   AI_NO_KEY: "não há chave para o provedor do modelo novo",
   AI_KEY_INVALID: "o provedor recusou a chave",
+  AI_NO_CREDIT: "o provedor está sem crédito",
 };
 
 const cost = (value: number | null) => {
@@ -59,6 +61,7 @@ function LastRun({ run }: { run: NonNullable<KnowledgeReindexView["lastRun"]> })
 
 function Running({ baseId, view }: { baseId: string; view: KnowledgeReindexView }) {
   const cancel = useKnowledgeMutation("Troca cancelada.");
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <div className="space-y-2" aria-live="polite">
@@ -76,15 +79,21 @@ function Running({ baseId, view }: { baseId: string; view: KnowledgeReindexView 
         A busca segue com o modelo atual até terminar. Se o limite de uso de IA do dia acabar, a
         troca continua sozinha depois.
       </p>
-      <Button
-        variant="outline"
-        disabled={cancel.isPending}
-        onClick={() =>
-          cancel.mutate({ path: `/bases/${baseId}/reindex/cancel`, method: "POST" })
-        }
-      >
+      <Button variant="outline" disabled={cancel.isPending} onClick={() => setConfirming(true)}>
         Cancelar troca
       </Button>
+      <ConfirmDialog
+        open={confirming}
+        title="Cancelar a troca de modelo?"
+        description="O que já foi preparado é descartado, o gasto não volta, e esta base só poderá trocar de modelo de novo 24 horas depois do início desta troca."
+        confirmLabel="Cancelar a troca"
+        pending={cancel.isPending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          cancel.mutate({ path: `/bases/${baseId}/reindex/cancel`, method: "POST" });
+          setConfirming(false);
+        }}
+      />
     </div>
   );
 }
@@ -96,7 +105,12 @@ function Choose({ baseId, view }: { baseId: string; view: KnowledgeReindexView }
   const option = view.options.find((item) => item.ref === picked) ?? view.options[0];
 
   if (!option) {
-    return <p className="text-muted-foreground">Não há outro modelo de vetores disponível.</p>;
+    return (
+      <div className="space-y-2">
+        {view.lastRun ? <LastRun run={view.lastRun} /> : null}
+        <p className="text-muted-foreground">Não há outro modelo de vetores disponível.</p>
+      </div>
+    );
   }
 
   return (

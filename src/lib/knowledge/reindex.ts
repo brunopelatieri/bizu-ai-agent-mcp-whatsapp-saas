@@ -298,6 +298,8 @@ async function advance(job: Job, nextRef: string) {
     if (!(await mayRun(tenantId))) return;
     const batch = await withTenant(tenantId, (tx) => chunksWithoutNext(tx, baseId, REINDEX_BATCH));
     if (batch.length === 0) {
+      // Sem lote não há chamada ao modelo para recusar: o destino pode ter sido desligado.
+      await resolveEmbedding({ tenantId, modelRef: nextRef });
       if (await flip(job, nextRef)) return;
       continue;
     }

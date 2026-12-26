@@ -443,6 +443,20 @@ describe("base de conhecimento: troca do modelo de vetores", () => {
     });
   });
 
+  it("sem lote a preparar, a virada ainda recusa o modelo desligado", async () => {
+    const context = await setup();
+    await start(context);
+    await setEnabled(to.id, false);
+
+    await run(context);
+
+    expect(await baseOf(context.tenantId, context.baseId)).toMatchObject({
+      status: "ready",
+      embeddingModelRef: from.ref,
+      embeddingNextModelRef: null,
+    });
+  });
+
   it("modelo antigo desligado: a troca resolve, e o documento novo espera por ela", async () => {
     const context = await setup();
     await ready(context, "Trocas em trinta dias.");
