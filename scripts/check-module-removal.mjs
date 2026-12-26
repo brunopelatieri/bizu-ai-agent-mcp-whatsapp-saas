@@ -75,6 +75,9 @@ OTHER_MODULES.agent_tuning = {
     "src/api/agent-tuning.ts",
     "src/components/agent-tuning",
     "tests/db/agent-tuning.test.ts",
+    // A rule aponta para os arquivos acima: fica órfã sem eles.
+    ".claude/rules/agentes-exemplos.md",
+    ".cursor/rules/agentes-exemplos.mdc",
   ],
   lines: { "src/api/app.ts": TUNING_LINE },
   env: { AGENT_TUNING_ENABLED: "false" },
