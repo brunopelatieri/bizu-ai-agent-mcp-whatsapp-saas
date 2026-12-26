@@ -50,7 +50,7 @@ async function post<T>(path: string, cookie: string, body: unknown) {
 const ceiling = (personalData = true) => ({
   sets: personalData ? ["clientes", "atendimento", "organizacao"] : ["organizacao"],
   personalData,
-  write: true,
+  write: true, delete: true,
 });
 
 async function organization(name: string, label: string): Promise<Org> {
@@ -74,7 +74,7 @@ async function organization(name: string, label: string): Promise<Org> {
   const { tokens } = await connect(CLAUDE, cookie, {
     tenantId: world.tenant.id,
     sets: ["clientes", "atendimento", "organizacao"],
-    writeEnabled: true,
+    writeEnabled: true, deleteEnabled: true,
   });
   return {
     ...world,
@@ -168,6 +168,9 @@ const snapshotOf = (tenantId: string) =>
       ...(await tx`select customer_id::text, tag_id::text from customer_tag where tenant_id = ${tenantId} order by 1, 2`),
       ...(await tx`select id::text, status, assigned_user_id::text, updated_at::text from conversation where tenant_id = ${tenantId} order by id`),
       ...(await tx`select id::text, name, customer_id::text, user_id::text from chat_contact where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select id::text, name from tag where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select id::text, key from custom_field where tenant_id = ${tenantId} order by id`),
+      ...(await tx`select id::text, status from tool_approval where tenant_id = ${tenantId} order by id`),
       ...(await tx`select id::text, is_favorite from message where tenant_id = ${tenantId} order by id`),
     ];
   });

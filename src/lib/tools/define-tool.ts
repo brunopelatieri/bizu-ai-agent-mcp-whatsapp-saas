@@ -102,6 +102,9 @@ function assertConfirmation(spec: AnySpec, confirmation: Confirmation) {
       `a rota de approval (${route.method} ${route.path}) não está em APPROVABLE_ROUTES`,
     );
     assertRoute(route, "tenant");
+    const { action, target } = spec.approval;
+    must(action?.trim() && target?.type?.trim(), "approval sem a ação ou sem o tipo do alvo");
+    must(Object.hasOwn(spec.routes, target.route), "approval.target.route não está em routes");
   } else {
     must(confirmation !== "human" && !spec.approval, '"human" e approval só existem em delete');
   }

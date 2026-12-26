@@ -194,7 +194,9 @@ export type AuditAction =
   | "mcp.connection_revoked"
   // Ferramenta de assistente que escreveu por uma rota que não audita (`src/lib/tools/registry.ts`):
   // `metadata` só com o nome da ferramenta, a origem e a contagem.
-  | "tool.write_executed";
+  | "tool.write_executed"
+  // O clique da pessoa em um pedido de exclusão: o alvo é o registro; `metadata` só com ids e enums.
+  | "tool.approval_decided";
 
 export type AuditEntry = {
   actor: { type?: AuditActorType; id: string | null };
@@ -230,6 +232,16 @@ export function withImpersonator<T>(id: string, fn: () => Promise<T>) {
   return impersonator.run(id, fn);
 }
 
+const auditOrigin = new AsyncLocalStorage<{ via: PrincipalVia; viaId: string }>();
+
+/**
+ * O que a pessoa executa ao aprovar um pedido de assistente: a rota roda com a sessão dela, sem
+ * principal, e a linha ainda diz quem pediu. Só a auditoria lê; nunca autentica nem autoriza.
+ */
+export function withAuditOrigin<T>(origin: { via: PrincipalVia; viaId: string }, fn: () => Promise<T>) {
+  return auditOrigin.run(origin, fn);
+}
+
 const rowCount = new AsyncLocalStorage<{ rows: number }>();
 
 /** Quantas linhas de auditoria `fn` gravou, em qualquer rota que chamou. Não lança por ela. */
@@ -242,7 +254,7 @@ export async function countAuditRows<T>(fn: () => Promise<T>) {
 function toRow(action: AuditAction, entry: AuditEntry) {
   const ip = entry.ip && entry.ip !== "unknown" ? entry.ip : null;
   // Lido do principal, sem a rota precisar lembrar; a entrada só vale onde não há principal.
-  const origin = currentPrincipal() ?? entry.origin;
+  const origin = currentPrincipal() ?? entry.origin ?? auditOrigin.getStore();
 
   return {
     tenantId: entry.tenantId ?? null,

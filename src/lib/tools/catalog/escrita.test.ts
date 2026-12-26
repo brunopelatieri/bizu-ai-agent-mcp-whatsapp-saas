@@ -121,8 +121,9 @@ const WRITES: [string, Record<string, unknown>, unknown, string?][] = [
 ];
 
 describe("ferramentas de escrita", () => {
+  // As exclusões, que só pedem, ficam em `approval.test.ts`.
   it("toda ferramenta de escrita está neste teste", () => {
-    const names = TOOLS.filter(({ category }) => category !== "read").map(({ name }) => name);
+    const names = TOOLS.filter(({ category }) => category !== "read" && category !== "delete").map(({ name }) => name);
     expect([...new Set(WRITES.map(([name]) => name))].sort()).toEqual(names.sort());
   });
 

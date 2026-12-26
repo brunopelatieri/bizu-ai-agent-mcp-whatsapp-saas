@@ -43,7 +43,7 @@ function apiFetch(): Promise<Fetch> {
 }
 
 /** `null`: um segmento não tem a forma declarada. */
-function buildPath(route: DeclaredRoute, params: CallRequest["params"] = {}) {
+export function buildPath(route: DeclaredRoute, params: CallRequest["params"] = {}) {
   let valid = true;
   const path = route.path.replace(/:([A-Za-z0-9]+)/g, (_match, name: string) => {
     const value = Object.hasOwn(params, name) ? String(params[name]) : "";
@@ -53,7 +53,7 @@ function buildPath(route: DeclaredRoute, params: CallRequest["params"] = {}) {
   return valid ? path : null;
 }
 
-function buildRequest(
+export function buildRequest(
   origin: string,
   route: DeclaredRoute,
   path: string,

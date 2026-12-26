@@ -47,6 +47,10 @@ const CUSTOM_ROLES: Record<string, string[]> = {
   "atende-e-cadastra": ["inbox:read", "inbox:reply", "customer:create", "customer:read"],
   "atende-e-edita": ["inbox:read", "inbox:reply", "customer:update", "customer:read"],
   "distribui": ["inbox:read", "inbox:assign"],
+  "so-exclui": ["customer:delete"],
+  "exclui-e-le": ["customer:delete", "customer:read"],
+  "etiquetas-e-le": ["tag:manage", "customer:read"],
+  "campos-e-le": ["custom_field:manage", "customer:read"],
 };
 const ROLES = [...STATIC_ROLES, ...Object.keys(CUSTOM_ROLES)];
 
@@ -130,7 +134,9 @@ const bossId = () => (people.get("owner") as TestUser).id;
 async function statuses(tool: DefinedTool, person: TestUser) {
   const results: number[] = [];
   const target = isRead(tool) ? null : await newTarget();
-  for (const { method, path } of Object.values(tool.routes)) {
+  // Na exclusão, também a rota que a pessoa executa ao aprovar: quem não pode excluir não pede.
+  const routes = [...Object.values(tool.routes), ...(tool.approval ? [tool.approval.route] : [])];
+  for (const { method, path } of routes) {
     if (target) {
       const { url, body } = screenRequest(tool, { method, path }, target, bossId());
       const response = await call(method, url, { cookie: person.cookie, body });
@@ -207,7 +213,10 @@ describe.each(ROLES)("papel %s", (role) => {
       const allowed = listed.includes(tool) || (tool.name === "criar_cliente" && role === "so-cria");
       const outcome = await writeAs(tool, person, "mcp");
       expect(outcome, `${tool.name}: ${JSON.stringify(outcome)}`).toMatchObject(
-        allowed
+        tool.category === "delete"
+          ? // Sem a permissão de excluir, mas lendo o registro, o pedido nasceria (com o acesso inflado): quem recusa é a rota, no clique.
+            { kind: "refused", code: permissions.includes("customer:read") ? "aprovacao_pendente" : "sem_permissao" }
+          : allowed
           ? { kind: "ok" }
           : hidesCustomers(tool)
             ? { kind: "error", code: "nao_encontrado" }

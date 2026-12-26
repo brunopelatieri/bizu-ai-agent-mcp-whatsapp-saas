@@ -31,6 +31,12 @@ const write = (changes: Loose = {}) =>
     ...changes,
   });
 
+const approving = (path: DeclaredRoute): NonNullable<Loose["approval"]> => ({
+  action: "Excluir o cliente",
+  route: path,
+  target: { type: "customer", route: "ler", read: () => null },
+});
+
 const remove = (changes: Loose = {}) =>
   read({
     name: "excluir_cliente",
@@ -39,7 +45,7 @@ const remove = (changes: Loose = {}) =>
     permission: "customer:delete",
     input: { cliente_id: idField("Id do cliente") },
     routes: { ler: { method: "GET", path: "/api/customers/:id", params: { id: "uuid" } } },
-    approval: { route: { method: "DELETE", path: "/api/customers/:id", params: { id: "uuid" } } },
+    approval: approving({ method: "DELETE", path: "/api/customers/:id", params: { id: "uuid" } }),
     ...changes,
   });
 
@@ -173,9 +179,16 @@ describe("defineTool", () => {
     });
 
     it("a rota aprovada é DELETE e nominal", () => {
-      expect(() => remove({ approval: { route: route("POST", "/api/customers/:id") } })).toThrow();
-      expect(() => remove({ approval: { route: route("DELETE", "/api/channels/:id") } })).toThrow();
-      expect(() => remove({ approval: { route: route("DELETE", "/api/tenant") } })).toThrow();
+      expect(() => remove({ approval: approving(route("POST", "/api/customers/:id")) })).toThrow();
+      expect(() => remove({ approval: approving(route("DELETE", "/api/channels/:id")) })).toThrow();
+      expect(() => remove({ approval: approving(route("DELETE", "/api/tenant")) })).toThrow();
+    });
+
+    it("diz a ação e lê o alvo por uma rota declarada", () => {
+      const valid = approving(route("DELETE", "/api/customers/:id"));
+      expect(() => remove({ approval: valid })).not.toThrow();
+      expect(() => remove({ approval: { ...valid, action: " " } })).toThrow(/ação/);
+      expect(() => remove({ approval: { ...valid, target: { ...valid.target, route: "outra" } } })).toThrow(/routes/);
     });
 
     it("`human` e aprovação só existem nela", () => {

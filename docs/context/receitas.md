@@ -141,7 +141,16 @@ No chat toda escrita vira um cartão que a pessoa confirma com um clique. A de `
    },
    ```
 
-Nos agentes a escrita ainda não sai (AG3). Exclusão (`delete`) só a partir da fase M6 do MCP.
+Nos agentes a escrita ainda não sai (AG3). Pedido de exclusão, no chat, só na AC5.
+
+**Se ela exclui** (`category: "delete"`), ela só pede. Precisa de decisão e de spec, porque tira algo sem volta:
+
+1. `confirmation: "human"`, `hourlyLimit`, só rotas `GET` em `routes` e o `approval` de `tech/37-ferramentas.md` ("Pedido de exclusão"). O
+   `execute` é uma linha: `ctx.requestApproval(id)`.
+2. Em `target.read`, `state` leva tudo o que `label` e `impact` mostram; o texto do impacto é o da tela (`src/lib/format/deletion-impact.ts`).
+   Se alguma ferramenta muda o nome do registro, ponha em `details` o que nenhuma muda.
+3. O `DELETE` entra na lista nominal de `define-tool.ts`. Rota da LGPD, da equipe, de canal ou de cobrança nunca entra.
+4. Testes: uma linha em `CASES` (`approval.test.ts`) e uma em `WRITE_ARGS`.
 
 ## Domínio novo: arquivo, rule, skill e linha do índice
 

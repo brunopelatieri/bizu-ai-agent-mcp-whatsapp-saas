@@ -69,6 +69,31 @@ const TABLE = {
     mensagem: "Não foi possível confirmar se a alteração foi feita.",
     dica: "Não repita. Diga à pessoa para conferir o registro.",
   },
+  aprovacao_pendente: {
+    kind: "refused",
+    mensagem: "Nada foi excluído: falta a aprovação da pessoa.",
+    dica: "Mostre o resumo e diga onde aprovar. Só a pessoa aprova, na tela; você não. Não repita a chamada até ela dizer que decidiu.",
+  },
+  aprovacao_recusada: {
+    kind: "refused",
+    mensagem: "A pessoa recusou a exclusão, ou o pedido venceu. Nada foi excluído.",
+    dica: "Não insista. Se a pessoa quiser mesmo excluir, peça de novo depois de 10 minutos, ou ela exclui na tela.",
+  },
+  pedidos_demais: {
+    kind: "refused",
+    mensagem: "Já há pedidos de exclusão demais esperando a pessoa.",
+    dica: "A pessoa precisa decidir os que estão na tela antes de um novo.",
+  },
+  exclusao_falhou: {
+    kind: "error",
+    mensagem: "A pessoa aprovou, mas a exclusão foi recusada pelo sistema. Nada foi excluído.",
+    dica: "Leia o registro de novo e diga à pessoa o que aconteceu.",
+  },
+  exclusao_sem_desfecho: {
+    kind: "error",
+    mensagem: "Desfecho desconhecido: a exclusão pode ter sido feita ou não.",
+    dica: "Confira o registro. Não peça a exclusão de novo.",
+  },
   nao_encontrado: {
     kind: "error",
     mensagem: "Não encontrado.",

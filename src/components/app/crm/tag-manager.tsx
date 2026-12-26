@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { DEFAULT_TAG_COLOR, TAG_LIMIT, TAG_NAME_MAX } from "@/lib/crm/constants";
+import { tagDeletionImpact } from "@/lib/format/deletion-impact";
 
 /** Nome e cor, com a prévia do chip. Usado para criar e para editar. */
 function TagFields({
@@ -209,11 +210,7 @@ export function TagManager({
       <ConfirmDialog
         open={deleting !== null}
         title={`Excluir “${deleting?.name ?? ""}”?`}
-        description={
-          deleting && deleting.usage > 0
-            ? `Ela será tirada de ${usageLabel(deleting.usage)}. Isso não pode ser desfeito.`
-            : `Nenhum ${api.subject.one} usa esta etiqueta. Isso não pode ser desfeito.`
-        }
+        description={tagDeletionImpact(deleting?.usage ?? 0, api.subject)}
         confirmLabel="Excluir"
         pending={remove.isPending}
         onCancel={() => setDeleting(null)}

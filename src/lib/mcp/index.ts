@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { McpModule } from "@/api/mcp";
 import { activityRoutes } from "@/lib/mcp/activity-routes";
 import { appRoutes } from "@/lib/mcp/app-routes";
+import { approvalRoutes } from "@/lib/mcp/approval-routes";
 import { managementRoutes } from "@/lib/mcp/management-routes";
 import { publicRoutes } from "@/lib/mcp/public-routes";
 
@@ -13,7 +14,8 @@ import { publicRoutes } from "@/lib/mcp/public-routes";
 const sessionRoutes = new Hono()
   .route("/", appRoutes as unknown as Hono)
   .route("/", managementRoutes as unknown as Hono)
-  .route("/", activityRoutes as unknown as Hono);
+  .route("/", activityRoutes as unknown as Hono)
+  .route("/", approvalRoutes as unknown as Hono);
 
 const module: McpModule = { publicRoutes, appRoutes: sessionRoutes };
 

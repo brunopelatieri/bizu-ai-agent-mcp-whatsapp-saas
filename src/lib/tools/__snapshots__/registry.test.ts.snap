@@ -654,6 +654,84 @@ exports[`catálogo > a lista que o aplicativo recebe não muda sem alguém ver 1
   },
   {
     "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Pedir exclusão de cliente",
+    },
+    "description": "Pede a exclusão de um cliente, com as conversas de WhatsApp e o acesso ao portal. Não exclui: abre um pedido que só a pessoa aprova, na tela do Bizu.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cliente_id": {
+          "description": "Id de buscar_clientes",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "cliente_id",
+      ],
+      "type": "object",
+    },
+    "name": "excluir_cliente",
+    "title": "Pedir exclusão de cliente",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Pedir exclusão de etiqueta",
+    },
+    "description": "Pede a exclusão de uma etiqueta da organização, que sai de todos os clientes. Não exclui: abre um pedido que só a pessoa aprova, na tela do Bizu. Para tirar de um cliente só, use remover_etiqueta_do_cliente.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "etiqueta_id": {
+          "description": "Id de listar_etiquetas",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "etiqueta_id",
+      ],
+      "type": "object",
+    },
+    "name": "excluir_etiqueta",
+    "title": "Pedir exclusão de etiqueta",
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Pedir exclusão de campo adicional",
+    },
+    "description": "Pede a exclusão de um campo adicional e do valor dele em todos os clientes. Não exclui: abre um pedido que só a pessoa aprova, na tela do Bizu.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "campo_id": {
+          "description": "Id de listar_campos_adicionais",
+          "maxLength": 36,
+          "minLength": 36,
+          "type": "string",
+        },
+      },
+      "required": [
+        "campo_id",
+      ],
+      "type": "object",
+    },
+    "name": "excluir_campo_adicional",
+    "title": "Pedir exclusão de campo adicional",
+  },
+  {
+    "annotations": {
       "destructiveHint": false,
       "openWorldHint": false,
       "readOnlyHint": true,
