@@ -11,7 +11,13 @@ import {
 } from "ai";
 import { logError } from "@/api/log";
 import { assertDailyBudget, dailyBudgetReached, turnCeiling } from "@/lib/ai/budget";
-import type { AiCapability, AiOutcome, AiPurpose, AiUsageKind } from "@/lib/ai/constants";
+import type {
+  AiCapability,
+  AiOutcome,
+  AiPurpose,
+  AiUsageKind,
+  ReasoningLevel,
+} from "@/lib/ai/constants";
 import { AiError, type AiErrorCode, readFailure } from "@/lib/ai/errors";
 import { type AiKey, markKeyInvalid } from "@/lib/ai/keys";
 import { resolveEmbedding, resolveFallback } from "@/lib/ai/resolve";
@@ -19,6 +25,7 @@ import type { EmbeddingKind, ResolvedEmbedding, ResolvedModel } from "@/lib/ai/t
 import {
   addStep,
   byteLength,
+  bytesPerToken,
   emptyTotals,
   estimateCost,
   estimatedTokens,
@@ -50,6 +57,7 @@ import { getEnv } from "@/lib/env";
 
 export type StreamPart = TextStreamPart<ToolSet>;
 type Step = StepResult<ToolSet>;
+export type ModelStep = Step;
 type Stop = StopCondition<ToolSet>;
 
 export type StreamModelInput = {
@@ -73,7 +81,37 @@ export type StreamModelInput = {
   stopWhen?: Stop[];
   abortSignal: AbortSignal;
   /** Aguardado antes do próximo passo. Se lançar, o turno termina em `AI_ERROR`. */
-  onStepEnd?(step: Step): Promise<void>;
+  onStepEnd?(step: ModelStep): Promise<void>;
+  /** Ajustes do pedido. A saída continua cortada pelo teto da instalação e pelo do modelo. */
+  params?: { temperature?: number; maxOutputTokens?: number; reasoning?: ReasoningLevel };
+  /**
+   * Tetos de uma execução, no lugar dos do turno do chat. O de dinheiro só vale com a chave da
+   * plataforma. Com eles, o pedido que não cabe na janela do modelo é recusado antes de sair: há
+   * provedor que corta o excesso sem avisar.
+   */
+  limits?: { budgetMicroUsd: bigint; timeoutS: number };
+  /** Ferramentas ao mesmo tempo em um passo. Padrão: todas. */
+  toolCallConcurrency?: number;
+  /**
+   * Aguardado antes de **cada** chamada ao modelo, inclusive a primeira. `finalAnswer`: este passo não
+   * chama ferramenta, só responde. Para não seguir, quem chama aborta o próprio sinal; se lançar, o
+   * turno termina em `AI_ERROR`.
+   */
+  beforeStep?(step: { number: number }): Promise<{ finalAnswer: boolean }>;
+  /**
+   * Aguardado ao fim de cada chamada ao modelo, **antes** das ferramentas dela: uma parada no meio das
+   * ferramentas não perde a chamada já paga. Se lançar, o turno termina em `AI_ERROR`.
+   */
+  onCallEnd?(call: ModelCall): Promise<void>;
+};
+
+/** Uma chamada ao modelo que terminou. Sem raciocínio e sem nada do provedor. */
+export type ModelCall = {
+  text: string;
+  tokens: TokenUsage;
+  costMicroUsd: bigint | null;
+  /** A soma do turno, com esta chamada dentro. */
+  totals: UsageTotals;
 };
 
 export type ModelRan = {
@@ -215,6 +253,16 @@ class Turn {
     return this.current.key.origin === "platform";
   }
 
+  /** O teto em dinheiro: o da execução, ou o do turno do chat. */
+  private get ceiling() {
+    return this.input.limits?.budgetMicroUsd ?? turnCeiling();
+  }
+
+  private get maxOutputTokens() {
+    const asked = this.input.params?.maxOutputTokens ?? Number.POSITIVE_INFINITY;
+    return Math.min(asked, this.env.AI_MAX_OUTPUT_TOKENS, this.current.model.maxOutputTokens);
+  }
+
   private get model(): ModelRan {
     const { id, label, provider, modelId } = this.current.model;
     return { id, label, provider, modelId, fallback: this.usedFallback };
@@ -251,7 +299,7 @@ class Turn {
     // Um prazo só para todas as tentativas, a troca de modelo e a repetição.
     this.timer = setTimeout(
       () => this.interrupt("timeout", "AI_TIMEOUT"),
-      this.env.AI_TURN_TIMEOUT_S * 1000,
+      (input.limits?.timeoutS ?? this.env.AI_TURN_TIMEOUT_S) * 1000,
     );
     if (input.abortSignal.aborted) this.onAbort();
     else input.abortSignal.addEventListener("abort", this.onAbort, { once: true });
@@ -366,8 +414,15 @@ class Turn {
         model,
         hasTools,
         tenantTag: tenantTag(this.tenantId),
+        reasoning: input.params?.reasoning,
       }),
-      maxOutputTokens: Math.min(env.AI_MAX_OUTPUT_TOKENS, model.maxOutputTokens),
+      maxOutputTokens: this.maxOutputTokens,
+      ...(input.params?.temperature !== undefined && { temperature: input.params.temperature }),
+      ...(input.toolCallConcurrency && { toolCallConcurrency: input.toolCallConcurrency }),
+      prepareStep: async ({ stepNumber, messages: sent }) => {
+        const finalAnswer = await this.prepare(priorSteps.length + stepNumber, sent);
+        return finalAnswer && hasTools ? { toolChoice: "none" as const } : undefined;
+      },
       // O padrão do AI SDK repete sozinho: seriam chamadas, e custo, fora da regra.
       maxRetries: 0,
       abortSignal: AbortSignal.any([this.provider.signal, own.signal]),
@@ -398,13 +453,27 @@ class Turn {
           estimatedTokens(this.inFlight?.inputTokens ?? 0, tokensFromBytes(byteLength(event.content)));
         const reported = provider.readCost?.(event.providerMetadata) ?? null;
 
+        const cost: StepCost =
+          reported === null ? this.estimate(tokens) : { micro: reported, source: "provider" };
+
         await this.account(
           tokens,
-          reported === null
-            ? this.estimate(tokens)
-            : { micro: reported, source: "provider" },
+          cost,
           event.content.filter((part) => part.type === "tool-call").length,
         );
+        if (!input.onCallEnd) return;
+        try {
+          await input.onCallEnd({
+            text: event.content.map((part) => (part.type === "text" ? part.text : "")).join(""),
+            tokens,
+            costMicroUsd: cost.micro,
+            totals: this.totals,
+          });
+        } catch (error) {
+          // Exceção em gancho do AI SDK é engolida: quem para é o corte.
+          logError("Falha ao registrar a chamada ao modelo", error);
+          this.interrupt("error", "AI_ERROR");
+        }
       },
       onStepEnd: async (step) => {
         if (!live() || !input.onStepEnd) return;
@@ -428,6 +497,34 @@ class Turn {
         reader.cancel().catch(() => {});
       },
     };
+  }
+
+  /**
+   * Antes de cada chamada. Não pode seguir: corta o turno **e** lança, porque o corte sozinho deixaria a
+   * chamada sair.
+   */
+  private async prepare(number: number, messages: ModelMessage[]): Promise<boolean> {
+    const { input, current } = this;
+    let finalAnswer = false;
+
+    try {
+      finalAnswer = (await input.beforeStep?.({ number }))?.finalAnswer ?? false;
+    } catch (error) {
+      logError("Falha ao conferir o passo do turno de IA", error);
+      this.interrupt("error", "AI_ERROR");
+    }
+    if (input.limits && !this.closing) {
+      const bytes = textBytes([input.instructions, messages, input.tools]);
+      const tokens =
+        tokensFromBytes(bytes, bytesPerToken(current.model)) + (input.attachments?.tokens ?? 0);
+
+      if (tokens + this.maxOutputTokens > current.model.contextTokens) {
+        this.interrupt("error", "AI_CONTEXT_TOO_LONG");
+      }
+    }
+    if (this.closing) throw new Error("turno encerrado antes do passo");
+
+    return finalAnswer;
   }
 
   private async read(
@@ -557,7 +654,7 @@ class Turn {
 
     // `resolveModel` já recusa modelo sem preço; se chegar aqui, conta o pior caso.
     return {
-      micro: micro === null && this.platformPays ? turnCeiling() : micro,
+      micro: micro === null && this.platformPays ? this.ceiling : micro,
       source: "estimated",
     };
   }
@@ -586,7 +683,7 @@ class Turn {
 
     if (this.progressLost) {
       this.stopCause = "AI_ERROR";
-    } else if ((this.totals.costMicroUsd ?? turnCeiling()) >= turnCeiling()) {
+    } else if ((this.totals.costMicroUsd ?? this.ceiling) >= this.ceiling) {
       this.stopCause = "AI_BUDGET_REACHED";
     } else {
       try {

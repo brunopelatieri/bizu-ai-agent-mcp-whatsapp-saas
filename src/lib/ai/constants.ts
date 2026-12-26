@@ -28,6 +28,10 @@ export const agentPurposes = ["agent", "playground", "eval"] as const satisfies 
 export const isAgentPurpose = (purpose: AiPurpose) =>
   (agentPurposes as readonly AiPurpose[]).includes(purpose);
 
+/** Esforço de raciocínio que quem chama pode pedir. Sem pedido, a casa usa `low`. */
+export const reasoningLevels = ["off", "low", "medium", "high"] as const;
+export type ReasoningLevel = (typeof reasoningLevels)[number];
+
 /** `job`: chamada sem tela, como os vetores de um documento em preparação. */
 export const aiSurfaces = ["app", "admin", "portal", "job"] as const;
 export type AiSurface = (typeof aiSurfaces)[number];

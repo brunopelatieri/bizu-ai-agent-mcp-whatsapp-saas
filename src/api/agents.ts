@@ -2,6 +2,16 @@ import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
+import {
+  actorOf,
+  canManage,
+  manage,
+  notFoundParams,
+  read,
+  usable,
+  usableOrReadOnly,
+} from "@/api/agent-guards";
+import { agentRunRoutes } from "@/api/agent-runs";
 import { requireAuth } from "@/api/auth";
 import {
   authRateLimit,
@@ -11,8 +21,8 @@ import {
   validationError,
 } from "@/api/guards";
 import { blockWhileImpersonating } from "@/api/impersonation";
-import { requireOwner, requirePermission, requireTenant, type TenantEnv } from "@/api/permissions";
-import { clientKey, rateLimit } from "@/api/rate-limit";
+import { requireOwner, requireTenant, type TenantEnv } from "@/api/permissions";
+import { rateLimit } from "@/api/rate-limit";
 import { handleTenantError } from "@/api/tenant-errors";
 import {
   archiveAgent,
@@ -33,7 +43,6 @@ import {
   updateAgent,
 } from "@/lib/agents/agent-store";
 import {
-  agentsEnabledFor,
   disableAgents,
   identityRequired,
   readAgentSettings,
@@ -49,7 +58,7 @@ import {
   AGENT_AUTOMATION_FEATURE,
   AGENTS_FEATURE,
 } from "@/lib/billing/constants";
-import { loadEffectivePlan, hasFeature } from "@/lib/billing/features";
+import { loadEffectivePlan } from "@/lib/billing/features";
 import { getEnv } from "@/lib/env";
 import { confirmIdentity } from "@/lib/lgpd/identity";
 import {
@@ -64,7 +73,7 @@ import {
 } from "@/lib/schemas/agent";
 
 /**
- * `/api/agents/*`: o cadastro dos agentes e o teto da organização (AG1; nada aqui executa um agente).
+ * `/api/agents/*`: o cadastro dos agentes e o teto da organização. As execuções estão em `agent-runs.ts`.
  * Com `AGENTS_ENABLED` desligado, tudo responde 404. Fora as rotas de configuração, é preciso a
  * feature `agents` no plano e os agentes ligados pelo proprietário. Exceção: em somente leitura, a
  * organização vê, arquiva e exclui o que é dela (`usableOrReadOnly`).
@@ -89,36 +98,8 @@ agentRoutes.use(
   requireTenant,
 );
 
-const read = requirePermission("agent", "read");
-const manage = requirePermission("agent", "manage");
-
-/** A feature do plano e o interruptor da organização, lidos a cada requisição. */
-const usable = createMiddleware<TenantEnv>(async (c, next) => {
-  const tenantId = c.get("tenant").id;
-
-  if (!(await hasFeature(tenantId, AGENTS_FEATURE))) {
-    return c.json({ error: "Seu plano não inclui agentes.", code: "FEATURE_NOT_IN_PLAN" }, 403);
-  }
-  if (!(await agentsEnabledFor(tenantId))) {
-    return c.json(
-      { error: "Os agentes estão desligados nesta organização.", code: "AGENTS_DISABLED" },
-      403,
-    );
-  }
-
-  await next();
-});
-
-/**
- * Para ver, arquivar e excluir. Em `read_only` a assinatura encerrada já tirou a feature, e a
- * organização ainda precisa alcançar o que é dela. Criar e editar seguem recusados por
- * `requireTenant`.
- */
-const usableOrReadOnly = createMiddleware<TenantEnv>(async (c, next) => {
-  if (c.get("tenant").accessMode === "read_only") return next();
-
-  return usable(c, next);
-});
+// Antes de `/api/agents/:id`: senão `runs` seria o id de um agente.
+agentRoutes.route("/", agentRunRoutes);
 
 // A personificação é recusada antes de olhar o plano: o suporte nunca escreve aqui.
 const writes = [manage, blockWhileImpersonating, usable, jsonBodyLimit] as const;
@@ -127,16 +108,8 @@ const removals = [manage, blockWhileImpersonating, usableOrReadOnly, jsonBodyLim
 /** A definição inteira passa dos 16 KB das outras rotas: instruções de até 16.000 caracteres. */
 const draftLimit = jsonBodyLimitOf(96 * 1024);
 
-const notFoundParams = <T extends z.ZodType>(schema: T) =>
-  zValidator("param", schema, (result, c) => {
-    if (!result.success) return c.json({ error: "Não encontrado." }, 404);
-  });
-
 const agentParams = notFoundParams(z.object({ id: z.uuid() }));
 const versionParams = notFoundParams(z.object({ id: z.uuid(), versionId: z.uuid() }));
-
-const actorOf = (c: Context<TenantEnv>) => ({ userId: c.get("user").id, ip: clientKey(c) });
-const canManage = (c: Context<TenantEnv>) => c.get("permissions").includes("agent:manage");
 
 /* Configuração: o teto da organização. Não exige feature nem agentes ligados. */
 

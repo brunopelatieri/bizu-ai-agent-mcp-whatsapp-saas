@@ -18,7 +18,7 @@ const openrouter: AiProviderModule = {
       // A mesma regra da conversa: só fornecedor que não guarda nem treina com os dados.
       provider: { data_collection: "deny" },
     }),
-  requestOptions: ({ model, hasTools, tenantTag }) => ({
+  requestOptions: ({ model, hasTools, tenantTag, reasoning = "low" }) => ({
     openrouter: {
       provider: {
         // Só fornecedor que não guarda nem treina com os dados. Sem isto o padrão é `allow`.
@@ -28,7 +28,9 @@ const openrouter: AiProviderModule = {
       // Vem ligado em modelo de janela pequena e corta o meio do texto sem aviso.
       plugins: [{ id: "context-compression", enabled: false }],
       ...(tenantTag && { user: tenantTag }),
-      ...(model.capabilities.includes("reasoning") && { reasoning: { effort: "low" } }),
+      ...(model.capabilities.includes("reasoning") && {
+        reasoning: { effort: reasoning === "off" ? "none" : reasoning },
+      }),
     },
   }),
   cacheMark: { openrouter: { cacheControl: { type: "ephemeral" } } },

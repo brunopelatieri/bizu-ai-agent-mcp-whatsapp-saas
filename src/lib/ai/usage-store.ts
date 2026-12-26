@@ -1,7 +1,14 @@
-import { and, desc, eq, gte, lt, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { scopeTenantId, type Scope, type Tx, withPlatformScope, withScope, withTenant } from "@/db/rls";
 import { aiUsage, aiUsageMonth, member, organization, user } from "@/db/schema";
-import type { AiKeyOrigin, AiOutcome, AiPurpose, AiSurface, AiUsageKind } from "@/lib/ai/constants";
+import {
+  type AiKeyOrigin,
+  type AiOutcome,
+  type AiPurpose,
+  type AiSurface,
+  type AiUsageKind,
+  agentPurposes,
+} from "@/lib/ai/constants";
 import { AiError, type AiErrorCode } from "@/lib/ai/errors";
 import { type UsageTotals, usdToMicro } from "@/lib/ai/usage";
 import { loadEffectivePlan } from "@/lib/billing/features";
@@ -213,16 +220,25 @@ const instant = (value: Date) => sql`${value.toISOString()}::timestamptz`;
  * Turno aberto há mais tempo que o limite: o processo caiu antes de fechar. O custo real é
  * desconhecido, e conta o pior caso. A folga evita fechar um turno que está terminando agora.
  */
-const STALE_GRACE_MS = 60_000;
+export const STALE_GRACE_MS = 60_000;
+
+/** Execução de agente tem prazo e teto próprios: medida pela régua do chat, seria fechada em curso. */
+const ofAgent = () => inArray(aiUsage.purpose, [...agentPurposes]);
 
 function staleRunning(now: Date) {
-  const limitMs = getEnv().AI_TURN_TIMEOUT_S * 1000 + STALE_GRACE_MS;
+  const { AI_TURN_TIMEOUT_S, AGENT_RUN_TIMEOUT_S } = getEnv();
+  const before = (seconds: number) =>
+    instant(new Date(now.getTime() - seconds * 1000 - STALE_GRACE_MS));
 
-  return sql`${aiUsage.outcome} = 'running' and ${aiUsage.createdAt} < ${instant(new Date(now.getTime() - limitMs))}`;
+  return sql`${aiUsage.outcome} = 'running' and ${aiUsage.createdAt} < case when ${ofAgent()} then ${before(AGENT_RUN_TIMEOUT_S)} else ${before(AI_TURN_TIMEOUT_S)} end`;
 }
 
-const worstCase = () =>
-  sql<bigint>`greatest(${aiUsage.costMicroUsd}, ${usdToMicro(getEnv().AI_TURN_BUDGET_USD).toString()}::bigint)`;
+function worstCase() {
+  const { AI_TURN_BUDGET_USD, AGENT_RUN_BUDGET_USD } = getEnv();
+  const ceiling = (usd: number) => sql`${usdToMicro(usd).toString()}::bigint`;
+
+  return sql<bigint>`greatest(${aiUsage.costMicroUsd}, case when ${ofAgent()} then ${ceiling(AGENT_RUN_BUDGET_USD)} else ${ceiling(AI_TURN_BUDGET_USD)} end)`;
+}
 
 /** Fecha as linhas abandonadas (`AI_INTERRUPTED`). Devolve quantas. */
 export async function closeStaleUsage(now = new Date()) {
@@ -307,6 +323,30 @@ export async function readPlatformSpend(now = new Date()): Promise<PlatformSpend
   }
 
   return { total, byTenant };
+}
+
+/**
+ * O que os agentes de uma organização gastaram no mês (UTC) com a chave da plataforma: execuções, testes
+ * e avaliações. Vetores ficam fora, com limite próprio.
+ */
+export async function agentSpendThisMonth(tenantId: string, now = new Date()): Promise<bigint> {
+  const [row] = await withTenant(tenantId, (tx) =>
+    tx
+      .select({
+        cost: sql<string>`coalesce(sum(case when ${staleRunning(now)} then ${worstCase()} else ${aiUsage.costMicroUsd} end), 0)::text`,
+      })
+      .from(aiUsage)
+      .where(
+        and(
+          eq(aiUsage.tenantId, tenantId),
+          eq(aiUsage.keyOrigin, "platform"),
+          ofAgent(),
+          gte(aiUsage.createdAt, instant(new Date(`${periodOf(now)}-01T00:00:00Z`))),
+        ),
+      ),
+  );
+
+  return BigInt(row?.cost ?? "0");
 }
 
 /** Linhas de organização por dia. Passou disso, `truncated` avisa: a tela não pode parecer completa. */

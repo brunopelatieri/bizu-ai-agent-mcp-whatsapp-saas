@@ -22,9 +22,10 @@ const google: AiProviderModule = {
   embeddingOptions: ({ kind }) => ({
     google: { taskType: kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
   }),
-  requestOptions: ({ model }) => ({
+  requestOptions: ({ model, reasoning = "low" }) => ({
     google: model.capabilities.includes("reasoning")
-      ? { thinkingConfig: { thinkingLevel: "low" } }
+      ? // O Google não desliga o raciocínio: `minimal` é o menor.
+        { thinkingConfig: { thinkingLevel: reasoning === "off" ? "minimal" : reasoning } }
       : {},
   }),
   classifyError: (error) => (keyRefused(error) ? "AI_KEY_INVALID" : classifyFailure(error)),

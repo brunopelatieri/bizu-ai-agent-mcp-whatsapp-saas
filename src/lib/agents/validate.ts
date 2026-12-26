@@ -1,5 +1,5 @@
 import { type AgentGraph, computeReach, ownTools } from "@/lib/agents/reach";
-import type { ToolCatalog } from "@/lib/agents/tool-catalog";
+import { KNOWLEDGE_TOOL_SET, type ToolCatalog } from "@/lib/agents/tool-catalog";
 import { findCredentials } from "@/lib/privacy/patterns";
 import type { AgentDefinition } from "@/lib/schemas/agent";
 
@@ -39,9 +39,11 @@ export type ValidationContext = {
   model: { usable: boolean; capabilities: readonly string[] };
   /** Os agentes da organização, com a definição da versão ativa. */
   agents: AgentGraph;
+  /** As bases de conhecimento da organização. Vazio com o módulo desligado. */
+  bases: ReadonlyMap<string, { name: string; audience: "internal" | "external" }>;
 };
 
-const EXTERNAL_TOOL_SETS = new Set(["conhecimento"]);
+const EXTERNAL_TOOL_SETS = new Set([KNOWLEDGE_TOOL_SET]);
 
 type Report = (
   level: AgentIssue["level"],
@@ -68,14 +70,7 @@ export function validateDefinition(
   checkDelegation(definition, context, strict, report);
   checkExternal(definition, context, report);
 
-  if (definition.knowledgeBaseIds.length > 0) {
-    report(
-      strict,
-      "AGENT_KNOWLEDGE_UNAVAILABLE",
-      "knowledgeBaseIds",
-      "A base de conhecimento ainda não está disponível.",
-    );
-  }
+  checkKnowledge(definition, context, strict, report);
 
   if (
     definition.surfaces.includes("trigger") &&
@@ -213,6 +208,55 @@ function checkTools(
   }
 }
 
+/**
+ * As bases citadas: existem, são da organização e servem à audiência. Quem barra de verdade é a rota da
+ * busca, a cada chamada; aqui a pessoa descobre antes de publicar.
+ */
+function checkKnowledge(
+  definition: AgentDefinition,
+  { bases, catalog }: ValidationContext,
+  strict: AgentIssue["level"],
+  report: Report,
+) {
+  for (const id of definition.knowledgeBaseIds) {
+    const base = bases.get(id);
+
+    if (!base) {
+      report(
+        strict,
+        "AGENT_KNOWLEDGE_UNAVAILABLE",
+        "knowledgeBaseIds",
+        "Uma das bases de conhecimento escolhidas não está disponível.",
+      );
+    } else if (definition.audience === "external" && base.audience !== "external") {
+      report(
+        "refuse",
+        "AGENT_EXTERNAL_RULE",
+        "knowledgeBaseIds",
+        `A base "${base.name}" é interna e não pode responder a clientes.`,
+      );
+    }
+  }
+
+  const consults = ownTools(definition, catalog).some((tool) => tool.set === KNOWLEDGE_TOOL_SET);
+  if (definition.knowledgeBaseIds.length > 0 && !consults) {
+    report(
+      "warn",
+      "AGENT_KNOWLEDGE_UNUSED",
+      "knowledgeBaseIds",
+      "O agente tem bases escolhidas, mas não a ferramenta que as consulta. Ligue o conjunto Base de conhecimento.",
+    );
+  }
+  if (definition.knowledgeBaseIds.length === 0 && consults) {
+    report(
+      "warn",
+      "AGENT_KNOWLEDGE_EMPTY",
+      "knowledgeBaseIds",
+      "O agente pode consultar a base de conhecimento, mas nenhuma base foi escolhida: ele não vai encontrar nada.",
+    );
+  }
+}
+
 /** Sub-agentes: existência, ciclo (com o caminho) e profundidade, no grafo como está agora. */
 function checkDelegation(
   definition: AgentDefinition,
@@ -310,7 +354,7 @@ function depthAbove(agentId: string, agents: AgentGraph, max: number): number {
   return walk(agentId, new Set([agentId]), 0);
 }
 
-/** `audience = external` fecha a definição (A19); a regra das bases externas entra com elas (KB2). */
+/** `audience = external` fecha a definição (A19). A regra das bases está em `checkKnowledge`. */
 function checkExternal(
   definition: AgentDefinition,
   { stage }: ValidationContext,

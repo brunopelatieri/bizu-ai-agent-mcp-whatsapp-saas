@@ -147,7 +147,8 @@ describe("arquitetura da camada de IA", () => {
       // A conversa é privada da pessoa, e a RLS só separa organizações: o dono vai em cada consulta.
       aiThread: ["lib/ai-chat/thread-store.ts", "lib/ai-chat/turn-lock.ts", "lib/lgpd/ai-data.ts"],
       aiMessage: ["lib/ai-chat/thread-store.ts", "lib/lgpd/ai-data.ts"],
-      aiTenantSetting: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
+      // `agents/model.ts` só lê: o modelo padrão da organização vale também para os agentes.
+      aiTenantSetting: ["lib/agents/model.ts", "lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
       aiNoticeAcceptance: ["lib/ai-chat/settings-store.ts", "lib/lgpd/ai-data.ts"],
     };
 

@@ -7,8 +7,7 @@ import { TenantRuleError } from "@/lib/tenant/errors";
 
 /**
  * Limites do plano dos agentes (A35). **Ausente vale zero**, e plano que não vale mais também:
- * por isso não passam por `checkLimit`. As execuções e respostas do mês (`agent_usage_month`) são
- * contadas a partir da AG2.
+ * por isso não passam por `checkLimit`.
  */
 
 export type AgentLimits = Record<AgentLimitMetric, number>;
@@ -60,6 +59,41 @@ export async function withAgentSlot<T>(tenantId: string, run: (tx: Tx) => Promis
 
     return run(tx);
   });
+}
+
+/** Guarda o mês: a devolução na virada volta ao mês certo. */
+export type RunClaim = { tenantId: string; period: string };
+
+/**
+ * Reivindica uma execução do mês, na transação de quem abre o registro. Uma instrução só: a trava da linha
+ * serializa as corridas, e o `where` do `select` fecha o caso sem linha no mês. `null`: acabou.
+ */
+export async function claimRun(
+  tx: Tx,
+  tenantId: string,
+  limit: number,
+  period = usagePeriod(),
+): Promise<RunClaim | null> {
+  const rows = await tx.execute(sql`
+    insert into ${agentUsageMonth} (tenant_id, period, runs)
+    select ${tenantId}::uuid, ${period}::text, 1 where ${limit}::int > 0
+    on conflict (tenant_id, period) do update
+      set runs = ${agentUsageMonth.runs} + 1, updated_at = now()
+      where ${agentUsageMonth.runs} < ${limit}::int
+    returning 1
+  `);
+
+  return rows.length === 1 ? { tenantId, period } : null;
+}
+
+/** Devolve a execução. Quem decide se devolve é o executor (`releasesMessage`). */
+export async function releaseRun({ tenantId, period }: RunClaim) {
+  await withTenant(tenantId, (tx) =>
+    tx
+      .update(agentUsageMonth)
+      .set({ runs: sql`greatest(0, ${agentUsageMonth.runs} - 1)`, updatedAt: sql`now()` })
+      .where(and(eq(agentUsageMonth.tenantId, tenantId), eq(agentUsageMonth.period, period))),
+  );
 }
 
 export async function readMonthlyUsage(tenantId: string, period = usagePeriod()) {

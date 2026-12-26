@@ -71,7 +71,11 @@ OTHER_MODULES.agents = {
   paths: [
     "src/lib/agents",
     "src/lib/schemas/agent.ts",
+    "src/lib/schemas/agent-runs.ts",
     "src/api/agents.ts",
+    "src/api/agent-guards.ts",
+    "src/api/agent-runs.ts",
+    "src/jobs/agents.ts",
     "src/components/agents",
     "src/pages/app/agentes-page.tsx",
     "src/pages/app/agentes-editor-page.tsx",
@@ -91,6 +95,8 @@ OTHER_MODULES.agents = {
   lines: {
     "src/api/app.ts": /\bagentRoutes\b/,
     "src/routes.ts": /routes\/app(\.settings)?\.agents[.$]/,
+    "src/jobs/index.ts": /\/\/ módulo:agents\s*$/,
+    "src/jobs/queues.ts": /\/\/ módulo:agents\s*$/,
   },
   env: { AGENTS_ENABLED: "false" },
 };

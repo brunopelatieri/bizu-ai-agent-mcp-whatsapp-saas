@@ -2,7 +2,7 @@ import type { EmbeddingModel, LanguageModel, streamText } from "ai";
 import type { AiModelRow } from "@/db/schema/ai";
 import type { AiErrorCode } from "@/lib/ai/errors";
 import type { AiKey } from "@/lib/ai/keys";
-import type { AiSurface } from "@/lib/ai/constants";
+import type { AiSurface, ReasoningLevel } from "@/lib/ai/constants";
 import type { Env } from "@/lib/env";
 
 export type ProviderOptions = NonNullable<Parameters<typeof streamText>[0]["providerOptions"]>;
@@ -36,6 +36,8 @@ export type AiProviderModule = {
     model: AiModelRow;
     hasTools: boolean;
     tenantTag: string | null;
+    /** Só vale em modelo com a capacidade `reasoning`. Ausente: `low`. */
+    reasoning?: ReasoningLevel;
   }): ProviderOptions;
   /**
    * Marca de cache posta no bloco de instruções quando o modelo tem `prompt_cache`. Ausente: o cache

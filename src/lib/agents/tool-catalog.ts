@@ -1,11 +1,15 @@
+import { getEnv } from "@/lib/env";
+import { TOOLS } from "@/lib/tools/catalog";
+import { isPersonal, offeredSets } from "@/lib/tools/ceiling";
+import type { ToolSet } from "@/lib/tools/sets";
+import type { DefinedTool } from "@/lib/tools/types";
+
 /**
- * O que o cadastro enxerga das ferramentas. O registro (`src/lib/tools/`, fase M2 do MCP) **ainda não
- * existe**: a lista de conjuntos é a da SPEC dele (`docs/specs/mcp/spec-ferramentas.md`), para o teto
- * da organização já poder ser escolhido, e não há ferramenta nenhuma. Por isso um agente com conjunto
- * ou ferramenta salva com aviso e **não publica**: falha fechada, sem alcance que cresça sozinho
- * quando o registro chegar. Quando ele existir, `getToolCatalog` passa a lê-lo, e nada mais muda.
+ * O que o cadastro e a execução enxergam das ferramentas: o núcleo (`src/lib/tools/`), só o que é de
+ * organização. Área de módulo desligado some daqui, também do que já estava gravado.
  */
 
+/** Configurar não existe para agente (A37): ferramenta `configure` nem aparece. */
 export type ToolCategory = "read" | "write" | "delete";
 
 export type CatalogToolSet = {
@@ -26,21 +30,58 @@ export type ToolCatalog = { sets: CatalogToolSet[]; tools: CatalogTool[] };
 
 /** Sempre ligado no teto da organização. */
 export const BASE_TOOL_SET = "basico";
+export const KNOWLEDGE_TOOL_SET = "conhecimento";
 
-const SETS: CatalogToolSet[] = [
-  { id: BASE_TOOL_SET, label: "Básico", personalData: false },
-  { id: "clientes", label: "Clientes", personalData: true },
-  { id: "atendimento", label: "Atendimento", personalData: true },
-  { id: "organizacao", label: "Organização", personalData: false },
-];
+const AGENT_SETS = {
+  basico: "Básico",
+  clientes: "Clientes",
+  atendimento: "Atendimento",
+  organizacao: "Organização",
+  conhecimento: "Base de conhecimento",
+} as const satisfies Partial<Record<ToolSet, string>>;
+export type AgentToolSet = keyof typeof AGENT_SETS;
 
-let override: ToolCatalog | undefined;
+let override: { catalog?: ToolCatalog; tools?: readonly DefinedTool[] } = {};
+
+/** As áreas que este servidor oferece aos agentes. */
+export const agentSets = (): AgentToolSet[] =>
+  offeredSets(Object.keys(AGENT_SETS) as AgentToolSet[], {
+    conhecimento: getEnv().KNOWLEDGE_ENABLED,
+  });
+
+/** As ferramentas do núcleo que um agente pode receber. */
+export const agentTools = (): readonly DefinedTool[] => {
+  const sets: readonly string[] = agentSets();
+
+  return (override.tools ?? TOOLS).filter(
+    (tool) => tool.scope === "tenant" && tool.category !== "configure" && sets.includes(tool.set),
+  );
+};
 
 export function getToolCatalog(): ToolCatalog {
-  return override ?? { sets: SETS, tools: [] };
+  return (
+    override.catalog ?? {
+      sets: agentSets().map((id) => ({
+        id,
+        label: AGENT_SETS[id],
+        personalData: isPersonal(id),
+      })),
+      tools: agentTools().map(({ name, set, category, title }) => ({
+        name,
+        set,
+        category: category as ToolCategory,
+        title,
+      })),
+    }
+  );
 }
 
-/** Só para testes: simula o registro que ainda não existe. `undefined` volta ao real. */
+/** Só para testes: troca o que o cadastro vê. `undefined` volta ao real. */
 export function setToolCatalogForTests(next: ToolCatalog | undefined) {
-  override = next;
+  override = { ...override, catalog: next };
+}
+
+/** Só para testes: troca as ferramentas do núcleo (o catálogo real ainda só consulta). */
+export function setAgentToolsForTests(next: readonly DefinedTool[] | undefined) {
+  override = { ...override, tools: next };
 }

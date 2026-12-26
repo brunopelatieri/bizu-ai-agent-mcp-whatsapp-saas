@@ -30,8 +30,7 @@ export type AgentAudience = (typeof agentAudiences)[number];
 export const agentSubjects = ["customer", "conversation"] as const;
 export type AgentSubject = (typeof agentSubjects)[number];
 
-export const agentReasoningLevels = ["off", "low", "medium", "high"] as const;
-export type AgentReasoningLevel = (typeof agentReasoningLevels)[number];
+export { reasoningLevels as agentReasoningLevels, type ReasoningLevel as AgentReasoningLevel } from "@/lib/ai/constants";
 
 export const AGENT_LIMITS = {
   name: 80,
@@ -52,6 +51,24 @@ export const AGENT_LIMITS = {
   allowedContacts: 20,
   replyMaxChars: 1_000,
   handoffMessage: 300,
+} as const;
+
+/** Tetos fixos de uma execução (`spec-execucao.md`). Os que mudam por instalação são `AGENT_*` do ambiente. */
+export const AGENT_RUN_LIMITS = {
+  /** Execuções com pessoa na frente, ao mesmo tempo, somando todas as organizações dela. */
+  interactivePerPerson: 2,
+  interactivePerMinute: 10,
+  toolCalls: 32,
+  writes: 10,
+  /** O que as ferramentas devolvem ao modelo, somado: tudo é reenviado a cada passo. */
+  toolOutputBytes: 128 * 1024,
+  /** A cópia guardada de argumentos e de resultado, em caracteres. */
+  storedToolText: 4_000,
+  /** A cópia guardada de um texto do modelo. */
+  storedText: 32_000,
+  input: 8_000,
+  historyMessages: 20,
+  historyText: 16_000,
 } as const;
 
 /** Prefixo do nome da ferramenta que chama um sub-agente (`delegar_<alias>`). */

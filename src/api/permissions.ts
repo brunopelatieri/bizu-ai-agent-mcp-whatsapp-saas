@@ -46,6 +46,9 @@ const EXACT_WHEN_READ_ONLY: ReadonlyArray<readonly [method: string, path: RegExp
   ["POST", /^\/api\/agents\/settings\/disable$/],
   ["POST", new RegExp(`^/api/agents/${ID}/archive$`, "i")],
   ["DELETE", new RegExp(`^/api/agents/${ID}$`, "i")],
+  // Parar uma execução e apagar o que ela guardou só reduzem.
+  ["POST", new RegExp(`^/api/agents/runs/${ID}/stop$`, "i")],
+  ["DELETE", new RegExp(`^/api/agents/runs/${ID}/content$`, "i")],
 ];
 
 const openWhenReadOnly = (method: string, path: string) =>

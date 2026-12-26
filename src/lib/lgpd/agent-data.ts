@@ -186,6 +186,13 @@ export async function purgeRunContentFor(
   return clearRunContent(tx, inArray(agentRun.rootRunId, roots));
 }
 
+/** "Apagar conteúdo agora": a execução e as filhas. Quem pode pedir é a rota que confere. */
+export const eraseRunTree = (tx: Tx, tenantId: string, rootRunId: string) =>
+  clearRunContent(
+    tx,
+    and(eq(agentRun.tenantId, tenantId), eq(agentRun.rootRunId, rootRunId)) as SQL,
+  );
+
 /** A pessoa saiu da organização: o que ela consultou pelos agentes dali não fica para ninguém ler. */
 export async function eraseMemberRunContent(tx: Tx, userId: string, tenantId: string) {
   return clearRunContent(
